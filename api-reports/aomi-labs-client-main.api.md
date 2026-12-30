@@ -5122,7 +5122,7 @@ export class TypedEventEmitter<EventMap extends Record<string, unknown> = Record
 export const unreadableScope = "Can't read everything this release may do, so it can't be accepted.";
 
 // @public (undocumented)
-export const unverifiedPackageWarning = "Not verified by Aomi. Its own checks don't count until Aomi verifies it, so what it prepares is only partly covered.";
+export const unverifiedPackageWarning = "Not verified by Aomi. Its own rules can block a bad call, but they don't count as approval yet, so what it prepares is only partly covered.";
 
 // @public
 export function upsertPolicy(policies: readonly AomiPolicy[], policy: AomiPolicy): AomiPolicy[];

@@ -1920,7 +1920,7 @@ describe("aomi library", () => {
     expect(lend.stdout).toContain("Instructions\n  lend  How to lend");
     const vault = await cli("library", "show", "4", "--private-key", KEY);
     expect(vault.stdout).toContain("Prepares EVM and Solana transactions");
-    expect(vault.stdout).toContain("Its own checks don't count");
+    expect(vault.stdout).toContain("Its own rules can block a bad call");
     expect(vault.stdout).toContain("Not verified by Aomi.");
     expect(vault.stdout).not.toContain("\u001b");
   });
@@ -2018,7 +2018,7 @@ describe("aomi library", () => {
       KEY,
     );
     expect(stdout).not.toContain("checked");
-    expect(stdout).toContain("Its own checks don't count");
+    expect(stdout).toContain("Its own rules can block a bad call");
   });
 
   it("says a verified release without checks of its own is partly covered", async () => {

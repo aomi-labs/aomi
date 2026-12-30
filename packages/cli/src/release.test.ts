@@ -296,6 +296,49 @@ answer({});
     }
   });
 
+  it("archives and restores packages and agents", async () => {
+    for (const [command, archived] of [
+      ["archive", true],
+      ["restore", false],
+    ] as const) {
+      answers["PUT /api/build/agents/alice%2Fsaver/archive"] = Response.json({
+        agent: "alice/saver",
+        status: archived ? "inactive" : "active",
+      });
+      const result = await cli("build", command, "agent", "alice/saver");
+      expect(result.code, result.stderr).toBe(0);
+      expect(result.stdout).toContain(`saver is ${command}d`);
+      expect(JSON.parse(Buffer.from(sent.at(-1)!.body).toString())).toEqual({
+        archived,
+      });
+    }
+  });
+
+  it("replaces an agent's extra sites, and clears them only when asked", async () => {
+    answers["PUT /api/build/agents/saver/sites"] = Response.json({
+      sites: ["https://a.example"],
+    });
+    const set = await cli("build", "sites", "saver", "https://a.example");
+    expect(set.stdout).toBe("https://a.example\n");
+    answers["PUT /api/build/agents/saver/sites"] = Response.json({ sites: [] });
+    await cli("build", "sites", "saver", "--clear");
+    expect(JSON.parse(Buffer.from(sent.at(-1)!.body).toString())).toEqual({
+      sites: [],
+    });
+    answers["GET /api/build/agents/saver"] = Response.json({
+      agent: { sites: [] },
+    });
+    const shown = await cli("build", "sites", "saver");
+    expect(sent.at(-1)!.method).toBe("GET");
+    expect(shown.stdout).toContain("No sites");
+  });
+
+  it("prints the build guide that ships with the CLI", async () => {
+    const { code, stdout } = await cli("build", "guide");
+    expect(code).toBe(0);
+    expect(stdout).toContain("name: aomi-build");
+  });
+
   it("lists the package only after upload with publish --list", async () => {
     answers["POST /api/build/packages/alice%2Fprice/releases"] = Response.json({
       package: "alice/price",
@@ -727,7 +770,7 @@ agents:
     const text = await cli(...flags);
     expect(text.code).toBe(1);
     expect(text.stdout).toBe(
-      `published alice/price 1.4.0 (release 3, sha256:3) · live 2\n${builtLine}\n`,
+      `published alice/price 1.4.0 (release 3, sha256:3) · live 2\n${builtLine}\nnot live yet: \`aomi build promote price 3\` puts it in chats\n`,
     );
     expect(text.stderr).toBe("error: price: live_changed: live is 4, not 2\n");
 
@@ -1394,6 +1437,47 @@ agents:
       (await cli("build", "gen", "--root", root, "--package", "second")).code,
     ).toBe(2);
     expect((await cli("build", "doctor", root)).code).toBe(2);
+  });
+
+  it("record writes one live call as a case", async () => {
+    const file = join(root, "packages/price/fixtures/live.json");
+    write(
+      "canned.json",
+      JSON.stringify({
+        record: {
+          case: "live",
+          file,
+          expect: { data: 1 },
+          exchanges: 2,
+          chain_reads: 1,
+        },
+      }),
+    );
+    const recorded = await cli(
+      "build",
+      "record",
+      "live",
+      "--root",
+      root,
+      "--package",
+      "price",
+      "--tool",
+      "price",
+      "--rpc",
+      "base=http://node",
+      "--secret",
+      "API_KEY=MY_KEY",
+      "--evm-wallet",
+      "0xabc",
+    );
+    expect(recorded.stdout).toBe(
+      `${file}\nHTTP replies: 2, chain reads: 1. Read the file before you commit it.\n`,
+    );
+    expect(log().at(-1)).toEqual([
+      ...["record", join(root, "packages/price"), "live", "--tool", "price"],
+      ...["--evm-wallet", "0xabc", "--rpc", "base=http://node"],
+      ...["--secret", "API_KEY=MY_KEY"],
+    ]);
   });
 
   it("init, new, tool add and gen hand the folder to aomi-build-core and print its refusal", async () => {

@@ -6,6 +6,7 @@ import type {
   BuilderKey,
   IssuedCode,
   Package,
+  PackageToken,
   Publisher,
   Release,
   ReleaseKind,
@@ -25,6 +26,7 @@ export type {
   BuilderKey,
   Package,
   PackageRelease,
+  PackageToken,
   Publisher,
   Release,
   ReleaseKind,
@@ -169,6 +171,30 @@ export const setListing = (name: string, listed: boolean) =>
     paths.packageListing(name),
     "Listing",
     send("PUT", { listed }),
+  );
+
+/** Every token the live release's contracts name, whether or not chats show it yet. */
+export const fetchTokens = (name: string) =>
+  json<{ tokens: PackageToken[] }>(paths.packageTokens(name), "Tokens");
+
+/** Archiving stops chats and keeps the name and its releases. */
+export const setArchived = (
+  kind: ReleaseKind,
+  name: string,
+  archived: boolean,
+) =>
+  json<unknown>(
+    paths.archive(kind, name),
+    archived ? "Archive" : "Restore",
+    send("PUT", { archived }),
+  );
+
+/** The sites that may embed an agent, beside those its aomi.yaml names. */
+export const setSites = (name: string, sites: string[]) =>
+  json<{ sites: string[] }>(
+    paths.agentSites(name),
+    "Sites",
+    send("PUT", { sites }),
   );
 
 export const setSecret = (name: string, slot: string, value: string) =>

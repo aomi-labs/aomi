@@ -1514,24 +1514,16 @@ describe("portal surface: backend /api allowlist, payment and public routes", ()
     expect(seen).toHaveLength(0);
   });
 
-  it("lets Build frame the chat page and nothing else", async () => {
-    const pages = (headers?: HeadersInit) => ({
+  it("lets no other site frame a page", async () => {
+    const env = {
       BUILD_HOSTS: "build-staging.aomi.dev",
-      PORTAL_PAGES: { fetch: async () => new Response("page", { headers }) },
-    });
-    const chat = await portal("/?app=demo&lock_app=1", { env: pages() });
-    expect(chat.headers.get("content-security-policy")).toBe("frame-ancestors 'self' https://build-staging.aomi.dev");
-    expect(chat.headers.get("x-frame-options")).toBeNull();
-
-    const settings = await portal("/settings", { env: pages() });
-    expect(settings.headers.get("content-security-policy")).toBeNull();
-    expect(settings.headers.get("x-frame-options")).toBe("DENY");
-
-    const own = await portal("/", { env: pages({ "content-security-policy": "frame-ancestors 'none'" }) });
-    expect(own.headers.get("content-security-policy")).toBe("frame-ancestors 'none'");
-
-    const noBuild = await portal("/", { env: { ...pages(), BUILD_HOSTS: undefined } });
-    expect(noBuild.headers.get("x-frame-options")).toBe("DENY");
+      PORTAL_PAGES: { fetch: async () => new Response("page") },
+    };
+    for (const path of ["/", "/agent/alice/helper", "/settings"]) {
+      const page = await portal(path, { env });
+      expect(page.headers.get("content-security-policy")).toBeNull();
+      expect(page.headers.get("x-frame-options")).toBe("DENY");
+    }
   });
 
   it("streams a page request body to the binding and preserves redirects", async () => {
@@ -2704,7 +2696,7 @@ describe("server project keys",()=>{
  });
 });
 
-describe("Build Create account transport", () => {
+describe("Build account transport", () => {
   const buildOrigin = "https://build.example";
   const buildEnv = { ...env, BUILD_HOSTS: "build.example", BUILD_UPSTREAM_ORIGIN: UPSTREAM, BETTER_AUTH_URL: PORTAL + "/api/auth" };
   const call = (path: string, token?: string, method = "GET", origin = buildOrigin, body = "{}") => handleRequest(new Request(buildOrigin + path, {
@@ -2750,11 +2742,10 @@ describe("Build Create account transport", () => {
   });
 
   it("serves chat through the existing agent transport with canonical OAuth resources", async () => {
-    const post = (agent?: string) => call("/v1/agent/chat", "user", "POST", buildOrigin, JSON.stringify({agent, message:"Create"}));
-    expect((await post()).status).toBe(403);
-    expect((await post("aomi/main")).status).toBe(403);
+    const post = (agent: string, origin = buildOrigin) => call("/v1/agent/chat", "user", "POST", origin, JSON.stringify({agent, message:"Create"}));
+    expect((await post("alice/helper", "https://untrusted.example")).status).toBe(403);
     expect(seen).toHaveLength(0);
-    expect((await post("aomi/builder")).status).toBe(200);
+    expect((await post("alice/helper")).status).toBe(200);
     expect(seen[0].url).toBe(AGENT + "/v1/agent/chat");
     const { payload } = await jwtVerify(seen[0].headers.authorization.slice(7), edgePublicKey, { audience: "aomi-api-server" });
     expect(payload.sub).toBe("acct-user");
@@ -2768,35 +2759,25 @@ describe("Build Create account transport", () => {
     expect(seen).toHaveLength(0);
   });
 
-  it.each(["sessions/t1", "chat/t1", "chat/t1/stream"])("checks the builder before reading %s", async (path) => {
-    const request = (method: string) => new Request(buildOrigin + "/v1/agent/" + path, {
-      method, headers: { origin: buildOrigin, authorization: "Bearer user" },
-    });
-    const check = BACKEND + "/api/account/package-drafts?thread_id=t1";
-    for (const method of ["GET", "HEAD"]) {
-      const denied = await handleRequest(request(method), buildEnv, async (req) =>
-        req.url === check ? new Response(null, { status: 404 }) : world(req));
-      expect(denied.status).toBe(404);
-      expect(seen).toHaveLength(0);
-    }
-    expect((await handleRequest(request("GET"), buildEnv, world)).status).toBe(200);
-    expect(seen.map((r) => r.url)).toEqual([check, AGENT + "/v1/agent/" + path]);
+  it.each([
+    ["/v1/agent/chat/t1/stream", AGENT],
+    ["/v1/agent/sessions/t1", AGENT],
+    ["/api/account/packages?thread_id=t1", BACKEND],
+    ["/api/account/packages/7/icon", BACKEND],
+    ["/api/commits/0a1b", BACKEND],
+    ["/v1/portfolio", BACKEND],
+  ])("serves a chat's %s as the signed-in account", async (path, service) => {
+    expect((await call(path, "user")).status).toBe(200);
+    expect(seen.map((r) => r.url)).toEqual([service + path]);
   });
 
-  it.each(["steer", "interrupt", "actions/a1/result"])("checks the stored builder before %s", async (action) => {
-    const url = buildOrigin + "/v1/agent/chat/t1/" + action;
-    const request = () => new Request(url, {
-      method: "POST", headers: { origin: buildOrigin, authorization: "Bearer user" }, body: "{}",
-    });
-    const denied = await handleRequest(request(), buildEnv, async (req) =>
-      req.url === BACKEND + "/api/account/package-drafts?thread_id=t1"
-        ? new Response(null, {status: 404}) : world(req));
-    expect(denied.status).toBe(404);
-    expect(seen).toHaveLength(0);
-    expect((await handleRequest(request(), buildEnv, world)).status).toBe(200);
-    expect(seen.map((r) => r.url)).toEqual([
-      BACKEND + "/api/account/package-drafts?thread_id=t1", AGENT + "/v1/agent/chat/t1/" + action,
-    ]);
+  it("only reads the account itself and leaves its settings to Chat", async () => {
+    expect((await call("/v1/account", "user", "DELETE")).status).toBe(405);
+    expect((await call("/v1/account/agent-wallets", "user", "POST")).status).toBe(405);
+    for (const path of ["/v1/account/keys", "/v1/account/pause-all", "/v1/account/merge", "/api/account/workflows"])
+      expect((await (await call(path, "user")).json()).tag).toBe("vercel");
+    // None of them reached the backend.
+    expect(seen.every(({ url }) => url.startsWith("https://portal-vercel.example/"))).toBe(true);
   });
 
   it("uses account auth for session lookup while leaving other account/control-plane paths alone", async () => {

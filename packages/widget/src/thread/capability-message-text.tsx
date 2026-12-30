@@ -1,12 +1,12 @@
 "use client";
 
 import { useMessage, type TextMessagePartComponent } from "@assistant-ui/react";
-import { AppWindowIcon, GlobeHemisphereWestIcon } from "@/icons/ui-icons";
+import { GlobeHemisphereWestIcon } from "@/icons/ui-icons";
 import { useMemo, type FC } from "react";
 import { SUPPORTED_CHAINS, getChainInfo, useControl } from "@aomi-labs/react";
 
 import { resolveAgentIdentity, type CapabilityHint } from "@aomi-labs/client";
-import { getAgentIcon } from "@/icons/agent-map";
+import { agentIcon } from "@/icons/agent-map";
 import { getChainIcon } from "@/icons/chain-map";
 import { getSkillIcon } from "@/icons/skills/skill-icons";
 import { SolanaIcon } from "@/icons/chain-icons";
@@ -156,7 +156,7 @@ export const CapabilityMessageText: TextMessagePartComponent = ({ text }) => {
             ...hint,
             label,
             token: `▦ ${label}`,
-            Icon: getAgentIcon(info.brandId) ?? AppWindowIcon,
+            Icon: agentIcon(agentName, info.brandId),
           },
         ];
       }

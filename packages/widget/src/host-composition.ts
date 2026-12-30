@@ -102,9 +102,12 @@ export { useAccountSnapshot } from "./account/account-snapshot";
 export { useRuntimeAccount } from "./frame/runtime-account";
 export { IdentityMark } from "./icons/identity-mark";
 export { PackageMark, PackageTile } from "./icons/package-mark";
+export { TokenIcon } from "./icons/token-icon";
 export { MarkStack } from "./icons/mark-stack";
 export { AnthropicIcon, OpenAIIcon } from "./icons/vendor-icons";
 export { PackagesModal } from "./library/packages-modal";
+export { PackageNotice } from "./library/package-notice";
+export { requestCapabilityMention } from "./composer/capability-composer/model";
 export {
   PackageSummary,
   RemovedMark,

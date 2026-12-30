@@ -3,6 +3,7 @@ import { GlobeHemisphereWestIcon } from "@/icons/ui-icons";
 
 import { AutoModeIcon } from "./auto-mode";
 import { SolanaIcon } from "./chain-icons";
+import { IdentityMark } from "./identity-mark";
 
 type AgentIcon = FC<SVGProps<SVGSVGElement>>;
 
@@ -64,4 +65,29 @@ export function getAgentIcon(
 ): AgentIcon | undefined {
   const name = agentScope?.trim().toLowerCase() ?? "";
   return Object.hasOwn(AGENT_ICONS, name) ? AGENT_ICONS[name] : undefined;
+}
+
+const drawn = new Map<string, FC<{ className?: string }>>();
+
+/**
+ * What stands beside an agent's name in a line of text: Aomi's own mark for
+ * `brandId`, else the round mark of the agent's id. One component per id, so a
+ * refetched catalog does not remount it.
+ */
+export function agentIcon(
+  id: string,
+  brandId: string | null | undefined = id,
+): FC<{ className?: string }> {
+  const own = getAgentIcon(brandId);
+  if (own) return own;
+  let Icon = drawn.get(id);
+  if (!Icon) {
+    Icon = function AgentRowIcon({ className }) {
+      return (
+        <IdentityMark id={id} kind="agent" size={16} className={className} />
+      );
+    };
+    drawn.set(id, Icon);
+  }
+  return Icon;
 }

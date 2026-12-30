@@ -10,10 +10,13 @@ import {
   fetchAgent,
   fetchCodes,
   fetchPackage,
+  fetchTokens,
   fetchPublisher,
   fetchReleases,
   promote,
+  setArchived,
   setListing,
+  setSites,
   setSecret,
   shortName,
   type Publisher,
@@ -26,6 +29,7 @@ export const keys = {
   catalog: ["build", "public-package-catalog"] as const,
   agent: (name: string) => ["build", "agent", name] as const,
   package: (name: string) => ["build", "package", name] as const,
+  tokens: (name: string) => ["build", "package", name, "tokens"] as const,
   codes: (name: string) => ["build", "codes", name] as const,
   /** The shell's debt banner reads the same entry. */
   credits: ["builder-credits"] as const,
@@ -180,6 +184,35 @@ export function useListing(name: string) {
         queries.invalidateQueries({ queryKey: keys.publisher }),
         queries.invalidateQueries({ queryKey: keys.catalog }),
       ]),
+  });
+}
+
+export const usePackageTokens = (name: string) =>
+  useQuery({
+    queryKey: keys.tokens(name),
+    queryFn: async () => (await fetchTokens(name)).tokens,
+  });
+
+export function useArchive(kind: ReleaseKind, name: string) {
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: (archived: boolean) => setArchived(kind, name, archived),
+    onSettled: () =>
+      Promise.all([
+        queries.invalidateQueries({
+          queryKey: kind === "package" ? keys.package(name) : keys.agent(name),
+        }),
+        queries.invalidateQueries({ queryKey: keys.publisher }),
+        queries.invalidateQueries({ queryKey: keys.catalog }),
+      ]),
+  });
+}
+
+export function useSites(name: string) {
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: (sites: string[]) => setSites(name, sites),
+    onSuccess: () => queries.invalidateQueries({ queryKey: keys.agent(name) }),
   });
 }
 

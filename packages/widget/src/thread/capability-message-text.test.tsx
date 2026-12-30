@@ -1,5 +1,5 @@
 import { render, waitFor } from "@testing-library/react";
-import { AppWindowIcon } from "@/icons/ui-icons";
+import { PuzzlePieceIcon } from "@/icons/ui-icons";
 import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -43,7 +43,7 @@ describe("splitCapabilityText", () => {
       id: "agent:aomi/default",
       label: "Basic",
       token: "▦ Basic",
-      Icon: AppWindowIcon,
+      Icon: PuzzlePieceIcon,
     };
 
     expect(
@@ -61,7 +61,7 @@ describe("splitCapabilityText", () => {
       id: "aomi/aave",
       label: "Aave",
       token: "▣ Aave",
-      Icon: AppWindowIcon,
+      Icon: PuzzlePieceIcon,
     };
     const catalog = { ...saved, id: "other/aave" };
     expect(splitCapabilityText("▣ Aave", [saved, catalog], [saved])).toEqual([
@@ -82,14 +82,14 @@ it("shows selected agents alongside inline packages without duplicating existing
     id: "agent:2937773",
     label: "Cambrian",
     token: "▦ Cambrian",
-    Icon: AppWindowIcon,
+    Icon: PuzzlePieceIcon,
   };
   const pkg = {
     kind: "package" as const,
     id: "aomi/across",
     label: "Across",
     token: "▣ Across",
-    Icon: AppWindowIcon,
+    Icon: PuzzlePieceIcon,
   };
   const segments = splitCapabilityText(
     "▣ Across now what can you do?",
