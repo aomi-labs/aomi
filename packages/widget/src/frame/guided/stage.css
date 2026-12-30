@@ -569,7 +569,9 @@
   padding: 1rem;
   border-radius: 1rem;
 }
-.aomi-guided-stage :is(.aui-history, .aui-exchange) .aui-message-error-root {
+.aomi-guided-stage
+  :is(.aui-history, .aui-exchange)
+  .aui-message-error-root[role="alert"] {
   color: var(--guided-danger);
 }
 /* Copy, run again and the time start where the answer's words start. */
