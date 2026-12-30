@@ -41,6 +41,8 @@ import {
   activeLeg,
   legLabel,
   legSymbol,
+  listedLegs,
+  onTestnet,
   perpLeverage,
   perpPnl,
   perpSize,
@@ -466,10 +468,11 @@ function PositionBalances({ group }: { group: PositionGroup }) {
       </div>
     );
   }
-  const active = group.legs.filter(activeLeg);
+  const active = listedLegs(group.legs.filter(activeLeg));
   const fees = active.filter((leg) => leg.role === "fees");
   const legs = active.filter((leg) => leg.role !== "fees");
-  if (position.kind === "lending") legs.sort((a, b) => b.sign - a.sign);
+  if (position.kind === "lending")
+    legs.sort((a, b) => b.sign - a.sign || (b.usd ?? 0) - (a.usd ?? 0));
   // A supply list can be long. Keep a liability in the preview when present.
   const limit = fees.length ? 2 : 3;
   const shown = legs.slice(0, limit);
@@ -519,18 +522,20 @@ function PositionBalances({ group }: { group: PositionGroup }) {
 export function PositionDescription({
   position,
   names,
-}: Pick<PositionRow, "position"> & { names: ReadonlyMap<string, string> }) {
+  brief = false,
+}: Pick<PositionRow, "position"> & {
+  names: ReadonlyMap<string, string>;
+  /** In a list, a title that says the protocol says it for this line too. */
+  brief?: boolean;
+}) {
   const protocol = packageName(position.package, names);
   // An exchange is both the protocol and the chain, so name it once.
-  const named = [
-    positionTitle(position, names),
-    tokenChainLabel(position.chain),
-  ];
+  const said =
+    tokenChainLabel(position.chain).startsWith(protocol) ||
+    (brief && positionTitle(position, names).startsWith(protocol));
   return (
     <span className="flex flex-wrap items-center gap-x-1 gap-y-0.5">
-      {!named.some((label) => label.startsWith(protocol)) && (
-        <span>{protocol} ·</span>
-      )}
+      {!said && <span>{protocol} ·</span>}
       <ChainLabel chain={position.chain} />
       {position.kind !== "perp" && (
         <span className="inline-flex items-center gap-1">
@@ -579,7 +584,7 @@ export function PositionTile({
             <PositionHeading position={position} names={names} />
           </span>
           <div className="text-aomi-muted type-meta">
-            <PositionDescription position={position} names={names} />
+            <PositionDescription position={position} names={names} brief />
           </div>
           {manyWallets && (
             <div className="text-aomi-muted type-meta flex min-w-0">
@@ -592,7 +597,12 @@ export function PositionTile({
         {position.perp && (
           <span className="text-aomi-muted type-label">Equity</span>
         )}
-        <span className="type-section tabular-nums">
+        <span
+          className={cn(
+            "type-section tabular-nums",
+            onTestnet(group) && "text-aomi-muted",
+          )}
+        >
           {group.usd === null ? "Not priced" : formatUsd(group.usd)}
         </span>
         {position.perp ? (
@@ -656,7 +666,12 @@ export function TokenTile({
           </div>
         </div>
         <div className="flex shrink-0 flex-col items-end">
-          <span className="type-row tabular-nums">
+          <span
+            className={cn(
+              "type-row tabular-nums",
+              onTestnet(group) && "text-aomi-muted",
+            )}
+          >
             {group.usd === null ? "Not priced" : formatUsd(group.usd)}
           </span>
           <span className="type-meta">

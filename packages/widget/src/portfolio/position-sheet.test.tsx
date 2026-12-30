@@ -62,6 +62,7 @@ const openPosition = (position: Partial<Row["position"]>) =>
 const click = (name: string | RegExp) =>
   fireEvent.click(screen.getByRole("button", { name }));
 const line = (label: string) => screen.getByText(label).parentElement!;
+const part = (name: string) => screen.getByRole("region", { name });
 
 describe("position sheet", () => {
   it("names an exchange once, since it is both the protocol and the chain", () => {
@@ -96,7 +97,7 @@ describe("position sheet", () => {
 
   it("folds the technical facts behind More details", () => {
     const sheet = openPosition({ id: "0xabc", block: 123 });
-    for (const name of ["Wallet", "Network", "Protocol", "Updated"])
+    for (const name of ["Wallet", "Updated"])
       expect(sheet.getByText(name)).toBeVisible();
     const technical = ["Position ID", "Held as", "Contract", "Source", "Block"];
     for (const name of technical) expect(sheet.queryByText(name)).toBeNull();
@@ -139,43 +140,54 @@ describe("lending", () => {
       ],
     });
 
-  it("shows interest, liquidation, health and rates", () => {
+  it("shows interest and rates beside each asset, and how safe the loan is", () => {
     open([rated(0.0128403, 0.045375)]);
     expect(line("After interest").parentElement).toHaveTextContent(
       "+$16.61 a year",
     );
-    expect(screen.getByText("Earns $100.55 a year")).toBeVisible();
-    expect(screen.getByText("Costs $83.94 a year")).toBeVisible();
-    expect(line("WETH price")).toHaveTextContent("$1,454.18");
-    expect(line("Liquidated at")).toHaveTextContent("$897.64");
-    expect(screen.getByText("−38%")).toBeVisible();
-    expect(screen.getByText("1.62")).toHaveClass("text-aomi-success");
+    expect(within(part("Supplied")).getByText(/a year/)).toHaveTextContent(
+      "+$100.55 a year",
+    );
+    expect(part("Supplied")).toHaveTextContent("1.28% · +$100.55 a year");
+    expect(part("Borrowed")).toHaveTextContent("4.54% · −$83.94 a year");
+    expect(within(part("Health")).getByText("1.62")).toHaveClass(
+      "text-aomi-success",
+    );
+    expect(line("Liquidated if WETH hits")).toHaveTextContent("$897.64−38%");
     expect(line("Debt / supply")).toHaveTextContent("23.6%");
-    expect(line("Supply rate")).toHaveTextContent("1.28%");
-    expect(line("Borrow rate")).toHaveTextContent("4.54%");
   });
 
-  it("hides what an unknown rate would make wrong", () => {
-    open([rated(0.0128403, undefined)]);
+  it("says when an asset pays nothing and when its rate is unknown", () => {
+    open([rated(0, undefined)]);
+    expect(part("Supplied")).toHaveTextContent("No interest");
+    expect(part("Borrowed")).toHaveTextContent("Rate not available");
     expect(screen.queryByText("After interest")).toBeNull();
-    expect(screen.queryByText(/Costs/)).toBeNull();
-    expect(screen.queryByText("Borrow rate")).toBeNull();
-    expect(screen.getByText("Earns $100.55 a year")).toBeVisible();
-    expect(line("Supply rate")).toHaveTextContent("1.28%");
+    cleanup();
+    const legs = [{ ...WETH, role: "collateral" }, USDC];
+    open([changed(aave, { legs })]);
+    expect(part("Supplied")).toHaveTextContent("No interest");
   });
 
-  it("states several supplied assets' rates on their rows only", () => {
+  it("does not let an asset under a cent hide the liquidation price", () => {
+    const row = rated(0.01, 0.04);
+    const crumb = { ...USDC, role: "supplied", sign: 1, usd: 0.0008 };
+    const legs = [...row.position.legs, { ...crumb, symbol: "USDT" }];
+    open([changed(row, { legs })]);
+    expect(screen.queryByText("USDT")).toBeNull();
+    expect(line("Liquidated if WETH hits")).toHaveTextContent("$897.64");
+    expect(screen.getByText("After interest")).toBeVisible();
+  });
+
+  it("gives no liquidation price when two assets' prices could move it", () => {
     const row = rated(0.01, 0.04);
     const legs = [
       ...row.position.legs,
       { ...WETH, asset: "0xb", symbol: "WBTC", rate: 0.002 },
     ];
     open([changed(row, { legs })]);
-    expect(screen.queryByText("Supply rate")).toBeNull();
-    expect(screen.queryByText("Liquidated at")).toBeNull();
-    expect(screen.getByText("5.385 WETH · 1.00%")).toBeVisible();
-    expect(screen.getByText("5.385 WBTC · 0.20%")).toBeVisible();
-    expect(line("Borrow rate")).toHaveTextContent("4.00%");
+    expect(screen.queryByText(/Liquidated if/)).toBeNull();
+    expect(part("Supplied")).toHaveTextContent("1.00%");
+    expect(part("Supplied")).toHaveTextContent("0.20%");
   });
 
   it.each([
@@ -206,7 +218,7 @@ describe("lending", () => {
     );
     expect(screen.queryByText("No debt")).toBeNull();
     open([row]);
-    for (const gone of ["Borrowed", "Health", "Debt / supply", "Liquidated at"])
+    for (const gone of ["Borrowed", "Health", "Debt / supply", /Liquidated if/])
       expect(screen.queryByText(gone)).toBeNull();
     expect(screen.queryByRole("button", { name: "Repay" })).toBeNull();
     expect(screen.getByRole("button", { name: "Withdraw" })).toBeVisible();
@@ -324,7 +336,6 @@ describe("a pool with a range", () => {
     lower: -204_690,
     upper: -202_030,
     current: -203_490,
-    // The liquidity behind 429.19 USDT at the current tick.
     liquidity: "193194129897612",
     fee_ppm: 500,
   };
@@ -336,10 +347,8 @@ describe("a pool with a range", () => {
     expect(screen.getAllByText("Fees to claim")).toHaveLength(2);
     expect(screen.getByText("$1.17")).toBeVisible();
     expect(line("WETH price now")).toHaveTextContent("≈ 1,455.4 USDT");
-    expect(line("Min price")).toHaveTextContent("1,290.83−11.31% from now");
-    expect(line("Max price")).toHaveTextContent("1,684.18+15.72% from now");
-    expect(line("Below min you hold")).toHaveTextContent("0.6696 WETH");
-    expect(line("Above max you hold")).toHaveTextContent("987.3 USDT");
+    expect(line("Min price")).toHaveTextContent("1,290.83−11.31% · all WETH");
+    expect(line("Max price")).toHaveTextContent("1,684.18+15.72% · all USDT");
     expect(line("Pool fee")).toHaveTextContent("0.05%");
     expect(screen.getAllByText("0.3571 WETH")).toHaveLength(1);
     expect(screen.getByText("0.587 USDT")).toBeVisible();
@@ -353,14 +362,13 @@ describe("a pool with a range", () => {
     );
   });
 
-  it("prices bins exactly and leaves the amounts beyond them out", () => {
+  it("prices bins exactly", () => {
     open([
       changed(uniswap, {
         range: { ...range, bin_step_bps: 1, fee_ppm: undefined },
       }),
     ]);
     expect(line("WETH price now")).not.toHaveTextContent("≈");
-    expect(screen.queryByText("Below min you hold")).toBeNull();
     expect(screen.queryByText("Pool fee")).toBeNull();
   });
 
@@ -371,7 +379,6 @@ describe("a pool with a range", () => {
     }));
     open([changed(uniswap, { range, legs })]);
     expect(screen.queryByText("Min price")).toBeNull();
-    expect(screen.queryByText("Below min you hold")).toBeNull();
     expect(screen.getByText("0.3571 WETH")).toBeVisible();
   });
 });

@@ -20,7 +20,6 @@ import { traceIcon } from "@/thread/trace-icons";
 import { AomiButton } from "@/ui/aomi/button";
 import { CopyButton } from "@/ui/aomi/copy-button";
 import { Fact } from "@/ui/aomi/fact";
-import { Disclosure } from "@/ui/aomi/fold";
 import { LoadingLine } from "@/ui/aomi/loading-pane";
 import { toneText } from "@/ui/aomi/status-pill";
 import { useChartCursor } from "@/ui/aomi/use-chart-cursor";
@@ -31,6 +30,7 @@ import {
   DetailSheet,
   Figures,
   Hero,
+  MoreDetails,
 } from "./detail-sheet";
 import {
   HistoryBlock,
@@ -253,10 +253,7 @@ function Contracts({ group }: { group: TokenGroup }) {
       <Fact label="Contract">{address(contracts[0])}</Fact>
     ) : null;
   return (
-    <Disclosure
-      title="Contracts"
-      className="type-meta text-aomi-muted hover:text-aomi-fg min-h-8 justify-between"
-    >
+    <MoreDetails title="Contracts">
       <div className="divide-aomi-border-soft border-aomi-border-soft divide-y border-t">
         {contracts.map((token) => (
           <Fact
@@ -267,7 +264,7 @@ function Contracts({ group }: { group: TokenGroup }) {
           </Fact>
         ))}
       </div>
-    </Disclosure>
+    </MoreDetails>
   );
 }
 
@@ -417,6 +414,7 @@ export function TokenSheet({
           <>
             <DetailSection title="Where you hold it">
               <Holdings
+                label="Where you hold it"
                 items={tokenHoldings(group, setPicked)}
                 returnKey={returnTo}
               />
@@ -431,10 +429,10 @@ export function TokenSheet({
                     <PriceSource source={price.source} />
                   </Fact>
                 )}
-                <Contracts group={group} />
                 {observed != null && (
                   <Fact label="Updated">{ago(observed)}</Fact>
                 )}
+                <Contracts group={group} />
               </div>
             </DetailSection>
           </>

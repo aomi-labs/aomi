@@ -6,6 +6,7 @@ import { BrandMark } from "@/account/account-management/controls";
 import { cn } from "@/lib/cn";
 import { formatPercent, shortAddress } from "@/lib/format";
 import { Fact } from "@/ui/aomi/fact";
+import { ScrollRows } from "@/ui/aomi/scroll-rows";
 import type { PositionRow } from "./model";
 import { WalletLabel } from "./parts";
 
@@ -62,9 +63,12 @@ export type Holding = {
 export function Holdings({
   items,
   shared = true,
+  label,
   returnKey,
 }: {
   items: readonly Holding[];
+  /** What the rows are, for a list long enough to scroll. */
+  label: string;
   shared?: boolean;
   /** The row that takes focus when the person comes back to the list. */
   returnKey?: string;
@@ -82,7 +86,11 @@ export function Holdings({
   return (
     <>
       {shares && <ShareBar shares={shares} />}
-      <div className="divide-aomi-border-soft divide-y">
+      <ScrollRows
+        rows={5}
+        label={label}
+        bodyClassName="divide-aomi-border-soft divide-y"
+      >
         {items.map(
           ({ key, mark, name, subtitle, usd, note, title, onSelect }, i) => {
             const Row = onSelect ? "button" : "div";
@@ -118,7 +126,7 @@ export function Holdings({
             );
           },
         )}
-      </div>
+      </ScrollRows>
     </>
   );
 }

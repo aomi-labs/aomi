@@ -16,7 +16,6 @@ import { traceIcon } from "@/thread/trace-icons";
 import { AomiButton } from "@/ui/aomi/button";
 import { CopyButton } from "@/ui/aomi/copy-button";
 import { Fact } from "@/ui/aomi/fact";
-import { Disclosure } from "@/ui/aomi/fold";
 import { LoadingLine } from "@/ui/aomi/loading-pane";
 import { toneText } from "@/ui/aomi/status-pill";
 import {
@@ -26,6 +25,7 @@ import {
   DetailSheet,
   Figures,
   Hero,
+  MoreDetails,
 } from "./detail-sheet";
 import { HistoryBlock, useSpanRead } from "./history-chart";
 import { holderName, Holdings, WalletFact, WalletMark } from "./holdings";
@@ -39,6 +39,7 @@ import {
   legsUsd,
   legSymbol,
   liquidationPrice,
+  listedLegs,
   oldest,
   perpPnl,
   positionGroups,
@@ -57,7 +58,6 @@ import {
   type Tone,
 } from "./model";
 import {
-  ChainLabel,
   LegMark,
   PerpPnl,
   PositionDescription,
@@ -69,13 +69,11 @@ import {
 import {
   Backing,
   Claims,
-  debtRatio,
   Funding,
   Health,
   Lines,
   Liquidation,
   PerpFacts,
-  PoolEnds,
   PoolRange,
 } from "./position-facts";
 
@@ -127,20 +125,40 @@ const legAmount = (leg: PortfolioLeg) =>
     ? "Amount unknown"
     : `${formatAmount(leg.amount)} ${legSymbol(leg)}`;
 
+/** An asset's yearly rate in a loan, and what that comes to. Collateral that is
+ * not lent on never earns; for the rest a missing rate is only unknown. */
+function Interest({ leg }: { leg: PortfolioLeg }) {
+  const known = leg.rate ?? (leg.role === "collateral" ? 0 : null);
+  if (known === null) return "Rate not available";
+  if (Math.abs(known) < 0.00005) return "No interest";
+  const yearly = (legInterest(leg) ?? 0) * leg.sign;
+  return (
+    <>
+      {rate(known)}
+      {Math.abs(yearly) >= 0.005 && (
+        <>
+          {" · "}
+          <span className={toneText[changeTone(yearly)]}>
+            {signedUsd(yearly)} a year
+          </span>
+        </>
+      )}
+    </>
+  );
+}
+
 function Assets({
   kind,
   legs,
-  several,
 }: {
   kind: string;
   legs: readonly PortfolioLeg[];
-  /** More than one asset on a side: each row states its own rate. */
-  several: (leg: PortfolioLeg) => boolean;
 }) {
+  const listed = listedLegs(legs);
   const groups = GROUPS.map((group) => ({
     ...group,
-    legs: legs
-      .filter((leg) => group.roles.includes(leg.role) && leg.raw !== "0")
+    legs: listed
+      .filter((leg) => group.roles.includes(leg.role))
       .sort((a, b) => (b.usd ?? 0) - (a.usd ?? 0)),
   })).filter((group) => group.legs.length);
   if (!groups.length)
@@ -148,7 +166,6 @@ function Assets({
       <p className="type-meta text-aomi-muted">No asset breakdown available.</p>
     );
   return groups.map(({ title, roles, legs }) => {
-    const sum = legs.length > 1 ? legsUsd(legs) : null;
     if (EARNED.includes(roles[0]!))
       return (
         <DetailSection key={title} title={title}>
@@ -169,37 +186,20 @@ function Assets({
         title={kind === "vault" && whole ? "Deposited" : title}
         // Rows bring their own room; a bar does not.
         className={whole ? undefined : "[&>div:last-child]:-mt-1"}
-        side={
-          !whole &&
-          sum !== null && (
-            <span className="type-meta text-aomi-muted tabular-nums">
-              {formatUsd(sum)}
-            </span>
-          )
-        }
       >
         <Holdings
           shared={whole && kind !== "perp"}
-          items={legs.map((leg, i) => {
-            const interest = legInterest(leg);
-            return {
-              key: String(i),
-              mark: <LegMark leg={leg} className="size-5 shrink-0" />,
-              name: legSymbol(leg),
-              usd: leg.usd,
-              subtitle: [
-                legAmount(leg),
-                kind === "perp" && legLabel(kind, leg),
-                leg.rate != null && several(leg) && rate(leg.rate),
-              ]
-                .filter(Boolean)
-                .join(" · "),
-              note:
-                interest !== null && Math.abs(interest) >= 0.005
-                  ? `${leg.sign < 0 === interest > 0 ? "Costs" : "Earns"} ${formatUsd(Math.abs(interest))} a year`
-                  : undefined,
-            };
-          })}
+          label={title}
+          items={legs.map((leg, i) => ({
+            key: String(i),
+            mark: <LegMark leg={leg} className="size-5 shrink-0" />,
+            name: legSymbol(leg),
+            usd: leg.usd,
+            subtitle: [legAmount(leg), kind === "perp" && legLabel(kind, leg)]
+              .filter(Boolean)
+              .join(" · "),
+            note: kind === "lending" ? <Interest leg={leg} /> : undefined,
+          }))}
         />
       </DetailSection>
     );
@@ -374,23 +374,14 @@ function PositionBody({
 
   const side = (roles: string[]) =>
     legs.filter((leg) => roles.includes(leg.role) && leg.raw !== "0");
-  const supplied = side(["supplied", "collateral"]);
-  const borrowed = side(["borrowed"]);
   const held = side(["underlying", "staked"]);
   const extra = side(EARNED);
-  const sole = (legs: PortfolioLeg[]) =>
-    legs.length === 1 && legs[0]!.rate != null ? rate(legs[0]!.rate) : null;
-
   const assets = (of: readonly PortfolioLeg[]) => (
-    <Assets
-      kind={kind}
-      legs={of}
-      several={(leg) => (leg.sign < 0 ? borrowed : supplied).length > 1}
-    />
+    <Assets kind={kind} legs={of} />
   );
-  // The first column shows what is special about the position. Its assets
-  // stand beside that, or in its place when there is nothing special.
-  const special = charted || !!perp || !!prices || factor != null || claims;
+  // The first column pictures the position; its assets stand beside that, or
+  // in its place when there is no picture.
+  const special = charted || !!perp || !!prices || claims;
   // One asset and its amount are named beside the value already.
   const named = charted && held.length === 1 ? held[0] : undefined;
   const beside = perp || claims ? [] : named ? extra : special ? legs : [];
@@ -477,6 +468,7 @@ function PositionBody({
           {!one && (
             <DetailSection title="Where you hold it">
               <Holdings
+                label="Where you hold it"
                 returnKey={returnKey}
                 items={wallets.map((held) => {
                   const state = positionState(held.position);
@@ -499,6 +491,18 @@ function PositionBody({
                 })}
               />
             </DetailSection>
+          )}
+          {factor != null && (
+            <Health factor={factor}>
+              <div className="divide-aomi-border-soft divide-y tabular-nums">
+                {liquidation && <Liquidation {...liquidation} />}
+                {health?.debt_to_supply != null && (
+                  <Fact label="Debt / supply">
+                    {formatPercent(health.debt_to_supply)}
+                  </Fact>
+                )}
+              </div>
+            </Health>
           )}
           {beside.length > 0 && assets(beside)}
           {facts?.backing && <Backing backing={facts.backing} />}
@@ -529,19 +533,7 @@ function PositionBody({
         <PoolRange range={prices} exact={range?.bin_step_bps != null} />
       )}
       {claims && <Claims legs={legs} />}
-      {liquidation && <Liquidation {...liquidation} />}
-      {factor != null && <Health factor={factor} />}
       {!special && assets(legs)}
-      {prices && <PoolEnds range={prices} />}
-      {kind === "lending" && (
-        <Figures
-          items={[
-            ["Debt / supply", debtRatio(health)],
-            ["Supply rate", sole(supplied)],
-            ["Borrow rate", sole(borrowed)],
-          ]}
-        />
-      )}
       {YIELDING.includes(kind) && (
         <Figures
           className={charted ? undefined : "mt-0"}
@@ -634,21 +626,15 @@ function PositionDetails({
     (leg) => leg.role === "long" || leg.role === "short",
   );
   const claim = kind === "claim" ? claimLegs(legs) : null;
-  const network = !exchange && (
-    <Fact label="Network">
-      <ChainLabel chain={position.chain} />
-    </Fact>
-  );
-  // The line under the title names the network; a full column leaves it out.
-  const full = kind === "vault" || !!range;
   return (
     <DetailSection title="Details">
       <div className="divide-aomi-border-soft divide-y tabular-nums">
         {one && <WalletFact holder={row} />}
-        {!full && network}
-        <Fact label={perp && exchange ? "Exchange" : "Protocol"}>
-          <PackageLabel id={position.package} names={names} />
-        </Fact>
+        {perp && exchange && (
+          <Fact label="Exchange">
+            <PackageLabel id={position.package} names={names} />
+          </Fact>
+        )}
         {free?.amount != null && (
           <Fact label="Free on exchange">
             <TokenMark
@@ -676,12 +662,8 @@ function PositionDetails({
         {updated !== null && <Fact label="Updated">{ago(updated)}</Fact>}
         {/* Nothing on an exchange has an address or a block. */}
         {!exchange && (
-          <Disclosure
-            title="More details"
-            className="type-meta text-aomi-muted hover:text-aomi-fg min-h-8 justify-between"
-          >
+          <MoreDetails>
             <div className="divide-aomi-border-soft border-aomi-border-soft divide-y border-t">
-              {full && network}
               {traded && legSymbol(traded) !== perp?.market && (
                 <Fact label="Underlying token">{legSymbol(traded)}</Fact>
               )}
@@ -714,7 +696,7 @@ function PositionDetails({
               )}
               {quote !== null && <Fact label="Oldest quote">{ago(quote)}</Fact>}
             </div>
-          </Disclosure>
+          </MoreDetails>
         )}
       </div>
     </DetailSection>

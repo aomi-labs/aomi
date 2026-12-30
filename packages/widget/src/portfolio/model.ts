@@ -176,6 +176,17 @@ export const valueLegs = (position: PortfolioPosition) =>
 export const legsUsd = (legs: readonly PortfolioLeg[]) =>
   legs.reduce<number | null>((sum, leg) => addAmount(sum, leg.usd), 0);
 
+/** Under a cent: in the total, not worth a row. */
+export const isCrumb = ({ usd }: PortfolioLeg) =>
+  usd !== null && Math.abs(usd) < DUST_USD;
+
+/** The assets worth a row, unless crumbs are all there is. */
+export function listedLegs(legs: readonly PortfolioLeg[]) {
+  const held = legs.filter((leg) => leg.raw !== "0");
+  const worth = held.filter((leg) => !isCrumb(leg));
+  return worth.length ? worth : held;
+}
+
 /** What a leg earns, or costs when it is a debt, in a year. */
 export const legInterest = ({ usd, rate }: PortfolioLeg) =>
   usd === null || rate == null ? null : usd * rate;
@@ -183,7 +194,9 @@ export const legInterest = ({ usd, rate }: PortfolioLeg) =>
 /** A lending position's interest over a year, debt subtracted. Null unless
  * every asset states its rate and price. */
 export function yearlyInterest(legs: readonly PortfolioLeg[]) {
-  const counted = legs.filter((leg) => leg.sign !== 0 && leg.raw !== "0");
+  const counted = legs.filter(
+    (leg) => leg.sign !== 0 && leg.raw !== "0" && !isCrumb(leg),
+  );
   if (!counted.length) return null;
   return counted.reduce<number | null>((sum, leg) => {
     const interest = legInterest(leg);
@@ -201,7 +214,7 @@ export const isStable = (price: number | null) =>
 /** The price at which a loan is liquidated, when only one price can move it:
  * one supplied asset that is no stablecoin, and only stablecoins owed. */
 export function liquidationPrice({ kind, legs, health }: PortfolioPosition) {
-  const held = legs.filter((leg) => leg.raw !== "0");
+  const held = legs.filter((leg) => leg.raw !== "0" && !isCrumb(leg));
   const supplied = held.filter((leg) =>
     ["supplied", "collateral"].includes(leg.role),
   );
@@ -224,29 +237,24 @@ export function liquidationPrice({ kind, legs, health }: PortfolioPosition) {
 /** A pool's price bounds in the second token per first, and what the
  * position turns into beyond each. Null when the pool does not say enough. */
 export function rangePrices(
-  { lower, upper, current, liquidity, bin_step_bps: step }: PortfolioRange,
+  { lower, upper, current, bin_step_bps: step }: PortfolioRange,
   legs: readonly PortfolioLeg[],
 ) {
   // Pool order includes the side with zero balance.
   const [base, quote] = legs.filter((leg) => leg.role === "underlying");
   if (base?.decimals == null || quote?.decimals == null) return null;
   const [baseUnit, quoteUnit] = [10 ** base.decimals, 10 ** quote.decimals];
-  const raw = (index: number) => (1 + (step ?? 1) / 10_000) ** index;
-  const price = (index: number) => (raw(index) * baseUnit) / quoteUnit;
+  const price = (index: number) =>
+    ((1 + (step ?? 1) / 10_000) ** index * baseUnit) / quoteUnit;
   const [low, high] = [price(lower), price(upper)];
   if (!(low > 0 && high >= low && Number.isFinite(high))) return null;
   const now = current == null ? NaN : price(current);
-  // Bins do not share one liquidity, so only ticks tell the amounts.
-  const [from, to] = [Math.sqrt(raw(lower)), Math.sqrt(raw(upper))];
-  const units = step ? 0 : Number(liquidity);
   return {
     base,
     quote,
     low,
     high,
     spot: now > 0 && Number.isFinite(now) ? now : null,
-    below: units > 0 ? (units * (1 / from - 1 / to)) / baseUnit : null,
-    above: units > 0 ? (units * (to - from)) / quoteUnit : null,
   };
 }
 
@@ -709,6 +717,12 @@ function pricedFirst(a: Pick<Holding, "usd">, b: Pick<Holding, "usd">) {
     : b.usd - a.usd;
 }
 
+/** Real money before test balances. */
+export const realFirst = (
+  a: TokenGroup | PositionGroup,
+  b: TokenGroup | PositionGroup,
+) => Number(onTestnet(a)) - Number(onTestnet(b));
+
 export function positionGroups(rows: readonly PositionRow[]): PositionGroup[] {
   return groupRows(rows, marketKey)
     .map(([group, wallets]) => ({
@@ -720,7 +734,7 @@ export function positionGroups(rows: readonly PositionRow[]): PositionGroup[] {
       ),
       legs: marketLegs(wallets),
     }))
-    .sort(pricedFirst);
+    .sort((a, b) => realFirst(a, b) || pricedFirst(a, b));
 }
 
 function holdings<T extends Holding>(
@@ -785,7 +799,7 @@ export function tokenGroups(rows: readonly TokenRow[]): TokenGroup[] {
       dust: sorted.length - shown.length,
     };
   });
-  return groups.sort(pricedFirst);
+  return groups.sort((a, b) => realFirst(a, b) || pricedFirst(a, b));
 }
 
 /** A group without what an exchange holds, which only its package can move. */

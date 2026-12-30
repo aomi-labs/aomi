@@ -910,8 +910,12 @@ describe("an exchange", () => {
     const counted = total();
     const note = "Testnet balances don’t count towards net worth.";
     expect(screen.getAllByText(note)).toHaveLength(1);
-    expect(screen.getByText("Hyperliquid Testnet")).toBeVisible();
-    expect(screen.getByText("$9,985.00")).toBeVisible();
+    // However large, it comes after real money, and its value is quiet.
+    fireEvent.click(showMore("portfolio-tokens"));
+    expect(opens("portfolio-tokens").at(-1)).toHaveTextContent(
+      "Hyperliquid Testnet",
+    );
+    expect(screen.getByText("$9,985.00")).toHaveClass("text-aomi-muted");
     cleanup();
     data = { wallets: [wallet] };
     render(<PortfolioPage />);

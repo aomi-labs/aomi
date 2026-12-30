@@ -4,7 +4,10 @@ import { SheetFooter, SheetHeader } from "@/ui/aomi/aomi-sheet";
 import { useEffect, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { CaretLeftIcon, ChatCircleIcon } from "@/icons/ui-icons";
+import { useScrollEdges } from "@/lib/use-scroll-edges";
 import { AomiButton } from "@/ui/aomi/button";
+import { Disclosure } from "@/ui/aomi/fold";
+import { DURATION, still } from "@/ui/aomi/motion";
 import { SheetPage, SheetStack } from "@/ui/aomi/sheet-stack";
 
 /** A named part of a column. */
@@ -149,13 +152,50 @@ export function DetailColumns({
   children: ReactNode;
   aside: ReactNode;
 }) {
+  const side = useScrollEdges<HTMLDivElement>(true);
   return (
-    // Tokens and positions open at one height, however little one has to say.
-    <div className="grid gap-6 md:min-h-96 md:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] md:gap-8">
+    <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] md:gap-8">
       <div className="flex min-w-0 flex-col gap-6">{children}</div>
-      <div className="border-aomi-border flex min-w-0 flex-col gap-6 max-md:border-t max-md:pt-5 md:border-l md:pl-8">
-        {aside}
+      <div className="border-aomi-border grid min-w-0 max-md:border-t max-md:pt-5 md:border-l md:pl-6">
+        {/* Its room at the sides keeps focus rings whole. */}
+        <div ref={side} className="min-h-0 md:-mr-2 md:overflow-y-auto md:px-2">
+          <div className="flex flex-col gap-6">{aside}</div>
+        </div>
       </div>
+    </div>
+  );
+}
+
+/** The last line of a column, with more folded behind it. Beside another
+ * column what it opens takes no height, so the popup keeps its size and that
+ * column scrolls. */
+export function MoreDetails({
+  title = "More details",
+  children,
+}: {
+  title?: string;
+  children: ReactNode;
+}) {
+  const line = useRef<HTMLDivElement>(null);
+  return (
+    <div ref={line} className="scroll-mt-8 md:h-[33px]">
+      <Disclosure
+        title={title}
+        onOpenChange={(open) => {
+          if (!open) return;
+          window.setTimeout(
+            () =>
+              line.current?.scrollIntoView?.({
+                block: "start",
+                behavior: still() ? "auto" : "smooth",
+              }),
+            DURATION.slow,
+          );
+        }}
+        className="type-meta text-aomi-muted hover:text-aomi-fg min-h-8 justify-between"
+      >
+        {children}
+      </Disclosure>
     </div>
   );
 }
@@ -182,7 +222,7 @@ export function DetailSheet({
   onAsk?: () => void;
   onClose: () => void;
 }) {
-  const body = useRef<HTMLDivElement>(null);
+  const body = useScrollEdges<HTMLDivElement>(true);
   useEffect(() => {
     // The control that takes focus: "Back" at the top, or the row left from.
     body.current

@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import type {
   PortfolioBacking,
-  PortfolioHealth,
   PortfolioLeg,
   PortfolioPerp,
 } from "@aomi-labs/client";
@@ -186,54 +185,75 @@ export function Liquidation({
   at,
 }: NonNullable<ReturnType<typeof liquidationPrice>>) {
   return (
-    <Move
-      from={[legSymbol(leg) + " price", price]}
-      to={["Liquidated at", at]}
-      change={`−${Math.round((1 - at / price) * 100)}%`}
-    />
+    <Fact label={`Liquidated if ${legSymbol(leg)} hits`}>
+      {formatPrice(at)}
+      <span className="text-aomi-muted">
+        {`−${Math.round((1 - at / price) * 100)}%`}
+      </span>
+    </Fact>
   );
 }
 
-export function Health({ factor }: { factor: number }) {
-  const tone = toneText[healthTone(factor)];
+const ZONES = [
+  { from: 1, tone: "danger", mark: "bg-aomi-danger" },
+  { from: 1.1, tone: "warning", mark: "bg-aomi-warning" },
+  { from: 1.5, tone: "success", mark: "bg-aomi-success" },
+] as const;
+const SAFE = 3;
+/** A loan is liquidated below 1, so the bar starts there. The log keeps the
+ * part that matters wide. */
+const along = (factor: number) =>
+  Math.min(100, Math.max(0, (Math.log(factor) / Math.log(SAFE)) * 100));
+
+/** How far a loan is from liquidation. */
+export function Health({
+  factor,
+  children,
+}: {
+  factor: number;
+  children?: ReactNode;
+}) {
+  const tone = healthTone(factor);
   return (
-    <section>
+    <section aria-label="Health">
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="type-row">Health</h3>
-        <span className={cn("type-section-page tabular-nums", tone)}>
+        <span className={cn("type-section-page tabular-nums", toneText[tone])}>
           {factor.toFixed(2)}
         </span>
       </div>
-      <div aria-hidden className="mt-3.5">
-        <div className="relative h-2">
-          <div className="bg-aomi-surface-2 absolute inset-0 overflow-hidden rounded-full">
-            <div className="bg-aomi-danger h-full w-[40%] opacity-35" />
-          </div>
-          <span className="bg-aomi-danger absolute -inset-y-1 left-[40%] w-px" />
+      <div aria-hidden className="mt-3.5 mb-2.5">
+        <div className="relative flex h-2 gap-[3px]">
+          {ZONES.map((zone, i) => (
+            <span
+              key={zone.tone}
+              className={cn(
+                "rounded-full",
+                zone.mark,
+                zone.tone === tone ? "opacity-70" : "opacity-25",
+              )}
+              style={{
+                flex: along(ZONES[i + 1]?.from ?? SAFE) - along(zone.from),
+              }}
+            />
+          ))}
           <span
             className={cn(
-              "ring-aomi-raised absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-current ring-2",
-              tone,
+              "ring-aomi-raised absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full ring-3",
+              ZONES.find((zone) => zone.tone === tone)?.mark,
             )}
-            style={{ left: Math.min(98, Math.max(2, factor * 40)) + "%" }}
+            style={{ left: Math.min(97, Math.max(3, along(factor))) + "%" }}
           />
         </div>
-        <div className="text-aomi-muted type-label relative mt-2 flex justify-between">
-          <span>0</span>
-          <span className="absolute left-[40%] -translate-x-2.5">
-            1.00 liquidated
-          </span>
-          <span>2.50+</span>
+        <div className="text-aomi-muted type-label mt-2 flex justify-between">
+          <span>1.00 liquidated</span>
+          <span>3.00+</span>
         </div>
       </div>
+      {children}
     </section>
   );
 }
-
-export const debtRatio = (health: PortfolioHealth | null) =>
-  health?.debt && health.debt_to_supply != null
-    ? formatPercent(health.debt_to_supply)
-    : null;
 
 const poolPrice = (value: number, digits = 6) =>
   value.toLocaleString("en-US", {
@@ -259,7 +279,7 @@ function PriceBand({
   return (
     <div
       aria-hidden
-      className="relative mt-9 flex h-[148px] items-end gap-[3px]"
+      className="relative mt-9 flex min-h-37 grow items-end gap-[3px]"
     >
       {Array.from({ length: BARS }, (_, i) => {
         const center = ((i + 0.5) / BARS) * 100;
@@ -296,7 +316,7 @@ export function PoolRange({
   exact: boolean;
 }) {
   return (
-    <section aria-label="Range" className="tabular-nums">
+    <section aria-label="Range" className="flex grow flex-col tabular-nums">
       {spot !== null && (
         <>
           <div className="flex flex-wrap items-baseline justify-between gap-1">
@@ -322,44 +342,17 @@ export function PoolRange({
                 {i ? "Max price" : "Min price"}
               </div>
               <div className="type-section-page">{poolPrice(bound)}</div>
-              {away !== null && Math.abs(away) < 100_000 && (
-                <div className="text-aomi-muted type-label">
-                  {formatChange(away)} from now
-                </div>
-              )}
+              <div className="text-aomi-muted type-label">
+                {away !== null &&
+                  Math.abs(away) < 100_000 &&
+                  formatChange(away) + " · "}
+                all {legSymbol(i ? quote : base)}
+              </div>
             </div>
           );
         })}
       </div>
     </section>
-  );
-}
-
-/** What the pool turns the position into once the price leaves the range. */
-export function PoolEnds({
-  range: { base, quote, below, above },
-}: {
-  range: NonNullable<ReturnType<typeof rangePrices>>;
-}) {
-  if (below === null || above === null) return null;
-  const end = (
-    label: string,
-    leg: PortfolioLeg,
-    amount: number,
-    className?: string,
-  ) => (
-    <Figure label={label} className={className}>
-      <span className="inline-flex items-center gap-1.5">
-        <LegMark leg={leg} className="size-3.5 shrink-0" />
-        {formatAmount(amount)} {legSymbol(leg)}
-      </span>
-    </Figure>
-  );
-  return (
-    <div className="border-aomi-border mt-auto flex flex-wrap justify-between gap-3 border-t pt-4">
-      {end("Below min you hold", base, below)}
-      {end("Above max you hold", quote, above, "ml-auto text-right")}
-    </div>
   );
 }
 
@@ -430,6 +423,7 @@ export function Claims({ legs }: { legs: readonly PortfolioLeg[] }) {
   return (
     <section aria-label="Requests" className="-mt-2">
       <Holdings
+        label="Requests"
         items={[
           ...ready.map(row("Ready to claim")),
           ...waiting.map(row("Waiting")),
