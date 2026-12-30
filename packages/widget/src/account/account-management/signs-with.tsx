@@ -6,20 +6,22 @@ import type { WalletRow } from "@/wallet/composer/wallet-state";
 import type { WalletFamily } from "@/wallet/types";
 import { PendingMark } from "@/ui/aomi/status-pill";
 import { BrandMark } from "./controls";
+import { Mono } from "./labels";
 import {
   walletName,
   familySlots,
   familyTag,
   pendingHint,
+  pendingVerb,
   rowEmail,
   rowTitle,
 } from "./wallet-model";
 
-/** An agent wallet lives on the server, so it is always ready to sign. */
-const ready = (row: WalletRow) => row.kind === "agent" || row.connected;
+/** Wallets of one family past which the picker offers search. */
+const SEARCH_FROM = 6;
 
 const slotClass =
-  "flex min-w-0 items-center gap-3 px-4 py-3 text-left outline-none";
+  "type-meta text-aomi-muted flex h-11 min-w-0 items-center gap-3 px-4 text-left outline-none";
 const slotButton = cn(
   slotClass,
   "hover:bg-aomi-hover focus-visible:bg-aomi-hover w-full transition-colors",
@@ -79,15 +81,17 @@ function EmptySlot({
 }) {
   const tag = familyTag(family);
   const body = (
-    <span className="min-w-0">
-      <span className="type-meta text-aomi-muted block">No {tag} wallet</span>
+    <>
       {onAddWallet ? (
-        <span className="type-row flex items-center gap-1.5">
-          <PlusIcon className="size-3.5 shrink-0" />
-          Add one
+        <span className="flex size-5 shrink-0 items-center justify-center">
+          <PlusIcon className="size-4" />
         </span>
       ) : null}
-    </span>
+      <span className="type-row min-w-0 flex-1 truncate font-normal">
+        {onAddWallet ? "Add a wallet" : "No wallet"}
+      </span>
+      {tag}
+    </>
   );
   if (!onAddWallet) return <div className={slotClass}>{body}</div>;
   return (
@@ -124,33 +128,36 @@ function FamilySlot({
   const step = current.active ? null : pendingHint(current);
   const body = (
     <>
-      <span className={cn("@max-md:hidden", !current.active && "opacity-60")}>
-        <BrandMark brand={walletName(current)} size={20} box={24} />
+      <span className={cn("shrink-0", !current.active && "opacity-60")}>
+        <BrandMark brand={walletName(current)} size={18} box={20} />
       </span>
-      <span className="min-w-0 flex-1">
-        <span className="type-meta text-aomi-muted flex items-center gap-1.5">
-          {current.active ? (
-            <span
-              aria-hidden
-              className="bg-aomi-success size-1.5 shrink-0 rounded-full"
-            />
-          ) : null}
-          <span className="truncate">
-            {current.active
-              ? `Active on ${tag}`
-              : `${tag} · ${step ?? "Pick one"}`}
-          </span>
-        </span>
-        <span
-          className={cn("type-row block truncate", step && "text-aomi-muted")}
-        >
-          {title}
-        </span>
+      <span
+        className={cn(
+          "type-row min-w-0 flex-1 truncate",
+          !current.active ? "text-aomi-muted" : "text-aomi-fg",
+        )}
+      >
+        {title}
+      </span>
+      <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+        {current.active ? (
+          <span
+            aria-hidden
+            className="bg-aomi-success size-1.5 shrink-0 rounded-full"
+          />
+        ) : (
+          <>
+            <span>{pendingVerb(current) ?? "Pick one"}</span>
+            <span aria-hidden>·</span>
+          </>
+        )}
+        {tag}
       </span>
     </>
   );
-  // Clicking the slot does that step, like the wallet's row below.
-  if (step && onActivate)
+  // The only wallet there is: clicking the slot does that step. With others to
+  // pick, the list opens instead, and the step is on the wallet's line in it.
+  if (step && onActivate && rows.length === 1)
     return (
       <button
         type="button"
@@ -178,35 +185,27 @@ function FamilySlot({
     },
   ];
   const option = (row: WalletRow) => {
-    const hint = pendingHint(row);
     return {
       id: row.key,
       label: rowTitle(row).title,
-      detail: [shortAddress(row.address), rowEmail(row)]
+      detail: <Mono>{shortAddress(row.address)}</Mono>,
+      keywords: [walletName(row), row.address, rowEmail(row)]
         .filter(Boolean)
-        .join(" · "),
-      leading: (
-        <BrandMark
-          brand={walletName(row)}
-          dot={ready(row) ? "on" : "off"}
-          size={16}
-          box={20}
-        />
-      ),
-      trailing: row.activating ? (
+        .join(" "),
+      leading: <BrandMark brand={walletName(row)} size={20} box={20} />,
+      end: row.activating ? (
         <PendingMark />
-      ) : hint && !row.active ? (
-        <span data-hint className="type-meta text-aomi-muted">
-          {hint}
-        </span>
-      ) : undefined,
+      ) : row.active ? undefined : (
+        (pendingVerb(row) ?? undefined)
+      ),
     };
   };
   return (
     <Menu
       label={`${tag} wallet: ${title}`}
       disabled={disabled}
-      contentClassName="w-80"
+      contentClassName="w-(--radix-popover-trigger-width) min-w-72"
+      search={rows.length > SEARCH_FROM ? "wallets" : undefined}
       value={current.active ? current.key : ""}
       groups={groups.map((group) => ({
         label: group.label,
@@ -237,7 +236,11 @@ function FamilySlot({
         className={slotButton}
       >
         {body}
-        <CaretDownIcon className="text-aomi-muted size-3.5 shrink-0" />
+        {current.activating ? (
+          <PendingMark />
+        ) : (
+          <CaretDownIcon className="text-aomi-muted size-3.5 shrink-0" />
+        )}
       </button>
     </Menu>
   );

@@ -61,22 +61,12 @@ export function ConnectionAskModes({
   const goTo = useContext(SettingsNavContext);
   const { write, saving, error, dialog } = useAccessWrite(onPoliciesFiled);
   const all = connections.data?.connections ?? [];
-  // A delegation names its authorized connections in the wallet response.
-  // Show those modes immediately. Wait for the full connection before writing.
-  const allowed = agentWallet?.delegation && agentWallet.connections;
-  const rows = allowed
-    ? allowed.map(({ key, label }) => ({
-        key,
-        label,
-        connection: all.find((entry) => entry.key === key),
-      }))
-    : all
-        .filter((connection) => connection.kind !== "portal")
-        .map((connection) => ({
-          key: connection.key,
-          label: connectionTitle(connection),
-          connection,
-        }));
+  // The connected ones only. The wallet's own `connections` also keep the
+  // settings of clients that are gone, by raw key, so they only give the modes.
+  // A sign-in wallet leaves out Aomi: it signs there like everywhere else.
+  const rows = agentWallet
+    ? all
+    : all.filter((connection) => connection.kind !== "portal");
   const { page, setPage, shown } = usePage(rows, PAGE_SIZE);
   const askModeOf = (key: string): AomiAskMode =>
     saving[key]?.find((entry) => entry.id === agentWallet?.id)?.ask_mode ??
@@ -86,7 +76,7 @@ export function ConnectionAskModes({
     <section className="flex flex-col gap-2">
       <SectionHeader
         title="Who can use it"
-        count={rows.length}
+        count={connections.data ? rows.length : undefined}
         action={
           <>
             <Pager
@@ -110,52 +100,37 @@ export function ConnectionAskModes({
         }
       />
       {error ? <Notice>{error}</Notice> : null}
-      {connections.isError && allowed && (
+      {connections.isError && !connections.data && (
         <Notice>Couldn’t load connection settings.</Notice>
       )}
       {shown.length ? (
         <ListGroup>
-          {shown.map(({ key, label, connection }) => {
-            const title = connection ? connectionTitle(connection) : label;
-            const portal = key === "portal";
+          {shown.map((connection) => {
+            const { key, kind } = connection;
+            const title = connectionTitle(connection);
             return (
               <ListRow
                 key={key}
                 data-connection-ask-mode={key}
-                leading={
-                  <ConnectionMark
-                    kind={connection?.kind ?? (portal ? "portal" : "app")}
-                    name={title}
-                  />
-                }
+                leading={<ConnectionMark kind={kind} name={title} />}
                 title={title}
-                description={
-                  connection
-                    ? connectionLine(connection)
-                    : portal
-                      ? KIND_LABEL.portal
-                      : undefined
-                }
+                description={connectionLine(connection)}
                 trailing={
                   agentWallet ? (
                     <AskModeSelect
                       wallet={agentWallet.name}
                       client={title}
                       askMode={askModeOf(key)}
-                      portal={portal}
+                      portal={kind === "portal"}
                       askOnly={
-                        agentWallet.delegation?.ask_only || connection?.ask_only
+                        agentWallet.delegation?.ask_only || connection.ask_only
                       }
                       disabled={
-                        disabled ||
-                        !connection ||
-                        connections.isError ||
-                        Boolean(saving[key])
+                        disabled || connections.isError || Boolean(saving[key])
                       }
-                      onChange={(askMode) => {
-                        if (connection)
-                          void write(connection, agentWallet, askMode, title);
-                      }}
+                      onChange={(askMode) =>
+                        void write(connection, agentWallet, askMode, title)
+                      }
                     />
                   ) : (
                     <FixedAskMode />
@@ -165,11 +140,7 @@ export function ConnectionAskModes({
             );
           })}
         </ListGroup>
-      ) : allowed ? (
-        <p className="type-meta text-aomi-muted">
-          No connections can use this key.
-        </p>
-      ) : (
+      ) : agentWallet || !connections.data ? null : (
         <p className="type-meta text-aomi-muted">
           Only you, here in Aomi. Agents, bots and your terminal show up here
           once they connect.

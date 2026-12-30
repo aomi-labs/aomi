@@ -30,6 +30,8 @@ export type MenuOption = {
   leading?: ReactNode;
   /** An amount, a count or a mark at the row's end, before the check. */
   trailing?: ReactNode;
+  /** The step a choice needs first, e.g. "Connect", in the check's place. */
+  end?: ReactNode;
   /** A control of its own beside the row, e.g. "Stop watching". */
   action?: ReactNode;
   /** More text the search matches. */
@@ -48,7 +50,10 @@ export type MenuGroup = { label?: string; options: readonly MenuOption[] };
 export const menuRowClass =
   "aomi-menu-row text-aomi-fg flex min-h-9 w-full min-w-0 items-center gap-2.5 px-2.5 py-1.5 text-left outline-none disabled:cursor-not-allowed disabled:opacity-40 max-md:min-h-11";
 
-type RowContent = Pick<MenuOption, "detail" | "leading" | "trailing"> & {
+type RowContent = Pick<
+  MenuOption,
+  "detail" | "leading" | "trailing" | "end"
+> & {
   label: ReactNode;
   /** Set in a menu that picks: keeps the check column on every row. */
   checked?: boolean;
@@ -61,6 +66,7 @@ export function MenuRowBody({
   detail,
   leading,
   trailing,
+  end,
   checked,
   expanded,
 }: RowContent) {
@@ -96,6 +102,10 @@ export function MenuRowBody({
             expanded && "rotate-180",
           )}
         />
+      ) : end ? (
+        <span className="type-meta text-aomi-muted flex shrink-0 items-center">
+          {end}
+        </span>
       ) : checked !== undefined ? (
         <span className="flex size-4 shrink-0 items-center justify-center">
           {checked ? <CheckIcon aria-hidden size={16} /> : null}
@@ -110,6 +120,7 @@ export function MenuRow({
   detail,
   leading,
   trailing,
+  end,
   checked,
   expanded,
   danger,
@@ -128,7 +139,7 @@ export function MenuRow({
       {...props}
     >
       <MenuRowBody
-        {...{ label, detail, leading, trailing, checked, expanded }}
+        {...{ label, detail, leading, trailing, end, checked, expanded }}
       />
     </button>
   );
@@ -236,6 +247,7 @@ export function MenuList({
             detail={option.detail}
             leading={option.leading}
             trailing={option.trailing}
+            end={option.end}
             danger={option.danger}
             disabled={option.disabled}
             title={option.keywords}

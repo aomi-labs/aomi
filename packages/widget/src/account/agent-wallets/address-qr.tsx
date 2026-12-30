@@ -3,10 +3,13 @@
 import { useMemo } from "react";
 import { encode } from "uqr";
 
-/** A deposit QR of `address`, drawn in the theme's ink on the card's surface. */
+/**
+ * A deposit QR of `address`, always dark on light: many scanners can't read it
+ * the other way round. In dark it gets a white tile; in light the card does.
+ */
 export function AddressQr({ address }: { address: string }) {
   const { size, path } = useMemo(() => {
-    const { data, size } = encode(address, { ecc: "M", border: 2 });
+    const { data, size } = encode(address, { ecc: "M", border: 0 });
     let path = "";
     data.forEach((row, y) =>
       row.forEach((dark, x) => {
@@ -21,7 +24,7 @@ export function AddressQr({ address }: { address: string }) {
       aria-label={`QR code for ${address}`}
       viewBox={`0 0 ${size} ${size}`}
       shapeRendering="crispEdges"
-      className="border-aomi-border bg-aomi-raised text-aomi-fg size-[168px] rounded-card border"
+      className="light text-aomi-fg dark:bg-aomi-raised dark:rounded-control box-content size-40 dark:p-3"
     >
       <path d={path} fill="currentColor" />
     </svg>
