@@ -983,6 +983,7 @@ export type AomiAgentWalletNetwork = {
 // @public
 export type AomiAgentWallets = {
     pause_all: boolean;
+    connection?: string;
     wallets: AomiAgentWallet[];
 };
 
