@@ -119,6 +119,33 @@ describe("public API OAuth transport", () => {
     expect(upstream).toHaveBeenCalledTimes(2);
   });
 
+  it.each(["build", "stage", "simulate", "commit"])(
+    "requests execute for a Pipeline %s",
+    async (step) => {
+      const oauth = vi.fn(async (request: AomiOAuthTokenRequest) => ({
+        accessToken: "pipeline-token",
+        expiresAt: Date.now() + 60_000,
+        resource: request.resource,
+        scopes: request.scopes,
+      }));
+      const authorized = wrapFetchWithPublicApiAuthorization({
+        fetch: vi.fn(async () => new Response("{}", { status: 200 })),
+        baseUrl: "https://aomi.chat",
+        oauth,
+      });
+
+      await authorized(`https://aomi.chat/v1/pipeline/evm/${step}`, {
+        method: "POST",
+      });
+
+      expect(oauth).toHaveBeenCalledWith({
+        resource: "https://aomi.chat/v1/pipeline",
+        scopes: ["aomi:execute"],
+        forceRefresh: false,
+      });
+    },
+  );
+
   it("requests exact account scopes and steps up signed funding events", async () => {
     const upstream = vi.fn(async () => new Response("{}", { status: 200 }));
     const oauth = vi.fn(async (request: AomiOAuthTokenRequest) => ({

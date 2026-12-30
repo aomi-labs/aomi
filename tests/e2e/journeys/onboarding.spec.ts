@@ -5,7 +5,7 @@ import { test as base, expect } from "../journey-fixture";
 import { WidgetPage } from "../pom/widget";
 import { signOutThroughUi } from "../browser-contract-helpers";
 import { fixtureKeys } from "../fixture-wallets";
-import { installBrowserWallet } from "../hosted-wallet-fixture";
+import { installBrowserWallet, walletChoice } from "../hosted-wallet-fixture";
 import { holdingsRead } from "../fake-backend/scenarios";
 
 const suggestions = [
@@ -999,7 +999,7 @@ test("wallet login returns the same thread to vertical chat without replaying th
   await hold(page);
   await page
     .getByRole("dialog", { name: "Sign in to Aomi" })
-    .getByRole("button", { name: /^MetaMask\b/ })
+    .getByTestId(walletChoice.evm)
     .click();
   expect((await verify).status()).toBe(200);
   expect(wallet.signatureCount).toBe(1);
