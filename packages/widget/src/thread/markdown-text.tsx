@@ -11,7 +11,7 @@ import remarkGfm from "remark-gfm";
 import { type ComponentPropsWithoutRef, type FC, memo, useMemo } from "react";
 import { useMessage } from "@assistant-ui/react";
 
-import { SignInOffer } from "@/frame/onboarding";
+import { SignInOffer, useOnboarding } from "@/frame/onboarding";
 import { ReplyPrompts } from "./reply-prompts";
 import { remarkReply } from "./reply-markdown";
 import type { TraceToolPart } from "@aomi-labs/client/trace";
@@ -38,12 +38,14 @@ const EMPTY_EXPLORER_LINKS = new Map<string, string | null>();
 
 const MarkdownTextImpl = ({
   reply = false,
+  foldDetails = false,
   replyTools,
   partial = false,
 }: {
   reply?: boolean | "labels";
   /** More of this text is still to be shown. */
   partial?: boolean;
+  foldDetails?: boolean;
   replyTools?: readonly TraceToolPart[];
   text?: string;
 }) => {
@@ -57,6 +59,12 @@ const MarkdownTextImpl = ({
       selector: (message: { status?: { type: string } }) =>
         message.status?.type === "running",
     }) || partial;
+  const structured = useMessage({
+    optional: true,
+    selector: (message: { metadata?: { custom?: Record<string, unknown> } }) =>
+      Boolean(message.metadata?.custom?.aomiOnboarding),
+  });
+  const guided = Boolean(useOnboarding() || structured);
   const remarkPlugins = useMemo<
     ComponentPropsWithoutRef<typeof MarkdownTextPrimitive>["remarkPlugins"]
   >(
@@ -64,7 +72,16 @@ const MarkdownTextImpl = ({
       reply
         ? [
             remarkGfm,
-            [remarkReply, { running, labelsOnly: reply === "labels" }],
+            [
+              remarkReply,
+              {
+                running,
+                foldDetails,
+                structured,
+                guided,
+                labelsOnly: reply === "labels",
+              },
+            ],
             [remarkExplorerLinks, links],
           ]
         : [
@@ -72,7 +89,7 @@ const MarkdownTextImpl = ({
             [remarkReply, { notes: true }],
             [remarkExplorerLinks, links],
           ],
-    [links, reply, running],
+    [links, reply, running, foldDetails, structured, guided],
   );
   const body = (
     <MarkdownDisplay remarkPlugins={remarkPlugins} smooth={!reply} />
@@ -124,13 +141,22 @@ const defaultComponents = memoizeMarkdownComponents({
     );
   },
   div: ({ children, ...props }) => {
+    if ((props as Record<string, unknown>)["data-guided-details"] !== undefined)
+      return (
+        <details className="aui-guided-details">
+          <summary>View details and sources</summary>
+          {children}
+        </details>
+      );
     const offer = (props as Record<string, string | undefined>)[
       "data-offer-sign-in"
     ];
     if (offer !== undefined) {
-      const { "data-offer-others": others, "data-offer-plan": plan } =
-        props as Record<string, string | undefined>;
-      return <SignInOffer label={offer} others={others} plan={plan} />;
+      const { "data-offer-others": others } = props as Record<
+        string,
+        string | undefined
+      >;
+      return <SignInOffer others={others} />;
     }
     const prompts = (props as Record<string, unknown>)["data-reply-prompts"];
     if (typeof prompts === "string") return <ReplyPrompts source={prompts} />;
@@ -153,11 +179,7 @@ const defaultComponents = memoizeMarkdownComponents({
               />
             ))}
           </span>
-          {pending === "chart"
-            ? "Drawing chart…"
-            : pending === "plan"
-              ? "Adding it up…"
-              : "Drawing diagram…"}
+          {pending === "chart" ? "Drawing chart…" : "Drawing diagram…"}
         </div>
       );
     const language = (props as Record<string, unknown>)["data-reply-block"];

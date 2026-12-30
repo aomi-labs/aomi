@@ -3,7 +3,7 @@
 import { cn } from "@/lib/cn";
 import {
   ArrowDownIcon,
-  ArrowRightIcon,
+  ArrowLeftIcon,
   ArrowsClockwiseIcon,
   ArrowsLeftRightIcon,
   BankIcon,
@@ -42,7 +42,7 @@ import { ToolFallback } from "./tool-fallback";
 import { ReplySendBlocked } from "./reply-prompts";
 import { AssistantTurnParts } from "./assistant-turn-parts";
 import { ReportCard } from "@/scheduled/cards";
-import type { SpawnedThreadCompletedEvent } from "@aomi-labs/client";
+import { type SpawnedThreadCompletedEvent } from "@aomi-labs/client";
 import { workLimitNotice } from "./notice-codes";
 import { expandPositions } from "@/composer/capability-composer/positions";
 import {
@@ -69,14 +69,6 @@ import {
 } from "@/composer/capability-composer/clipboard";
 import { AomiMark } from "@/ui/aomi-mark";
 import { AssistantMessageRow } from "./assistant-message-row";
-import {
-  OnboardingSpineProvider,
-  SpineHistory,
-  SpineRows,
-  SpineStage,
-  SpineTail,
-  useOnboardingSpine,
-} from "./onboarding-spine";
 import { ActivitySidebar } from "@/sidebar/activity/activity-sidebar";
 import { ModelSelect } from "@/controls/model-select";
 import {
@@ -109,6 +101,14 @@ import {
   useCapabilityComposer,
 } from "@/composer/capability-composer/provider";
 import { CapabilityMentionInput } from "@/composer/capability-composer/input";
+import {
+  GuestComposer,
+  GuestQuestionProvider,
+  GuestRights,
+  NewQuestionMark,
+  ShownQuestion,
+  useGuestQuestion,
+} from "@/composer/guest-questions";
 
 import { TraceAttributionProvider } from "./trace-attribution";
 import { testIds } from "@/test-ids";
@@ -116,9 +116,21 @@ import { useChatScroll } from "./use-chat-scroll";
 import { AomiLogo } from "@/ui/aomi-logo";
 import { requestWalletPickerOpen } from "@/wallet/picker/wallet-picker-context";
 import { useFrameNavigation } from "@/frame/navigation";
-import { OnboardingAmbient } from "@/frame/onboarding-ambient";
-import { sceneOf } from "@/frame/onboarding-scene";
-import { useOnboarding, type Onboarding } from "@/frame/onboarding";
+import { GuidedStage } from "@/frame/guided";
+import { QuestionContext } from "@/frame/guided-evidence";
+import { GuidedQuestionText, useRequestLabel } from "./guided-question";
+import {
+  OpeningStories,
+  onDial,
+  questionOf,
+  useCalmDial,
+} from "./opening-stories";
+import {
+  GuidedQuestionSlot,
+  ExploreIdeas,
+  useOnboarding,
+  type Onboarding,
+} from "@/frame/onboarding";
 import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
 import { addressKey } from "@aomi-labs/client/trace";
 import { parseToolResultRecord } from "./tool-result";
@@ -161,6 +173,7 @@ const ThreadBody = memo(function ThreadBody({
 }) {
   const loading = useThread((thread) => thread.isLoading);
   const onboarding = useOnboarding();
+  const [questionSlot, setQuestionSlot] = useState<HTMLDivElement | null>(null);
   const { restoring, viewportProps } = useChatScroll(
     loading,
     isReviewingAction,
@@ -168,6 +181,16 @@ const ThreadBody = memo(function ThreadBody({
   );
   const composerControl = useComposerControl();
   const controlBarProps = composerControl.controlBarProps ?? {};
+  const footer = (
+    <>
+      <ThreadGate />
+      <GuidedQuestionSlot.Provider value={questionSlot}>
+        <DockedComposer
+          includeWelcome={canWelcome && !loading && !composerControl.opening}
+        />
+      </GuidedQuestionSlot.Provider>
+    </>
+  );
 
   return (
     <CapabilityComposerProvider
@@ -188,29 +211,34 @@ const ThreadBody = memo(function ThreadBody({
                 }}
               >
                 <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden @[900px]:flex-row">
-                  <div className="aui-chat-column flex min-h-0 max-w-full min-w-0 flex-1 flex-col @[900px]:ml-auto @[900px]:max-w-[var(--activity-chat-max-width,100%)]">
+                  <div
+                    className={cn(
+                      onboarding && "aomi-guided-page",
+                      "aui-chat-column flex min-h-0 max-w-full min-w-0 flex-1 flex-col @[900px]:ml-auto @[900px]:max-w-[var(--activity-chat-max-width,100%)]",
+                    )}
+                  >
                     {onboarding ? (
-                      <OnboardingSpineProvider>
+                      <GuestQuestionProvider>
                         <PagedTranscript
                           viewportProps={viewportProps}
                           onboarding={onboarding}
-                        />
-                      </OnboardingSpineProvider>
+                          questionRef={setQuestionSlot}
+                        >
+                          {footer}
+                        </PagedTranscript>
+                      </GuestQuestionProvider>
                     ) : (
-                      <ThreadPrimitive.Viewport
-                        {...viewportProps}
-                        data-testid={testIds.messageList}
-                        className="aui-thread-viewport relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-4 pt-2 md:px-6"
-                      >
-                        <Transcript />
-                      </ThreadPrimitive.Viewport>
+                      <>
+                        <ThreadPrimitive.Viewport
+                          {...viewportProps}
+                          data-testid={testIds.messageList}
+                          className="aui-thread-viewport relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-4 pt-2 md:px-6"
+                        >
+                          <Transcript />
+                        </ThreadPrimitive.Viewport>
+                        {footer}
+                      </>
                     )}
-                    <ThreadGate />
-                    <DockedComposer
-                      includeWelcome={
-                        canWelcome && !loading && !composerControl.opening
-                      }
-                    />
                   </div>
                   {hasRuntime && !onboarding && <ThreadActivity />}
                 </div>
@@ -246,21 +274,32 @@ function FollowUpGate({ children }: { children: React.ReactNode }) {
 // message context used by the vertical transcript (including edits and retries).
 function PagedTranscript({
   viewportProps,
-  onboarding,
+  onboarding: live,
+  questionRef,
+  children,
 }: {
+  children: React.ReactNode;
   viewportProps: ReturnType<typeof useChatScroll>["viewportProps"];
   onboarding: Onboarding;
+  questionRef: (node: HTMLDivElement | null) => void;
 }) {
+  const { onboarding, turned } = useCalmDial(live);
   const { onAdvance } = onboarding;
   const { navigate: goToPage } = useFrameNavigation();
-  const spine = useOnboardingSpine();
   const runtime = useOptionalAomiRuntime();
   const messages = useThread((state) => state.messages);
   const loading = useThread((state) => state.isLoading);
+  const safety = useThreadSafety();
   const pages = useMemo(
     () => conversationPages(messages, runtime?.events ?? []),
     [messages, runtime?.events],
   );
+  // Keep the dial position when Back remounts it.
+  const [story, setStory] = useState(0);
+  const [preview, setPreview] = useState<Onboarding["suggestions"][number]>();
+  // A new batch may have replaced this story while the visitor was reading.
+  if (preview && (messages.length || !onboarding.suggestions.includes(preview)))
+    setPreview(undefined);
   const latest = pages.length - 1;
   const [history, navigate] = useState<{ index: number; latest: number }>();
   if (history && history.latest !== latest) navigate(undefined);
@@ -323,21 +362,9 @@ function PagedTranscript({
 
   const answer = page.answer && questionReceipt(page.answer);
   const request = page.question?.request;
-  // Messages the spine composed show as the question and answer that made
-  // them. Anything the visitor typed matches no composed text and stays.
-  const standIn = (at: number) => {
-    const message = messages[at]!;
-    if (message.role !== "user" || !spine) return undefined;
-    const text = message.content
-      .map((part) => (part.type === "text" ? part.text : ""))
-      .join("");
-    return spine.stands(text);
-  };
-
-  // Addresses Aomi read for this visitor. Watching them gives the forms and
-  // the background the same public balances. Watching proves no ownership.
+  // Public balances can enrich the options in a form, never prove ownership.
   const portfolio = useOptionalPortfolio();
-  const { wallets, watch, load, tokens } = portfolio ?? {};
+  const { wallets, watch } = portfolio ?? {};
   const unwatched = useMemo(() => {
     const watched = new Set(
       wallets?.flatMap((wallet) => wallet.addresses.map(addressKey)),
@@ -349,38 +376,22 @@ function PagedTranscript({
   useEffect(() => {
     if (unwatched) watch?.(unwatched);
   }, [unwatched, watch]);
-  const reads = Boolean(wallets?.length);
-  useEffect(() => {
-    if (reads) load?.();
-  }, [reads, load]);
-
-  const scene = useMemo(() => {
-    if (index === 0) return undefined;
-    const text = (at: number) =>
-      messages[at]!.content.map((part) =>
-        part.type === "text" ? part.text : "",
-      ).join("\n");
-    const shown = pages.slice(0, index + 1);
-    return sceneOf({
-      said: shown.flatMap(({ answer, messages: rows }) => [
-        ...(answer ? [answerText(questionReceipt(answer))] : []),
-        ...rows.filter((at) => messages[at]!.role === "user").map(text),
-      ]),
-      reply: page.messages
-        .filter((at) => messages[at]!.role === "assistant")
-        .map(text)
-        .join("\n"),
-      held: (symbol) => tokens?.find((token) => token.symbol === symbol)?.usd,
-    });
-  }, [index, messages, page, pages, tokens]);
+  const waiting =
+    index === latest &&
+    !request &&
+    !runtime?.pendingActions.length &&
+    runtime?.turnState === "processing";
+  const stories = onDial(onboarding.suggestions);
+  const top = preview ?? stories[story] ?? stories[0];
+  const scene = index === 0 && !preview ? "home" : waiting ? "wait" : "result";
   return (
-    <>
-      <OnboardingAmbient index={index} scene={scene} />
-      <header className="relative grid shrink-0 grid-cols-[1fr_auto_1fr] items-center px-5 py-3 md:px-9 md:py-5">
-        <AomiLogo className="type-title md:type-title-page" />
+    <GuidedStage scene={scene}>
+      <header className="relative flex shrink-0 items-center gap-2 px-5 py-3 md:px-9 md:py-5">
+        <AomiLogo className="type-title md:type-title-page mr-auto" />
         <ThreadListPrimitive.New asChild>
           <AomiButton
-            variant="ghost"
+            variant="on-band"
+            size="lg"
             data-testid={testIds.newChat}
             onClick={() => goToPage({ name: "chat" })}
           >
@@ -388,8 +399,8 @@ function PagedTranscript({
           </AomiButton>
         </ThreadListPrimitive.New>
         <AomiButton
+          variant="primary"
           size="lg"
-          className="col-start-3 justify-self-end px-4"
           onClick={() => {
             onboarding.onInvite("started");
             requestWalletPickerOpen();
@@ -398,6 +409,27 @@ function PagedTranscript({
           Sign in
         </AomiButton>
       </header>
+      {(index > 0 || preview || index < latest) && (
+        <nav className="aui-guided-back" aria-label="Pages">
+          {(index > 0 || preview) && (
+            <button
+              type="button"
+              aria-label="Back"
+              disabled={!index && safety?.busy}
+              onClick={() =>
+                index ? select(index - 1) : setPreview(undefined)
+              }
+            >
+              <ArrowLeftIcon />
+            </button>
+          )}
+          {index < latest && (
+            <button type="button" onClick={() => select(latest)}>
+              Latest
+            </button>
+          )}
+        </nav>
+      )}
       <ThreadPrimitive.Viewport
         {...viewportProps}
         data-testid={testIds.messageList}
@@ -429,69 +461,67 @@ function PagedTranscript({
             select(index + (dx > 0 ? -1 : 1));
         }}
       >
-        {index === 0 && (spine?.spine ? <SpineStage /> : <ThreadWelcome />)}
+        {index === 0 && (
+          <ThreadWelcome>
+            <OpeningStories
+              key={`${runtime?.currentThreadId}:${Boolean(preview)}`}
+              onboarding={onboarding}
+              index={story < stories.length ? story : 0}
+              onIndex={(at) => {
+                setStory(at);
+                turned();
+              }}
+              selected={preview}
+              select={setPreview}
+            />
+          </ThreadWelcome>
+        )}
         {index > 0 && (
           <div className="aui-paged">
-            <div className="aui-history">
-              {index <= 4 && spine && <SpineHistory rows={spine.log} />}
-              {pages
-                .slice(Math.max(1, index - 3), index)
-                .map((earlier, at, all) => (
-                  <div
-                    key={
-                      earlier.messages.map((i) => messages[i]!.id).join() || at
-                    }
-                    className="aui-history-page"
-                    data-recent={at === all.length - 1 || undefined}
-                  >
-                    {earlier.answer && (
-                      <AnswerBubble answer={questionReceipt(earlier.answer)} />
-                    )}
-                    {earlier.messages.map((i) => {
-                      const composed = standIn(i);
-                      return composed ? (
-                        <SpineRows key={messages[i]!.id} rows={composed} />
-                      ) : (
-                        <ThreadPrimitive.Unstable_MessageById
-                          key={messages[i]!.id}
-                          messageId={messages[i]!.id}
-                          components={MESSAGE_COMPONENTS}
-                        />
-                      );
-                    })}
-                  </div>
-                ))}
-            </div>
             <div className="aui-exchange" ref={exchange}>
               {answer && <AnswerBubble answer={answer} />}
-              <FollowUpGate>
-                {page.messages.map((i) => {
-                  const composed = standIn(i);
-                  return composed ? (
-                    <SpineRows key={messages[i]!.id} rows={composed} />
-                  ) : (
+              <ExploreIdeas.Provider
+                value={
+                  index === latest
+                    ? () => {
+                        onboarding.refresh();
+                        select(0);
+                      }
+                    : null
+                }
+              >
+                <FollowUpGate>
+                  {page.messages.map((i) => (
                     <ThreadPrimitive.Unstable_MessageById
                       key={messages[i]!.id}
                       messageId={messages[i]!.id}
                       components={MESSAGE_COMPONENTS}
                     />
-                  );
-                })}
-              </FollowUpGate>
+                  ))}
+                </FollowUpGate>
+              </ExploreIdeas.Provider>
               {request && (
                 <div className="mx-auto w-full max-w-[var(--thread-max-width)] py-4">
                   <AssistantMessageRow showMark>
                     {request.kind === "form" ? request.title : request.prompt}
                   </AssistantMessageRow>
+                  <QuestionContext block={request.onboarding} />
                 </div>
               )}
-              {index === latest && <SpineTail />}
             </div>
+            {index === latest && (
+              <div ref={questionRef} className="aui-question-slot" />
+            )}
             <div className="aui-paged-spacer" />
           </div>
         )}
       </ThreadPrimitive.Viewport>
-    </>
+      <ShownQuestion.Provider
+        value={index === 0 && top ? questionOf(top) : undefined}
+      >
+        {children}
+      </ShownQuestion.Provider>
+    </GuidedStage>
   );
 }
 
@@ -511,9 +541,6 @@ function readAddresses(messages: readonly ThreadMessage[]) {
     }),
   );
 }
-
-const answerText = (answer: ReturnType<typeof questionReceipt>) =>
-  answer.details?.map(({ value }) => value).join("\n") ?? answer.title.done;
 
 // Aomi's question, then the user's answer drawn like a typed user message.
 function AnswerBubble({
@@ -593,8 +620,7 @@ const ThreadScrollToBottom: FC = () => {
   );
 };
 
-const ThreadWelcome: FC = () => {
-  const onboarding = useOnboarding();
+const ThreadWelcome: FC<{ children?: React.ReactNode }> = ({ children }) => {
   const isLoading = useThread((t) => t.isLoading);
   const runtime = useOptionalAomiRuntime();
   const { welcomeTitle, opening } = useComposerControl();
@@ -608,23 +634,7 @@ const ThreadWelcome: FC = () => {
   if (runtime?.threadLoadError)
     return <ThreadLoadError onRetry={runtime.retryThreadLoad} />;
 
-  if (onboarding)
-    return (
-      <section className="aui-ideas" aria-labelledby="aui-ideas-title">
-        {onboarding.suggestions.length > 0 && (
-          <p className="type-eyebrow text-aomi-muted mb-3">
-            Ideas from today’s markets
-          </p>
-        )}
-        <h1
-          id="aui-ideas-title"
-          className="type-display text-balance [overflow-wrap:anywhere]"
-        >
-          {onboarding.headline ?? "What do you want to do today?"}
-        </h1>
-        <ThreadSuggestions />
-      </section>
-    );
+  if (children) return children;
 
   return (
     <div className="aui-thread-welcome-root mx-auto my-auto flex w-full max-w-[var(--thread-max-width)] flex-col items-center justify-center gap-6 px-4">
@@ -677,117 +687,11 @@ const ThreadLoadError: FC<{ onRetry?: () => void }> = ({ onRetry }) => (
   </div>
 );
 
-// From a first-timer's question to a pro's one-liner. Tapping fills the
-// composer so the person can edit before sending.
-const INTENT_RAIL: readonly (readonly [string, "new" | "everyday" | "pro"])[] =
-  [
-    ["What’s in my wallet?", "new"],
-    ["Swap $100 of ETH to USDC", "everyday"],
-    ["Long SOL 3x, stop at $195", "pro"],
-    ["Earn on my idle USDC", "new"],
-    ["Bet BTC tops $110k this month", "everyday"],
-    ["Short an ETH perp to hedge my spot", "pro"],
-    ["Is this token safe?", "new"],
-    ["Buy $50 of NVDA stock token", "everyday"],
-    ["Loop wstETH on Aave to 2x", "pro"],
-    ["Move my USDC from Arbitrum to Base", "new"],
-    ["DCA $25 into SOL every Monday", "everyday"],
-    ["Sell half if SOL hits $240", "pro"],
-  ];
-
 const ThreadSuggestions: FC = () => {
   const composerRuntime = useComposerRuntime();
-  const thread = useThreadRuntime();
-  const { hostError, hintsEnabled, selectedAgent } = useCapabilityComposer();
+  const { hintsEnabled, selectedAgent } = useCapabilityComposer();
   const { sendDisabled, suggestions } = useComposerControl();
   const safety = useThreadSafety();
-  const onboarding = useOnboarding();
-  const spine = useOnboardingSpine();
-  const busy = useThread(
-    (thread) => thread.isDisabled || thread.isLoading || thread.isRunning,
-  );
-  if (onboarding)
-    return (
-      <div className="aui-ideas-deck">
-        <div className="aui-ideas-cards">
-          {onboarding.suggestions.map(
-            ({ label, prompt, topic, context, source, template }) => (
-              <button
-                type="button"
-                key={prompt}
-                className="aui-idea rounded-card focus-visible:outline-aomi-ring focus-visible:outline-2"
-                aria-label={label}
-                disabled={
-                  busy || sendDisabled || safety?.busy || Boolean(hostError)
-                }
-                onClick={async () => {
-                  if (safety?.hasHeld() && !(await safety.commitHeld())) return;
-                  onboarding.onSuggestion?.();
-                  // A validated template asks its questions first. Without one,
-                  // or once it has expired, the card is an ordinary message.
-                  if (spine?.start(prompt, template)) return;
-                  thread.append({
-                    role: "user",
-                    content: [{ type: "text", text: prompt }],
-                  });
-                }}
-              >
-                {(topic || context) && (
-                  <span className="aui-idea-info type-address text-aomi-muted">
-                    {topic && (
-                      <span className="type-eyebrow text-aomi-accent-strong font-sans">
-                        {topic}
-                      </span>
-                    )}
-                    <span>{context}</span>
-                  </span>
-                )}
-                <span className="type-section-page text-balance [overflow-wrap:anywhere]">
-                  {label}
-                </span>
-                {prompt !== label && (
-                  <span className="type-meta text-aomi-muted">{prompt}</span>
-                )}
-                <span className="aui-idea-info type-address text-aomi-muted">
-                  <span>{source}</span>
-                  <ArrowRightIcon className="size-5" />
-                </span>
-              </button>
-            ),
-          )}
-        </div>
-        <AomiButton
-          className="h-10 px-4"
-          onClick={onboarding.refresh}
-          disabled={busy}
-        >
-          <ArrowsClockwiseIcon /> New ideas
-        </AomiButton>
-        <div
-          className="aui-intent-rail"
-          role="group"
-          aria-label="More ways to start"
-        >
-          <div className="aui-intent-track">
-            {[0, 1].map((copy) =>
-              INTENT_RAIL.map(([text, level]) => (
-                <AomiButton
-                  key={`${copy}-${text}`}
-                  size="lg"
-                  className="aui-intent"
-                  data-level={level}
-                  tabIndex={copy ? -1 : undefined}
-                  aria-hidden={copy ? true : undefined}
-                  onClick={() => composerRuntime.setText(text)}
-                >
-                  {text}
-                </AomiButton>
-              )),
-            )}
-          </div>
-        </div>
-      </div>
-    );
   // The default prompts are Aomi's own; a chat's fixed agent may do none of them.
   const fixed = !hintsEnabled && selectedAgent;
   if (suggestions?.length === 0 || (!suggestions && fixed)) return null;
@@ -939,9 +843,12 @@ const ComposerBox: FC<{ placeholder: string }> = ({ placeholder }) => {
   const { prepareSubmit, mentions } = useCapabilityComposer();
   const { sendDisabled, placeholder: hostPlaceholder } = useComposerControl();
   const safety = useThreadSafety();
+  const guest = useGuestQuestion();
   const committing = useRef(false);
   const submit = (event: FormEvent<HTMLFormElement>) => {
     if (sendDisabled) return event.preventDefault();
+    guest?.guard(event);
+    if (event.defaultPrevented) return;
     prepareSubmit(event);
     if (event.defaultPrevented || !safety?.hasHeld()) return;
     // Save a new chat's held safety level first so turn one runs under it.
@@ -955,44 +862,53 @@ const ComposerBox: FC<{ placeholder: string }> = ({ placeholder }) => {
       if (saved) form.requestSubmit();
     });
   };
-  return (
+  const box = (
     <div className="border-aomi-border bg-aomi-well rounded-card shadow-lift duration-base ease-aomi focus-within:shadow-popover relative flex w-full flex-col border transition-shadow">
       <QuestionDock
         references={
-          mentions?.length
+          mentions?.length && !guest?.isNew
             ? expandPositions(mentions).map((m) => m.kind + ":" + m.id)
             : undefined
         }
-        composer={(reply) => (
-          <ComposerPrimitive.Root
-            onSubmit={
-              reply
-                ? (event) => {
-                    event.preventDefault();
-                    reply.submit();
-                  }
-                : submit
-            }
-            data-testid={testIds.composer}
-            className="aui-composer-root relative flex w-full flex-col pt-3"
-          >
-            <ComposerInput
-              reply={reply}
-              placeholder={reply?.placeholder ?? hostPlaceholder ?? placeholder}
-              autoFocus={reply?.typed}
-              className={cn(
-                "aui-composer-input text-aomi-fg placeholder:text-aomi-muted type-control max-h-32 w-full resize-none overflow-x-hidden bg-transparent pt-1.5 pb-2 break-words whitespace-pre-wrap outline-none",
-                // On the question's left edge while it answers one.
-                reply ? "px-5" : "px-4",
-              )}
-            />
-            <ComposerAction reply={reply} />
-            <ComposerSafetyStatus />
-          </ComposerPrimitive.Root>
-        )}
+        composer={(question) => {
+          // A picked question leaves the pending one, so it is no answer.
+          const reply = guest?.isNew ? undefined : question;
+          return (
+            <ComposerPrimitive.Root
+              onSubmit={
+                reply
+                  ? (event) => {
+                      event.preventDefault();
+                      if (!guest || reply.canSubmit) reply.submit();
+                    }
+                  : submit
+              }
+              data-testid={testIds.composer}
+              className="aui-composer-root relative flex w-full flex-col pt-3"
+            >
+              {guest && <NewQuestionMark />}
+              <ComposerInput
+                reply={reply}
+                placeholder={
+                  reply?.placeholder ??
+                  (guest ? "" : (hostPlaceholder ?? placeholder))
+                }
+                autoFocus={reply?.typed}
+                className={cn(
+                  "aui-composer-input text-aomi-fg placeholder:text-aomi-muted type-control max-h-32 w-full resize-none overflow-x-hidden bg-transparent pt-1.5 pb-2 break-words whitespace-pre-wrap outline-none",
+                  // On the question's left edge while it answers one.
+                  reply ? "px-5" : "px-4",
+                )}
+              />
+              <ComposerAction reply={reply} />
+              <ComposerSafetyStatus />
+            </ComposerPrimitive.Root>
+          );
+        }}
       />
     </div>
   );
+  return guest ? <GuestComposer>{box}</GuestComposer> : box;
 };
 
 // The send button follows text, running and safety state on every turn; the
@@ -1064,6 +980,7 @@ const Composer: FC = () => {
       <ComposerBox
         placeholder={empty ? "Tell me in your own words…" : "Reply to Aomi…"}
       />
+      {onboarding && <GuestRights />}
     </div>
   );
 };
@@ -1106,15 +1023,17 @@ const ComposerAction: FC<{ reply?: QuestionReply }> = ({ reply }) => {
   const committingSafety = Boolean(safety?.pending && safety.busy);
   const running = useThread((thread) => thread.isRunning);
   const threadRuntime = useThreadRuntime();
+  const isNew = useGuestQuestion()?.isNew;
   const hasText = useComposer((composer) => Boolean(composer.text.trim()));
   const canSend = useComposer((composer) => composer.canSend);
-  // Typed text while the turn works sends a follow-up into that turn.
+  // Typed text while the turn works sends a follow-up into that turn. A
+  // guest's picked question ends that turn first, also one that waits.
   const followUp =
     answering === undefined &&
     running &&
     hasText &&
-    aomiRuntime?.turnState === "processing" &&
-    !aomiRuntime.isSubmitting;
+    (isNew || aomiRuntime?.turnState === "processing") &&
+    !aomiRuntime?.isSubmitting;
   // A question answered by typing has one button: Stop turns into Send.
   const answer = reply?.typed && answering;
   const stop = running && !followUp && !answer;
@@ -1137,7 +1056,10 @@ const ComposerAction: FC<{ reply?: QuestionReply }> = ({ reply }) => {
       {(!composerControl.enabled || onboarding) && <div className="flex-1" />}
 
       <div className="flex shrink-0 items-center">
-        {(answering === undefined || running || answer) && (
+        {(answering === undefined ||
+          running ||
+          answer ||
+          (onboarding && !answering)) && (
           <SendButton
             stop={stop}
             stopping={Boolean(aomiRuntime?.isStopping)}
@@ -1146,7 +1068,8 @@ const ComposerAction: FC<{ reply?: QuestionReply }> = ({ reply }) => {
                 ? false
                 : answer
                   ? reply.isDisabled
-                  : !canSend ||
+                  : answering === false ||
+                    !canSend ||
                     Boolean(hostError) ||
                     committingSafety ||
                     Boolean(composerControl.sendDisabled)
@@ -1436,6 +1359,8 @@ const MessageTime: FC = () => {
 const UserMessage: FC = () => {
   const content = useRef<HTMLDivElement>(null);
   const scope = useAomiDisplayCache()?.scope;
+  const guided = useOnboarding() !== undefined;
+  const label = useRequestLabel();
   const isEmpty = useMessage((state) => state.content.length === 0);
   const sendFailure = useMessage((state) => {
     const custom = state.metadata?.custom as
@@ -1458,19 +1383,27 @@ const UserMessage: FC = () => {
             ref={content}
             onCopy={(event) => copySelection(event, scope)}
             className="aui-user-message-content bg-aomi-surface text-aomi-fg rounded-shell type-body px-[15px] py-[11px] [overflow-wrap:anywhere]"
+            {...(guided && { role: "heading", "aria-level": 2 })}
           >
             {isEmpty ? (
               <LoadingLine className="aui-user-message-content-skeleton h-4 w-28 rounded-full" />
             ) : (
-              <MessagePrimitive.Parts
-                components={{ Text: CapabilityMessageText }}
-              />
+              (label ?? (
+                <MessagePrimitive.Parts
+                  components={{
+                    Text: guided ? GuidedQuestionText : CapabilityMessageText,
+                  }}
+                />
+              ))
             )}
           </div>
           {!isEmpty && (
             <div className="aui-user-action-bar-wrapper absolute top-1/2 left-0 -translate-x-full -translate-y-1/2 pr-2">
               <UserActionBar
                 copy={() => copyMessage(content.current!, scope)}
+                // A button's request is not the visitor's to rewrite.
+                editable={!label}
+                present={guided}
               />
             </div>
           )}
@@ -1489,7 +1422,12 @@ const UserMessage: FC = () => {
   );
 };
 
-const UserActionBar: FC<{ copy: () => Promise<void> }> = ({ copy }) => {
+const UserActionBar: FC<{
+  copy: () => Promise<void>;
+  editable: boolean;
+  /** On the page for the keyboard too, not only under the pointer. */
+  present: boolean;
+}> = ({ copy, editable, present }) => {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -1500,7 +1438,7 @@ const UserActionBar: FC<{ copy: () => Promise<void> }> = ({ copy }) => {
   return (
     <ActionBarPrimitive.Root
       hideWhenRunning
-      autohide={touchActions ? "never" : "always"}
+      autohide={touchActions || present ? "never" : "always"}
       className="aui-user-action-bar-root flex flex-col items-end"
     >
       <AomiButton
@@ -1517,17 +1455,19 @@ const UserActionBar: FC<{ copy: () => Promise<void> }> = ({ copy }) => {
       >
         <CopiedIcon copied={copied} />
       </AomiButton>
-      <ActionBarPrimitive.Edit asChild>
-        <AomiButton
-          variant="ghost"
-          size="icon"
-          className="aui-button-icon aui-user-action-edit text-aomi-muted hover:text-aomi-fg rounded-control size-7 p-0 transition-colors hover:bg-transparent"
-          aria-label="Edit"
-          data-testid={testIds.editMessage}
-        >
-          <PencilSimpleIcon className="size-3.5" />
-        </AomiButton>
-      </ActionBarPrimitive.Edit>
+      {editable && (
+        <ActionBarPrimitive.Edit asChild>
+          <AomiButton
+            variant="ghost"
+            size="icon"
+            className="aui-button-icon aui-user-action-edit text-aomi-muted hover:text-aomi-fg rounded-control size-7 p-0 transition-colors hover:bg-transparent"
+            aria-label="Edit"
+            data-testid={testIds.editMessage}
+          >
+            <PencilSimpleIcon className="size-3.5" />
+          </AomiButton>
+        </ActionBarPrimitive.Edit>
+      )}
     </ActionBarPrimitive.Root>
   );
 };

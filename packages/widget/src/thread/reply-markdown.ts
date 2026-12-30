@@ -1,4 +1,4 @@
-import { replyPrompts } from "@aomi-labs/client/trace";
+import { plainReplyLabels, replyPrompts } from "@aomi-labs/client/trace";
 import {
   parseAomiReference,
   shortAddress,
@@ -24,19 +24,8 @@ const skip = new Set([
   "imageReference",
   "definition",
 ]);
-const visuals = ["chart", "mermaid", "plan"];
+const visuals = ["chart", "mermaid"];
 const literal = (value: string): Node => ({ type: "text", value });
-
-export function plainReplyLabels(text: string) {
-  return text.replace(
-    /\{\{((?:asset|chain):[a-z0-9._:-]+)\}\}/gi,
-    (tag, id: string) => {
-      const ref = parseAomiReference(id.toLowerCase());
-      if (ref?.kind === "asset") return ref.value.toUpperCase();
-      return ref?.kind === "chain" ? tokenChainLabel(ref.value) : tag;
-    },
-  );
-}
 
 // Notes, link captions and overflow text cannot host interactive reply labels.
 function resolvePlainLabels(node: Node) {
@@ -56,6 +45,9 @@ export function remarkReply({
   running = false,
   labelsOnly = false,
   notes = false,
+  foldDetails = false,
+  structured = false,
+  guided = false,
 } = {}) {
   return (tree: Node, file: { value: unknown }) => {
     if (notes) return resolvePlainLabels(tree);
@@ -116,10 +108,27 @@ export function remarkReply({
           },
         ];
       }
-      if (node.type !== "text" || !node.value || !remaining) {
+      if (node.type !== "text" || !node.value) {
         if (node.children) node.children = node.children.flatMap(visit);
+        if (guided && node.type === "paragraph" && !node.children?.length)
+          return [];
         return [node];
       }
+      // A guided reply can echo a host read ID outside the private block.
+      // Only the host can resolve it. Leave Markdown links and examples alone.
+      if (guided && !labelsOnly) {
+        node.value = node.value
+          .replace(/\[visual t_[a-f0-9]{10}\]/g, "")
+          .replace(
+            /(?:\{\{t_(?:[a-f0-9]{10}|id)#\/[^{}\s]+\}\}%?[ \t]*)+/g,
+            (refs) =>
+              /[ \t]$/.test(refs)
+                ? "(reading unavailable) "
+                : "(reading unavailable)",
+          );
+        if (!node.value) return [];
+      }
+      if (!remaining) return [node];
       const parts: Node[] = [];
       let i = 0;
       for (const match of node.value.matchAll(/\{\{([^{}\s]{1,240})\}\}/g)) {
@@ -154,14 +163,14 @@ export function remarkReply({
       return parts;
     }
     const last = tree.children?.at(-1);
-    // The offer may name the action, {{offer_sign_in:Lend my $372}}, and share
-    // its paragraph with the prompt lines above it.
+    // The offer may share its paragraph with the prompt lines above it. A name
+    // in it, {{offer_sign_in:Lend my $372}}, is read and never shown or sent.
     const closing =
       last?.type === "paragraph" && last.position
         ? source.slice(last.position.start.offset, last.position.end.offset)
         : "";
     const offer =
-      /^(?:\{\{prompt:[^{}]*\}\}\s*\n\s*)*\{\{offer_sign_in(?::([^{}|<>\n]{1,40}))?\}\}$/.exec(
+      /^(?:\{\{prompt:[^{}]*\}\}\s*\n\s*)*\{\{offer_sign_in(?::[^{}|<>\n]{1,40})?\}\}$/.exec(
         closing.trim(),
       );
     if (offer) {
@@ -172,21 +181,24 @@ export function remarkReply({
     const prompts = takeReplyPrompts(tree, source);
     visit(tree);
     resolvePlainLabels(tree);
-    // Attach only a plan that passed the same fence and size checks as the cards.
-    const plan = tree.children?.findLast(
-      (node) => node.data?.hProperties["data-reply-block"] === "plan",
-    )?.data?.hProperties["data-reply-body"];
-    if (offer && !running && !labelsOnly)
+    // Fold only the explanation. Verified top-level actions stay visible
+    // outside the disclosure.
+    if (foldDetails && tree.children?.length)
+      tree.children = [
+        {
+          type: "guidedDetails",
+          data: { hName: "div", hProperties: { "data-guided-details": "" } },
+          children: tree.children,
+        },
+      ];
+    if (offer && !running && !structured && !labelsOnly)
       tree.children!.push({
         type: "offerSignIn",
         data: {
           hName: "div",
           hProperties: {
-            "data-offer-sign-in": offer[1]
-              ? (replyPrompts(["{{prompt:" + offer[1] + "}}"])[0] ?? "")
-              : "",
+            "data-offer-sign-in": "",
             "data-offer-others": prompts.slice(0, 2).join("\n"),
-            "data-offer-plan": plan ?? "",
           },
         },
       });

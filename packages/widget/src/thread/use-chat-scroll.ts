@@ -23,7 +23,8 @@ export function useChatScroll(loading: boolean, paused = false, paged = false) {
   );
   // An initial scroll that fits without moving emits no scroll event.
   // A persistent bottom request would then jump past the next long note.
-  const startAtBottom = useRef(!restoreReader);
+  // A page of its own is read from its question.
+  const startAtBottom = useRef(!paged && !restoreReader);
   useLayoutEffect(() => {
     const node = viewport.current;
     if (!node || loading || !messageCount || !startAtBottom.current) return;

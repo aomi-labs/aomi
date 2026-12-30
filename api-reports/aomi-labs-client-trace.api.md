@@ -376,6 +376,9 @@ export function placeMoves<S extends {
 }>(steps: readonly S[]): S[];
 
 // @public
+export function plainReplyLabels(text: string, facts?: ReplyFacts): string;
+
+// @public
 export const plural: (count: number, word: string, words?: string) => string;
 
 // @public (undocumented)
@@ -488,6 +491,9 @@ export function readFlow(body: string, resolve: FlowResolve): ReadFlow;
 
 // @public
 export const readOutputDetail: (parts: readonly TraceToolPart[]) => string | undefined;
+
+// @public (undocumented)
+export type ReplyFacts = ReadonlyMap<string, ReplyFact | undefined>;
 
 // @public (undocumented)
 export function replyFrame(text: string, from: number, budget: number): string;

@@ -153,7 +153,7 @@ afterEach(() => vi.unstubAllGlobals());
 async function renderTab() {
   vi.spyOn(Date, "now").mockReturnValue(NOW);
   await act(async () => {
-    render(<ConnectionsSettings />, { wrapper: AccountOverviewFixture });
+    render(<ConnectionsSettings active />, { wrapper: AccountOverviewFixture });
   });
   await screen.findByText("Claude");
 }

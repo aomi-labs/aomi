@@ -287,6 +287,7 @@ export function useRuntimeOrchestrator(
       if (
         !sendOptions?.edit &&
         !sendOptions?.regenerate &&
+        !sendOptions?.onboardingContinue &&
         turnState === "processing" &&
         !isSubmitting &&
         (await session.steer(text))
@@ -332,6 +333,7 @@ export function useRuntimeOrchestrator(
           error.isGuestIdentityChanged &&
           !sendOptions?.edit &&
           !sendOptions?.regenerate &&
+          !sendOptions?.onboardingContinue &&
           startedIn === generation.current &&
           threadsRef.current.currentThreadId === threadId;
         if (!guestExpired) return reportFailure(threadId, error, startedIn);

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useSheetChannel } from "../picker/picker-context";
 import { useWidgetStorage } from "@/lib/widget-storage";
 import type { AuthRuntime } from "../composer/types";
 import {
@@ -74,6 +75,8 @@ export function useProviderCredentialExchange(input: {
   const { enabled, auth, status, account, accountClient } = input;
   const [error, setError] = useState<string>();
   const [conflict, setConflict] = useState<AccountConflict>();
+  const channel = useSheetChannel();
+  const afterLogin = useRef<((id: string) => void) | undefined>(undefined);
   const signedOutSubject = useRef<string | null>(null);
   const previousUser = useRef(false);
   const [resume, setResume] = useState(0);
@@ -111,6 +114,9 @@ export function useProviderCredentialExchange(input: {
   const loginProvider = useCallback(
     async (reason: string, step?: string) => {
       const current = latest.current;
+      const confirm = channel?.providerLogin;
+      if (channel) channel.providerLogin = undefined;
+      afterLogin.current = undefined;
       if (!current.auth.login)
         throw new Error("Wallet provider sign-in is not ready.");
       // A newly selected provider may still be loading the browser account.
@@ -118,6 +124,18 @@ export function useProviderCredentialExchange(input: {
         current.enabled && current.status === "loading"
           ? await current.accountClient.getAccount()
           : current.account;
+      if (target?.guest && confirm) {
+        afterLogin.current = (id) => {
+          const { auth, account } = latest.current;
+          if (
+            auth.provider === current.auth.provider &&
+            auth.instanceId === current.auth.instanceId &&
+            account?.guest &&
+            account.user?.id === target.user?.id
+          )
+            confirm(id);
+        };
+      }
       const intent =
         target?.user && !target.guest
           ? {
@@ -146,12 +164,21 @@ export function useProviderCredentialExchange(input: {
         if (step === undefined) await current.auth.login(reason);
         else await current.auth.login(reason, step);
       } catch (cause) {
+        afterLogin.current = undefined;
         if (pendingLink.current === intent) setPendingLink(null);
         throw cause;
       }
     },
-    [setPendingLink],
+    [channel, setPendingLink],
   );
+
+  // Dismissing a provider's own modal cancels the purpose of that login.
+  const modalOpen = useRef(auth.modalOpen);
+  useEffect(() => {
+    if (modalOpen.current && !auth.modalOpen && auth.status !== "authenticated")
+      afterLogin.current = undefined;
+    modalOpen.current = auth.modalOpen;
+  }, [auth.modalOpen, auth.status]);
 
   const reset = useCallback(() => {
     inFlight.current = null;
@@ -192,6 +219,7 @@ export function useProviderCredentialExchange(input: {
       // Privy can report a subject before its token is readable, without
       // another render. Only retry that read, never the exchange request.
       const hasAccount = Boolean(account?.user) && account?.guest !== true;
+      const confirm = afterLogin.current;
       let credential = await auth.getCredential?.().catch(() => null);
       for (const delay of [250, 500, 1000, 2000, 4000]) {
         if (credential || cancelled || hasAccount || auth.provider !== "privy")
@@ -288,9 +316,14 @@ export function useProviderCredentialExchange(input: {
         )
           throw new Error("Invalid provider session");
         exchanged.current = attempt;
+        if (!hasAccount && confirm && afterLogin.current === confirm) {
+          afterLogin.current = undefined;
+          confirm(verified.user.id);
+        }
         latest.current.onAccount(verified);
       } catch (cause) {
         if (!current()) return;
+        afterLogin.current = undefined;
         const mergeOffer = mergeOfferFrom(cause);
         if (mergeOffer) {
           // The merge sheet answers this; don't offer it again on every refresh.

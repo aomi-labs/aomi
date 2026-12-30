@@ -6,6 +6,7 @@ import type { ToolCallMessagePart } from "@assistant-ui/react";
 const state = vi.hoisted(() => ({
   reviewing: false,
   setOpen: vi.fn(),
+  cancelGeneration: vi.fn(),
   pendingActions: [] as unknown[],
   running: true,
   turnState: "processing",
@@ -93,6 +94,7 @@ vi.mock("@aomi-labs/react", async (importOriginal) => ({
     turnId: state.turnId,
     events: state.events,
     pendingActions: state.pendingActions,
+    cancelGeneration: state.cancelGeneration,
   }),
   useThreadTaskRuns: () => ({}),
 }));

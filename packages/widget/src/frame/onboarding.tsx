@@ -3,7 +3,6 @@ import { useChatViewFlag, useUser } from "@aomi-labs/react";
 import { useWalletPicker } from "@/wallet/picker/wallet-picker-context";
 import { AomiButton } from "@/ui/aomi/button";
 import { useRuntimeAccount } from "./runtime-account";
-import { planRows } from "@/thread/reply-plan";
 import {
   ReplyPrompts,
   ReplyPromptsEnabled,
@@ -11,55 +10,24 @@ import {
   useReplySend,
 } from "@/thread/reply-prompts";
 
-export type OpeningLevel = "new" | "everyday" | "pro";
-export type OpeningSector =
-  | "holdings"
-  | "spot"
-  | "stables"
-  | "prediction"
-  | "perps"
-  | "stocks_rwa"
-  | "memes";
-export type OpeningNewsType =
-  | "decision"
-  | "political"
-  | "report"
-  | "shock"
-  | "crypto_event"
-  | "attention"
-  | "rate";
-/** One answer. `context` is a live, sourced string such as "YES 41¢ · ticker". */
-export type OpeningChoice = { id: string; label: string; context?: string };
-/** A view to take. `ask` is the message sent, with `{size}` for the size label. */
-export type OpeningThesis = OpeningChoice & { ask: string };
-/** A card's validated spine: one view question, then one size question. */
-export type OpeningTemplate = {
-  id: string;
-  instance: string;
-  expiresAt: string;
-  level: OpeningLevel;
-  sector: OpeningSector;
-  news: {
-    type: OpeningNewsType;
-    source: string;
-    at: string;
-    url?: string;
-    frozen?: boolean;
-  };
-  thesis: { question: string; options: readonly OpeningThesis[] };
-  size: { question: string; options: readonly OpeningChoice[] };
-};
+// Navigation is local to the current transcript and never posts a chat turn.
+export const GuidedQuestionSlot = createContext<HTMLElement | null>(null);
+export const ExploreIdeas = createContext<(() => void) | null>(null);
 
 export type Onboarding = {
   headline?: string;
   suggestions: readonly {
     label: string;
     prompt: string;
+    askView?: true;
     topic?: string;
     context?: string;
     source?: string;
-    template?: OpeningTemplate;
+    /** The story behind the label. */
+    url?: string;
   }[];
+  /** Ideas are still being researched. The composer works meanwhile. */
+  loading?: boolean;
   refresh: () => void;
   onAdvance: () => void;
   onSuggestion?: () => void;
@@ -71,7 +39,26 @@ export const OnboardingContext = createContext<Onboarding | undefined>(
 );
 export const useOnboarding = () => useContext(OnboardingContext);
 
-// The server independently checks guest status. This hint only selects copy.
+/** What tapping an idea sends: everything its card shows and nothing else. */
+export function ideaMessage({
+  label,
+  prompt,
+  context,
+  source,
+  url,
+}: Onboarding["suggestions"][number]) {
+  const story = [label !== prompt && `“${label}”`, url].filter(Boolean);
+  const figure = [context, source].filter(Boolean);
+  return [
+    prompt,
+    story.length && `Story: ${story.join(" ")}`,
+    figure.length && `Figure: ${figure.join(" · ")}`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+// The host checks guest status before applying the guided turn restrictions.
 export function OnboardingHint() {
   const { addExtValue, removeExtValue } = useUser();
   useEffect(() => {
@@ -81,16 +68,20 @@ export function OnboardingHint() {
   return null;
 }
 
-/** The reply's call to action. A guest signs in with the plan attached. The
- * same reply, read after sign-in, sends the action as a normal message. */
+/** Only sent on an explicit click. Never interpolate agent-provided text. */
+export const CONTINUE_REQUEST =
+  "Continue from my last question. Read only: check relevant balances or fresh quotes if needed. Ask if anything is unclear. Don’t prepare, stage, sign or submit anything.";
+
+type Check = { key: string; label: string; request: string; ready: boolean };
+
 export function SignInOffer({
-  label,
   others = "",
-  plan = "",
+  check,
+  continueRequest = CONTINUE_REQUEST,
 }: {
-  label?: string;
   others?: string;
-  plan?: string;
+  check?: Check;
+  continueRequest?: string;
 }) {
   const mode = useOnboarding();
   const account = useRuntimeAccount();
@@ -98,32 +89,43 @@ export function SignInOffer({
   const blocked = useContext(ReplySendBlocked);
   const send = useReplySend();
   const [dismissed, dismiss] = useChatViewFlag("guest-invite-dismissed", false);
-  if (
-    mode
-      ? !enabled || blocked || dismissed
-      : account?.kind !== "user" || !label || !send
-  )
-    return null;
+  const { takeLogin } = useWalletPicker();
+  useEffect(() => {
+    if (
+      !mode &&
+      account?.kind === "user" &&
+      check?.ready &&
+      !dismissed &&
+      send &&
+      takeLogin?.(check.key, account.id)
+    )
+      send(check.request, "onboardingContinue");
+  }, [account, check, dismissed, mode, send, takeLogin]);
+  if (!enabled || blocked || (!mode && account?.kind !== "user")) return null;
   const quiet = send && others ? <ReplyPrompts source={others} /> : null;
-  if (!mode)
+  if (dismissed) return mode ? quiet : null;
+  if (!mode) {
+    if (!send || (check && !check.ready)) return null;
+    const request = check?.request ?? continueRequest;
     return (
-      <div className="mt-4">
+      <div className="mt-4 flex flex-col items-start gap-2">
         <AomiButton
           variant="primary"
           className="h-10 px-5"
-          onClick={() => send?.(label!)}
+          onClick={() => send(request, "onboardingContinue")}
         >
-          {label}
+          {check ? "Check now" : "Continue"}
         </AomiButton>
+        <p className="type-meta text-aomi-muted">{request}</p>
         {quiet}
       </div>
     );
+  }
   return (
     <Invite
+      check={check}
       onInvite={mode.onInvite}
       onDismiss={() => dismiss(true)}
-      label={label || undefined}
-      plan={plan}
     >
       {quiet}
     </Invite>
@@ -131,16 +133,14 @@ export function SignInOffer({
 }
 
 export function Invite({
+  check,
   onInvite,
   onDismiss,
-  label,
-  plan = "",
   children,
 }: {
+  check?: Check;
   onInvite: Onboarding["onInvite"];
   onDismiss?: () => void;
-  label?: string;
-  plan?: string;
   /** Other ways forward. */
   children?: ReactNode;
 }) {
@@ -150,36 +150,36 @@ export function Invite({
     onInvite(event);
   }, [onInvite, event]);
   return (
-    <div className="mt-4">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="aui-guest-invite mt-4 flex flex-wrap items-center gap-2">
+      <AomiButton
+        variant="primary"
+        className="h-10 px-5"
+        onClick={() => {
+          onInvite("started");
+          openPicker(
+            check
+              ? {
+                  purpose: { text: check.request },
+                  continueKey: check.key,
+                }
+              : undefined,
+          );
+        }}
+      >
+        {check?.label ?? (onDismiss ? "Sign in to continue" : "Sign in")}
+      </AomiButton>
+      {children}
+      {onDismiss && (
         <AomiButton
-          variant="primary"
-          className="h-10 px-5"
+          variant="ghost"
           onClick={() => {
-            onInvite("started");
-            openPicker(
-              label
-                ? { purpose: { text: label, plan: planRows(plan) } }
-                : undefined,
-            );
+            onInvite("dismissed");
+            onDismiss();
           }}
         >
-          {label ?? (onDismiss ? "Sign in to continue" : "Sign in")}
+          Keep exploring
         </AomiButton>
-        {onDismiss && (
-          <AomiButton
-            variant="ghost"
-            size="lg"
-            onClick={() => {
-              onInvite("dismissed");
-              onDismiss();
-            }}
-          >
-            Keep exploring
-          </AomiButton>
-        )}
-      </div>
-      {children}
+      )}
     </div>
   );
 }

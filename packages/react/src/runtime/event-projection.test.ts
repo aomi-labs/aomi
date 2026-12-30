@@ -4,6 +4,7 @@ import {
   type Action,
   type CommitView,
   type Event,
+  type MessageEvent,
   appendCapabilityHints,
 } from "@aomi-labs/client";
 
@@ -1786,6 +1787,41 @@ it("recovers a durable completed report after reloading an origin chat with prio
     content: "ETH crossed $4,000",
     metadata: { custom: { aomiReport: report } },
   });
+});
+
+it("keeps onboarding with the completed response across stream, replay and replacement", () => {
+  const onboarding: MessageEvent["onboarding"] = {
+    facts: [],
+    result: {
+      headline: "No matching event",
+      status: "blocked",
+      action: {
+        kind: "explore",
+        label: "Compare events",
+        gate: "guest",
+        target: "conversation",
+      },
+    },
+  };
+  const reply: MessageEvent = {
+    ...meta(2, "message", "original"),
+    type: "message",
+    sender: "agent",
+    content: "Different dates.",
+    message_key: "saved-answer",
+    onboarding,
+  };
+  const summary = (events: Event[]) =>
+    projectRuntimeMessages(events).at(-1)?.metadata?.custom?.aomiOnboarding;
+  expect(summary([reply])).toBeUndefined();
+  expect(
+    summary([{ ...reply, is_streaming: true }, edited[2]!]),
+  ).toBeUndefined();
+  expect(summary([reply, edited[2]!])).toEqual(onboarding);
+  expect(
+    summary([{ ...reply, is_streaming: true }, reply, edited[2]!]),
+  ).toEqual(onboarding);
+  expect(summary([reply, edited[1]!, edited[2]!])).toBeUndefined();
 });
 
 it("keeps a host admission live before its tool display and stops a late wallet receipt from restarting it", () => {

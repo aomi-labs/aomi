@@ -118,6 +118,7 @@ vi.mock("@/portfolio/portfolio-context", () => ({
 }));
 import { LazyMotion, domMax } from "motion/react";
 import { QuestionDock } from "./question-dock";
+import { GuidedQuestionSlot, OnboardingContext } from "@/frame/onboarding";
 import { questionStep } from "./model";
 import { splitShares } from "@aomi-labs/client/viem";
 
@@ -809,5 +810,222 @@ describe("Composer questions", () => {
       questionStep(part, "turn-1", [{ ...action, state: "rejected" }])?.display
         ?.title.done,
     ).toBe("Skipped question");
+  });
+});
+
+function guided(request: UserInputRequest, slot: HTMLElement | null = null) {
+  const onboarding = {
+    suggestions: [],
+    refresh: vi.fn(),
+    onAdvance: vi.fn(),
+    onInvite: vi.fn(),
+  };
+  const tree = () => (
+    <OnboardingContext.Provider value={onboarding}>
+      <GuidedQuestionSlot.Provider value={slot}>
+        {panel()}
+      </GuidedQuestionSlot.Provider>
+    </OnboardingContext.Provider>
+  );
+  runtimeState.pendingActions = [pending(request)];
+  const view = render(tree());
+  return (next: UserInputRequest) => {
+    runtimeState.pendingActions = [{ ...pending(next), id: "act-2" }];
+    view.rerender(tree());
+  };
+}
+
+describe("Help for a guest's choice", () => {
+  const choice = (...ids: string[]) => ({
+    kind: "form" as const,
+    call_id: "view",
+    title: "Which token?",
+    fields: [
+      {
+        name: "token",
+        label: "Which PEPE do you mean?",
+        field_type: "select" as const,
+        required: true,
+        options: ids.map((id) => ({ id, label: id })),
+      },
+    ],
+  });
+  const help = () =>
+    screen.queryAllByRole("button", { name: /Help me decide/ });
+
+  it("adds it when the agent left it out, as a typed reply without a choice", async () => {
+    guided(choice("Pepe", "BasedPepe"));
+    click(/^Pepe/);
+    fireEvent.click(help()[0]!);
+    expect(screen.getByLabelText("Reply")).toHaveValue("Help me decide");
+    expect(runtimeState.respondToAction).not.toHaveBeenCalled();
+    click("Continue");
+    await waitFor(() => reply({ token: { reply: "Help me decide" } }));
+  });
+
+  it("sends only the choice when it follows the request for help", async () => {
+    guided(choice("Pepe", "BasedPepe"));
+    fireEvent.click(help()[0]!);
+    click(/^Pepe/);
+    expect(screen.getByLabelText("Reply")).toHaveValue("");
+    click("Continue");
+    await waitFor(() => reply({ token: "Pepe" }));
+  });
+
+  it.each<[string, string, string | undefined]>([
+    ["help", "help", undefined],
+    ["help_me_decide", "Help me decide", undefined],
+    ["help_decide", "Help me decide", undefined],
+    ["help_me_decide", "Help me decide on Pepe", "help_me_decide"],
+  ])(
+    "a note replaces only an exact Help choice (%s, %s)",
+    async (id, label, selection) => {
+      const form = choice("Pepe", id);
+      form.fields[0]!.options[1]!.label = label;
+      guided(form);
+      click(new RegExp("^" + label));
+      fireEvent.change(screen.getByLabelText("Reply"), {
+        target: { value: "The one on Base" },
+      });
+      click("Continue");
+      await waitFor(() =>
+        reply({
+          token: { reply: "The one on Base", ...(selection && { selection }) },
+        }),
+      );
+    },
+  );
+
+  it("does not repeat the agent's own or show outside guest chat", () => {
+    guided(choice("Pepe", "help"));
+    expect(help()).toHaveLength(0);
+    cleanup();
+    open(choice("Pepe"));
+    expect(help()).toHaveLength(0);
+  });
+});
+
+describe("Full-page guest controls", () => {
+  const slot = document.createElement("div");
+  beforeEach(() => {
+    document.body.append(slot);
+  });
+  afterEach(() => slot.remove());
+
+  it("keeps context on the owning request and submits only the chosen ID", async () => {
+    const next = guided(
+      {
+        ...formRequest,
+        fields: [
+          {
+            name: "asset",
+            label: "Which coin?",
+            field_type: "select",
+            required: true,
+            options: [
+              { id: "btc", label: "Bitcoin" },
+              { id: "eth", label: "Ether" },
+            ],
+          },
+        ],
+        onboarding: { facts: [{ text: "Compare to the previous record." }] },
+      },
+      slot,
+    );
+    expect(screen.getByText("Compare to the previous record.")).toBeVisible();
+    click("Ether");
+    click("Continue");
+    await waitFor(() => reply({ asset: "eth" }));
+    next({ ...options });
+    expect(screen.queryByText("Compare to the previous record.")).toBeNull();
+  });
+
+  it("puts what helps to choose above the choices, where it can be read", () => {
+    guided(
+      {
+        ...formRequest,
+        fields: [
+          {
+            name: "view",
+            label: "Your view?",
+            description: "One day does not show a trend.",
+            field_type: "select" as const,
+            required: true,
+            options: [
+              { id: "up", label: "Higher" },
+              { id: "down", label: "Lower" },
+            ],
+          },
+        ],
+      },
+      slot,
+    );
+    const hint = screen.getByText("One day does not show a trend.");
+    const choice = screen.getByRole("button", { name: "Higher" });
+    expect(
+      hint.compareDocumentPosition(choice) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("replaces a submitted Help question with live choices", async () => {
+    const form = {
+      ...formRequest,
+      fields: [
+        {
+          name: "view",
+          label: "Your view?",
+          field_type: "select" as const,
+          required: true,
+          options: [
+            { id: "up", label: "Higher" },
+            { id: "down", label: "Lower" },
+            { id: "help_me_decide", label: "Help me decide" },
+          ],
+        },
+      ],
+    };
+    const next = guided(form, slot);
+    click("Help me decide");
+    click("Continue");
+    await waitFor(() => reply({ view: "help_me_decide" }));
+    next({ ...form, call_id: "follow-up" });
+    click("Lower");
+    expect(screen.getByRole("button", { name: "Lower" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    click("Continue");
+    await waitFor(() =>
+      expect(runtimeState.respondToAction).toHaveBeenLastCalledWith("act-2", {
+        status: "user_input",
+        value: { view: "down" },
+      }),
+    );
+  });
+  it("lets a guest override the slider with an exact decimal and checks its limit", async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    guided(
+      {
+        ...formRequest,
+        fields: [
+          {
+            name: "size",
+            label: "How much?",
+            field_type: "amount",
+            required: true,
+            quantity: { token: "USDC", decimals: 6, max: "100" },
+          },
+        ],
+      },
+      slot,
+    );
+    fireEvent.keyDown(screen.getByRole("slider"), { key: "End" });
+    const entry = screen.getByLabelText(/Exact amount/);
+    expect(entry).toHaveValue("100");
+    fireEvent.change(entry, { target: { value: "101" } });
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+    fireEvent.change(entry, { target: { value: "73.410003" } });
+    click("Continue");
+    await waitFor(() => reply({ size: "73.410003" }));
   });
 });
