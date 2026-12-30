@@ -21,7 +21,9 @@ describe("reviewErrorTitle", () => {
   it("never shows a server failure's raw body", () => {
     expect(
       reviewErrorTitle(new Error('HTTP 500: \n{"error":"internal_error"}')),
-    ).toBe("Something went wrong on our side. Check the status before trying again.");
+    ).toBe(
+      "Something went wrong on our side. Check the status before trying again.",
+    );
   });
 
   it("keeps the network's reason for a refused send, not its logs", () => {
