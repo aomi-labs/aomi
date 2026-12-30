@@ -3,6 +3,7 @@ import {
   HeadContent,
   Outlet,
   Scripts,
+  useMatch,
 } from "@tanstack/react-router";
 import {
   CookieConsent,
@@ -88,6 +89,12 @@ export const Route = createRootRoute({
 });
 
 function RootLayout() {
+  // The app frame shows the banner itself, beside its full-height sidebar.
+  const inFrame = useMatch({
+    from: "/_app",
+    shouldThrow: false,
+    select: () => true,
+  });
   return (
     <div className="flex h-dvh flex-col">
       <ProductAnalytics />
@@ -98,7 +105,7 @@ function RootLayout() {
           </div>
         </SettingsInitializer>
       </WalletProviders>
-      <CookieConsent />
+      {!inFrame && <CookieConsent />}
     </div>
   );
 }

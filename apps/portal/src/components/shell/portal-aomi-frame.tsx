@@ -10,6 +10,7 @@ import {
 import { useHydrated } from "@tanstack/react-router";
 import type { AomiRoutingConfig } from "@aomi-labs/widget";
 import { AomiFrame } from "@aomi-labs/widget/frame";
+import { CookieConsent } from "@/components/analytics/analytics";
 import { TopNotice } from "@/components/shell/top-notice";
 import { usePortalOnboarding } from "./use-onboarding";
 import {
@@ -513,6 +514,11 @@ export function PortalAomiFrame() {
             adopting={adopting}
             sendDisabled={opening}
             opening={opening}
+          />
+          {/* Below the composer, so it covers neither Send nor the sidebar.
+            Onboarding's ambient page is --aomi-g0; the strip continues it. */}
+          <CookieConsent
+            className={onboarding ? "bg-(--aomi-g0)" : undefined}
           />
           <SvmWalletBindingGate />
           {/* Inside the frame so they see the Aomi runtime (the settings
