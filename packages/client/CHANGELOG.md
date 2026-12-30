@@ -1,5 +1,9 @@
 # @aomi-labs/client
 
+## 5.0.17
+
+- Take funds out of an agent wallet's Swig vault with its owner's wallet (`withdrawVault`) and remove the agent's roles from it (`removeVaultRole`). Agent wallets and their balances list `vaults`, archived wallets included.
+
 ## 5.0.16
 
 - Say that an unverified package's own rules can already block a bad call, and do not count as approval yet.

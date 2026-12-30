@@ -39,6 +39,7 @@ import {
 } from "@/account/account-management/wallet-model";
 import { ConnectionAskModes } from "@/account/connections/connection-ask-modes";
 import { PoliciesRow } from "@/account/policies/policies-row";
+import { SwigVaultRows } from "@/account/policies/swig-vault-rows";
 import { explorerUrl } from "@/thread/explorer-links";
 import { AddressQr } from "./address-qr";
 import { FamilyLabel } from "./family-label";
@@ -175,6 +176,12 @@ export function AgentWalletManage({
             />
           </ListGroup>
         )}
+
+        {wallet.vaults?.length ? (
+          <ListGroup>
+            <SwigVaultRows wallet={wallet} />
+          </ListGroup>
+        ) : null}
 
         {can.permissions && (
           <ConnectionAskModes

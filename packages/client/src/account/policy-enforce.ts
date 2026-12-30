@@ -105,7 +105,7 @@ const notSettled = (cause: unknown) =>
 
 // The wallet and the backend read the chain through different nodes, so a
 // confirm can come before the backend's node shows the transaction.
-async function settled<T>(confirm: () => Promise<T>, delayMs: number) {
+export async function settled<T>(confirm: () => Promise<T>, delayMs: number) {
   for (let attempt = 0; ; attempt += 1) {
     try {
       return await confirm();

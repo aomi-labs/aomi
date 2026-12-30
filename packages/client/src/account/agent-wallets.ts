@@ -12,6 +12,8 @@ import type { AgentWalletId } from "../sdk/ids";
  *   - `PATCH /v1/account/agent-wallets/:id`               -> `AomiAgentWallet`
  *   - `GET   /v1/account/agent-wallets/:id/balances`      -> `AomiAgentWalletBalances`
  *   - `POST  /v1/account/agent-wallets/:id/withdraw`      -> `{ ref }`
+ *   - `POST  /v1/account/agent-wallets/:id/vault/withdraw/:step`
+ *   - `POST  /v1/account/agent-wallets/:id/vault/remove-role/:step`
  * The owner's portal session makes every write. An OAuth client holding
  * `aomi:act` also creates, renames and archives, as the `aomi/wallets` chat
  * tools do; its trades from a wallet it made still wait for the owner on
@@ -80,7 +82,19 @@ export type AomiAgentWallet = {
   /** Unix seconds. */
   created_at: number;
   addresses: AomiAgentWalletAddress[];
+  /** Left out when it has none. An archived wallet without a key keeps its. */
+  vaults?: AomiAgentWalletVault[];
   connections: AomiAgentWalletConnection[];
+};
+
+/**
+ * A Swig wallet this agent wallet traded from. `owner` is the user's own
+ * wallet: it alone signs to take funds out or to remove the agent's roles.
+ */
+export type AomiAgentWalletVault = {
+  family: "svm";
+  address: string;
+  owner: string;
 };
 
 /**
@@ -136,7 +150,22 @@ export type AomiAgentWalletNetwork = {
 };
 
 /** Networks with funds first, then the empty ones. */
-export type AomiAgentWalletBalances = { networks: AomiAgentWalletNetwork[] };
+export type AomiAgentWalletBalances = {
+  networks: AomiAgentWalletNetwork[];
+  /** What each of its vaults holds; left out when it has none. */
+  vaults?: AomiAgentWalletVaultBalance[];
+};
+
+export type AomiAgentWalletVaultBalance = AomiAgentWalletVault & {
+  /**
+   * `ready`: `owner` can sign for it. `absent`: not on chain. `root_mismatch`:
+   * another wallet controls it. `unverified`: it could not be read.
+   */
+  state: "ready" | "absent" | "root_mismatch" | "unverified";
+  networks: AomiAgentWalletNetwork[];
+  /** The agent's permissions still on chain; `rule` is the policy each holds. */
+  roles: { role_id: number; rule: string | null }[];
+};
 
 export type AomiAgentWalletWithdraw = {
   family: AomiWalletFamily;
@@ -161,6 +190,12 @@ export const agentWalletPaths = {
     `/v1/account/agent-wallets/${encodeURIComponent(id)}/balances`,
   withdraw: (id: string) =>
     `/v1/account/agent-wallets/${encodeURIComponent(id)}/withdraw`,
+  vault: (
+    id: string,
+    action: "withdraw" | "remove-role",
+    step: "prepare" | "confirm",
+  ) =>
+    `/v1/account/agent-wallets/${encodeURIComponent(id)}/vault/${action}/${step}`,
 } as const;
 
 const { invalid, family, list, text } = responseReader("agent wallet");
@@ -248,6 +283,7 @@ function readWallet(
     : undefined;
   // A key in an unknown state must never become a funded wallet.
   if (record.delegation != null && !delegation) return null;
+  const vaults = delegation ? [] : list(record.vaults, "vaults").map(readVault);
   return {
     ...(delegation && { delegation }),
     id: text(record.id, "wallet.id"),
@@ -276,6 +312,7 @@ function readWallet(
             ...(operating ? { operating_address: operating } : {}),
           };
         }),
+    ...(vaults.length && { vaults }),
     connections: list(record.connections, "connections").map((entry) => {
       const connection = asRecord(entry);
       const key = text(connection?.key, "connection.key");
@@ -291,31 +328,71 @@ function readWallet(
 export function parseAgentWalletBalances(
   value: unknown,
 ): AomiAgentWalletBalances {
-  return {
-    networks: list(asRecord(value)?.networks, "networks").map((entry) => {
-      const network = asRecord(entry);
-      const chainId =
-        typeof network?.chain_id === "number"
-          ? network.chain_id
-          : stringValue(network?.chain_id);
-      if (!network || chainId === undefined)
-        throw invalid("network must carry a chain_id");
+  const record = asRecord(value);
+  const vaults = list(record?.vaults, "vaults").map(
+    (entry): AomiAgentWalletVaultBalance => {
+      const vault = asRecord(entry);
+      const { state } = vault ?? {};
       return {
-        chain_id: chainId,
-        name: stringValue(network.name) ?? String(chainId),
-        usd_total: stringValue(network.usd_total) ?? null,
-        assets: list(network.assets, "assets").map((item) => {
-          const asset = asRecord(item);
+        ...readVault(entry),
+        // A state this client does not know is not one to sign for.
+        state:
+          state === "ready" || state === "absent" || state === "root_mismatch"
+            ? state
+            : "unverified",
+        networks: readNetworks(vault?.networks),
+        roles: list(vault?.roles, "vault.roles").map((item) => {
+          const role = asRecord(item);
+          if (typeof role?.role_id !== "number")
+            throw invalid("vault.role must carry a role_id");
           return {
-            token: text(asset?.token, "asset.token"),
-            symbol: stringValue(asset?.symbol) ?? "",
-            decimals: typeof asset?.decimals === "number" ? asset.decimals : 0,
-            amount: stringValue(asset?.amount) ?? "0",
-            usd: stringValue(asset?.usd) ?? null,
+            role_id: role.role_id,
+            rule: stringValue(role.rule) ?? null,
           };
         }),
-        error: network.error === true,
       };
-    }),
+    },
+  );
+  return {
+    networks: readNetworks(record?.networks),
+    ...(vaults.length && { vaults }),
   };
+}
+
+function readVault(value: unknown): AomiAgentWalletVault {
+  const vault = asRecord(value);
+  if (vault?.family !== "svm") throw invalid("unsupported vault family");
+  return {
+    family: "svm",
+    address: text(vault.address, "vault.address"),
+    owner: text(vault.owner, "vault.owner"),
+  };
+}
+
+function readNetworks(value: unknown): AomiAgentWalletNetwork[] {
+  return list(value, "networks").map((entry) => {
+    const network = asRecord(entry);
+    const chainId =
+      typeof network?.chain_id === "number"
+        ? network.chain_id
+        : stringValue(network?.chain_id);
+    if (!network || chainId === undefined)
+      throw invalid("network must carry a chain_id");
+    return {
+      chain_id: chainId,
+      name: stringValue(network.name) ?? String(chainId),
+      usd_total: stringValue(network.usd_total) ?? null,
+      assets: list(network.assets, "assets").map((item) => {
+        const asset = asRecord(item);
+        return {
+          token: text(asset?.token, "asset.token"),
+          symbol: stringValue(asset?.symbol) ?? "",
+          decimals: typeof asset?.decimals === "number" ? asset.decimals : 0,
+          amount: stringValue(asset?.amount) ?? "0",
+          usd: stringValue(asset?.usd) ?? null,
+        };
+      }),
+      error: network.error === true,
+    };
+  });
 }

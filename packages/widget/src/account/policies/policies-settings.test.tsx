@@ -1894,3 +1894,133 @@ describe("Settings › Policies › vault", () => {
     expect(kit.signTypedData).not.toHaveBeenCalled();
   });
 });
+
+describe("Settings › Policies › Swig vault", () => {
+  const SWIG = "7YttLkHDoNj9wyDur5pM1ejNaAvT9X4eqaYcHQqtj2G5";
+  const OLD = "/v1/account/agent-wallets/g-old";
+  const swig = { family: "svm", address: SWIG, owner: OWNER };
+  const network = (amount: string) => ({
+    chain_id: "solana",
+    name: "Solana",
+    usd_total: null,
+    error: false,
+    assets: [
+      { token: "native", symbol: "SOL", decimals: 9, amount, usd: null },
+    ],
+  });
+  let held: { state: string; networks: object[]; roles: object[] };
+  let steps: Record<string, () => Response>;
+  const renderOld = async (extra: object = {}) => {
+    wallets = [
+      { ...agentWallet("g-old", "Old", 1), vaults: [swig], ...extra },
+    ] as typeof wallets;
+    await mount();
+    return screen.findByRole("region", { name: "Old vault" });
+  };
+  beforeEach(() => {
+    held = {
+      state: "ready",
+      networks: [network("1.5")],
+      roles: [{ role_id: 1, rule: SOL_RULE }],
+    };
+    steps = {};
+    respond = (_method, path) =>
+      path === `${OLD}/balances`
+        ? Response.json({ networks: [], vaults: [{ ...swig, ...held }] })
+        : steps[path.replace(`${OLD}/vault/`, "")]?.();
+  });
+
+  it("withdraws from an archived wallet's vault with the owner's own wallet", async () => {
+    kit.identity.svmAddress = OWNER;
+    const card = await renderOld();
+    await see("SOL 1.50", card);
+    lacks(document.body, "No agent wallets yet");
+    const assets = [{ token: "native", amount: "0.5" }];
+    steps["withdraw/prepare"] = () =>
+      Response.json({ action: transaction, assets });
+    steps["withdraw/confirm"] = () => {
+      held.networks = [network("1")];
+      return Response.json({ confirmed: true });
+    };
+    await click("Withdraw", card);
+    type("Amount", "0.5");
+    await click("Sign and send", card);
+    await see("Withdrawn.", card);
+    await see("SOL 1.00", card);
+    expect(kit.signAndSendSolanaTransaction).toHaveBeenCalledTimes(1);
+    expect(kit.signAndSendSolanaTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ unsignedTx: "AQAB" }),
+    );
+    expect(writes()).toEqual([
+      {
+        method: "POST",
+        path: `${OLD}/vault/withdraw/prepare`,
+        body: { vault: SWIG, assets },
+      },
+      {
+        method: "POST",
+        path: `${OLD}/vault/withdraw/confirm`,
+        body: { vault: SWIG, assets, signature: "5ig" },
+      },
+    ]);
+  });
+
+  it("removes the agent's permission, and the line goes", async () => {
+    kit.identity.svmAddress = OWNER;
+    const card = await renderOld();
+    await see("Agent permission 1, still on chain", card);
+    steps["remove-role/prepare"] = () => Response.json({ action: transaction });
+    steps["remove-role/confirm"] = () => Response.json({ confirmed: true });
+    await click("Remove permission", card);
+    await waitFor(() => noButton("Remove permission", card));
+    expect(sentBodies()).toEqual([
+      { vault: SWIG, role_id: 1 },
+      { vault: SWIG, role_id: 1 },
+    ]);
+  });
+
+  it("signs only with the owner's wallet, and says when another wallet controls the vault", async () => {
+    kit.identity.svmAddress = SWIG;
+    const card = await renderOld();
+    await see("SOL 1.50", card);
+    has(card, "Connect 4Nd1");
+    for (const name of ["Withdraw", "Remove permission"])
+      expect(within(card).getByRole("button", { name })).toBeDisabled();
+    cleanup();
+
+    kit.identity.svmAddress = OWNER;
+    held = { ...held, state: "root_mismatch", roles: [] };
+    const taken = await renderOld();
+    await see("Another wallet controls this vault now.", taken);
+    expect(
+      within(taken).getByRole("button", { name: "Withdraw" }),
+    ).toBeDisabled();
+    expect(writes()).toEqual([]);
+  });
+
+  it("never shows an unread vault as empty", async () => {
+    kit.identity.svmAddress = OWNER;
+    held = { state: "unverified", networks: [], roles: [] };
+    const card = await renderOld();
+    has(card, "Couldn’t read the balance.");
+    lacks(card, "Nothing in the vault.");
+  });
+
+  it("says nothing was withdrawn when the owner declines, and names a transaction that is out", async () => {
+    kit.identity.svmAddress = OWNER;
+    const card = await renderOld();
+    await see("SOL 1.50", card);
+    const assets = [{ token: "native", amount: "1.5" }];
+    steps["withdraw/prepare"] = () =>
+      Response.json({ action: transaction, assets });
+    kit.signAndSendSolanaTransaction.mockRejectedValueOnce(declined());
+    await click("Withdraw", card);
+    await click("Max", card);
+    await click("Sign and send", card);
+    await see("Declined in your wallet. Nothing was withdrawn.", card);
+
+    steps["withdraw/confirm"] = () => refused("transaction_mismatch", 422);
+    await click("Sign and send", card);
+    await see(/Your transaction 5ig was sent/, card);
+  });
+});

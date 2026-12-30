@@ -525,6 +525,21 @@ describe("Agent wallets band", () => {
     expect(screen.queryByText("Keyless")).toBeNull();
   });
 
+  it("shows a keyless archived wallet for the vault its owner can still empty, without Restore", async () => {
+    list.wallets = [
+      trading,
+      wallet("g-keyless", "Keyless", {
+        archived_at: 1,
+        vaults: [{ family: "svm", address: SVM, owner: "Owner111" }],
+      }),
+    ];
+    await renderSection();
+    fireEvent.click(screen.getByRole("button", { name: /Archived/ }));
+    const sheet = await manage("Keyless");
+    expect(sheet.querySelector("[data-swig-vault]")).toBeInTheDocument();
+    expect(within(sheet).queryByRole("button", { name: "Restore" })).toBeNull();
+  });
+
   it("names the address of a wallet that has one", async () => {
     const solo = wallet("g-solo", "Solo", {
       addresses: [{ family: "evm", address: SOLO, wallet_id: "w_14" }],

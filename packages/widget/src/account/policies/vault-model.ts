@@ -19,13 +19,22 @@ export type Vault = {
   explorer?: string;
 };
 
-export type VaultToken = {
+/** What every vault row shows, on any chain. */
+export type VaultPlace = Pick<Vault, "key" | "address" | "chain" | "explorer">;
+
+/** An EVM vault's assets, and an SPL mint of a Solana one. */
+export type VaultAsset = WithdrawAsset | { mint: string };
+
+export type VaultToken<A extends VaultAsset = WithdrawAsset> = {
   symbol: string;
   decimals: number;
-  asset: WithdrawAsset;
+  asset: A;
 };
 
-export type VaultHolding = { token: VaultToken; raw: bigint };
+export type VaultHolding<A extends VaultAsset = WithdrawAsset> = {
+  token: VaultToken<A>;
+  raw: bigint;
+};
 
 const PLAIN_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const ZERO = BigInt(0);
@@ -92,11 +101,16 @@ export function vaultTokens(
   return [...tokens, { symbol: "ETH", decimals: 18, asset: { native: true } }];
 }
 
-export const tokenKey = (token: VaultToken) =>
-  "erc20" in token.asset ? `erc20:${token.asset.erc20}` : "native";
+export const tokenKey = ({ asset }: VaultToken<VaultAsset>) =>
+  "erc20" in asset
+    ? `erc20:${asset.erc20}`
+    : "mint" in asset
+      ? `mint:${asset.mint}`
+      : "native";
 
-export const nonzero = (holdings: readonly VaultHolding[]) =>
-  holdings.filter((held) => held.raw > ZERO);
+export const nonzero = <A extends VaultAsset>(
+  holdings: readonly VaultHolding<A>[],
+) => holdings.filter((held) => held.raw > ZERO);
 
 /** Unrounded, as `Max` types it, so it parses back whole. */
 export const exactAmount = (raw: bigint, decimals: number) =>
@@ -110,7 +124,7 @@ export function shownAmount(raw: bigint, decimals: number) {
   return `${policyAmount(whole)}.${cut.padEnd(2, "0")}`;
 }
 
-export function holdingsLine(holdings: readonly VaultHolding[]) {
+export function holdingsLine(holdings: readonly VaultHolding<VaultAsset>[]) {
   const held = nonzero(holdings);
   return held.length
     ? held
@@ -124,7 +138,7 @@ export function holdingsLine(holdings: readonly VaultHolding[]) {
 
 export function parseWithdrawAmount(
   text: string,
-  token: VaultToken,
+  token: VaultToken<VaultAsset>,
   balance: bigint,
 ): { amount: bigint } | { error: string } {
   const base = toBaseUnits(text, token.decimals);

@@ -18,6 +18,8 @@ export const familyName = (family: WalletFamily) =>
 export function walletCapabilities(wallet: AomiAgentWallet) {
   const { delegation } = wallet;
   const archived = wallet.archived_at !== null;
+  // A wallet that lost its key signs nothing again; only its vault is left.
+  const keyless = archived && !delegation && wallet.addresses.length === 0;
   const expired = delegation && delegation.expires_at_ms <= Date.now();
   const active = !delegation || (delegation.status === "active" && !expired);
   const disconnected =
@@ -25,9 +27,9 @@ export function walletCapabilities(wallet: AomiAgentWallet) {
   return {
     funds: !delegation && wallet.addresses.length > 0,
     rename: !delegation && !archived,
-    archive: !delegation,
+    archive: !delegation && !keyless,
     pause: !archived && !expired && !disconnected,
-    permissions: !delegation || (!archived && active),
+    permissions: delegation ? !archived && active : !keyless,
     policies: !delegation && !archived,
     disconnect: Boolean(delegation && !archived && !disconnected),
     attention:
@@ -79,10 +81,12 @@ export const EVM_NETWORKS: readonly string[] = SUPPORTED_CHAINS.filter(
   (chain) => !CHAINS_BY_ID[chain.id]?.testnet && chain.id !== 31337,
 ).map((chain) => chain.name);
 
-/** Any asset with a nonzero amount on a network that could be read. */
+/** Any asset with a nonzero amount on a network that could be read, vaults included. */
 export const holdsFunds = (balances: readonly AomiAgentWalletBalances[]) =>
   balances.some((balance) =>
-    balance.networks.some((network) =>
-      network.assets.some((asset) => Number(asset.amount) > 0),
+    [balance, ...(balance.vaults ?? [])].some(({ networks }) =>
+      networks.some((network) =>
+        network.assets.some((asset) => Number(asset.amount) > 0),
+      ),
     ),
   );

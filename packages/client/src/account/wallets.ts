@@ -21,9 +21,17 @@ import {
   type AomiAgentWalletBalances,
   type AomiAgentWalletCreate,
   type AomiAgentWalletUpdate,
+  type AomiAgentWalletVault,
   type AomiAgentWalletWithdraw,
   type AomiAgentWallets,
 } from "./agent-wallets";
+import {
+  removeVaultRole,
+  withdrawFromVault,
+  type AomiVaultSigner,
+  type AomiVaultWithdraw,
+  type VaultStep,
+} from "./agent-wallet-vault";
 import type { components } from "../generated/agent-v1/types";
 import type {
   AomiHttpMethod,
@@ -217,6 +225,34 @@ export class AccountWalletsTransport {
     );
     if (!ref) throw invalid("withdraw must return a ref");
     return { ref };
+  }
+
+  /**
+   * Take funds out of a vault to the wallet that owns it, archived or not.
+   * That wallet signs and pays the network fee; answers the transaction.
+   */
+  async withdrawVault(
+    id: string,
+    input: AomiVaultWithdraw,
+    signer: AomiVaultSigner,
+    options: { retryDelayMs?: number } = {},
+  ): Promise<{ transaction: string }> {
+    return withdrawFromVault(this.vaultStep(id), input, signer, options);
+  }
+
+  /** Remove one of the agent's roles from a vault; its owner's wallet signs. */
+  async removeVaultRole(
+    id: string,
+    input: { vault: AomiAgentWalletVault; roleId: number },
+    signer: AomiVaultSigner,
+    options: { retryDelayMs?: number } = {},
+  ): Promise<void> {
+    return removeVaultRole(this.vaultStep(id), input, signer, options);
+  }
+
+  private vaultStep(id: string): VaultStep {
+    return (action, step, body) =>
+      this.request("POST", agentWalletPaths.vault(id, action, step), { body });
   }
 
   /**

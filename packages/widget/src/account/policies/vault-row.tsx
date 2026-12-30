@@ -14,31 +14,32 @@ import {
   nonzero,
   parseWithdrawAmount,
   tokenKey,
-  type Vault,
+  type VaultAsset,
   type VaultHolding,
+  type VaultPlace,
   type VaultToken,
 } from "./vault-model";
 import type { WithdrawAsset } from "./vault-withdraw";
 import { Fold } from "@/ui/aomi/fold";
 import { STATES } from "@/ui/aomi/states";
 
-export type ReadBalances = (
-  tokens: readonly VaultToken[],
-) => Promise<VaultHolding[]>;
+export type ReadBalances<A extends VaultAsset = WithdrawAsset> = (
+  tokens: readonly VaultToken<A>[],
+) => Promise<VaultHolding<A>[]>;
 
 /** Moves `amount` of `asset` out of the vault; `no_vault` if it has no code yet. */
-export type WithdrawVault = (
-  asset: WithdrawAsset,
+export type WithdrawVault<A extends VaultAsset = WithdrawAsset> = (
+  asset: A,
   amount: bigint,
 ) => Promise<"sent" | "no_vault">;
 
 // The wallet RPC can confirm before balance reads catch up.
-function useVaultBalances(
-  read: ReadBalances,
-  tokens: readonly VaultToken[],
+function useVaultBalances<A extends VaultAsset>(
+  read: ReadBalances<A>,
+  tokens: readonly VaultToken<A>[],
   retryDelayMs: number,
 ) {
-  const [holdings, setHoldings] = useState<VaultHolding[] | null>(null);
+  const [holdings, setHoldings] = useState<VaultHolding<A>[] | null>(null);
   const [failed, setFailed] = useState(false);
   const live = useRef(true);
   const latest = useRef({ read, tokens });
@@ -74,8 +75,8 @@ function useVaultBalances(
   }, [load, key]);
 
   /** Read again until the balance of the withdrawn token `key` changes. */
-  const refresh = async (before: readonly VaultHolding[], key: string) => {
-    const rawOf = (list: readonly VaultHolding[]) =>
+  const refresh = async (before: readonly VaultHolding<A>[], key: string) => {
+    const rawOf = (list: readonly VaultHolding<A>[]) =>
       list.find((entry) => tokenKey(entry.token) === key)?.raw;
     for (let attempt = 0; attempt < 4 && live.current; attempt += 1) {
       const next = await load();
@@ -86,19 +87,23 @@ function useVaultBalances(
   return { holdings, failed, reload: load, refresh };
 }
 
-export function VaultRow({
+export function VaultRow<A extends VaultAsset = WithdrawAsset>({
   vault,
   tokens,
   readBalances,
   withdraw,
   signer,
+  terms = "Valid for 10 minutes. You pay the network fee.",
   retryDelayMs = 2_000,
 }: {
-  vault: Vault;
-  tokens: readonly VaultToken[];
-  readBalances: ReadBalances;
-  withdraw: WithdrawVault;
+  vault: VaultPlace;
+  /** What to read; none when `readBalances` finds the tokens itself. */
+  tokens: readonly VaultToken<A>[];
+  readBalances: ReadBalances<A>;
+  withdraw: WithdrawVault<A>;
   signer: { canSign: boolean; hint: string | null };
+  /** Beside the button that signs. */
+  terms?: string;
   retryDelayMs?: number;
 }) {
   const { holdings, failed, reload, refresh } = useVaultBalances(
@@ -292,7 +297,7 @@ export function VaultRow({
             ) : null}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <p className="type-meta text-aomi-muted min-w-0 flex-1">
-                Valid for 10 minutes. You pay the network fee.
+                {terms}
               </p>
               <AomiButton
                 variant="primary"

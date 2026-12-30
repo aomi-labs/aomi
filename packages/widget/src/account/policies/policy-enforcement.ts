@@ -58,7 +58,10 @@ export async function sendPlainTransaction(
 }
 
 /** The connected wallet kit as the SDK's policy signer. */
-function policySigner(kit: AomiWalletKit, owner?: string): AomiPolicySigner {
+export function policySigner(
+  kit: AomiWalletKit,
+  owner?: string,
+): AomiPolicySigner {
   const { signTypedData, sendTransaction } = kit;
   return {
     evmAddress: connectedAddress(kit, "evm"),

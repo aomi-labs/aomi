@@ -505,9 +505,15 @@ export type {
   AomiAgentWalletCreate,
   AomiAgentWalletNetwork,
   AomiAgentWalletUpdate,
+  AomiAgentWalletVault,
+  AomiAgentWalletVaultBalance,
   AomiAgentWalletWithdraw,
   AomiAgentWallets,
 } from "./account/agent-wallets";
+export type {
+  AomiVaultSigner,
+  AomiVaultWithdraw,
+} from "./account/agent-wallet-vault";
 export { POLICY_ERROR_CODES, hasPolicies, policyKey } from "./account/policy";
 export type {
   AccountPolicyTransport,

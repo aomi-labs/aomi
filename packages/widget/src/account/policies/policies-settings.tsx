@@ -5,6 +5,7 @@ import {
   enforcementKey,
   policyKey,
   upsertPolicy,
+  type AomiAgentWallet,
   type AomiPolicyCatalog,
   type AomiPolicyChangeRequest,
   type AomiWalletPolicies,
@@ -35,6 +36,7 @@ import { useAomiWalletKit } from "@/wallet/context";
 import type { AomiWalletKit } from "@/wallet/types";
 import { usePolicyEnforcement } from "./policy-enforcement";
 import { PoliciesView, WalletPolicyCard } from "./policies-view";
+import { SwigVaultRows } from "./swig-vault-rows";
 import { WalletVaultRows } from "./vault-rows";
 import {
   adminOf,
@@ -289,6 +291,14 @@ export function PoliciesSettings({
       ),
     [agents.data],
   );
+  // Archived wallets have no policies here, but their funds stay the owner's.
+  const archived = useMemo(
+    () =>
+      (agents.data?.wallets ?? []).filter(
+        (wallet) => wallet.archived_at !== null && wallet.vaults?.length,
+      ),
+    [agents.data],
+  );
   const held = useWalletPolicies(
     aomi,
     useMemo(() => wallets.map((wallet) => wallet.id), [wallets]),
@@ -380,7 +390,9 @@ export function PoliciesSettings({
     >
       {wallets.length === 0 ? (
         <p className="type-meta text-aomi-muted px-0.5">
-          No agent wallets yet. Policies appear here once you have one.
+          {archived.length
+            ? "No agent wallet in use. Policies appear here once you have one."
+            : "No agent wallets yet. Policies appear here once you have one."}
         </p>
       ) : null}
       {wallets.map((wallet) => {
@@ -437,6 +449,22 @@ export function PoliciesSettings({
           </section>
         );
       })}
+      {archived.map((wallet) => (
+        <section
+          key={wallet.id}
+          aria-label={`${wallet.name} vault`}
+          data-archived-vault={wallet.id}
+        >
+          <ListGroup>
+            <h3 className="type-row flex min-w-0 items-center gap-2 px-3.5 py-3">
+              <BrandMark brand={AGENT_WALLET} box={20} size={16} />
+              <span className="truncate">{wallet.name}</span>
+              <span className="type-meta text-aomi-muted">Archived</span>
+            </h3>
+            <SwigVaultRows wallet={wallet} />
+          </ListGroup>
+        </section>
+      ))}
     </PoliciesView>
   );
 }
@@ -502,7 +530,7 @@ function LiveWalletCard({
 }: {
   aomi: Aomi;
   kit: Pick<AomiWalletKit, "wallets">;
-  wallet: { id: string; name: string };
+  wallet: AomiAgentWallet;
   held: Held;
   walletPolicies: AomiWalletPolicies;
   focus?: string;
@@ -543,10 +571,13 @@ function LiveWalletCard({
       catalog={picker}
       providers={policyProviders(walletPolicies)}
       vaults={
-        <WalletVaultRows
-          enforcement={walletPolicies.enforcement}
-          catalog={picker}
-        />
+        <>
+          <WalletVaultRows
+            enforcement={walletPolicies.enforcement}
+            catalog={picker}
+          />
+          <SwigVaultRows wallet={wallet} />
+        </>
       }
       saving={held.saving}
       notice={held.notice}

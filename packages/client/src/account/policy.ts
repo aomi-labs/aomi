@@ -613,7 +613,7 @@ function parseEvmTransaction(
   };
 }
 
-function parseAction(value: unknown): AomiPolicyAction {
+export function parseAction(value: unknown): AomiPolicyAction {
   const action = asRecord(value);
   const kind = action?.kind;
   if (

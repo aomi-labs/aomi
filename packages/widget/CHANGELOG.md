@@ -1,5 +1,9 @@
 # @aomi-labs/widget
 
+## 6.0.67
+
+- Show what an agent wallet's Swig vault holds in Policies and Manage. Its owner withdraws it and removes the agent's permissions with their own wallet, for archived wallets too.
+
 ## 6.0.66
 
 - Show the agent a chat is locked to with its own logo or round mark, first in the composer. The generic window icon is gone, in the "@" list and in sent messages too. An empty chat opens with the agent's mark and name and invites a message to it.
