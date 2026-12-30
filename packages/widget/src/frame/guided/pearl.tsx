@@ -1,12 +1,12 @@
 import { useEffect, useRef } from "react";
 
-type Colour = readonly [number, number, number];
+export type Colour = readonly [number, number, number];
 
 const sq = (x: number) => x * x;
-const clamp = (x: number) => Math.max(0, Math.min(1, x));
-const mix = (a: number, b: number, f: number) => a + (b - a) * f;
+export const clamp = (x: number) => Math.max(0, Math.min(1, x));
+export const mix = (a: number, b: number, f: number) => a + (b - a) * f;
 
-const blend = (a: Colour, b: Colour, f: number): Colour => [
+export const blend = (a: Colour, b: Colour, f: number): Colour => [
   mix(a[0], b[0], f),
   mix(a[1], b[1], f),
   mix(a[2], b[2], f),
@@ -42,11 +42,11 @@ function pearlAt(x: number, y: number, shiny = 1): Colour {
   return [paint[0] + shine, paint[1] + shine, paint[2] + shine];
 }
 
-const DEEP: Colour = [56, 96, 143];
-const MID: Colour = [74, 116, 166];
-const AIR: Colour = [143, 176, 210];
-const WARM: Colour = [194, 156, 159];
-const LIGHT: Colour = [251, 244, 234];
+export const DEEP: Colour = [56, 96, 143];
+export const MID: Colour = [74, 116, 166];
+export const AIR: Colour = [143, 176, 210];
+export const WARM: Colour = [194, 156, 159];
+export const LIGHT: Colour = [251, 244, 234];
 const INK = blend([28, 23, 29], DEEP, 0.25);
 const HAZE = blend(MID, AIR, 0.3);
 
@@ -109,6 +109,21 @@ function coralAt(x: number, y: number): Colour {
 
 let coral: HTMLCanvasElement | undefined;
 export const paintCoral = () => (coral ??= paintBall(160, coralAt));
+
+/** The coral pearl that rides the dial. */
+function blushAt(x: number, y: number): Colour {
+  const z = Math.sqrt(Math.max(0, 1 - x * x - y * y));
+  const light = clamp(0.62 + 0.79 * (-0.56 * x - 0.73 * y + 0.36 * z));
+  const shine =
+    Math.exp(-(sq(x + 0.36) + sq(y + 0.54)) * 12) * 76 +
+    Math.exp(-(sq(x + 0.39) + sq(y + 0.54)) * 155) * 170;
+  const body: Colour = [142 + 88 * light, 78 + 96 * light, 80 + 86 * light];
+  const paint = blend(body, [255, 241, 211], sq(1 - z) * 0.98);
+  return [paint[0] + shine, paint[1] + shine, paint[2] + shine];
+}
+
+let blush: HTMLCanvasElement | undefined;
+export const paintBlush = () => (blush ??= paintBall(220, blushAt));
 
 let pearl: HTMLCanvasElement | undefined;
 /** The Aomi pearl. Computed once per page, then copied. */

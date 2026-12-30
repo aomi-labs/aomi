@@ -1,3 +1,5 @@
+@import "./stage.css";
+
 /* Guided onboarding: one question or result per page, everything centred.
    Put .aomi-guided-page on the container that holds the page and its composer.
    data-light="0" to "3" is how pale the page is. It should only ever go up.

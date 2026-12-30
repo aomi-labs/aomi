@@ -1,0 +1,343 @@
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  type RefObject,
+} from "react";
+import { clamp, mix, paintPearl } from "./pearl";
+import { ball } from "./paint";
+import { createSky, type Sky } from "./sky";
+
+export type Box = { x: number; y: number; width: number; height: number };
+export type Pearl = { x: number; y: number; r: number; turn: number };
+
+/** What a picture needs to draw one frame. All lengths are CSS pixels. */
+export type View = {
+  context: CanvasRenderingContext2D;
+  width: number;
+  height: number;
+  /** One rem of the guided page, which grows a little on large screens. */
+  rem: number;
+  /** Seconds. */
+  time: number;
+  /** How far a value moves to its target in this frame at a speed. */
+  ease: (speed: number) => number;
+  /** Nothing moves. Each change is drawn once, finished. */
+  still: boolean;
+  /** -1 to 1, where the pointer is across the picture. */
+  lean: number;
+  /** Where the one large pearl is now. */
+  pearl: Pearl;
+  /** An element's box on the canvas. An element that has left the page keeps
+   * its last box, so its picture can fade where it was. */
+  box: (element: Element) => Box;
+};
+
+/** One picture on the canvas. Only the newest one is shown. */
+export type Layer = {
+  kind: "home" | "wait" | "picture";
+  /** Where the large pearl belongs. A radius of 0 hides it. */
+  rest: (view: View, room: Box) => Pearl;
+  /** shown runs from 0 to 1 as the picture arrives, and back as it leaves. */
+  draw: (view: View, room: Box, shown: number) => void;
+};
+type Entry = { host: Element; layer: () => Layer; shown: number };
+
+export type GuidedScene = "home" | "wait" | "result" | "plain";
+const PALE: Record<GuidedScene, number> = {
+  home: 0,
+  wait: 0.02,
+  result: 0.04,
+  plain: 0.04,
+};
+/** Long enough for the canvas to fade before drawing stops. */
+const FADE = 1000;
+
+/** The canvas behind a guided page. Pictures join it and leave it. With `sky`
+ * it paints the whole background, without it only the picture. */
+export function createGuidedCanvas({ sky: wantsSky }: { sky: boolean }) {
+  const entries = new Set<Entry>();
+  const boxes = new WeakMap<Element, Box>();
+  let active: Entry | undefined;
+  let idle: Layer | undefined;
+  let scene: GuidedScene = "home";
+  let sceneAt = -Infinity;
+  /** Goes up when something was drawn differently, so a still page redraws. */
+  let version = 0;
+  let snap = true;
+
+  return {
+    /** Shows a picture until the returned function is called. */
+    add(host: Element, layer: () => Layer) {
+      const entry: Entry = { host, layer, shown: 0 };
+      entries.add(entry);
+      active = entry;
+      version++;
+      return () => {
+        version++;
+        if (active === entry) active = undefined;
+      };
+    },
+    touch() {
+      version++;
+    },
+    setScene(next: GuidedScene, bare?: Layer) {
+      if (next !== scene) sceneAt = performance.now();
+      scene = next;
+      idle = bare;
+      version++;
+    },
+    /** Starts drawing behind everything in `root`. */
+    attach(root: HTMLElement) {
+      const holder = document.createElement("div");
+      holder.className = "aomi-guided-canvas";
+      holder.setAttribute("aria-hidden", "true");
+      const art = document.createElement("canvas");
+      const back = wantsSky ? document.createElement("canvas") : undefined;
+      if (back) holder.append(back);
+      holder.append(art);
+      root.prepend(holder);
+      const context = art.getContext("2d");
+      let sky: Sky | undefined = back && createSky(back);
+      const showSky = () => {
+        if (back) back.hidden = !sky;
+      };
+      showSky();
+
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+      const pearl: Pearl = { x: 0, y: 0, r: 0, turn: 0 };
+      let pale = 0;
+      let lean = 0;
+      let leanTo = 0;
+      let quality = 1;
+      let slow = 0.016;
+      let calm = 0;
+      let last = 0;
+      let drawn = "";
+      let request = 0;
+      let seen = true;
+      snap = true;
+
+      const paint = (now: number) => {
+        request = requestAnimationFrame(paint);
+        const page = holder.getBoundingClientRect();
+        const { width, height } = page;
+        if (!context || !width || !height) return;
+        if (scene === "plain" && now - sceneAt > FADE) return;
+        const passed = Math.min(0.06, (now - last) / 1000);
+        last = now;
+        // Without WebGL there is no moving light, so the page rests too.
+        const still = reduced.matches || (wantsSky && !sky);
+        const jump = still || snap;
+        snap = false;
+        const ease = (speed: number) =>
+          jump ? 1 : 1 - Math.exp(-passed * speed);
+        lean += (leanTo - lean) * ease(3.4);
+        const style = getComputedStyle(root);
+        const view: View = {
+          context,
+          width,
+          height,
+          rem: parseFloat(style.getPropertyValue("--guided-rem")) || 16,
+          time: still ? 6 : now / 1000,
+          ease,
+          still,
+          lean: still ? 0 : lean,
+          pearl,
+          box(element) {
+            const known = boxes.get(element);
+            if (!element.isConnected && known) return known;
+            const box = element.getBoundingClientRect();
+            const own = {
+              x: box.x - page.x,
+              y: box.y - page.y,
+              width: box.width,
+              height: box.height,
+            };
+            boxes.set(element, own);
+            return own;
+          },
+        };
+
+        const layer = active?.layer() ?? idle;
+        const room = active
+          ? view.box(active.host)
+          : { x: 0, y: 0, width, height };
+        const rest = layer?.rest(view, room) ?? {
+          ...pearl,
+          x: width / 2,
+          y: height / 2,
+          r: 0,
+        };
+        const dense = Math.min(2, window.devicePixelRatio || 1);
+        if (still) {
+          const key = [
+            version,
+            width,
+            height,
+            dense,
+            scene,
+            document.fonts?.status,
+            ...Object.values(rest),
+            ...Object.values(room),
+          ].join();
+          if (key === drawn) return;
+          drawn = key;
+        } else drawn = "";
+
+        // The waiting pearl leaves before a picture comes in, so the two are
+        // never on top of each other.
+        const waiting = [...entries].some(
+          (entry) =>
+            entry !== active &&
+            entry.shown > 0.12 &&
+            entry.layer().kind === "wait",
+        );
+        const move = ease(waiting && layer?.kind === "picture" ? 7 : 3.4);
+        for (const part of ["x", "y", "r", "turn"] as const)
+          pearl[part] = mix(pearl[part], rest[part], move);
+        pale = mix(pale, PALE[scene], ease(1.6));
+
+        if (sky) {
+          slow = slow * 0.9 + passed * 0.1;
+          // On a slow computer the sky gets softer instead of late.
+          if (++calm > 25 && slow > 0.03 && quality > 0.45 && !still) {
+            quality *= 0.8;
+            calm = 0;
+          }
+          sky.paint({
+            width,
+            height,
+            time: view.time,
+            pale,
+            pearl,
+            quality: still ? 1 : quality,
+          });
+        }
+
+        const pixels = [Math.round(width * dense), Math.round(height * dense)];
+        if (art.width !== pixels[0]) art.width = pixels[0]!;
+        if (art.height !== pixels[1]) art.height = pixels[1]!;
+        context.setTransform(dense, 0, 0, dense, 0, 0);
+        context.clearRect(0, 0, width, height);
+        context.lineCap = context.lineJoin = "round";
+        context.imageSmoothingQuality = "high";
+        for (const entry of entries) {
+          const own = entry.layer();
+          const held = waiting && own.kind === "picture" && entry === active;
+          if (!held)
+            entry.shown = mix(
+              entry.shown,
+              +(entry === active),
+              ease(waiting && own.kind === "wait" ? 7 : 3.4),
+            );
+          if (entry !== active && entry.shown < 0.01) {
+            entries.delete(entry);
+            continue;
+          }
+          context.save();
+          own.draw(view, view.box(entry.host), entry.shown);
+          context.restore();
+        }
+        if (!active && idle) idle.draw(view, room, 1);
+        if (!sky && pearl.r > 1) {
+          context.globalCompositeOperation = "destination-over";
+          ball(context, paintPearl(), pearl.x, pearl.y, pearl.r);
+          context.globalCompositeOperation = "source-over";
+        }
+      };
+
+      const run = () => {
+        cancelAnimationFrame(request);
+        if (document.hidden || !seen) return;
+        last = performance.now();
+        request = requestAnimationFrame(paint);
+      };
+      const jump = () => {
+        snap = true;
+      };
+      const point = (event: PointerEvent) => {
+        const room = active && boxes.get(active.host);
+        if (event.pointerType === "touch" || !room?.width) return;
+        const x = event.clientX - holder.getBoundingClientRect().x;
+        const middle = room.x + room.width / 2;
+        leanTo = 2 * clamp(0.5 + (x - middle) / (room.width * 1.2)) - 1;
+      };
+      const lost = (event: Event) => {
+        event.preventDefault();
+        sky = undefined;
+        drawn = "";
+        showSky();
+      };
+      const restored = () => {
+        sky = back && createSky(back);
+        drawn = "";
+        showSky();
+      };
+      back?.addEventListener("webglcontextlost", lost);
+      back?.addEventListener("webglcontextrestored", restored);
+      document.addEventListener("visibilitychange", run);
+      window.addEventListener("pointermove", point, { passive: true });
+      // Pictures stick to the page when it scrolls, opens or changes size.
+      root.addEventListener("scroll", jump, { capture: true, passive: true });
+      root.addEventListener("toggle", jump, true);
+      const resized = new ResizeObserver(jump);
+      resized.observe(root);
+      const visible =
+        typeof IntersectionObserver === "undefined"
+          ? undefined
+          : new IntersectionObserver((rows) => {
+              seen = rows[rows.length - 1]!.isIntersecting;
+              run();
+            });
+      visible?.observe(holder);
+      run();
+
+      return () => {
+        cancelAnimationFrame(request);
+        back?.removeEventListener("webglcontextlost", lost);
+        back?.removeEventListener("webglcontextrestored", restored);
+        document.removeEventListener("visibilitychange", run);
+        window.removeEventListener("pointermove", point);
+        root.removeEventListener("scroll", jump, true);
+        root.removeEventListener("toggle", jump, true);
+        resized.disconnect();
+        visible?.disconnect();
+        sky?.release();
+        holder.remove();
+      };
+    },
+  };
+}
+export type GuidedCanvas = ReturnType<typeof createGuidedCanvas>;
+
+/** The page's shared canvas. Undefined outside a GuidedStage. */
+export const StageCanvas = createContext<GuidedCanvas | undefined>(undefined);
+
+/** Draws a picture in the room an element keeps free. It goes on the page's
+ * shared canvas, or on a small one of its own outside a GuidedStage. */
+export function useLayer(host: RefObject<HTMLElement | null>, layer: Layer) {
+  const stage = useContext(StageCanvas);
+  const latest = useRef(layer);
+  const canvas = useRef<GuidedCanvas>(undefined);
+  useLayoutEffect(() => {
+    latest.current = layer;
+    canvas.current?.touch();
+  });
+  useEffect(() => {
+    const element = host.current;
+    if (!element) return;
+    const own = stage ? undefined : createGuidedCanvas({ sky: false });
+    const shared = stage ?? own!;
+    canvas.current = shared;
+    const leave = shared.add(element, () => latest.current);
+    const stop = own?.attach(element);
+    return () => {
+      canvas.current = undefined;
+      leave();
+      stop?.();
+    };
+  }, [host, stage]);
+}

@@ -1,0 +1,676 @@
+/* The blue onboarding page: the stage, the dial, the wait and the answer.
+   Sizes come from --guided-rem, which grows a little on large screens, and
+   from the page's own width and height, never from the window's. */
+@property --guided-rem {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 16px;
+}
+
+.aomi-guided-stage {
+  display: flex;
+  flex: 1 1 0%;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  color: var(--guided-ink);
+}
+.aomi-guided-stage,
+.aomi-guided[data-layout="split"] {
+  --guided-w: var(--guided-width, 100vw);
+  --guided-h: var(--guided-height, 100vh);
+  --guided-rem: clamp(
+    16px,
+    min(var(--guided-w) * 0.0071, var(--guided-h) * 0.0142),
+    22px
+  );
+  --guided-pad: clamp(
+    var(--guided-rem) * 1.25,
+    var(--guided-w) * 0.05,
+    var(--guided-rem) * 6
+  );
+  /* The left edge that the logo and every line of an answer share. */
+  --guided-side: max(
+    var(--guided-pad),
+    var(--guided-w) / 2 - var(--guided-rem) * 44
+  );
+  --guided-h1: clamp(
+    var(--guided-rem) * 2.5,
+    min(var(--guided-w) * 0.047, var(--guided-h) * 0.092),
+    var(--guided-rem) * 4.45
+  );
+  --guided-body: calc(var(--guided-rem) * 1.125);
+  --guided-small: calc(var(--guided-rem) * 0.9375);
+  --guided-serif: var(--font-pt-serif, "PT Serif", ui-serif, Georgia, serif);
+}
+/* On its own, the stage is the page. */
+:not(.aomi-guided-page) > .aomi-guided-stage {
+  position: relative;
+  isolation: isolate;
+  height: 100%;
+}
+
+/* The page takes the stage's colours. The gradient is the same sky without
+   its pearl, and stays when there is no WebGL. */
+.aui-chat-column.aomi-guided-page:has(> .aomi-guided-stage),
+:not(.aomi-guided-page) > .aomi-guided-stage {
+  --guided-ink: #fffcf6;
+  --guided-paper: #fffcf6;
+  --guided-deep: #335883;
+  --guided-mid: #436999;
+  --guided-warm: #9a7d86;
+}
+.aui-chat-column.aomi-guided-page:has(> .aomi-guided-stage[data-scene="plain"]),
+:not(.aomi-guided-page) > .aomi-guided-stage[data-scene="plain"] {
+  --guided-ink: #1c171d;
+  --guided-deep: #fdfcfa;
+  --guided-mid: #fdfcfa;
+  --guided-warm: #fdfcfa;
+}
+:not(.aomi-guided-page) > .aomi-guided-stage,
+.aui-chat-column.aomi-guided-page:has(> .aomi-guided-stage) {
+  background-color: var(--guided-mid);
+  background-image:
+    radial-gradient(
+      ellipse 40% 50% at 113% 108%,
+      var(--guided-warm),
+      transparent
+    ),
+    radial-gradient(
+      ellipse 95% 118% at 0% -5%,
+      var(--guided-deep),
+      var(--guided-mid)
+    );
+}
+
+.aomi-guided-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: clip;
+  pointer-events: none;
+}
+.aomi-guided-canvas > canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  transition: opacity 0.9s;
+}
+.aomi-guided-canvas > canvas[hidden] {
+  display: none;
+}
+.aomi-guided-page:has(> .aomi-guided-stage[data-scene="plain"])
+  > .aomi-guided-canvas
+  > canvas,
+.aomi-guided-stage[data-scene="plain"] > .aomi-guided-canvas > canvas {
+  opacity: 0;
+}
+
+/* The bar: see-through, on the same left edge as the words. */
+.aomi-guided-stage > header {
+  padding-inline: var(--guided-side);
+  color: var(--guided-ink);
+}
+.aomi-guided-stage > header button {
+  color: var(--guided-ink);
+}
+.aomi-guided-stage:not([data-scene="plain"]) > header button {
+  background: rgb(255 252 246 / 0.13);
+}
+.aomi-guided-stage:not([data-scene="plain"]) > header button:hover {
+  background: rgb(255 252 246 / 0.22);
+}
+@media (max-width: 480px) {
+  .aomi-guided-stage > header {
+    padding-inline: 0.5rem;
+  }
+  .aomi-guided-stage > header > div:has(button) > :first-child {
+    display: none;
+  }
+}
+
+/* Words */
+.aomi-guided-headline {
+  margin: 0;
+  font-family: var(--guided-serif);
+  font-size: var(--guided-h1);
+  font-weight: 400;
+  line-height: 1.03;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+.aomi-guided-headline[data-length="long"] {
+  font-size: calc(var(--guided-h1) * 0.8);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+}
+.aomi-guided-headline[data-length="longer"] {
+  font-size: calc(var(--guided-h1) * 0.62);
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+}
+.aomi-guided-act {
+  appearance: none;
+  min-height: calc(var(--guided-rem) * 3);
+  padding: calc(var(--guided-rem) * 0.625) calc(var(--guided-rem) * 1.5);
+  border: 0;
+  border-radius: calc(var(--guided-rem) * 1.625);
+  background: #fffcf6;
+  color: #1c171d;
+  font: 500 var(--guided-rem) / 1.35 var(--font-geist-sans, sans-serif);
+  text-wrap: balance;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.aomi-guided-act:hover:enabled {
+  background: #fff;
+}
+.aomi-guided-act:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.aomi-guided-link {
+  appearance: none;
+  min-height: calc(var(--guided-rem) * 3);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 500 var(--guided-rem) / 1.35 var(--font-geist-sans, sans-serif);
+  text-decoration: underline transparent 1px;
+  text-underline-offset: 0.3em;
+  cursor: pointer;
+}
+.aomi-guided-link:hover {
+  text-decoration-color: currentColor;
+}
+:is(.aomi-guided-act, .aomi-guided-link, .aomi-guided-meta a):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+.aomi-guided-act:focus-visible {
+  outline-color: var(--guided-ink, currentColor);
+}
+.aomi-guided-link:focus-visible {
+  border-radius: 0.5rem;
+}
+.aomi-guided-in {
+  animation: aomi-guided-rise 0.7s 0.1s both;
+}
+@keyframes aomi-guided-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+
+/* Stories on the dial */
+.aomi-guided-stories {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: var(--guided-w);
+  margin-inline: calc((100% - var(--guided-w)) / 2);
+  color: var(--guided-ink);
+  font-weight: 450;
+}
+.aomi-guided-story {
+  width: min(var(--guided-rem) * 77, 100% - 2 * var(--guided-pad));
+  padding-top: clamp(8px, var(--guided-h) * 0.05, var(--guided-rem) * 5);
+  text-align: center;
+}
+.aomi-guided-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0 calc(var(--guided-rem) * 1.125);
+  margin: calc(var(--guided-rem) * 1.25) 0 0;
+  font-size: var(--guided-rem);
+  font-weight: 500;
+  line-height: 1.5;
+}
+.aomi-guided-meta b,
+.aomi-guided-figure {
+  font-family: var(--font-geist-mono, monospace);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+.aomi-guided-meta b {
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+/* A long line reads as a sentence, so it takes the sentence face. */
+.aomi-guided-meta b[data-length] {
+  max-width: 60ch;
+  font-family: var(--font-geist-sans, sans-serif);
+  letter-spacing: normal;
+}
+.aomi-guided-meta b[data-length="longer"] {
+  font-size: var(--guided-small);
+}
+.aomi-guided-meta a {
+  color: inherit;
+  text-decoration: underline rgb(255 252 246 / 0.5) 1px;
+  text-underline-offset: 0.22em;
+}
+.aomi-guided-meta a:hover {
+  text-decoration-color: currentColor;
+}
+.aomi-guided-story .aomi-guided-act {
+  margin-top: calc(var(--guided-rem) * 1.5);
+}
+.aomi-guided-dial {
+  position: relative;
+  flex: 1 0 calc(var(--guided-rem) * 14.38);
+  width: 100%;
+}
+/* The empty <i> is where the canvas draws the story's pearl. */
+.aomi-guided-card {
+  appearance: none;
+  position: absolute;
+  inset: 0 auto auto 0;
+  display: flex;
+  align-items: flex-end;
+  gap: calc(var(--guided-rem) * 1.5);
+  width: max-content;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #1c171d;
+  text-align: left;
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+}
+.aomi-guided-card[data-side="left"] {
+  flex-direction: row-reverse;
+}
+.aomi-guided-card:disabled {
+  pointer-events: none;
+}
+.aomi-guided-card:focus-visible {
+  outline: 2px solid var(--guided-ink);
+  outline-offset: 0.5rem;
+  border-radius: 1.25rem;
+}
+.aomi-guided-card i {
+  flex: none;
+  width: calc(var(--guided-rem) * 2.5);
+  height: calc(var(--guided-rem) * 2.5);
+}
+.aomi-guided-card span {
+  margin-bottom: calc(var(--guided-rem) * 1.25);
+  padding: calc(var(--guided-rem) * 0.9375) calc(var(--guided-rem) * 1.25)
+    var(--guided-rem);
+  border-radius: calc(var(--guided-rem) * 1.25);
+  background: #fffcf6;
+  box-shadow: 0 0.75rem 2.25rem rgb(29 53 82 / 0.18);
+  transition: background 0.2s;
+}
+.aomi-guided-card:hover span {
+  background: #fff;
+}
+.aomi-guided-card :is(em, b) {
+  display: block;
+  max-width: clamp(
+    var(--guided-rem) * 9.75,
+    var(--guided-w) * 0.12,
+    var(--guided-rem) * 14
+  );
+  overflow-wrap: break-word;
+}
+.aomi-guided-card em {
+  font: 400 calc(var(--guided-rem) * 1.5) / 1.14 var(--guided-serif);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.aomi-guided-card em[data-length] {
+  font-size: calc(var(--guided-rem) * 1.25);
+  line-height: 1.18;
+}
+.aomi-guided-card b {
+  margin-top: calc(var(--guided-rem) * 0.5);
+  color: #5e5557;
+  font: 500 var(--guided-small) / 1.4 var(--font-geist-mono, monospace);
+  letter-spacing: -0.02em;
+}
+.aomi-guided-card b[data-length] {
+  font-family: var(--font-geist-sans, sans-serif);
+  font-weight: 400;
+  letter-spacing: normal;
+}
+.aomi-guided-card :is(em, b)[data-length="longer"] {
+  max-width: clamp(
+    var(--guided-rem) * 9.75,
+    var(--guided-w) * 0.145,
+    var(--guided-rem) * 16
+  );
+}
+.aomi-guided-note {
+  margin: 0;
+  padding-bottom: calc(var(--guided-rem) * 0.75);
+  color: #1c171d;
+  font-size: var(--guided-rem);
+  font-weight: 500;
+  text-align: center;
+}
+
+/* The wait and the answer: every word on one left edge, the picture on the
+   right. One under the other when there is no room for two. */
+.aomi-guided[data-layout="split"] {
+  container-type: inline-size;
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 0;
+  width: var(--guided-w);
+  max-width: none;
+  margin-inline: calc((100% - var(--guided-w)) / 2);
+  padding: 0;
+  color: var(--guided-ink, currentColor);
+  font-weight: 450;
+  text-align: left;
+  animation: none;
+}
+/* Outside a stage it stays inside its own column. */
+.aomi-guided[data-layout="split"]:not(.aomi-guided-stage *) {
+  width: 100%;
+  margin-inline: 0;
+  --guided-side: 0px;
+}
+.aomi-guided-split {
+  flex: 1;
+  min-width: 0;
+}
+.aomi-guided-words {
+  width: min(var(--guided-rem) * 47.5, 100% - 2 * var(--guided-pad));
+  margin-inline: auto;
+}
+.aomi-guided-split > :is(.aomi-guided-room, .aomi-guided-picture) {
+  height: clamp(16rem, var(--guided-h) * 0.4, 26rem);
+  margin: 1.5rem var(--guided-pad);
+}
+@container (min-width: 1040px) {
+  .aomi-guided-split {
+    display: grid;
+    grid-template-columns:
+      minmax(0, calc(var(--guided-rem) * 38))
+      minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto minmax(0, 1.15fr);
+    column-gap: clamp(
+      var(--guided-rem) * 2.5,
+      var(--guided-w) * 0.05,
+      var(--guided-rem) * 6
+    );
+    padding-inline: var(--guided-side);
+  }
+  .aomi-guided-words {
+    grid-area: 2 / 1;
+    width: 100%;
+    margin: 0;
+  }
+  .aomi-guided-split > :is(.aomi-guided-room, .aomi-guided-picture) {
+    grid-area: 1 / 2 / -1 / 3;
+    align-self: center;
+    height: min(var(--guided-rem) * 44, 100% - var(--guided-rem) * 1.5);
+    min-height: min(
+      var(--guided-rem) * 44,
+      var(--guided-h) - var(--guided-rem) * 16
+    );
+    margin: 0 0 calc(var(--guided-rem) * 1.5);
+  }
+}
+
+/* The picture */
+.aomi-guided-picture {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-width: 0;
+  margin: 0;
+}
+.aomi-guided-room {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+/* A picture outside a stage draws a little past its room, for its shadows. */
+.aomi-guided-room > .aomi-guided-canvas {
+  z-index: 0;
+}
+.aomi-guided-picture figcaption {
+  max-width: 35ch;
+  margin-inline: auto;
+  font-size: var(--guided-small, 0.9375rem);
+  line-height: 1.5;
+  text-align: center;
+  text-wrap: balance;
+}
+.aomi-guided-picture figcaption :is(b, span, time) {
+  display: block;
+}
+.aomi-guided-picture figcaption b {
+  font-family: var(--font-geist-mono, monospace);
+  font-size: calc(var(--guided-rem) * 1.5);
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+/* Above a question the picture is one band, and the choices stay below. */
+.aomi-guided:not([data-layout]) > .aomi-guided-picture {
+  width: 100%;
+  max-width: 40rem;
+  height: clamp(9rem, 30vh, 18rem);
+}
+
+/* The answer */
+.aomi-guided-prose {
+  max-width: 48ch;
+  margin: calc(var(--guided-rem) * 1.25) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--guided-body);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.aomi-guided-prose[data-prose] li {
+  display: inline;
+}
+.aomi-guided-prose:not([data-prose]) li + li {
+  margin-top: 0.375rem;
+}
+.aomi-guided[data-layout="split"] .aomi-guided-body {
+  align-items: flex-start;
+  max-width: calc(var(--guided-rem) * 33);
+  margin-top: calc(var(--guided-rem) * 1.75);
+  gap: 0.75rem;
+  color: inherit;
+}
+.aomi-guided-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem calc(var(--guided-rem) * 1.5);
+}
+/* On blue, text and see-through buttons are white. Anything with a paper fill
+   of its own keeps dark ink. */
+.aomi-guided-stage:not([data-scene="plain"])
+  .aomi-guided[data-layout="split"]
+  .aomi-guided-body {
+  --aomi-fg: #fffcf6;
+  --aomi-muted: #e7edf5;
+  --aomi-muted-strong: #fffcf6;
+  --aomi-border: rgb(255 252 246 / 0.25);
+  --aomi-hover: rgb(255 252 246 / 0.16);
+  --aomi-surface: rgb(255 252 246 / 0.14);
+  --aomi-action-primary: #fffcf6;
+  --aomi-action-primary-hover: #fff;
+  --aomi-action-ink: #1c171d;
+  --aomi-action-tonal: rgb(255 252 246 / 0.13);
+  --aomi-action-tonal-hover: rgb(255 252 246 / 0.22);
+  --aomi-action-tonal-ink: #fffcf6;
+  --aomi-action-ghost-hover: rgb(255 252 246 / 0.13);
+}
+.aomi-guided-stage
+  .aomi-guided[data-layout="split"]
+  .aomi-guided-body
+  :is(.aui-composer-root, .aui-guided-details[open], input, textarea) {
+  --aomi-fg: #1c171d;
+  --aomi-muted: #434a59;
+  --aomi-muted-strong: #343a47;
+  --aomi-border: #dcdad5;
+  --aomi-hover: #edf2f9;
+  --aomi-surface: #f1f0ed;
+  --aomi-action-primary: #1c171d;
+  --aomi-action-primary-hover: #33333a;
+  --aomi-action-ink: #fffcf6;
+  --aomi-action-tonal-ink: #1c171d;
+  color: var(--aomi-fg);
+}
+
+/* The wait */
+.aomi-guided[data-kind="waiting"] .aomi-guided-headline {
+  font-size: clamp(
+    var(--guided-rem) * 1.5,
+    var(--guided-w) * 0.021,
+    var(--guided-rem) * 2
+  );
+  line-height: 1.16;
+  letter-spacing: -0.025em;
+}
+.aomi-guided-status {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--guided-rem) * 0.625);
+  margin: calc(var(--guided-rem) * 2) 0 0;
+  font-size: var(--guided-rem);
+  line-height: 1.75;
+}
+.aomi-guided-status:first-child {
+  margin-top: 0;
+}
+.aomi-guided-status b {
+  font-weight: 600;
+}
+.aomi-guided:not([data-stopped]) .aomi-guided-status b,
+.aomi-guided:not([data-stopped]) .aomi-guided-steps [data-state="running"] > b {
+  animation: aomi-guided-shimmer 1.5s ease-in-out infinite;
+}
+@keyframes aomi-guided-shimmer {
+  50% {
+    opacity: 0.74;
+  }
+}
+.aomi-guided-mark {
+  flex: none;
+  width: calc(var(--guided-rem) * 1.25);
+  height: calc(var(--guided-rem) * 1.25);
+}
+.aomi-guided-steps {
+  display: grid;
+  gap: calc(var(--guided-rem) * 0.75);
+  margin: calc(var(--guided-rem) * 0.875) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--guided-rem);
+  line-height: 1.5;
+}
+.aomi-guided-steps li {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--guided-rem) * 0.375) calc(var(--guided-rem) * 0.5);
+  min-height: calc(var(--guided-rem) * 1.875);
+  padding-left: calc(var(--guided-rem) * 1.875);
+  animation: aomi-guided-in 0.45s both;
+}
+.aomi-guided-steps li > b {
+  margin-right: 0.25rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.aomi-guided-steps i {
+  position: absolute;
+  left: 0;
+  top: calc(var(--guided-rem) * 0.3125);
+  display: grid;
+  place-items: center;
+  width: calc(var(--guided-rem) * 1.25);
+  height: calc(var(--guided-rem) * 1.25);
+}
+.aomi-guided-steps i svg {
+  width: 90%;
+  height: 90%;
+}
+.aomi-guided-steps :is([data-state="running"], [data-state="failed"]) i::after {
+  content: "";
+  width: 70%;
+  height: 70%;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
+.aomi-guided-steps [data-state="running"] i::after {
+  border-color: rgb(from currentColor r g b / 0.35);
+  border-top-color: currentColor;
+  animation: aomi-guided-turn 0.9s linear infinite;
+}
+.aomi-guided[data-stopped] .aomi-guided-steps [data-state="running"] {
+  opacity: 0.7;
+}
+.aomi-guided[data-stopped] .aomi-guided-steps [data-state="running"] i::after {
+  animation: none;
+  border-style: dashed;
+}
+@keyframes aomi-guided-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.aomi-guided-finding {
+  padding: 0.125rem calc(var(--guided-rem) * 0.625);
+  border-radius: calc(var(--guided-rem) * 0.625);
+  background: rgb(255 252 246 / 0.14);
+  font-size: var(--guided-small);
+  line-height: calc(var(--guided-rem) * 1.625);
+  overflow-wrap: anywhere;
+  animation: aomi-guided-rise 0.45s both;
+}
+.aomi-guided-finding + .aomi-guided-finding {
+  animation-delay: 0.12s;
+}
+.aomi-guided-finding[data-figure] {
+  font-family: var(--font-geist-mono, monospace);
+  font-size: calc(var(--guided-rem) * 0.875);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+.aomi-guided-slow {
+  margin: calc(var(--guided-rem) * 1) 0 0;
+  font-size: var(--guided-small);
+}
+.aomi-guided[data-kind="waiting"] .aomi-guided-next {
+  margin-top: calc(var(--guided-rem) * 1.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aomi-guided-in,
+  .aomi-guided-status b,
+  .aomi-guided-steps :is(li, li > b),
+  .aomi-guided-finding,
+  .aomi-guided-steps [data-state="running"] i::after {
+    animation: none !important;
+  }
+  .aomi-guided-canvas > canvas,
+  .aomi-guided-card span,
+  .aomi-guided-act {
+    transition: none;
+  }
+}

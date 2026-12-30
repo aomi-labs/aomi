@@ -1,4 +1,5 @@
 import {
+  useContext,
   useId,
   useRef,
   useState,
@@ -7,16 +8,35 @@ import {
   type PointerEvent,
   type ReactNode,
 } from "react";
+import { StageCanvas } from "./canvas";
 import { Chrome, Pearl } from "./pearl";
+import { GuidedPicture } from "./picture";
+import type { GuidedVisual } from "./series";
+import { drawingOf } from "./drawing";
 import { Keyboard, keyPlace, PriceLine, type Key } from "./scene";
+import { GuidedWait, type GuidedWaitProps } from "./working";
+
+export { GuidedPicture, type GuidedPictureProps } from "./picture";
+export { GuidedStage, type GuidedStageProps } from "./stage";
+export {
+  GuidedStories,
+  type GuidedStoriesProps,
+  type GuidedStory,
+} from "./stories";
+export type { GuidedScene } from "./canvas";
+export type { GuidedVisual } from "./series";
+export type { GuidedStep } from "./working";
 
 export type GuidedOutcomeProps = {
   status: "found" | "partial" | "blocked" | "failed";
   headline: string;
   facts: readonly string[];
   /** What comes back for each 1 put in, such as 1.044. Drawn to scale as a
-   * white rim around the pearl. Only used when the status is "found". */
+   * white rim around the pearl. Only used when the status is "found" and the
+   * answer has no picture of its own. */
   returns?: number;
+  /** The checked data behind the answer. It gets a picture beside the words. */
+  visual?: GuidedVisual;
   /** Details and actions. This component adds none of its own. */
   children: ReactNode;
 };
@@ -24,18 +44,69 @@ export type GuidedOutcomeProps = {
 /** A long line from the agent steps down in size instead of filling the page. */
 const lengthOf = (text: string) => (text.length > 64 ? "long" : undefined);
 
+/** Facts that are whole sentences read as one paragraph. */
+const isProse = (facts: readonly string[]) =>
+  facts.every((fact) => /[.!?…]["”’)]?$/.test(fact.trim()));
+
+/** A question keeps its own picture. Checked data joins it only when there is
+ * something to draw. */
+const QuestionPicture = ({ visual }: { visual?: GuidedVisual }) =>
+  drawingOf(visual).name === "pearl" ? null : <GuidedPicture visual={visual} />;
+
 export function GuidedOutcome({
   status,
   headline,
   facts,
   returns,
+  visual,
   children,
 }: GuidedOutcomeProps) {
+  const staged = useContext(StageCanvas) !== undefined;
   const rim =
     status === "found" && returns !== undefined && returns > 1
       ? Math.sqrt(Math.min(returns, 4)) - 1
       : undefined;
   const id = useId();
+  if (visual || staged)
+    return (
+      <section
+        className="aomi-guided"
+        data-layout="split"
+        data-kind="outcome"
+        data-status={status}
+        aria-labelledby={id}
+      >
+        <div className="aomi-guided-split">
+          <div className="aomi-guided-words">
+            <h2
+              id={id}
+              className="aomi-guided-headline aomi-guided-in"
+              data-length={
+                headline.length > 90
+                  ? "longer"
+                  : headline.length > 60
+                    ? "long"
+                    : undefined
+              }
+            >
+              {headline}
+            </h2>
+            {facts.length > 0 && (
+              <ul
+                className="aomi-guided-prose aomi-guided-in"
+                data-prose={isProse(facts) || undefined}
+              >
+                {facts.map((fact, index) => (
+                  <li key={index}>{fact} </li>
+                ))}
+              </ul>
+            )}
+            <div className="aomi-guided-body">{children}</div>
+          </div>
+          <GuidedPicture visual={visual} />
+        </div>
+      </section>
+    );
   return (
     <section
       className="aomi-guided"
@@ -106,6 +177,8 @@ export type GuidedChoiceProps = {
   history?: readonly number[];
   /** The answer already picked, when the page is part of a longer form. */
   selected?: string;
+  /** The checked data that came with the question. */
+  visual?: GuidedVisual;
   onPick: (id: string) => void;
   disabled: boolean;
 };
@@ -219,6 +292,7 @@ export function GuidedChoice({
   choices,
   history,
   selected,
+  visual,
   onPick,
   disabled,
 }: GuidedChoiceProps) {
@@ -259,6 +333,7 @@ export function GuidedChoice({
         >
           {question}
         </h2>
+        <QuestionPicture visual={visual} />
         {picture === "price" && (
           <div ref={sky} className="aomi-guided-sky" aria-hidden="true" />
         )}
@@ -330,9 +405,14 @@ export function GuidedChoice({
   );
 }
 
-export type GuidedWorkingProps = { source?: string };
+export type GuidedWorkingProps = { source?: string } & GuidedWaitProps;
 
-export function GuidedWorking({ source }: GuidedWorkingProps) {
+/** Steps and a stage bring the page with the winding thread. Without either it
+ * is one line under a ball. */
+export function GuidedWorking({ source, ...wait }: GuidedWorkingProps) {
+  const staged = useContext(StageCanvas) !== undefined;
+  if (staged || Object.values(wait).some((value) => value !== undefined))
+    return <GuidedWait source={source} {...wait} />;
   return (
     <section className="aomi-guided" data-kind="working">
       <div className="aomi-guided-working" aria-hidden="true">
@@ -357,6 +437,8 @@ export type GuidedAmountProps = {
   decimals: number;
   /** Amounts offered as one-tap buttons under the pearl. */
   presets?: readonly string[];
+  /** The checked data that came with the question. */
+  visual?: GuidedVisual;
   onChange: (value: string) => void;
   disabled: boolean;
 };
@@ -386,8 +468,17 @@ function amountAt(
 }
 
 export function GuidedAmount(props: GuidedAmountProps) {
-  const { question, value, unit, min, max, presets, onChange, disabled } =
-    props;
+  const {
+    question,
+    value,
+    unit,
+    min,
+    max,
+    presets,
+    visual,
+    onChange,
+    disabled,
+  } = props;
   const id = useId();
   const area = useRef<HTMLDivElement>(null);
   const drag = useRef<{ from: number; share: number } | undefined>(undefined);
@@ -459,6 +550,7 @@ export function GuidedAmount(props: GuidedAmountProps) {
       >
         {question}
       </h2>
+      <QuestionPicture visual={visual} />
       <div ref={area} className="aomi-guided-amount">
         <div
           role="slider"

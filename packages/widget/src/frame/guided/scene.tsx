@@ -35,7 +35,11 @@ function Scene({ draw, band }: PictureProps) {
     <span
       hidden
       ref={(node) => {
-        if (node) setPage(node.closest(".aomi-guided-page"));
+        if (node)
+          setPage(
+            node.closest(".aomi-guided-page") ??
+              node.closest(".aomi-guided-stage"),
+          );
       }}
     >
       {page && createPortal(<Picture draw={draw} band={band} />, page)}
