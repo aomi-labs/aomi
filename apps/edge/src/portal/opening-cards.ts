@@ -37,7 +37,7 @@ export type Card = {
   /** The story behind the headline. The figure's source is named in `source`. */
   url: string;
 };
-export type Dated = { card: Card; observedAt: number };
+type Dated = { card: Card; observedAt: number };
 
 export const HOUR = 3_600_000;
 const STORY_AGE = 48 * HOUR;

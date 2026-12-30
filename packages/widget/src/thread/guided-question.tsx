@@ -5,6 +5,7 @@ import {
 } from "@assistant-ui/react";
 import type { GuidedBlock } from "@/frame/guided-evidence";
 import { fixedRequestLabel } from "@/frame/guided-next";
+import { HELP } from "@/frame/guided-rates";
 import { CapabilityMessageText } from "./capability-message-text";
 
 type Content = readonly { type: string; text?: string }[] | string;
@@ -56,7 +57,7 @@ export const GuidedQuestionText: TextMessagePartComponent = (props) => {
                 {label || url}
               </a>
             ) : line === HELP_REQUEST ? (
-              "Help me decide"
+              HELP
             ) : (
               label || line.replace(/^Figure: /, "")
             )}

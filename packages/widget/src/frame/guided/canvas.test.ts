@@ -41,19 +41,22 @@ const boxed = <T extends Element>(element: T, y = 0, height = 800) => {
   return element;
 };
 
-/** A canvas on a page, with what each picture was drawn at in the last frame
- * that drew anything. */
-function setUp(sky = false) {
+/** A canvas on a page. */
+function mount(sky = false) {
   const canvas = createGuidedCanvas({ sky });
   const root = document.createElement("div");
-  vi.spyOn(root, "prepend").mockImplementation(function (
-    this: Element,
-    holder,
-  ) {
-    this.append(boxed(holder as Element));
-  });
+  vi.spyOn(root, "prepend").mockImplementation((holder) =>
+    root.append(boxed(holder as Element)),
+  );
   document.body.append(root);
   canvas.attach(root);
+  return { canvas, root };
+}
+
+/** Tells what each picture was drawn at in the last frame that drew
+ * anything. */
+function setUp(sky = false) {
+  const { canvas, root } = mount(sky);
   let drawn: Record<string, number> = {};
   const show = (name: string, kind: Layer["kind"], y = 0) => {
     const host = boxed(document.createElement("div"), y);
@@ -178,13 +181,7 @@ describe("a picture that leaves", () => {
 describe("the large pearl", () => {
   /** A page whose one picture keeps the pearl in the middle of its room. */
   function pearlPage() {
-    const canvas = createGuidedCanvas({ sky: false });
-    const root = document.createElement("div");
-    vi.spyOn(root, "prepend").mockImplementation((holder) =>
-      root.append(boxed(holder as Element)),
-    );
-    document.body.append(root);
-    canvas.attach(root);
+    const { canvas, root } = mount();
     const pearl = { x: 0, y: 0, r: 0 };
     const show = (y: number, words?: Element) => {
       const host = boxed(document.createElement("div"), y, 400);

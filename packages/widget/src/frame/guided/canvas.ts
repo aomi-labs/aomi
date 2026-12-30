@@ -398,7 +398,7 @@ export function createGuidedCanvas({ sky: wantsSky }: { sky: boolean }) {
     },
   };
 }
-export type GuidedCanvas = ReturnType<typeof createGuidedCanvas>;
+type GuidedCanvas = ReturnType<typeof createGuidedCanvas>;
 
 /** The page's shared canvas. Undefined outside a GuidedStage. */
 export const StageCanvas = createContext<GuidedCanvas | undefined>(undefined);

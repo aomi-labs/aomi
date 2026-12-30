@@ -189,7 +189,15 @@ function open(scene: Scene = {}) {
   const view = render(<Fixture {...scene} />);
   return {
     ...view,
-    show: (next: Scene) => view.rerender(<Fixture {...next} />),
+    show: async (next: Scene) => {
+      view.rerender(<Fixture {...next} />);
+      await settle();
+    },
+    /** The same page, with the turn in another state. */
+    turn: async (runtime?: Scene["runtime"]) => {
+      view.rerender(<Fixture {...scene} runtime={runtime} />);
+      await settle();
+    },
   };
 }
 
@@ -289,11 +297,9 @@ describe("a pending question", () => {
       await settle();
       expect(cancelGeneration).toHaveBeenCalledTimes(1);
       expect(onNew).not.toHaveBeenCalled();
-      view.show({ runtime: { ...runtime, isStopping: true }, messages });
-      await settle();
+      await view.turn({ ...runtime, isStopping: true });
       expect(onNew).not.toHaveBeenCalled();
-      view.show({ runtime: { turnState: "interrupted" }, messages });
-      await settle();
+      await view.turn({ turnState: "interrupted" });
       expect(sentTexts()).toEqual(["Question 0?"]);
       expect(respondToAction).not.toHaveBeenCalled();
       expect(rejectAction).not.toHaveBeenCalled();
@@ -322,8 +328,7 @@ describe("a pending question", () => {
   it("keeps its hint, the only guest placeholder", async () => {
     const view = open({ runtime: asking, messages: said("First?") });
     expect(input()).toHaveAttribute("placeholder", "Write your answer…");
-    view.show({ messages: said("First?") });
-    await settle();
+    await view.show({ messages: said("First?") });
     expect(input().placeholder).toBe("");
     expect(input()).toHaveAccessibleName("Message input");
   });
@@ -347,10 +352,8 @@ describe("running research", () => {
     await submit();
     expect(cancelGeneration).toHaveBeenCalledTimes(1);
     expect(onNew).not.toHaveBeenCalled();
-    view.show({ runtime: { ...researching, isStopping: true }, messages });
-    await settle();
-    view.show({ runtime: { turnState: "interrupted" }, messages });
-    await settle();
+    await view.turn({ ...researching, isStopping: true });
+    await view.turn({ turnState: "interrupted" });
     expect(sentTexts()).toEqual(["Question 0, but for SOL?"]);
   });
 
@@ -359,10 +362,8 @@ describe("running research", () => {
     const view = open({ runtime: researching, messages });
     await choose("Question 0?");
     await submit();
-    view.show({ runtime: { ...researching, isStopping: true }, messages });
-    await settle();
-    view.show({ runtime: researching, messages });
-    await settle();
+    await view.turn({ ...researching, isStopping: true });
+    await view.turn(researching);
     expect(onNew).not.toHaveBeenCalled();
     expect(input()).toHaveValue("Question 0?");
     expect(isNew()).toBeVisible();
@@ -375,12 +376,10 @@ describe("running research", () => {
     const view = open({ runtime: researching, messages });
     await choose("Question 0?");
     await submit();
-    view.show({ runtime: { ...researching, isStopping: true }, messages });
-    await settle();
+    await view.turn({ ...researching, isStopping: true });
     click("Drop this question");
     await settle();
-    view.show({ runtime: { turnState: "interrupted" }, messages });
-    await settle();
+    await view.turn({ turnState: "interrupted" });
     expect(onNew).not.toHaveBeenCalled();
   });
 
@@ -445,8 +444,7 @@ describe("sending", () => {
     write("Second?");
     await submit();
     expect(onNew).not.toHaveBeenCalled();
-    view.show({ messages });
-    await settle();
+    await view.turn();
     expect(input()).toHaveValue("Second?");
     await submit();
     expect(sentTexts()).toEqual(["Second?"]);
@@ -495,8 +493,7 @@ describe("the list", () => {
       "Question 4?",
       "More questions",
     ]);
-    view.show({ messages: said("Question 1?\n\nStory: “Story 1”") });
-    await settle();
+    await view.show({ messages: said("Question 1?\n\nStory: “Story 1”") });
     expect(listed()).not.toContain("Question 1?");
     expect(listed()).toContain("Question 0?");
   });
@@ -529,8 +526,7 @@ describe("the list", () => {
     write("My own words");
     fireEvent.click(input());
     act(() => screen.getByRole("button", { name: "Question 1?" }).focus());
-    view.show({ onboarding: { suggestions: [], loading: true } });
-    await settle();
+    await view.show({ onboarding: { suggestions: [], loading: true } });
     expect(list()).toHaveTextContent("Reading today’s markets.");
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(input()).toHaveFocus();
@@ -538,8 +534,7 @@ describe("the list", () => {
       label: `Story ${i}`,
       prompt: `Question ${i}?`,
     }));
-    view.show({ onboarding: { suggestions: fresh } });
-    await settle();
+    await view.show({ onboarding: { suggestions: fresh } });
     expect(listed()[0]).toBe("Question 7?");
     expect(
       screen.getByRole("button", { name: "Story 6. Question 6?" }),

@@ -21,7 +21,7 @@ export { GuidedStage } from "./stage";
 export { GuidedStories } from "./stories";
 export { GuidedWorking, type GuidedStep } from "./working";
 
-export type GuidedOutcomeProps = {
+type GuidedOutcomeProps = {
   status: "found" | "partial" | "blocked" | "failed";
   headline: string;
   facts: readonly string[];
@@ -79,7 +79,7 @@ export function GuidedOutcome({
   );
 }
 
-export type GuidedChoiceOption = {
+type GuidedChoiceOption = {
   id: string;
   label: string;
   description?: string;
@@ -87,7 +87,7 @@ export type GuidedChoiceOption = {
   rate?: number;
 };
 
-export type GuidedChoiceProps = {
+type GuidedChoiceProps = {
   question: string;
   choices: readonly GuidedChoiceOption[];
   /** The answer already picked, when the page is part of a longer form. */
@@ -307,7 +307,7 @@ export function GuidedChoice({
   );
 }
 
-export type GuidedAmountProps = {
+type GuidedAmountProps = {
   question: string;
   value: string;
   unit: string;

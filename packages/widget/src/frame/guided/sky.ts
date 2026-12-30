@@ -73,7 +73,7 @@ const PALE: readonly (readonly [string, Colour, Colour])[] = [
   ["accent", ACCENT, ACCENT],
 ];
 
-export type SkyFrame = {
+type SkyFrame = {
   width: number;
   height: number;
   /** Seconds. */

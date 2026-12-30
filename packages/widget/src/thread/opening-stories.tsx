@@ -5,6 +5,7 @@ import { useCapabilityComposer } from "@/composer/capability-composer/provider";
 import { useThreadSafety } from "@/controls/safety-select";
 import { useComposerControl } from "@/frame/aomi-frame";
 import { GuidedChoice, GuidedStories } from "@/frame/guided";
+import { HELP } from "@/frame/guided-rates";
 import { ideaMessage, type Onboarding } from "@/frame/onboarding";
 import { HELP_REQUEST } from "./guided-question";
 import { AomiButton } from "@/ui/aomi/button";
@@ -129,7 +130,7 @@ export function OpeningStories({
             { id: "Bullish", label: "Bullish" },
             { id: "Bearish", label: "Bearish" },
             { id: "Uncertain", label: "Uncertain" },
-            { id: "help", label: "Help me decide" },
+            { id: "help", label: HELP },
           ]}
           disabled={disabled}
           onPick={(choice) =>
@@ -187,16 +188,19 @@ export function OpeningStories({
   );
 }
 
-/** Why the dial holds the starters for now. */
+/** Why there are no stories for now. */
+export const storiesNote = (loading?: boolean) =>
+  loading ? "Reading today’s markets." : "Today’s stories didn’t load.";
+
 function News({
   onboarding: { loading, refresh },
 }: {
   onboarding: Onboarding;
 }) {
-  if (loading) return <span>Reading today’s markets.</span>;
+  if (loading) return <span>{storiesNote(true)}</span>;
   return (
     <>
-      <span>Today’s stories didn’t load.</span>
+      <span>{storiesNote()}</span>
       <button
         type="button"
         onClick={(event) => {

@@ -36,7 +36,7 @@ export const formatTime = (asOf: string) =>
     timeZone: "UTC",
   })} UTC`;
 
-export type Blade = {
+type Blade = {
   /** 0 at the first reading and 1 at the last, by real time. */
   along: number;
   value: number;
