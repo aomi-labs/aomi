@@ -138,10 +138,12 @@ export function OpeningStories({
               choice === "help" ? HELP_REQUEST : `My view: ${choice}`,
             )
           }
-        />
-        <p>
-          Choose a view to send with this story, or ask your own question below.
-        </p>
+        >
+          <p>
+            Choose a view to send with this story, or ask your own question
+            below.
+          </p>
+        </GuidedChoice>
         <div className="my-3 flex gap-2">
           <AomiButton
             disabled={disabled}

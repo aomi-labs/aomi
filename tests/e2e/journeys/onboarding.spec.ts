@@ -630,6 +630,59 @@ for (const waiting of [false, true])
     expect(agent.starts()).toHaveLength(2);
   });
 
+for (const [width, height] of [
+  [1440, 850],
+  [1366, 768],
+  [390, 844],
+] as const)
+  test(`a waiting question fits above the message box at ${width}x${height}`, async ({
+    widget,
+    agent,
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await widget.submit("[wallets] Dip or drop?");
+    await expect(widget.stop).toBeVisible();
+    agent.appendTurnEvents(agent.sessions()[0]!.id, [
+      {
+        type: "message",
+        sender: "agent",
+        message_key: "note",
+        content: "I will compare the last week first.",
+      },
+      ...question("view", "Is this a dip, or more to fall?", [
+        ["dip", "A dip", "$2,810 now"],
+        ["drop", "More to fall", "−3.21% today"],
+        ["flat", "It stays where it is", "+0.02% this hour"],
+      ]),
+    ]);
+    const head = widget.trace.getByRole("button", { name: /^Waiting for/ });
+    await expect(head).toHaveAttribute("aria-expanded", "false");
+    const box = await page
+      .getByTestId("aomi-composer")
+      .evaluate((node) => node.getBoundingClientRect().top);
+    for (const name of [
+      /^A dip/,
+      /^More to fall/,
+      /^It stays/,
+      "Help me decide",
+      "Skip",
+      "Continue",
+    ]) {
+      const choice = page.getByRole("button", { name });
+      await expect(choice).toBeInViewport({ ratio: 1 });
+      expect(
+        await choice.evaluate((node) => node.getBoundingClientRect().bottom),
+      ).toBeLessThanOrEqual(box);
+    }
+    await head.click();
+    await expect(head).toHaveAttribute("aria-expanded", "true");
+    await head.click();
+    await page.getByRole("button", { name: /^It stays/ }).click();
+    await button(page, "Continue").click();
+    await expect(button(page, "Skip")).toHaveCount(0);
+  });
+
 const invitation = "Sign in to connect a wallet.\n\n{{offer_sign_in}}";
 
 test("guests can close sign-in, decline and keep exploring", async ({

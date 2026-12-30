@@ -553,7 +553,12 @@
    left edge, and the pearl stands close beside them. The page starts at the
    top, so the question stays where it is while the rest comes and goes. */
 .aomi-guided-stage
-  :is(.aui-guided-back, .aui-exchange, .aomi-guided[data-layout="split"]) {
+  :is(
+    .aui-guided-back,
+    .aui-exchange,
+    .aui-question-slot,
+    .aomi-guided[data-layout="split"]
+  ) {
   --guided-column: calc(var(--guided-rem) * 33);
   --guided-side: max(
     var(--guided-pad),
@@ -672,7 +677,12 @@
 }
 @container (min-width: 1040px) {
   .aomi-guided-stage
-    :is(.aui-guided-back, .aui-exchange, .aomi-guided[data-layout="split"]) {
+    :is(
+      .aui-guided-back,
+      .aui-exchange,
+      .aui-question-slot,
+      .aomi-guided[data-layout="split"]
+    ) {
     --guided-side: max(
       var(--guided-pad),
       var(--guided-w) / 2 - var(--guided-rem) * 32
@@ -711,6 +721,104 @@
     );
     margin: 0;
   }
+}
+
+/* A question of its own: the words and its buttons go on in the words' column,
+   and the choices stand where an answer has its picture. */
+@container (min-width: 1040px) {
+  .aomi-guided-stage .aui-paged {
+    position: relative;
+  }
+  .aomi-guided-stage .aui-question-slot {
+    width: var(--guided-w);
+    margin-inline: calc((100% - var(--guided-w)) / 2);
+    padding-inline: var(--guided-side);
+  }
+  .aomi-guided-stage .aui-guided-form {
+    justify-items: start;
+    gap: calc(var(--guided-rem) * 1.5);
+    width: calc(var(--guided-column) - var(--guided-rem) * 4);
+    padding-top: calc(var(--guided-rem) * 1.75);
+    text-align: left;
+  }
+  .aomi-guided-stage .aui-guided-form > .aomi-guided {
+    container-type: normal;
+    align-items: start;
+    gap: var(--guided-rem);
+    padding: 0;
+    text-align: left;
+  }
+  .aomi-guided-stage .aui-guided-form .aomi-guided-title {
+    font-size: calc(var(--guided-h1) * 0.62);
+  }
+  .aomi-guided-stage .aui-guided-form .aomi-guided-title[data-length] {
+    font-size: calc(var(--guided-h1) * 0.45);
+  }
+  .aomi-guided-stage .aui-guided-actions {
+    justify-content: flex-start;
+  }
+  .aomi-guided-stage
+    .aui-guided-form
+    .aomi-guided[data-kind]
+    :is(.aomi-guided-options, .aomi-guided-amount) {
+    --guided-board: calc(
+      var(--guided-w) - 2 * var(--guided-side) - var(--guided-column)
+    );
+    --guided-tall: max(16rem, var(--guided-h) - 16rem);
+    position: absolute;
+    top: 0.75rem;
+    right: calc((100% - var(--guided-w)) / 2 + var(--guided-side));
+    width: var(--guided-board);
+    margin: 0;
+  }
+  .aomi-guided-stage
+    .aui-guided-form
+    .aomi-guided[data-kind="keys"]
+    .aomi-guided-options {
+    --guided-key: min(var(--guided-board) / 2.8, var(--guided-tall) / 2.5);
+    height: var(--guided-tall);
+  }
+  .aomi-guided-stage
+    .aui-guided-form
+    .aomi-guided[data-kind="keys"]
+    .aomi-guided-options[data-wide] {
+    --guided-key: min(
+      var(--guided-board) / 3.1,
+      var(--guided-tall) / (var(--guided-rows) * 0.8 + 0.8)
+    );
+  }
+  .aomi-guided-stage
+    .aui-guided-form
+    .aomi-guided:not([data-kind="keys"])
+    :is(.aomi-guided-options, .aomi-guided-amount) {
+    top: calc(var(--guided-lead) + var(--guided-rem) * 1.25);
+  }
+  .aomi-guided-stage
+    .aui-guided-form
+    .aomi-guided[data-kind="amount"]
+    .aomi-guided-amount {
+    --guided-round: min(var(--guided-board), var(--guided-tall) * 0.8);
+    width: var(--guided-round);
+    translate: calc((var(--guided-round) - var(--guided-board)) / 2);
+  }
+}
+/* In one column every line counts. */
+@container (max-width: 1039.98px) {
+  .aomi-guided-stage
+    .aui-exchange:has(+ .aui-question-slot > .aui-guided-form) {
+    padding-bottom: 0;
+  }
+  .aomi-guided-stage .aui-guided-form {
+    padding-bottom: 0.25rem;
+  }
+  .aomi-guided-stage .aui-guided-form > .aomi-guided {
+    gap: 0.75rem;
+    padding-block: 0.5rem 0;
+  }
+}
+/* It would lie on the keys. */
+.aomi-guided-page:has(> .aomi-guided-scene) .aui-guest-rights {
+  visibility: hidden;
 }
 
 @media (prefers-reduced-motion: reduce) {

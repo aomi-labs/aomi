@@ -71,6 +71,8 @@ function useTraceRoom(words: RefObject<HTMLDivElement | null>, live: boolean) {
     const box = words.current!;
     const page = box.closest<HTMLElement>(".aui-thread-viewport");
     if (!page || typeof ResizeObserver === "undefined") return;
+    // A question that Aomi asks stands under the trace.
+    const slot = page.querySelector<HTMLElement>(".aui-question-slot");
     let body: Element | null = null;
     let list: HTMLElement | null = null;
     let last = 0;
@@ -101,7 +103,7 @@ function useTraceRoom(words: RefObject<HTMLDivElement | null>, live: boolean) {
         page.scrollTop;
       box.style.setProperty(
         "--guided-trace-room",
-        `${page.clientHeight - top}px`,
+        `${page.clientHeight - top - (slot?.offsetHeight ?? 0)}px`,
       );
       if (list && follow && working.current) list.scrollTop = list.scrollHeight;
       edges();
@@ -112,7 +114,7 @@ function useTraceRoom(words: RefObject<HTMLDivElement | null>, live: boolean) {
         follow = false;
     };
     const sizes = new ResizeObserver(fit);
-    for (const element of [page, box, box.closest(".aui-exchange")])
+    for (const element of [page, box, slot, box.closest(".aui-exchange")])
       if (element) sizes.observe(element);
     box.addEventListener("click", read, true);
     return () => {

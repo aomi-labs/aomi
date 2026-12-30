@@ -500,8 +500,18 @@ While Aomi works, a guest sees the ordinary `WorkingTrace` in the words column
 of `GuidedWorking` (`frame/guided/working.tsx`), beside a track with one pearl per
 finished step. Beside few words the pearl stands close and level with them, and
 settles in the middle of its room as the trace grows. A long trace scrolls under
-its first line. The same trace folds above the answer. For a guest a step opens
+its first line. The same trace folds to that line when a guest is asked
+something, and for the answer even while the guest reads a step. Focus inside
+moves to the line, which opens the trace again. For a guest a step opens
 only to fields the host decoded, never to raw arguments or results.
+
+On a wide page a pending question goes on in the words column, with its hint and
+buttons, and the choices stand where an answer has its picture. On a narrow page
+they share one column and `useRoomLeft` (`frame/guided/index.tsx`) sizes the
+choices to the height above the message box. If the smallest still do not fit,
+the page starts scrolled to the choices and buttons. The pearl among the keys
+fades before it reaches the message box, and the copyright line is hidden while
+keys are drawn.
 
 `GuidedStage` (`frame/guided/stage.tsx`) keeps the sky and pearl on screen
 across the story dial, waiting screen, questions and results. With reduced

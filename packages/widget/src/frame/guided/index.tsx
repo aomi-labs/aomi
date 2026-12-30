@@ -1,12 +1,14 @@
 import {
   useContext,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { StageCanvas } from "./canvas";
 import { clamp, Pearl } from "./pearl";
@@ -94,6 +96,8 @@ export type GuidedChoiceProps = {
   visual?: GuidedVisual;
   onPick: (id: string) => void;
   disabled: boolean;
+  /** What helps to choose. It stands under the question, on plain blue. */
+  children?: ReactNode;
 };
 
 const isRate = (rate?: number): rate is number =>
@@ -137,7 +141,8 @@ function pictureFor(choices: readonly GuidedChoiceOption[]): Picture {
   return choices.length > 0 && choices.length < 5 && fits ? "keys" : "list";
 }
 
-/** Short answers sit around the pearl. Longer ones get a long key each. */
+/** Short answers sit around the pearl. Longer ones get a long key each, and the
+ * pearl floats beside the first, furthest from the message box. */
 function keysFor(choices: readonly GuidedChoiceOption[]) {
   const short =
     choices.length > 1 &&
@@ -163,8 +168,46 @@ function keysFor(choices: readonly GuidedChoiceOption[]) {
     const j = first + n;
     return { i: j / 2, j, wide: true };
   });
-  const last = keys[keys.length - 1]!;
-  return { gap: { i: last.i + 2, j: last.j }, keys };
+  return { gap: { i: keys[0]!.i + 2, j: keys[0]!.j }, keys };
+}
+
+/** In one column the choices take the height that is left between the question
+ * and the message box. When even the smallest do not fit, the page starts at the
+ * question instead, so its choices and buttons are in view. */
+function useRoomLeft(group: RefObject<HTMLElement | null>) {
+  useLayoutEffect(() => {
+    const keys = group.current!;
+    const page = keys.closest<HTMLElement>(".aui-thread-viewport");
+    const form = keys.closest(".aui-guided-form, .aui-ideas");
+    if (!page || !form || typeof ResizeObserver === "undefined") return;
+    let arrived = false;
+    const fit = () => {
+      const box = keys.getBoundingClientRect();
+      // An open trace pushes the keys down. It does not make them smaller.
+      const trace =
+        form
+          .closest(".aui-paged")
+          ?.querySelector(".aui-working-trace-body")
+          ?.parentElement?.getBoundingClientRect().height ?? 0;
+      const above =
+        box.top - page.getBoundingClientRect().top + page.scrollTop - trace;
+      const below =
+        form.lastElementChild!.getBoundingClientRect().bottom - box.bottom;
+      keys.style.setProperty(
+        "--guided-room",
+        `${Math.floor(page.clientHeight - above - below - 12)}px`,
+      );
+      if (arrived) return;
+      arrived = true;
+      const over = above + keys.offsetHeight + below + 12 - page.clientHeight;
+      page.scrollTop = Math.max(0, over);
+    };
+    fit();
+    const sizes = new ResizeObserver(fit);
+    for (const element of [page, form, form.closest(".aui-paged")])
+      if (element) sizes.observe(element);
+    return () => sizes.disconnect();
+  }, [group]);
 }
 
 export function GuidedChoice({
@@ -174,9 +217,11 @@ export function GuidedChoice({
   visual,
   onPick,
   disabled,
+  children,
 }: GuidedChoiceProps) {
   const id = useId();
   const group = useRef<HTMLDivElement>(null);
+  useRoomLeft(group);
   const [hovered, setHovered] = useState(-1);
   const active =
     hovered < 0 ? choices.findIndex(({ id }) => id === selected) : hovered;
@@ -201,6 +246,7 @@ export function GuidedChoice({
         >
           {question}
         </h2>
+        {children}
         <GuidedPicture visual={visual} question />
         <div
           ref={group}
@@ -301,6 +347,7 @@ export function GuidedAmount(props: GuidedAmountProps) {
   const { question, value, unit, min, max, visual, onChange, disabled } = props;
   const id = useId();
   const area = useRef<HTMLDivElement>(null);
+  useRoomLeft(area);
   const drag = useRef<{ from: number; share: number } | undefined>(undefined);
   const [dragging, setDragging] = useState(false);
 
