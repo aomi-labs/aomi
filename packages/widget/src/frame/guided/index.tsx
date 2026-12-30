@@ -9,8 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { StageCanvas } from "./canvas";
-import { drawingOf } from "./drawing";
-import { Pearl } from "./pearl";
+import { clamp, Pearl } from "./pearl";
 import { GuidedPicture } from "./picture";
 import { Keyboard, keyPlace, type Key } from "./scene";
 import type { GuidedVisual } from "./series";
@@ -35,11 +34,6 @@ const lengthOf = (text: string) => (text.length > 64 ? "long" : undefined);
 /** Facts that are whole sentences read as one paragraph. */
 const isProse = (facts: readonly string[]) =>
   facts.every((fact) => /[.!?…]["”’)]?$/.test(fact.trim()));
-
-/** A question keeps its own picture. Checked data joins it only when there is
- * something to draw. */
-const QuestionPicture = ({ visual }: { visual?: GuidedVisual }) =>
-  drawingOf(visual).name === "pearl" ? null : <GuidedPicture visual={visual} />;
 
 export function GuidedOutcome({
   status,
@@ -227,7 +221,7 @@ export function GuidedChoice({
         >
           {question}
         </h2>
-        <QuestionPicture visual={visual} />
+        <GuidedPicture visual={visual} question />
         <div
           ref={group}
           className="aomi-guided-options"
@@ -298,7 +292,6 @@ export type GuidedAmountProps = {
 };
 
 const SMALLEST = 0.36;
-const unitShare = (x: number) => Math.max(0, Math.min(1, x));
 
 /** Three significant digits, never finer than the token allows. The limits
  * come back exactly as they were given. */
@@ -341,7 +334,7 @@ export function GuidedAmount(props: GuidedAmountProps) {
   const known = Number.isFinite(amount);
   // The pearl's area follows the amount, so its width follows the square root.
   const share =
-    usable && known ? Math.sqrt(unitShare((amount - low) / (high - low))) : 0;
+    usable && known ? Math.sqrt(clamp((amount - low) / (high - low))) : 0;
   const locked = disabled || !usable;
   const label = known ? `${value} ${unit}` : unit;
 
@@ -379,9 +372,9 @@ export function GuidedAmount(props: GuidedAmountProps) {
     if (!step) return;
     event.preventDefault();
     // A small range can round one step back to the same amount. Keep going.
-    let next = unitShare(share + step);
+    let next = clamp(share + step);
     while (amountAt(next, props) === value && next > 0 && next < 1)
-      next = unitShare(next + step);
+      next = clamp(next + step);
     change(next);
   };
 
@@ -394,7 +387,7 @@ export function GuidedAmount(props: GuidedAmountProps) {
       >
         {question}
       </h2>
-      <QuestionPicture visual={visual} />
+      <GuidedPicture visual={visual} question />
       <div ref={area} className="aomi-guided-amount">
         <div
           role="slider"
@@ -425,7 +418,7 @@ export function GuidedAmount(props: GuidedAmountProps) {
           onPointerMove={(event) => {
             if (!drag.current || locked) return;
             const moved = distance(event) - drag.current.from;
-            change(unitShare(drag.current.share + moved / (1 - SMALLEST)));
+            change(clamp(drag.current.share + moved / (1 - SMALLEST)));
           }}
           onPointerUp={release}
           onPointerCancel={release}

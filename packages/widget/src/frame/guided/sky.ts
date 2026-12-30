@@ -81,15 +81,12 @@ export type SkyFrame = {
 };
 export type Sky = { paint: (frame: SkyFrame) => void; release: () => void };
 
-/** Returns nothing when the browser has no WebGL. The page then keeps its CSS
- * gradient, and the pearl is painted without it. */
-export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
-  const gl = canvas.getContext("webgl2", { antialias: false, alpha: false });
-  if (!gl) return;
+/** Each canvas uses one full-screen triangle and its own fragment shader. */
+export function shaderProgram(gl: WebGL2RenderingContext, fragment: string) {
   const program = gl.createProgram();
   for (const [kind, source] of [
     [gl.VERTEX_SHADER, VERTEX],
-    [gl.FRAGMENT_SHADER, FRAGMENT],
+    [gl.FRAGMENT_SHADER, fragment],
   ] as const) {
     const shader = gl.createShader(kind);
     if (!shader) return;
@@ -99,27 +96,28 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
     gl.deleteShader(shader);
   }
   gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return;
+  gl.useProgram(program);
+  gl.bindVertexArray(gl.createVertexArray());
+  return (name: string) => gl.getUniformLocation(program, name);
+}
+
+/** Returns nothing when the browser has no WebGL. The page then keeps its CSS
+ * gradient, and the pearl is painted without it. */
+export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
+  const gl = canvas.getContext("webgl2", { antialias: false, alpha: false });
+  if (!gl) return;
+  const at = shaderProgram(gl, FRAGMENT);
   const release = () => gl.getExtension("WEBGL_lose_context")?.loseContext();
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+  if (!at) {
     release();
     return;
   }
-  gl.useProgram(program);
-  gl.bindVertexArray(gl.createVertexArray());
-  const at = (name: string) => gl.getUniformLocation(program, name);
-  const [size, pearl, roll, time, dots] = [
-    "size",
-    "pearl",
-    "roll",
-    "time",
-    "dots",
-  ].map(at) as [
-    WebGLUniformLocation,
-    WebGLUniformLocation,
-    WebGLUniformLocation,
-    WebGLUniformLocation,
-    WebGLUniformLocation,
-  ];
+  const size = at("size");
+  const pearl = at("pearl");
+  const roll = at("roll");
+  const time = at("time");
+  const dots = at("dots");
   const colours = PALE.map(([name, from, to]) => [at(name), from, to] as const);
   return {
     release,

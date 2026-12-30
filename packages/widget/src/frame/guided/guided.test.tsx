@@ -2,7 +2,7 @@ import { useState } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { placeOf, turnTo } from "./dial";
-import { drawingOf } from "./drawing";
+import { drawingOf } from "./pictures";
 import { GuidedOutcome, GuidedStories, GuidedWorking } from "./index";
 import { seriesOf, type GuidedVisual, type Reading } from "./series";
 import { spread } from "./trail";

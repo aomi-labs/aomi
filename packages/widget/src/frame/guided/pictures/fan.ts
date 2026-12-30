@@ -1,7 +1,7 @@
 import type { Box, Layer, View } from "../canvas";
 import { ball, css, cut, smooth, stroke, WHITE } from "../paint";
 import { mix, paintBlush, paintPearl } from "../pearl";
-import { pairOf, say, type Draw } from "./measure";
+import { measured, say, type Draw } from "./measure";
 
 const THREADS = 9;
 
@@ -81,7 +81,7 @@ const fanLayer = (values: readonly [number, number]): Layer => {
 };
 
 export const fan: Draw = (visual) => {
-  const pair = pairOf(visual);
+  const pair = measured(visual, ["chosen", "other"]);
   if (!pair) return;
   const [chosen, other] = pair.readings;
   return {
