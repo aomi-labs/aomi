@@ -302,11 +302,30 @@ it("rests while it waits for the guest, and goes on in the same trace", () => {
   expect(trace()).toBe(before);
   expect(head()).toHaveTextContent("Waiting for your input");
   expect(room()).toBeNull();
+  // The question needs the page. The guest can still open the trace.
+  expect(head()).toHaveAttribute("aria-expanded", "false");
+  fireEvent.click(head());
+  expect(head()).toHaveAttribute("aria-expanded", "true");
   runtime.pendingActions = [];
   view.next([...WAIT, "asking", "started"]);
   expect(trace()).toBe(before);
+  expect(head()).toHaveAttribute("aria-expanded", "true");
   expect(room()).toBeTruthy();
   expect(pearls()).toBe("ooox");
+});
+
+it("folds for the answer while the guest reads a step, and focus moves to its line", () => {
+  const view = show(WAIT);
+  const step = trace().querySelector<HTMLElement>(
+    ".aui-working-trace-body button",
+  )!;
+  fireEvent.pointerOver(step, { pointerType: "mouse" });
+  act(() => step.focus());
+  view.next(RESULT, "complete");
+  expect(head()).toHaveAttribute("aria-expanded", "false");
+  expect(head()).toHaveFocus();
+  fireEvent.click(head());
+  expect(head()).toHaveAttribute("aria-expanded", "true");
 });
 
 it("says when nothing has come for a while, and stays the same trace after a reconnect", () => {

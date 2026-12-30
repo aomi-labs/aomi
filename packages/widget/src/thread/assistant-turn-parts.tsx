@@ -561,6 +561,7 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
       collapseReady={!live}
       waiting={waiting && (Boolean(pending?.length) || Boolean(prompt))}
       asking={waitingForInput}
+      guest={Boolean(guided)}
       latest={isLast}
       sending={sending}
       leaving={leaving}
