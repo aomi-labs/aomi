@@ -35,7 +35,7 @@ export type View = {
   box: (element: Element) => Box;
 };
 
-/** One picture on the canvas. Only the newest one is shown. */
+/** One picture on the canvas. The newest one in view is shown. */
 export type Layer = {
   kind: "home" | "wait" | "picture";
   /** Where the large pearl belongs. A radius of 0 hides it. */
@@ -43,7 +43,37 @@ export type Layer = {
   /** shown runs from 0 to 1 as the picture arrives, and back as it leaves. */
   draw: (view: View, room: Box, shown: number) => void;
 };
-type Entry = { host: Element; layer: () => Layer; shown: number };
+type Entry = {
+  host: Element;
+  layer: () => Layer;
+  shown: number;
+  /** False once its page has left. It then only fades. */
+  mounted: boolean;
+};
+
+/** The newest picture that is at least half in view, or else the one that
+ * shows most. One that covers another gives the page back when it leaves. */
+function newestInView(
+  entries: Iterable<Entry>,
+  { box, width, height }: View,
+): Entry | undefined {
+  let best: Entry | undefined;
+  let most = 0;
+  for (const entry of entries) {
+    if (!entry.mounted) continue;
+    const room = box(entry.host);
+    const across = Math.min(room.x + room.width, width) - Math.max(room.x, 0);
+    const down = Math.min(room.y + room.height, height) - Math.max(room.y, 0);
+    const seen =
+      across > 0 && down > 0
+        ? Math.min(0.5, (across * down) / (room.width * room.height))
+        : 0;
+    if (seen < most) continue;
+    best = entry;
+    most = seen;
+  }
+  return best;
+}
 
 export type GuidedScene = "home" | "wait" | "result" | "plain";
 const PALE: Record<GuidedScene, number> = {
@@ -71,13 +101,12 @@ export function createGuidedCanvas({ sky: wantsSky }: { sky: boolean }) {
   return {
     /** Shows a picture until the returned function is called. */
     add(host: Element, layer: () => Layer) {
-      const entry: Entry = { host, layer, shown: 0 };
+      const entry: Entry = { host, layer, shown: 0, mounted: true };
       entries.add(entry);
-      active = entry;
       version++;
       return () => {
+        entry.mounted = false;
         version++;
-        if (active === entry) active = undefined;
       };
     },
     touch() {
@@ -161,6 +190,9 @@ export function createGuidedCanvas({ sky: wantsSky }: { sky: boolean }) {
           },
         };
 
+        const next = newestInView(entries, view);
+        if (next !== active) version++;
+        active = next;
         const layer = active?.layer() ?? idle;
         const room = active
           ? view.box(active.host)
@@ -188,13 +220,15 @@ export function createGuidedCanvas({ sky: wantsSky }: { sky: boolean }) {
         } else drawn = "";
 
         // The waiting pearl leaves before a picture comes in, so the two are
-        // never on top of each other.
-        const waiting = [...entries].some(
-          (entry) =>
-            entry !== active &&
-            entry.shown > 0.12 &&
-            entry.layer().kind === "wait",
-        );
+        // never on top of each other. A still page changes in one frame.
+        const waiting =
+          !still &&
+          [...entries].some(
+            (entry) =>
+              entry !== active &&
+              entry.shown > 0.12 &&
+              entry.layer().kind === "wait",
+          );
         const move = ease(waiting && layer?.kind === "picture" ? 7 : 3.4);
         for (const part of ["x", "y", "r", "turn"] as const)
           pearl[part] = mix(pearl[part], rest[part], move);
@@ -234,7 +268,7 @@ export function createGuidedCanvas({ sky: wantsSky }: { sky: boolean }) {
               ease(waiting && own.kind === "wait" ? 7 : 3.4),
             );
           if (entry !== active && entry.shown < 0.01) {
-            entries.delete(entry);
+            if (!entry.mounted) entries.delete(entry);
             continue;
           }
           context.save();
