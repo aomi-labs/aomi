@@ -22,19 +22,16 @@ export function Preview({
   card,
   link = false,
   block = false,
-  beside = false,
 }: {
   children: ReactNode;
   card: ReactNode;
   link?: boolean;
   block?: boolean;
-  /** Open next to a row, so the rows under it stay in reach. */
-  beside?: boolean;
 }) {
   const plain = useContext(StaticLabel);
   const [open, setOpen] = useState(false);
   // Kept while the card fades, so it does not jump over what is hovered next.
-  const [side, setSide] = useState<"top" | "bottom" | "right">("top");
+  const [side, setSide] = useState<"top" | "bottom">("top");
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const anchor = useRef<HTMLSpanElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -45,7 +42,6 @@ export function Preview({
     cancel();
     setOpen(next);
     if (!next) return;
-    if (beside) return setSide("right");
     // Give async content (prices, balances) room to grow. Once Radix
     // caps a short panel on one side it can no longer measure a taller one.
     const node = anchor.current;

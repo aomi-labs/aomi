@@ -206,16 +206,6 @@ describe("token sheet", () => {
     expect(wallets.getByText("1.296 ETH")).toBeVisible();
     expect(wallets.getByRole("img", { name: "Base, Arbitrum" })).toBeVisible();
     expect(wallets.queryByText(/Arbitrum/)).toBeNull();
-    // Hovering a wallet shows what it holds on each network.
-    const row = wallets.getByRole("button", { name: /^Safe/ });
-    expect(row).not.toHaveAttribute("title");
-    fireEvent.pointerEnter(row.parentElement!);
-    const card = within(
-      await screen.findByRole("dialog", { name: "Reference details" }),
-    );
-    for (const text of ["Base", "Arbitrum"])
-      expect(card.getByText(text)).toBeInTheDocument();
-    expect(card.getByLabelText("Copy wallet address")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("radio", { name: "7d" }));
     click(/^Safe/);
     expect(
