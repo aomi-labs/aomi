@@ -57,10 +57,12 @@ const text =
   "Two pools found.\n\n{{prompt:Compare yields}}\n{{prompt:Review approval|Review USDC allowance for Permit2 on Base}}";
 function Fixture({
   source = text,
+  onboarding,
   running = false,
   stale = false,
 }: {
   source?: string;
+  onboarding?: import("@aomi-labs/client").MessageEvent["onboarding"];
   running?: boolean;
   stale?: boolean;
 }) {
@@ -73,6 +75,7 @@ function Fixture({
       metadata: {
         custom: {
           aomiTurnId: "t",
+          aomiOnboarding: onboarding,
           aomiTurnState: running ? "processing" : "complete",
         },
       },
@@ -463,4 +466,140 @@ it("leaves an exit on plain answers without inventing account benefits", async (
   expect(
     screen.queryByRole("button", { name: "Sign in to continue" }),
   ).toBeNull();
+});
+
+const result = {
+  status: "partial",
+  headline: "Check the resolution rules",
+  action: {
+    kind: "explore",
+    gate: "guest",
+    label: "See the terms",
+    target: LURE,
+  },
+} as const;
+const onboarding = {
+  facts: [{ text: "The dates differ." }, { text: "Settlement is uncertain." }],
+  result,
+};
+
+it("shows one structured primary action, suppresses the legacy invitation and only sends a fixed read", async () => {
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  render(
+    <Fixture
+      source={
+        "More detail.\n\n{{prompt:What is settlement?}}\n{{offer_sign_in}}"
+      }
+      onboarding={onboarding}
+    />,
+  );
+  const primary = await screen.findByRole("button", { name: "See the terms" });
+  expect(
+    screen.getAllByRole("heading", { name: result.headline }),
+  ).toHaveLength(1);
+  expect(screen.getByText("The dates differ.")).toBeVisible();
+  expect(screen.getByText("What is settlement?")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+  const request = screen.getByText(/Explore the next step/).textContent!;
+  expect(request).not.toContain(LURE);
+  expect(onNew).not.toHaveBeenCalled();
+  fireEvent.click(primary);
+  await waitFor(() =>
+    expect(onNew).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        content: [{ type: "text", text: request }],
+        runConfig: expect.objectContaining({
+          custom: { aomiOnboardingContinue: true },
+        }),
+      }),
+    ),
+  );
+});
+
+it("shows history without restoring an old primary action", async () => {
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  render(<Fixture source="More detail." stale onboarding={onboarding} />);
+  expect(await screen.findByText("The dates differ.")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "See the terms" })).toBeNull();
+});
+
+it("requires explicit continuation on a gated result without a Markdown marker", async () => {
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  const gated = {
+    ...onboarding,
+    result: {
+      ...result,
+      action: {
+        ...result.action,
+        gate: "sign_in" as const,
+        kind: "inspect" as const,
+        target: "positions",
+      },
+    },
+  };
+  const guided = {
+    suggestions: [],
+    refresh: vi.fn(),
+    onAdvance: vi.fn(),
+    onInvite: vi.fn(),
+  };
+  const page = (guest: boolean) => (
+    <OnboardingContext.Provider value={guest ? guided : undefined}>
+      <Fixture source="More detail." onboarding={gated} />
+    </OnboardingContext.Provider>
+  );
+  state.account = { kind: "guest", id: "g" };
+  openPicker.mockClear();
+  const { rerender } = render(page(true));
+  expect(
+    await screen.findByText("Check positions in your connected wallets."),
+  ).toBeVisible();
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Sign in to continue" }),
+  );
+  expect(openPicker).toHaveBeenCalledExactlyOnceWith(undefined);
+  state.account = { kind: "user", id: "u" };
+  rerender(page(false));
+  const next = await screen.findByRole("button", { name: "Continue" });
+  expect(onNew).not.toHaveBeenCalled();
+  fireEvent.click(next);
+  await waitFor(() =>
+    expect(onNew).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        content: [{ type: "text", text: CONTINUE_REQUEST }],
+        runConfig: expect.objectContaining({
+          custom: { aomiOnboardingContinue: true },
+        }),
+      }),
+    ),
+  );
+});
+
+it("keeps the original answer when the target is missing", async () => {
+  render(
+    <Fixture
+      source="Read the limits first."
+      onboarding={{
+        ...onboarding,
+        result: { ...result, action: { ...result.action, target: "" } },
+      }}
+    />,
+  );
+  expect(await screen.findByText("Read the limits first.")).toBeVisible();
+  expect(screen.queryByText("See the terms")).toBeNull();
+});
+
+it("does not enable the primary action while sending is blocked", async () => {
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  state.sendDisabled = true;
+  render(<Fixture source="More detail." onboarding={onboarding} />);
+  expect(await screen.findByText("The dates differ.")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "See the terms" })).toBeNull();
+});
+
+it("shows a card-only headline once without an empty disclosure", async () => {
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  render(<Fixture source={result.headline} onboarding={onboarding} />);
+  expect(await screen.findAllByText(result.headline)).toHaveLength(1);
+  expect(screen.queryByText("View details and sources")).toBeNull();
 });

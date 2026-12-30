@@ -14,12 +14,18 @@ import {
   walletContinuationPending,
   type TaskRunState,
 } from "@aomi-labs/react";
-import type { Event, TurnState } from "@aomi-labs/client";
+import type { Event, MessageEvent, TurnState } from "@aomi-labs/client";
 import { buildTraceItems, showToolStep } from "@aomi-labs/client/trace";
 import { transcriptAgent, type AgentRun } from "./working-agent";
 import type { DisplayToolPart } from "./trace-burst";
 import { ExploreIdeas, useOnboarding } from "@/frame/onboarding";
 import { GuidedOutcome, GuidedWorking } from "@/frame/guided";
+import {
+  GuidedEvidence,
+  guidedFacts,
+  type GuidedBlock,
+} from "@/frame/guided-evidence";
+import { GuidedNext, validNext } from "@/frame/guided-next";
 import { guidedResult } from "@/frame/guided-result";
 import { ReplyPromptsEnabled, ReplySendBlocked } from "./reply-prompts";
 import { ScheduledCard } from "@/scheduled/cards";
@@ -36,6 +42,7 @@ import { AomiButton } from "@/ui/aomi/button";
 
 /** What the runtime projects onto an assistant message for its turn. */
 type TurnMetadata = {
+  aomiOnboarding?: MessageEvent["onboarding"];
   aomiTurnId?: string;
   aomiTraceStartedAt?: number;
   aomiTraceClosedAt?: number;
@@ -486,10 +493,13 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
                 !runtime?.pendingActions?.length
               }
             >
-              {guided &&
+              {(guided || metadata?.aomiOnboarding) &&
               index === answerParts.length - 1 &&
               outcome === "complete" ? (
-                <GuestAnswer text={part.text} />
+                <GuestAnswer
+                  text={part.text}
+                  block={metadata?.aomiOnboarding}
+                />
               ) : (
                 <RenderedText text={part.text} />
               )}
@@ -509,13 +519,41 @@ const TurnFailureFallback: FC = () => (
   </p>
 );
 
+function summary(text: string, block?: GuidedBlock | null) {
+  if (!block) return guidedResult(text);
+  const { result } = block;
+  const facts = guidedFacts(block);
+  if (
+    !result ||
+    !facts ||
+    !validNext(result.action) ||
+    !["found", "partial", "blocked", "failed"].includes(result.status) ||
+    typeof result.headline !== "string" ||
+    !result.headline.trim() ||
+    [...result.headline].length > 100
+  )
+    return;
+  const details = guidedResult(text)?.details ?? text;
+  return {
+    ...result,
+    facts,
+    details: details.trim() === result.headline ? "" : details,
+  };
+}
+
 // The model may omit a suggestion or even the summary. Keep a local exit
 // on the last settled turn without guessing an intent or sending anything.
-function GuestAnswer({ text }: { text: string }) {
+function GuestAnswer({
+  text,
+  block,
+}: {
+  text: string;
+  block?: GuidedBlock | null;
+}) {
   const explore = useContext(ExploreIdeas);
   const enabled = useContext(ReplyPromptsEnabled);
   const blocked = useContext(ReplySendBlocked);
-  const result = guidedResult(text);
+  const result = summary(text, block);
   const exit = enabled && !blocked && explore && (
     <AomiButton
       className="aui-more-ideas"
@@ -540,7 +578,9 @@ function GuestAnswer({ text }: { text: string }) {
         headline={result.headline}
         facts={result.facts}
       >
+        {block && <GuidedEvidence block={block} />}
         {result.details && <RenderedText text={result.details} foldDetails />}
+        {block?.result && <GuidedNext action={block.result.action} />}
         {exit}
       </GuidedOutcome>
     </div>

@@ -72,7 +72,13 @@ export function OnboardingHint() {
 export const CONTINUE_REQUEST =
   "Continue from my last question. Read only: check relevant balances or fresh quotes if needed. Ask if anything is unclear. Don’t prepare, stage, sign or submit anything.";
 
-export function SignInOffer({ others = "" }: { others?: string }) {
+export function SignInOffer({
+  others = "",
+  benefit,
+}: {
+  others?: string;
+  benefit?: string;
+}) {
   const mode = useOnboarding();
   const account = useRuntimeAccount();
   const enabled = useContext(ReplyPromptsEnabled);
@@ -99,9 +105,12 @@ export function SignInOffer({ others = "" }: { others?: string }) {
     );
   }
   return (
-    <Invite onInvite={mode.onInvite} onDismiss={() => dismiss(true)}>
-      {quiet}
-    </Invite>
+    <>
+      {benefit && <p>{benefit}</p>}
+      <Invite onInvite={mode.onInvite} onDismiss={() => dismiss(true)}>
+        {quiet}
+      </Invite>
+    </>
   );
 }
 

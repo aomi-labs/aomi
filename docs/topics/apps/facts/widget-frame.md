@@ -319,9 +319,19 @@ available when suggestions fail.
 
 Simple single-choice questions and bounded amounts use the guided page.
 Their exact drafts and responses still belong to the question dock. The
-result page reads a bounded status, headline and two facts from the completed
-reply. It keeps sources accessible and uses ordinary Markdown when the
-summary is malformed. “Try another idea” returns to page zero in the same
+question can carry facts and readings on its user-input request. They stay
+with that revision and reappear on its history page. The result page reads
+the optional `onboarding` block from the completed assistant message. Both
+paths resolve evidence within their own block. Only complete role sets drive a
+relationship, with single readings or the pearl as fallbacks. Readings keep
+their original units, times and sources in a disclosure. An invalid summary
+leaves the ordinary answer available. Earlier messages without a block keep
+the Markdown summary and invitation behavior.
+
+A structured result has one primary action. A guest action sends a fixed
+read-only follow-up on click, never the action's label, target or amount. A
+sign-in action uses the ordinary invitation and explicit Continue flow.
+A trailing Markdown sign-in marker cannot add a second invitation. “Try another idea” returns to page zero in the same
 thread, even when the agent omitted follow-ups. Only the newest completed
 answer has active actions. Signing in never changes market limits.
 

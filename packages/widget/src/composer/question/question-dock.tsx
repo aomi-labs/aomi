@@ -22,6 +22,7 @@ import {
   fieldsFor,
   initialAnswer,
 } from "@aomi-labs/client/viem";
+import { QuestionContext } from "@/frame/guided-evidence";
 import { guidedRates } from "@/frame/guided-rates";
 import { GuidedChoice, GuidedAmount } from "@/frame/guided";
 import { GuidedQuestionSlot, useOnboarding } from "@/frame/onboarding";
@@ -217,6 +218,7 @@ function Question({
     const value = typeof current === "string" ? current : "";
     const rates =
       choose &&
+      !action.request.onboarding &&
       guidedRates(choices, runtime.events ?? [], action.turn_id, Date.now());
     const pick = (id: string) => {
       update(id);
@@ -271,6 +273,7 @@ function Question({
                 onPick={pick}
               />
             )}
+            <QuestionContext block={action.request.onboarding} />
             {problem && <p role="alert">{problem}</p>}
             {field.description && <p>{field.description}</p>}
             {error && <p role="alert">{error}</p>}
@@ -425,6 +428,7 @@ function Question({
                       {field.description}
                     </p>
                   )}
+                  {step === 0 && <QuestionContext block={action.request.onboarding} />}
                   <QuestionField
                     field={field}
                     choices={choices}

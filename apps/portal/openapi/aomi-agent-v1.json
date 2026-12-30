@@ -7148,6 +7148,9 @@
               },
               "display": {
                 "$ref": "#/components/schemas/Display"
+              },
+              "onboarding": {
+                "$ref": "#/components/schemas/Onboarding"
               }
             }
           }
@@ -7981,6 +7984,9 @@
                 "items": {
                   "$ref": "#/components/schemas/UserInputOption"
                 }
+              },
+              "onboarding": {
+                "$ref": "#/components/schemas/Onboarding"
               }
             }
           },
@@ -8012,6 +8018,9 @@
               },
               "submit_label": {
                 "type": "string"
+              },
+              "onboarding": {
+                "$ref": "#/components/schemas/Onboarding"
               }
             }
           }
@@ -11923,6 +11932,195 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/CatalogHelper"
+            }
+          }
+        }
+      },
+      "Onboarding": {
+        "type": "object",
+        "required": ["facts"],
+        "description": "Host-verified context. Only a completed reply has a result. References are local to this block. A suggested action never authorizes a transaction.",
+        "properties": {
+          "facts": {
+            "type": "array",
+            "maxItems": 2,
+            "items": {
+              "type": "object",
+              "required": ["text"],
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "maxLength": 140
+                },
+                "refs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "evidence": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "required": [
+                "subject",
+                "metric",
+                "value",
+                "unit",
+                "asOf",
+                "source",
+                "basis"
+              ],
+              "properties": {
+                "subject": {
+                  "type": "string"
+                },
+                "metric": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string",
+                  "description": "Decimal text in the displayed unit, or a canonical ID for an entity."
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "asOf": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "source": {
+                  "type": "string"
+                },
+                "basis": {
+                  "enum": ["read", "user", "example", "estimate", "derived"]
+                },
+                "window": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "prefixItems": [
+                    {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  ],
+                  "items": false
+                },
+                "derivedFrom": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "baseRef": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "visual": {
+            "type": "object",
+            "required": ["relation", "refs"],
+            "properties": {
+              "relation": {
+                "enum": [
+                  "share",
+                  "flow",
+                  "series",
+                  "range",
+                  "comparison",
+                  "single"
+                ]
+              },
+              "event": {
+                "enum": [
+                  "unlock",
+                  "liquidation",
+                  "funding",
+                  "peg",
+                  "yield_curve",
+                  "fund_flow",
+                  "rates",
+                  "rewards",
+                  "loan",
+                  "breakout",
+                  "holders",
+                  "gain",
+                  "odds",
+                  "record"
+                ]
+              },
+              "refs": {
+                "type": "object",
+                "additionalProperties": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  ]
+                }
+              },
+              "caption": {
+                "type": "string"
+              }
+            }
+          },
+          "result": {
+            "type": "object",
+            "required": ["status", "headline", "action"],
+            "properties": {
+              "status": {
+                "enum": ["found", "partial", "blocked", "failed"]
+              },
+              "headline": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "action": {
+                "type": "object",
+                "required": ["kind", "label", "target", "gate"],
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "swap",
+                      "lend",
+                      "watch",
+                      "inspect",
+                      "explore",
+                      "repay"
+                    ]
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "target": {
+                    "type": "string"
+                  },
+                  "gate": {
+                    "enum": ["guest", "sign_in"]
+                  },
+                  "amountRef": {
+                    "type": "string"
+                  },
+                  "triggerRef": {
+                    "type": "string"
+                  }
+                }
+              }
             }
           }
         }

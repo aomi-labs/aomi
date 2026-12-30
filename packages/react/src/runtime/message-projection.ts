@@ -131,6 +131,7 @@ type AssistantProjection = {
   /** Terminal sequence of the callback turn that owns the answer. */
   finalAnswerSequence?: number;
   responseMessageKey?: string;
+  onboarding?: MessageEvent["onboarding"];
 };
 
 /** Insert a part once per key, replacing it in place on re-delivery. */
@@ -515,8 +516,11 @@ function projectVisibleEvents(
             event.content.trim() &&
             event.is_streaming !== true &&
             terminal?.state === "complete"
-          )
+          ) {
             projection.responseMessageKey = event.message_key;
+            // Keep the summary with the same durable answer on replay and live.
+            projection.onboarding = event.onboarding;
+          }
           upsertPart(
             projection,
             projection.textParts,
@@ -612,6 +616,9 @@ function projectVisibleEvents(
                     : {}),
                   ...(entry.responseMessageKey
                     ? { aomiResponseMessageKey: entry.responseMessageKey }
+                    : {}),
+                  ...(entry.onboarding
+                    ? { aomiOnboarding: entry.onboarding }
                     : {}),
                   ...(entry.finalAnswerStartIndex !== undefined
                     ? { aomiFinalAnswerStartIndex: entry.finalAnswerStartIndex }

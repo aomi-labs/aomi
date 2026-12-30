@@ -63,6 +63,11 @@ const MarkdownTextImpl = ({
       selector: (message: { status?: { type: string } }) =>
         message.status?.type === "running",
     }) ?? false;
+  const structured = useMessage({
+    optional: true,
+    selector: (message: { metadata?: { custom?: Record<string, unknown> } }) =>
+      Boolean(message.metadata?.custom?.aomiOnboarding),
+  });
   const remarkPlugins = useMemo<
     ComponentPropsWithoutRef<typeof MarkdownTextPrimitive>["remarkPlugins"]
   >(
@@ -70,7 +75,7 @@ const MarkdownTextImpl = ({
       reply
         ? [
             remarkGfm,
-            [remarkReply, { running, foldDetails }],
+            [remarkReply, { running, foldDetails, structured }],
             [remarkExplorerLinks, links],
           ]
         : [
@@ -78,7 +83,7 @@ const MarkdownTextImpl = ({
             [remarkReply, { notes: true }],
             [remarkExplorerLinks, links],
           ],
-    [links, reply, running, foldDetails],
+    [links, reply, running, foldDetails, structured],
   );
   const body = (
     <MarkdownDisplay remarkPlugins={remarkPlugins} smooth={!reply} />

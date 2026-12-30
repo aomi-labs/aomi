@@ -105,6 +105,7 @@ import { AomiLogo } from "@/ui/aomi-logo";
 import { requestWalletPickerOpen } from "@/wallet/picker/wallet-picker-context";
 import { useFrameNavigation } from "@/frame/navigation";
 import { OnboardingAmbient } from "@/frame/onboarding-ambient";
+import { QuestionContext } from "@/frame/guided-evidence";
 import { sceneOf } from "@/frame/onboarding-scene";
 import { OpeningStories } from "./opening-stories";
 import {
@@ -343,7 +344,12 @@ function PagedTranscript({
   }, [reads, load]);
 
   const scene = useMemo(() => {
-    if (index === 0) return undefined;
+    if (
+      index === 0 ||
+      request?.onboarding ||
+      page.messages.some((i) => messages[i]?.metadata?.custom?.aomiOnboarding)
+    )
+      return undefined;
     const text = (at: number) =>
       messages[at]!.content.map((part) =>
         part.type === "text" ? part.text : "",
@@ -360,7 +366,7 @@ function PagedTranscript({
         .join("\n"),
       held: (symbol) => tokens?.find((token) => token.symbol === symbol)?.usd,
     });
-  }, [index, messages, page, pages, tokens]);
+  }, [index, messages, page, pages, tokens, request]);
   return (
     <>
       <OnboardingAmbient index={index} scene={scene} />
@@ -491,6 +497,7 @@ function PagedTranscript({
                   <AssistantMessageRow showMark>
                     {request.kind === "form" ? request.title : request.prompt}
                   </AssistantMessageRow>
+                  <QuestionContext block={request.onboarding} />
                 </div>
               )}
             </div>

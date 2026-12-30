@@ -882,6 +882,35 @@ describe("Full-page guest controls", () => {
       remove: () => slot.remove(),
     };
   }
+  it("keeps context on the owning request and submits only the chosen ID", async () => {
+    const p = page({
+      ...formRequest,
+      fields: [
+        {
+          name: "asset",
+          label: "Which coin?",
+          field_type: "select",
+          required: true,
+          options: [
+            { id: "btc", label: "Bitcoin" },
+            { id: "eth", label: "Ether" },
+          ],
+        },
+      ],
+      onboarding: { facts: [{ text: "Compare to the previous record." }] },
+    });
+    try {
+      expect(screen.getByText("Compare to the previous record.")).toBeVisible();
+      click("Ether");
+      click("Continue");
+      await waitFor(() => reply({ asset: "eth" }));
+      p.next({ ...options });
+      expect(screen.queryByText("Compare to the previous record.")).toBeNull();
+    } finally {
+      p.remove();
+    }
+  });
+
   it("replaces a submitted Help question with live choices", async () => {
     const form = {
       ...formRequest,

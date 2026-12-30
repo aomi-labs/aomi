@@ -41,6 +41,7 @@ export function remarkReply({
   running = false,
   notes = false,
   foldDetails = false,
+  structured = false,
 } = {}) {
   return (tree: Node, file: { value: unknown }) => {
     if (notes) return resolvePlainLabels(tree);
@@ -146,7 +147,9 @@ export function remarkReply({
     if (foldDetails && tree.children?.length) {
       const body = tree.children;
       const benefit =
-        offer && body.at(-1)?.type === "paragraph" ? body.pop() : undefined;
+        !structured && offer && body.at(-1)?.type === "paragraph"
+          ? body.pop()
+          : undefined;
       tree.children = body.length
         ? [
             {
@@ -161,7 +164,7 @@ export function remarkReply({
         : [];
       if (benefit) tree.children.push(benefit);
     }
-    if (offer && !running)
+    if (offer && !running && !structured)
       tree.children!.push({
         type: "offerSignIn",
         data: {
