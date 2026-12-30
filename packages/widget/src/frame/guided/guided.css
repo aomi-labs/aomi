@@ -1,11 +1,12 @@
+@import "./palette.css";
 @import "./stage.css";
 
 /* Guided onboarding: one page at a time, on one blue sky.
    Put .aomi-guided-page on the container that holds the stage. The gradient is
    the same sky without its pearl, and stays when there is no WebGL. */
 .aomi-guided-page {
-  --guided-ink: #fffcf6;
-  --guided-paper: #fffcf6;
+  --guided-ink: var(--guided-white);
+  --guided-paper: var(--guided-white);
   position: relative;
   isolation: isolate;
   overflow: clip;
@@ -13,10 +14,18 @@
   flex-direction: column;
   min-height: 100%;
   color: var(--guided-ink);
-  background-color: #436999;
+  background-color: var(--guided-sky);
   background-image:
-    radial-gradient(ellipse 40% 50% at 113% 108%, #9a7d86, transparent),
-    radial-gradient(ellipse 95% 118% at 0% -5%, #335883, #436999);
+    radial-gradient(
+      ellipse 40% 50% at 113% 108%,
+      var(--guided-sky-warm),
+      transparent
+    ),
+    radial-gradient(
+      ellipse 95% 118% at 0% -5%,
+      var(--guided-sky-deep),
+      var(--guided-sky)
+    );
 }
 
 .aomi-guided-scene {
@@ -70,7 +79,8 @@
   width: 100%;
   height: 100%;
   border-radius: 50%;
-  box-shadow: 0 0 clamp(1rem, 9vh, 6rem) 0.5vh rgb(255 252 246 / 0.4);
+  box-shadow: 0 0 clamp(1rem, 9vh, 6rem) 0.5vh
+    color-mix(in srgb, var(--guided-white) 40%, transparent);
 }
 /* Choices */
 .aomi-guided-options {
@@ -81,8 +91,8 @@
   flex-direction: column;
   border-radius: 1.5rem;
   overflow: clip;
-  background: var(--guided-paper, #fffcf6);
-  color: #18181b;
+  background: var(--guided-white);
+  color: var(--guided-text);
 }
 .aomi-guided-option {
   appearance: none;
@@ -101,13 +111,13 @@
   text-align: left;
 }
 .aomi-guided-option + .aomi-guided-option {
-  border-top: 1px solid #e8e3da;
+  border-top: 1px solid var(--guided-line-warm);
 }
 .aomi-guided-option:hover:enabled {
-  background: #edf2f9;
+  background: var(--guided-hover);
 }
 .aomi-guided-option:focus-visible {
-  outline: 3px solid #18181b;
+  outline: 3px solid var(--guided-text);
   outline-offset: -3px;
   border-radius: inherit;
 }
@@ -129,7 +139,7 @@
   display: block;
   font-size: 0.9375rem;
   line-height: 1.4;
-  color: #4b5262;
+  color: var(--guided-text-note);
 }
 .aomi-guided-option-rate {
   flex: none;
@@ -191,7 +201,7 @@
 .aomi-guided[data-kind="keys"] .aomi-guided-option-rate {
   font-size: max(0.75rem, var(--guided-key) * 0.12);
   line-height: 1.2;
-  color: #343a47;
+  color: var(--guided-text-soft);
 }
 
 /* Choices with a rate */
@@ -216,7 +226,7 @@
   text-align: center;
 }
 .aomi-guided[data-kind="rates"] .aomi-guided-option:hover:enabled {
-  background: rgb(255 252 246 / 0.1);
+  background: color-mix(in srgb, var(--guided-white) 10%, transparent);
 }
 .aomi-guided[data-kind="rates"] .aomi-guided-option:focus-visible {
   outline-color: currentColor;
@@ -245,7 +255,7 @@
   place-items: center;
   width: min(100%, 34vh);
   aspect-ratio: 1;
-  color: #fffcf6;
+  color: var(--guided-white);
 }
 .aomi-guided-rings svg {
   position: absolute;
@@ -280,7 +290,7 @@
   cursor: grab;
   touch-action: none;
   user-select: none;
-  color: #18181b;
+  color: var(--guided-text);
   transition: width 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .aomi-guided-amount-pearl[data-dragging] {

@@ -68,10 +68,10 @@
 }
 .aomi-guided-stage > header button {
   color: inherit;
-  background: rgb(255 252 246 / 0.13);
+  background: color-mix(in srgb, var(--guided-white) 13%, transparent);
 }
 .aomi-guided-stage > header button:hover {
-  background: rgb(255 252 246 / 0.22);
+  background: color-mix(in srgb, var(--guided-white) 22%, transparent);
 }
 @media (max-width: 480px) {
   .aomi-guided-stage > header {
@@ -109,15 +109,15 @@
   padding: calc(var(--guided-rem) * 0.625) calc(var(--guided-rem) * 1.5);
   border: 0;
   border-radius: calc(var(--guided-rem) * 1.625);
-  background: #fffcf6;
-  color: #1c171d;
+  background: var(--guided-white);
+  color: var(--guided-text);
   font: 500 var(--guided-rem) / 1.35 var(--font-geist-sans, sans-serif);
   text-wrap: balance;
   cursor: pointer;
   transition: background 0.2s;
 }
 .aomi-guided-act:hover:enabled {
-  background: #fff;
+  background: var(--aomi-white);
 }
 .aomi-guided-act:disabled {
   cursor: default;
@@ -160,7 +160,7 @@
 
 /* What follows the dial lies on the pale planet. */
 .aomi-guided-stories + * {
-  color: #1c171d;
+  color: var(--guided-text);
 }
 
 /* Stories on the dial */
@@ -211,7 +211,8 @@
 }
 .aomi-guided-meta a {
   color: inherit;
-  text-decoration: underline rgb(255 252 246 / 0.5) 1px;
+  text-decoration: underline
+    color-mix(in srgb, var(--guided-white) 50%, transparent) 1px;
   text-underline-offset: 0.22em;
 }
 .aomi-guided-meta a:hover {
@@ -237,7 +238,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: #1c171d;
+  color: var(--guided-text);
   text-align: left;
   cursor: pointer;
   opacity: 0;
@@ -264,12 +265,13 @@
   padding: calc(var(--guided-rem) * 0.9375) calc(var(--guided-rem) * 1.25)
     var(--guided-rem);
   border-radius: calc(var(--guided-rem) * 1.25);
-  background: #fffcf6;
-  box-shadow: 0 0.75rem 2.25rem rgb(29 53 82 / 0.18);
+  background: var(--guided-white);
+  box-shadow: 0 0.75rem 2.25rem
+    color-mix(in srgb, var(--guided-shade) 18%, transparent);
   transition: background 0.2s;
 }
 .aomi-guided-card:hover span {
-  background: #fff;
+  background: var(--aomi-white);
 }
 .aomi-guided-card :is(em, b) {
   display: block;
@@ -291,7 +293,7 @@
 }
 .aomi-guided-card b {
   margin-top: calc(var(--guided-rem) * 0.5);
-  color: #5e5557;
+  color: var(--guided-text-warm);
   font: 500 var(--guided-small) / 1.4 var(--font-geist-mono, monospace);
   letter-spacing: -0.02em;
 }
@@ -349,8 +351,12 @@
 .aomi-guided-picture:not(.aomi-guided-stage *) {
   padding: 1rem;
   border-radius: 1.5rem;
-  background: linear-gradient(155deg, #335883, #436999);
-  color: #fffcf6;
+  background: linear-gradient(
+    155deg,
+    var(--guided-sky-deep),
+    var(--guided-sky)
+  );
+  color: var(--guided-white);
 }
 @container (min-width: 1040px) {
   .aomi-guided-split {
@@ -470,34 +476,42 @@
 /* On blue, text and see-through buttons are white. Anything with a paper fill
    of its own keeps dark ink. */
 .aomi-guided-stage .aomi-guided[data-layout="split"] .aomi-guided-body {
-  --aomi-fg: #fffcf6;
-  --aomi-muted: #e7edf5;
-  --aomi-muted-strong: #fffcf6;
-  --aomi-border: rgb(255 252 246 / 0.25);
-  --aomi-hover: rgb(255 252 246 / 0.16);
-  --aomi-surface: rgb(255 252 246 / 0.14);
-  --aomi-action-primary: #fffcf6;
-  --aomi-action-primary-hover: #fff;
-  --aomi-action-ink: #1c171d;
-  --aomi-action-tonal: rgb(255 252 246 / 0.13);
-  --aomi-action-tonal-hover: rgb(255 252 246 / 0.22);
-  --aomi-action-tonal-ink: #fffcf6;
-  --aomi-action-ghost-hover: rgb(255 252 246 / 0.13);
+  --aomi-fg: var(--guided-white);
+  --aomi-muted: var(--guided-on-sky);
+  --aomi-muted-strong: var(--guided-white);
+  --aomi-border: color-mix(in srgb, var(--guided-white) 25%, transparent);
+  --aomi-hover: color-mix(in srgb, var(--guided-white) 16%, transparent);
+  --aomi-surface: color-mix(in srgb, var(--guided-white) 14%, transparent);
+  --aomi-action-primary: var(--guided-white);
+  --aomi-action-primary-hover: var(--aomi-white);
+  --aomi-action-ink: var(--guided-text);
+  --aomi-action-tonal: color-mix(in srgb, var(--guided-white) 13%, transparent);
+  --aomi-action-tonal-hover: color-mix(
+    in srgb,
+    var(--guided-white) 22%,
+    transparent
+  );
+  --aomi-action-tonal-ink: var(--guided-white);
+  --aomi-action-ghost-hover: color-mix(
+    in srgb,
+    var(--guided-white) 13%,
+    transparent
+  );
 }
 .aomi-guided-stage
   .aomi-guided[data-layout="split"]
   .aomi-guided-body
   :is(.aui-composer-root, .aui-guided-details[open], input, textarea) {
-  --aomi-fg: #1c171d;
-  --aomi-muted: #434a59;
-  --aomi-muted-strong: #343a47;
-  --aomi-border: #dcdad5;
-  --aomi-hover: #edf2f9;
-  --aomi-surface: #f1f0ed;
-  --aomi-action-primary: #1c171d;
-  --aomi-action-primary-hover: #33333a;
-  --aomi-action-ink: #fffcf6;
-  --aomi-action-tonal-ink: #1c171d;
+  --aomi-fg: var(--guided-text);
+  --aomi-muted: var(--guided-text-muted);
+  --aomi-muted-strong: var(--guided-text-soft);
+  --aomi-border: var(--guided-line);
+  --aomi-hover: var(--guided-hover);
+  --aomi-surface: var(--guided-well);
+  --aomi-action-primary: var(--guided-text);
+  --aomi-action-primary-hover: var(--guided-act-hover);
+  --aomi-action-ink: var(--guided-white);
+  --aomi-action-tonal-ink: var(--guided-text);
   color: var(--aomi-fg);
 }
 
@@ -572,7 +586,7 @@
   border-radius: 50%;
 }
 .aomi-guided-steps [data-state="running"] i::after {
-  border-color: rgb(from currentColor r g b / 0.35);
+  border-color: color-mix(in srgb, currentColor 35%, transparent);
   border-top-color: currentColor;
   animation: aomi-guided-turn 0.9s linear infinite;
 }

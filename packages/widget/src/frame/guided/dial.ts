@@ -1,6 +1,6 @@
 import type { Layer, View } from "./canvas";
 import { mix, paintBlush, paintPearl } from "./pearl";
-import { ball, circle, smooth, stroke } from "./paint";
+import { ball, circle, css, smooth, stroke } from "./paint";
 
 /** The short way from one place on a wheel of `count` places to another. */
 const around = (distance: number, count: number) =>
@@ -112,7 +112,7 @@ export const storyDial = (dial: Dial): Layer => ({
 
       context.globalAlpha =
         smooth(shown * 4 - 3) * arrived * (1 - smooth((far - 1.15) / 0.3));
-      context.shadowColor = "rgb(29 53 82 / 0.24)";
+      context.shadowColor = css([29, 53, 82], 0.24);
       context.shadowBlur = rem / 2;
       context.shadowOffsetY = rem / 8;
       ball(

@@ -1,0 +1,24 @@
+/* The guided page has its own palette: it is one blue sky with paper-white
+   words and cards in both themes, so its colours never follow light and dark. */
+:root {
+  --guided-white: #fffcf6;
+
+  /* Sky */
+  --guided-sky: #436999;
+  --guided-sky-deep: #335883;
+  --guided-sky-warm: #9a7d86;
+  --guided-shade: #1d3552;
+  --guided-on-sky: #e7edf5;
+
+  /* On paper */
+  --guided-text: #1c171d;
+  --guided-text-soft: #343a47;
+  --guided-text-muted: #434a59;
+  --guided-text-note: #4b5262;
+  --guided-text-warm: #5e5557;
+  --guided-line: #dcdad5;
+  --guided-line-warm: #e8e3da;
+  --guided-hover: #edf2f9;
+  --guided-well: #f1f0ed;
+  --guided-act-hover: #33333a;
+}

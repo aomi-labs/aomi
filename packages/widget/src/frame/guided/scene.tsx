@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { ball, stroke } from "./paint";
-import { paintPearl } from "./pearl";
+import { ball, css, smooth, stroke } from "./paint";
+import { blend, paintPearl } from "./pearl";
 
 type Frame = {
   context: CanvasRenderingContext2D;
@@ -116,13 +116,6 @@ export const keyPlace = (i: number, j: number) => ({
 });
 export type Key = { i: number; j: number; wide: boolean };
 
-const mixHex = (a: string, b: string, f: number) =>
-  `rgb(${[1, 3, 5]
-    .map((k) => {
-      const [from, to] = [a, b].map((c) => parseInt(c.slice(k, k + 2), 16));
-      return Math.round(from! + (to! - from!) * f);
-    })
-    .join(" ")})`;
 const noise = (i: number, j: number) => {
   const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5;
   return s - Math.floor(s);
@@ -205,12 +198,14 @@ export function Keyboard({
               : 0.13 + 0.02 * Math.sin(time * (0.3 + own * 0.4) + own * 40));
           const top =
             n >= 0
-              ? mixHex("#FFFCF6", "#E3B9B2", pushed * 0.85)
-              : mixHex("#557FB0", "#789CC6", own * 0.75);
+              ? css(blend([255, 252, 246], [227, 185, 178], pushed * 0.85))
+              : css(blend([85, 127, 176], [120, 156, 198], own * 0.75));
           const side =
-            n >= 0 ? mixHex("#B9C6D8", "#B98783", pushed * 0.85) : "#3B6596";
+            n >= 0
+              ? css(blend([185, 198, 216], [185, 135, 131], pushed * 0.85))
+              : css([59, 101, 150]);
           context.globalAlpha = 0.3;
-          context.fillStyle = "#24446B";
+          context.fillStyle = css([36, 68, 107]);
           cap(x + size * 0.05, y + size * 0.09, units, 1.04, 0);
           context.fill();
           context.globalAlpha = 1;
@@ -256,7 +251,7 @@ export function Keyboard({
         );
         for (let i = 0; i <= 8; i++) {
           const f = i / 8;
-          fade.addColorStop(f, `rgb(0 0 0 / ${f * f * (3 - 2 * f)})`);
+          fade.addColorStop(f, css([0, 0, 0], smooth(f)));
         }
         context.globalCompositeOperation = "destination-in";
         context.fillStyle = fade;
