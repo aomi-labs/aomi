@@ -386,8 +386,10 @@ leaves the ordinary answer available. Earlier messages without a block keep
 the Markdown summary and invitation behavior.
 
 A structured result has one primary action. A guest action sends a fixed
-read-only follow-up on click, never the action's label, target or amount. A
-sign-in action normally uses the ordinary invitation and explicit Continue flow.
+read-only follow-up on click, never the action's label, target or amount.
+A verified swap or lending option can invite sign-in for an account-specific
+next step. After sign-in, “Continue” shows the same swap or lending request
+and sends it only on click.
 Only an `inspect` action for positions, loans or balances can offer “Sign in
 and check my …”. The picker shows the fixed read-only request before sign-in.
 This explicit tap authorizes one request on the original thread and reply after
@@ -438,7 +440,7 @@ above the marker offer alternatives. The frame ignores any label in the marker.
 Only the latest actionable reply can show the invitation. “Keep exploring”
 dismisses it for the current thread.
 
-Ordinary sign-in sends nothing. The same reply can then show “Continue” alongside
+Ordinary sign-in sends nothing. A Markdown invitation can then show “Continue” alongside
 the full text of a fixed read-only request (`CONTINUE_REQUEST` in
 `frame/onboarding.tsx`). A click sends that request without adding agent text.
 The client sets `userState.ext.onboardingContinue` for that submission alone.

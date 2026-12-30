@@ -77,9 +77,11 @@ type Check = { key: string; label: string; request: string; ready: boolean };
 export function SignInOffer({
   others = "",
   check,
+  continueRequest = CONTINUE_REQUEST,
 }: {
   others?: string;
   check?: Check;
+  continueRequest?: string;
 }) {
   const mode = useOnboarding();
   const account = useRuntimeAccount();
@@ -104,20 +106,17 @@ export function SignInOffer({
   if (dismissed) return mode ? quiet : null;
   if (!mode) {
     if (!send || (check && !check.ready)) return null;
+    const request = check?.request ?? continueRequest;
     return (
       <div className="mt-4 flex flex-col items-start gap-2">
         <AomiButton
           variant="primary"
           className="h-10 px-5"
-          onClick={() =>
-            send(check?.request ?? CONTINUE_REQUEST, "onboardingContinue")
-          }
+          onClick={() => send(request, "onboardingContinue")}
         >
           {check ? "Check now" : "Continue"}
         </AomiButton>
-        <p className="type-meta text-aomi-muted">
-          {check?.request ?? CONTINUE_REQUEST}
-        </p>
+        <p className="type-meta text-aomi-muted">{request}</p>
         {quiet}
       </div>
     );

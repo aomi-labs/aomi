@@ -576,6 +576,37 @@ const explore =
 const readOnly =
   " Read only. Ask before changing my goal. Don’t prepare, sign or submit anything.";
 
+it.each<["swap" | "lend", string]>([
+  [
+    "swap",
+    "Recheck the swap route and ask me for any missing amount before quoting.",
+  ],
+  ["lend", "Recheck the lending options, rates and risks."],
+])("waits for a click after signing in for a %s", async (kind, request) => {
+  const action = { ...result.action, kind, gate: "sign_in" as const };
+  render(
+    <Fixture
+      source="More detail."
+      onboarding={{ ...onboarding, result: { ...result, action } }}
+    />,
+  );
+  const button = await screen.findByRole("button", { name: "Continue" });
+  expect(screen.getByText(request + readOnly)).toBeVisible();
+  expect(takeLogin).not.toHaveBeenCalled();
+  expect(onNew).not.toHaveBeenCalled();
+  fireEvent.click(button);
+  await waitFor(() =>
+    expect(onNew).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        content: [{ type: "text", text: request + readOnly }],
+        runConfig: expect.objectContaining({
+          custom: { aomiOnboardingContinue: true },
+        }),
+      }),
+    ),
+  );
+});
+
 it("shows one structured primary action, suppresses the legacy invitation and only sends a fixed read", async () => {
   render(
     <Fixture

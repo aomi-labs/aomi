@@ -217,16 +217,56 @@ test("typed exits count separately from venue support and verified clicks", () =
     true,
   );
   assert.equal(blockProblem(useful, "reply"), undefined);
-  for (const kind of ["repay", "swap", "lend", "watch", "inspect"] as const)
+  for (const invalid of [
+    { ...inspect.action, gate: "guest" },
+    { ...action, gate: "sign_in" },
+    { ...action, kind: "repay" },
+    { ...action, kind: "watch" },
+  ] as const)
     assert(
       blockProblem(
-        {
-          ...useful,
-          result: { ...useful.result, action: { ...action, kind } },
-        },
+        { ...useful, result: { ...useful.result, action: invalid } },
         "reply",
       ),
     );
+});
+
+test("swap and lending offers require the same evidence with either gate", () => {
+  const rate = {
+    subject: "pool",
+    metric: "net_apy",
+    value: "4",
+    unit: "percent",
+    source: "venue",
+    basis: "read" as const,
+    asOf: "2026-01-03T00:00:00Z",
+  };
+  const quote = {
+    tool: "swap_quote",
+    at: rate.asOf,
+    input: {},
+    result: { estimate: "10 USDC" },
+  };
+  const result = { status: "found", headline: "Compare costs" } as const;
+  const facts = [{ text: "Market is open." }, { text: "Rates may change." }];
+  for (const gate of ["guest", "sign_in"] as const) {
+    const action = { label: "Recheck", gate };
+    const swap = {
+      facts,
+      result: { ...result, action: { ...action, kind: "swap", target: "USDC" } },
+    } as const;
+    const lend = {
+      facts,
+      result: { ...result, action: { ...action, kind: "lend", target: "pool" } },
+    } as const;
+    assert.equal(blockProblem(swap, "reply"), "missing swap quote");
+    assert.equal(blockProblem(swap, "reply", [quote]), undefined);
+    assert.equal(blockProblem(lend, "reply"), "missing lending target");
+    assert.equal(
+      blockProblem({ ...lend, evidence: { rate } }, "reply"),
+      undefined,
+    );
+  }
 });
 
 test("questions and replies resolve local references and independent sides of one market", () => {

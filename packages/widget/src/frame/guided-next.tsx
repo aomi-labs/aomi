@@ -66,7 +66,13 @@ export function GuidedNext({ block }: { block: GuidedBlock }) {
   const send = useReplySend();
   if (!send || !block.result) return null;
   const { action } = block.result;
+  const { label, request } = readFor(action, block);
+  const text =
+    request +
+    " Read only. Ask before changing my goal. Don’t prepare, sign or submit anything.";
   if (action.gate === "sign_in") {
+    if (action.kind === "swap" || action.kind === "lend")
+      return <SignInOffer continueRequest={text} />;
     const target =
       action.kind === "inspect" && checks.has(action.target)
         ? action.target
@@ -88,10 +94,6 @@ export function GuidedNext({ block }: { block: GuidedBlock }) {
     );
   }
   if (!guest && account?.kind !== "user") return null;
-  const { label, request } = readFor(action, block);
-  const text =
-    request +
-    " Read only. Ask before changing my goal. Don’t prepare, sign or submit anything.";
   return (
     <AomiButton
       variant="primary"
