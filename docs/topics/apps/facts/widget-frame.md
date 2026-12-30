@@ -448,7 +448,7 @@ A guest's `select` question gets
 "Help me decide" from the question dock when the agent left it out.
 A later choice replaces the dock’s Help request. A typed answer replaces
 the agent’s Help option and preserves any ordinary choice as context.
-Neither the hint nor the marker authorizes an action. The service owns the guest allowance. There is no page-count gate.
+The marker grants no permissions. The service owns the guest allowance. There is no page-count gate.
 
 Guest mode hides the sidebar and regular toolbar. The logo, sign-in button and
 composer stay in place as the foreground moves. Up to three earlier exchanges
