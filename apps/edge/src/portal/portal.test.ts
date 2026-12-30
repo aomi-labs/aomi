@@ -2638,6 +2638,49 @@ describe("dedicated agent MCP host", () => {
   });
 });
 
+describe("Pipeline REST scopes", () => {
+  const commit = "/v1/pipeline/evm/commits/00000000-0000-0000-0000-000000000001";
+  const send = async (method: string, path: string, scope: string) =>
+    portal(path, {
+      method,
+      headers: {
+        authorization: `Bearer ${await oauthToken({ sub: "user", scope, aud: `${PORTAL}/v1/pipeline` })}`,
+        "content-type": "application/json",
+      },
+      ...(method === "POST" ? { body: "{}" } : {}),
+    });
+
+  it.each([
+    "/v1/pipeline/evm/build",
+    "/v1/pipeline/evm/stage",
+    "/v1/pipeline/evm/simulate",
+    "/v1/pipeline/evm/commit",
+    "/v1/pipeline/svm/build",
+    "/v1/pipeline/svm/stage",
+    "/v1/pipeline/svm/simulate",
+    "/v1/pipeline/svm/commit",
+    "/v1/pipeline/operations/evm_stage_tx",
+    "/v1/pipeline/packages/aomi%2Ferc20/operations/transfer",
+    `${commit}/manual`,
+    `${commit}/wallet-attempts`,
+  ])("mints aomi:execute for POST %s and refuses less", async (path) => {
+    for (const scope of ["offline_access", "aomi:read", "aomi:act"]) {
+      const refused = await send("POST", path, scope);
+      expect(refused.status, scope).toBe(403);
+      expect(refused.headers.get("www-authenticate")).toContain('error="insufficient_scope"');
+    }
+    expect(seen).toHaveLength(0);
+    expect((await send("POST", path, "aomi:execute")).status).toBe(200);
+    expect((await upstreamBearer(seen[0])).payload.scope).toBe("aomi:execute");
+  });
+
+  it("reads a commit with aomi:read", async () => {
+    expect((await send("GET", commit, "offline_access")).status).toBe(403);
+    expect((await send("GET", commit, "aomi:read")).status).toBe(200);
+    expect((await upstreamBearer(seen[0])).payload.scope).toBe("aomi:read");
+  });
+});
+
 describe("Build REST OAuth", () => {
   const build = "/v1/builds/bld_" + "1".repeat(32);
   const budget = { microusd: 5000000, period: "day" };

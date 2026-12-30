@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import { authorize, mcpGrantBudget, MCP_TOOL_SCOPES, resourcePolicies, resourcesFor, ROUTES, withScopeLadder } from "./policy";
@@ -38,5 +40,28 @@ describe("portfolio inventory", () => {
     expect(methods("/v1/portfolio/tokens")).toEqual({ GET: { capability: "chat", anonymous: true } });
     expect(methods("/v1/portfolio/token-choice")).toEqual({ POST: { capability: "account" } });
     expect(methods("/v1/portfolio/tokens/other")).toBeUndefined();
+  });
+});
+
+describe("the Pipeline scopes", () => {
+  // The api-server's committed contract: the rung each route needs behind Edge.
+  const api = JSON.parse(
+    readFileSync(new URL("../../../apps/portal/openapi/aomi-agent-v1.json", import.meta.url), "utf8"),
+  );
+  const routes = Object.entries<Record<string, { security?: { aomiOAuth: string[] }[] }>>(api.paths).flatMap(
+    ([path, methods]) =>
+      Object.entries(methods).flatMap(([method, { security }]) =>
+        path.startsWith("/v1/pipeline/") && security ? [[method.toUpperCase(), path, security[0].aomiOAuth] as const] : [],
+      ),
+  );
+
+  it("covers every scoped Pipeline route", () => expect(routes).toHaveLength(27));
+
+  it.each(routes)("%s %s mints the scope the API requires", (method, path, required) => {
+    const url = path.replace(/\{\w+\}/g, "00000000-0000-0000-0000-000000000001");
+    const row = ROUTES.find((route) => route.path.test(url) && method in route.methods)!;
+    // Only reading a commit is below execute.
+    expect(required).toEqual([method === "GET" ? "aomi:read" : "aomi:execute"]);
+    expect([row.methods[method as "GET" | "POST"]]).toEqual(required);
   });
 });
