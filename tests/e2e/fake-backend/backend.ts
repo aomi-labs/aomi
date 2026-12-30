@@ -430,6 +430,21 @@ export class FakeAgentBackend {
           : {}),
       });
     const before = this.sequence;
+    // Like the service, a stop also closes what the turn was waiting for.
+    const waiting = new Map<string, Event>();
+    for (const event of t.events)
+      if (event.type === "action" && event.turn_id === turnId)
+        waiting.set(event.id, event);
+    for (const action of waiting.values())
+      if (action.type === "action" && action.state === "pending")
+        t.events.push(
+          this.envelope(turnId, {
+            ...action,
+            revision: action.revision + 1,
+            state: "rejected",
+            result: { status: "rejected", reason: "turn_interrupted" },
+          } as EventBody),
+        );
     t.events.push(
       this.envelope(turnId, {
         type: "turn_state_changed",

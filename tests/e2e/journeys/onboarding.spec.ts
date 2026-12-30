@@ -581,6 +581,55 @@ test("a guest can explore a card, ask for help and open sign-in from a plain rep
   await hold(page);
 });
 
+for (const waiting of [false, true])
+  test(`another question ${waiting ? "leaves the pending one unanswered" : "never joins the running turn"}`, async ({
+    widget,
+    agent,
+    page,
+  }) => {
+    await widget.submit("[wallets] Dip or drop?");
+    await expect(widget.stop).toBeVisible();
+    const thread = agent.sessions()[0]!.id;
+    if (waiting) {
+      agent.appendTurnEvents(
+        thread,
+        question("view", "Which way?", [
+          ["dip", "A dip"],
+          ["drop", "More to fall"],
+        ]),
+      );
+      await expect(button(page, "Skip")).toBeVisible();
+    }
+    await at(page, 1);
+    await widget.input.click();
+    await button(page, "How does staking SOL work?").click();
+    await expect(widget.input).toHaveText("How does staking SOL work?");
+    const mark = agent.mark();
+    await button(page, "Send message").click();
+    await expect(
+      widget.replies.filter({
+        hasText: "Fake reply: How does staking SOL work?",
+      }),
+    ).toBeVisible();
+    await at(page, 2);
+    await expect(button(page, "Skip")).toHaveCount(0);
+    expect(
+      agent
+        .requestsSince(mark)
+        .map(({ route }) => route)
+        .filter((route) => /^chat\.(start|interrupt|action)$/.test(route)),
+    ).toEqual(["chat.interrupt", "chat.start"]);
+    const [first] = agent
+      .events(thread)
+      .flatMap((event) => (event.turn_id ? [event.turn_id] : []));
+    const old = agent.events(thread).filter((e) => e.turn_id === first);
+    expect(
+      old.filter((e) => e.type === "message" && e.sender === "user"),
+    ).toHaveLength(1);
+    expect(old.at(-1)).toMatchObject({ state: "interrupted" });
+    expect(agent.starts()).toHaveLength(2);
+  });
+
 const invitation = "Sign in to connect a wallet.\n\n{{offer_sign_in}}";
 
 test("guests can close sign-in, decline and keep exploring", async ({
@@ -712,12 +761,14 @@ test("q04 BTC funding draws on replay and one guest tap starts one read", async 
             return false;
           const x = art.width / box.width;
           const y = art.height / box.height;
-          const pixels = art.getContext("2d")!.getImageData(
-            (area.left - box.left) * x,
-            (area.top - box.top) * y,
-            area.width * x,
-            area.height * y,
-          );
+          const pixels = art
+            .getContext("2d")!
+            .getImageData(
+              (area.left - box.left) * x,
+              (area.top - box.top) * y,
+              area.width * x,
+              area.height * y,
+            );
           return pixels.data.some((v, i) => i % 4 === 3 && v > 0);
         }),
       )
@@ -1140,7 +1191,9 @@ test("the opening scene moves with the guest's motion preference", async ({
   await page.emulateMedia({ reducedMotion: "no-preference" });
   const scene = page.locator(".aomi-guided-canvas canvas").last();
   await expect(scene).toBeVisible();
-  await expect(page.locator(".aomi-guided-act")).toHaveText(suggestions[0]!.prompt);
+  await expect(page.locator(".aomi-guided-act")).toHaveText(
+    suggestions[0]!.prompt,
+  );
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   const frames = () =>
     scene.evaluate(async (canvas: HTMLCanvasElement) => {
