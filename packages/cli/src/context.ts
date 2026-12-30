@@ -21,6 +21,7 @@ import {
   type AomiPolicySigner,
   type AgentTarget,
   type CommitRefView,
+  isAomiError,
   type SvmCluster,
 } from "@aomi-labs/client";
 import { viemSigner } from "@aomi-labs/client/viem";
@@ -831,6 +832,31 @@ export function messageOf(error: unknown): string {
   const reason = details?.error?.message;
   return plainText([error.message, reason, hint].filter(Boolean).join(": "));
 }
+
+/** Refusals a person settles elsewhere, whichever command met them. */
+const SIGN_IN: Record<string, string> = {
+  guest_account: "Sign in first: aomi login",
+  scope_denied: "This sign-in can't do that; sign in again with aomi login",
+};
+
+/** `call`, its refusals in `words` by code; any other error as it is. */
+export async function explained<T>(
+  call: Promise<T>,
+  words: Record<string, string> = {},
+): Promise<T> {
+  try {
+    return await call;
+  } catch (error) {
+    if (!isAomiError(error)) throw error;
+    const elsewhere = error.code in SIGN_IN || error.code === "portal_required";
+    const text = words[error.code] ?? SIGN_IN[error.code];
+    throw text ? new CliError(text, elsewhere ? 3 : 1) : error;
+  }
+}
+
+/** Unix seconds as this machine's date and time. */
+export const localTime = (seconds: number) =>
+  new Date(seconds * 1000).toLocaleString();
 
 /** An Aomi failure with the exit code it means here. */
 export function exitCodeOf(error: unknown): number {
