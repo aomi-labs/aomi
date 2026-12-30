@@ -96,8 +96,8 @@ export function GuidedNext({ block }: { block: GuidedBlock }) {
     <AomiButton
       variant="primary"
       className="h-10 px-5"
-      title={text}
-      aria-description={text}
+      title="Looks things up only. Nothing is bought or sold."
+      aria-description="Looks things up only. Nothing is bought or sold."
       onClick={() => send(text, "onboardingContinue")}
     >
       {label}

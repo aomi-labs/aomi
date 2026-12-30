@@ -521,6 +521,11 @@ const onboarding = {
   result,
 };
 
+const explore =
+  "Explore the next step for my original question and explain any limits.";
+const readOnly =
+  " Read only. Ask before changing my goal. Don’t prepare, sign or submit anything.";
+
 it("shows one structured primary action, suppresses the legacy invitation and only sends a fixed read", async () => {
   render(
     <Fixture
@@ -537,17 +542,15 @@ it("shows one structured primary action, suppresses the legacy invitation and on
   expect(screen.getByText("The dates differ.")).toBeVisible();
   expect(screen.getByText("What is settlement?")).toBeVisible();
   expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
-  const request = primary.title;
-  expect(request).toContain("Explore the next step");
-  expect(primary).toHaveAttribute("aria-description", request);
-  expect(screen.queryByText(request)).toBeNull();
-  expect(request).not.toContain(LURE);
+  expect(primary.title).toBe("Looks things up only. Nothing is bought or sold.");
+  expect(primary).toHaveAttribute("aria-description", primary.title);
+  expect(screen.queryByText(/Don’t prepare/)).toBeNull();
   expect(onNew).not.toHaveBeenCalled();
   fireEvent.click(primary);
   await waitFor(() =>
     expect(onNew).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
-        content: [{ type: "text", text: request }],
+        content: [{ type: "text", text: explore + readOnly }],
         runConfig: expect.objectContaining({
           custom: { aomiOnboardingContinue: true },
         }),
@@ -599,18 +602,14 @@ it.each<[string | undefined, string, string | undefined]>([
     );
     const name = edge ? "Check the range " + edge : "Explore alternatives";
     const primary = await screen.findByRole("button", { name });
-    const request = primary.title;
-    expect(request).toContain(
-      edge ? "with the " + edge + " of the previous range" : "Explore the next step",
-    );
-    expect(primary).toHaveAttribute("aria-description", request);
-    expect(request).not.toContain(LURE);
-    expect(request).toContain("Read only.");
+    const request = edge
+      ? `Compare the latest reading with the ${edge} of the previous range. Don’t set an alert.`
+      : explore;
     fireEvent.click(primary);
     await waitFor(() =>
       expect(onNew).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({
-          content: [{ type: "text", text: request }],
+          content: [{ type: "text", text: request + readOnly }],
           runConfig: expect.objectContaining({
             custom: { aomiOnboardingContinue: true },
           }),
