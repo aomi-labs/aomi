@@ -589,6 +589,68 @@ test("a saved guided thread reopens guided and New chat exits", async ({
   expect(agent.starts()).toHaveLength(1);
 });
 
+test("sign in and check my loans runs exactly one read in this thread", async ({
+  page,
+  portal,
+  widget,
+  agent,
+}) => {
+  await installBrowserWallet(page, {
+    family: "evm",
+    pageOrigin: portal,
+    evmPrivateKeys: [fixtureKeys.evm[0]!],
+  });
+  await page.reload();
+  await widget.ready();
+  await widget.submit("[wallets] Check my loans");
+  await expect(widget.stop).toBeVisible();
+  const thread = agent.sessions()[0]!.id;
+  agent.appendTurnEvents(thread, [
+    { ...holdingsRead, type: "tool_complete", result: {} },
+    {
+      type: "message",
+      sender: "agent",
+      content: "Check balances before deciding how much to repay.",
+      onboarding: {
+        facts: [
+          { text: "Loan balances depend on the wallet." },
+          { text: "Interest changes over time." },
+        ],
+        result: {
+          status: "partial",
+          headline: "Check your outstanding balance",
+          action: {
+            kind: "inspect",
+            target: "loans",
+            gate: "sign_in",
+            label: "Sign in to continue",
+          },
+        },
+      },
+    },
+    { type: "turn_state_changed", state: "complete" },
+  ]);
+  const check = button(page, "Sign in and check my loans");
+  const dialog = page.getByRole("dialog", { name: "Sign in to Aomi" });
+  await check.click();
+  await expect(dialog).toContainText("Read only: check my loans");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  expect(agent.starts()).toHaveLength(1);
+  await check.click();
+  await dialog.getByRole("button", { name: /^MetaMask\b/ }).click();
+  await expect.poll(() => agent.starts().length).toBe(2);
+  const read = agent.starts()[1]!;
+  expect(read.message).toContain("Read only: check my loans");
+  expect(read.userState?.ext?.onboardingContinue).toBe(true);
+  expect(read.userState?.ext?.onboarding).not.toBe(true);
+  expect(agent.sessions().map((session) => session.id)).toEqual([thread]);
+  await page.reload();
+  await widget.ready();
+  await expect(widget.userMessages).toHaveCount(2);
+  expect(agent.starts()).toHaveLength(2);
+});
+
 test("wallet login returns the same thread to vertical chat without replaying the guest turn", async ({
   page,
   portal,
