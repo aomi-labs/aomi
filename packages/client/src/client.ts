@@ -23,6 +23,8 @@ import type {
   PortfolioInventoryQuery,
   PortfolioTokenChoice,
   PortfolioUpdate,
+  PortfolioDetailsQuery,
+  PortfolioDetailsResponse,
   PortfolioPositionResponse,
   PortfolioQuery,
   PortfolioResponse,
@@ -762,6 +764,19 @@ export class AomiClient {
       "GET",
       "/v1/portfolio/position",
       { query: { key }, signal: options.signal },
+    );
+  }
+
+  /** `GET /v1/portfolio/position/details`: what a position earns over `span`
+   * and who runs it. */
+  async getPortfolioPositionDetails(
+    query: PortfolioDetailsQuery,
+    options: { signal?: AbortSignal } = {},
+  ): Promise<PortfolioDetailsResponse> {
+    return this.request<PortfolioDetailsResponse>(
+      "GET",
+      "/v1/portfolio/position/details",
+      { query: { key: query.key, span: query.span }, signal: options.signal },
     );
   }
 

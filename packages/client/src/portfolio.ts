@@ -109,6 +109,11 @@ export type PortfolioLeg = {
   state?: "ready" | "waiting" | null;
   /** Claim positions: the request id. */
   request?: string | null;
+  /** Claim positions: when it was asked for, in Unix seconds. */
+  since?: number;
+  /** Lending: what the asset earns or costs in a year, as a fraction
+   * (`0.0128`). */
+  rate?: number;
 };
 
 /** A lending account's health as the backend states it. */
@@ -130,6 +135,8 @@ export type PortfolioRange = {
   liquidity: string;
   current?: number;
   bin_step_bps?: number;
+  /** The pool's fee on a trade, in millionths (`500` is 0.05%). */
+  fee_ppm?: number;
 };
 
 /** What is known of a trade. Only equity counts towards net worth. */
@@ -146,6 +153,12 @@ export type PortfolioPerp = {
   entry_usd: number | null;
   mark_usd: number | null;
   liquidation_usd: number | null;
+  /** Whether the collateral backs this trade alone or every trade. */
+  margin_mode?: "isolated" | "cross";
+  /** Funding a day at the current rate. Negative when the holder pays. */
+  funding_day_usd?: number;
+  /** Funding since the trade opened. Negative when the holder paid. */
+  funding_usd?: number;
 };
 
 /** The nine position kinds. */
@@ -255,6 +268,55 @@ export type PortfolioInventory = {
   total: number;
 };
 export type PortfolioPositionResponse = { position: PortfolioPosition };
+
+/** What `getPortfolioPositionDetails` takes. */
+export type PortfolioDetailsQuery = {
+  /** The position's key. */
+  key: string;
+  span: PriceHistorySpan;
+};
+
+/** What a position earns, measured from what one share was worth. */
+export type PortfolioYield = {
+  /** A year at the pace of the latest point, as a fraction, after the
+   * vault's fee. */
+  rate: number;
+  /** The same over the last 30 days, or since the vault began. */
+  average: number;
+  /** `[unix seconds, fraction a year]`, oldest first. A new vault has fewer
+   * than the span asked for. */
+  points: [number, number][];
+};
+
+/** Slower facts of one position, read when it is opened. A field is absent
+ * when nobody states it. */
+export type PortfolioDetails = {
+  yield?: PortfolioYield;
+  /** All that the vault or pool holds. */
+  size_usd?: number;
+  /** What the vault can pay out now. */
+  available_usd?: number;
+  /** The vault's share of the yield, as a fraction. */
+  fee?: number;
+  /** Who runs it. */
+  manager?: string;
+  /** What the vault lent against, largest first. Shares are fractions of the
+   * whole vault. */
+  backing?: PortfolioBacking[];
+};
+
+export type PortfolioBacking = {
+  asset: string;
+  symbol: string | null;
+  icon: string | null;
+  share: number;
+};
+
+export type PortfolioDetailsResponse = {
+  key: string;
+  span: PriceHistorySpan;
+  details: PortfolioDetails;
+};
 
 /** What `getPortfolio` takes: any number of wallet ids or addresses. */
 export type PortfolioQuery = {

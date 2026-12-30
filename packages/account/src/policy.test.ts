@@ -36,6 +36,7 @@ describe("portfolio inventory", () => {
   const methods = (url: string) => ROUTES.find(({ path }) => path.test(url))?.methods;
   it("allows guest reads and reserves token choices for signed-in accounts", () => {
     expect(methods("/v1/portfolio/tokens")).toEqual({ GET: { capability: "chat", anonymous: true } });
+    expect(methods("/v1/portfolio/position/details")).toEqual({ GET: { capability: "chat", anonymous: true } });
     expect(methods("/v1/portfolio/token-choice")).toEqual({ POST: { capability: "account" } });
     expect(methods("/v1/portfolio/tokens/other")).toBeUndefined();
   });

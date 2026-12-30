@@ -530,6 +530,11 @@ export const AOMI_BACKEND_ENDPOINTS = [
   },
   {
     method: "GET",
+    path: "/v1/portfolio/position/details",
+    auth: ["optional_account"],
+  },
+  {
+    method: "GET",
     path: "/v1/portfolio/tokens",
     auth: ["optional_account"],
   },
