@@ -48,6 +48,7 @@ function turned(
   const dial = {
     turned: 0,
     spin: 0,
+    past: 0,
     words: story,
     cards,
     tallest: words.height,

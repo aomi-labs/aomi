@@ -20,6 +20,8 @@ import {
   isFinished,
   showToolStep,
   stepOutcome,
+  type TraceItem,
+  type TraceToolPart,
 } from "@aomi-labs/client/trace";
 import {
   transcriptAgent,
@@ -407,7 +409,7 @@ export function turnParts({
 /** The steps that are over, one pearl each on the guest's track. They come
  * from the rows of the trace, down to the steps inside a subtask. */
 function finishedSteps(
-  items: ReturnType<typeof traceWithRetries>,
+  items: readonly TraceItem<TraceToolPart, AgentRun>[],
   scope = "",
 ): GuidedStep[] {
   return items.flatMap((item) => {
@@ -437,7 +439,7 @@ function finishedSteps(
 /** A guided answer opens with a marker for the host. While it is still being
  * written it is neither a note nor finished, so the trace leaves it out. */
 function withoutAnswer(items: ReturnType<typeof traceWithRetries>) {
-  return items.flatMap((item) => {
+  return items.flatMap((item): typeof items => {
     if (item.kind !== "note") return [item];
     const text = item.text.replace(/(^|\n)\s*<(![\s\S]*)?$/, "");
     return text.trim() ? [{ ...item, text }] : [];
