@@ -28,7 +28,7 @@ type SwigAsset = { native: true } | { mint: string };
 
 const REFUSED: Record<string, string> = {
   insufficient_balance:
-    "The vault can’t send that much. Take all of its SOL, or leave at least 0.00089.",
+    "The vault can’t send that much. 0.00089 SOL has to stay in it.",
   vault_absent: "This vault isn’t on chain, so there is nothing to sign.",
   root_role_mismatch: "Another wallet controls this vault now.",
   transaction_failed: "The transaction failed on chain. Nothing was withdrawn.",
@@ -191,12 +191,17 @@ function SwigVaultRow({
             .flatMap((network) => network.assets)
             .find((entry) => entry.token === token);
           if (!held) throw new Error("The vault could not be read.");
+          const text = exactAmount(amount, held.decimals);
+          // All of its SOL is what the vault may send, not what it holds.
+          const all =
+            token === "native" &&
+            amount.toString() === toBaseUnits(held.amount, held.decimals);
           try {
             await wallets.withdrawVault(
               walletId,
               {
                 vault,
-                assets: [{ token, amount: exactAmount(amount, held.decimals) }],
+                assets: [{ token, amount: all ? "max" : text }],
               },
               policySigner(kit),
               { retryDelayMs },
@@ -207,7 +212,7 @@ function SwigVaultRow({
           return "sent";
         }}
         signer={signer}
-        terms={`Goes to ${shortAddress(vault.owner)}. You pay the network fee.`}
+        terms={`Goes to ${shortAddress(vault.owner)}. 0.00089 SOL stays in the vault. You pay the network fee.`}
         retryDelayMs={retryDelayMs}
       />
       {roles.length ? (

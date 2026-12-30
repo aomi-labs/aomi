@@ -2028,5 +2028,10 @@ describe("Settings › Policies › Swig vault", () => {
     steps["withdraw/confirm"] = () => refused("transaction_failed", 409);
     await click("Sign and send", card);
     await see(/Your transaction 5ig was sent/, card);
+    // Max SOL is what the vault may send: its rent stays.
+    expect(sentBodies()[0]).toEqual({
+      vault: SWIG,
+      assets: [{ token: "native", amount: "max" }],
+    });
   });
 });
