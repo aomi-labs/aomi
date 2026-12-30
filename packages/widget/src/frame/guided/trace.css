@@ -34,6 +34,7 @@
 }
 
 .aomi-guided-stage .aomi-guided-trace {
+  --aomi-bg: transparent;
   --aomi-fg: var(--guided-white);
   --aomi-muted: color-mix(
     in srgb,
@@ -53,11 +54,23 @@
   --aomi-raised: color-mix(in srgb, var(--guided-shade) 45%, transparent);
   --aomi-hover: color-mix(in srgb, var(--guided-shade) 50%, transparent);
   --aomi-fill-hover: color-mix(in srgb, var(--guided-shade) 60%, transparent);
+  /* Markdown in a note takes these. */
+  --foreground: var(--guided-white);
+  --primary: var(--guided-white);
+  --muted: color-mix(in srgb, var(--guided-shade) 68%, transparent);
+  --muted-foreground: var(--aomi-muted);
+  --border: var(--aomi-border);
   color: var(--guided-white);
 }
 /* The logo that works stands in the first line. */
 .aomi-guided-stage .aui-working-trace-header .aui-living-mark {
   display: block;
+}
+/* There is no paper under the first line to cover rows with. */
+.aomi-guided-stage .aui-working-trace-header {
+  position: relative;
+  top: 0;
+  box-shadow: none;
 }
 /* The ends of a capped list dissolve by themselves, not into paper. */
 .aomi-guided-stage
@@ -77,6 +90,11 @@
   .aomi-guided-trace
   .aui-working-trace-scroll:has(:focus-visible) {
   mask-image: none;
+}
+.aomi-guided-stage .aomi-guided-trace a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
 }
 .aomi-guided-stage .aomi-guided-trace :is(button, a, [tabindex]):focus-visible {
   outline: 2px solid var(--guided-white);
