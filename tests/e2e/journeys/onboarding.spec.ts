@@ -766,19 +766,11 @@ test("q04 BTC funding draws on replay and one guest tap starts one read", async 
   expect(agent.sessions().map(({ id }) => id)).toEqual([thread]);
 });
 
-test("sign in and check my loans runs exactly one read in this thread", async ({
-  page,
-  portal,
-  widget,
-  agent,
-}) => {
-  await installBrowserWallet(page, {
-    family: "evm",
-    pageOrigin: portal,
-    evmPrivateKeys: [fixtureKeys.evm[0]!],
-  });
-  await page.reload();
-  await widget.ready();
+async function openAndCancelLoanCheck(
+  page: Page,
+  widget: WidgetPage,
+  agent: import("../fake-backend/backend").FakeAgentBackend,
+) {
   await widget.submit("[wallets] Check my loans");
   await expect(widget.stop).toBeVisible();
   const thread = agent.sessions()[0]!.id;
@@ -815,6 +807,51 @@ test("sign in and check my loans runs exactly one read in this thread", async ({
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   expect(agent.starts()).toHaveLength(1);
+  return { check, dialog, thread };
+}
+
+test("a guest can cancel a loan check and open regular sign-in without a read", async ({
+  page,
+  widget,
+  agent,
+}) => {
+  const { check, dialog, thread } = await openAndCancelLoanCheck(
+    page,
+    widget,
+    agent,
+  );
+  const before = agent.log.length;
+  await button(page, "Sign in").click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog).not.toContainText("Read only: check my loans");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await page.reload();
+  await widget.ready();
+  await expect(check).toBeVisible();
+  expect(agent.requestsSince(before, "chat.start")).toHaveLength(0);
+  expect(agent.requestsSince(before, "chat.action")).toHaveLength(0);
+  expect(agent.sessions().map((session) => session.id)).toEqual([thread]);
+});
+
+test("sign in and check my loans runs exactly one read in this thread", async ({
+  page,
+  portal,
+  widget,
+  agent,
+}) => {
+  await installBrowserWallet(page, {
+    family: "evm",
+    pageOrigin: portal,
+    evmPrivateKeys: [fixtureKeys.evm[0]!],
+  });
+  await page.reload();
+  await widget.ready();
+  const { check, dialog, thread } = await openAndCancelLoanCheck(
+    page,
+    widget,
+    agent,
+  );
   await check.click();
   await dialog.getByRole("button", { name: /^MetaMask\b/ }).click();
   await expect.poll(() => agent.starts().length).toBe(2);
