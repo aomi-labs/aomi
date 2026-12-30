@@ -1,0 +1,112 @@
+/* The guest's message box: one white line of text with a round arrow, and
+   other questions in a white panel above it. */
+.aui-guest-composer {
+  position: relative;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  color: var(--guided-text);
+}
+.aui-guest-composer > .bg-aomi-well {
+  border: 0;
+  border-radius: 1.875rem;
+  background: var(--guided-white);
+}
+.aui-guest-composer > .bg-aomi-well:focus-within {
+  outline: 3px solid color-mix(in srgb, var(--guided-white) 55%, transparent);
+}
+.aomi-guided-page .aui-guest-composer .aui-composer-root {
+  min-height: 3.75rem;
+}
+/* 16px or more, so a phone doesn't zoom in on focus. */
+.aui-guest-composer .aui-composer-input {
+  padding-inline: 1.5rem 0.5rem;
+  font-size: 1.0625rem;
+  line-height: 1.75rem;
+}
+.aui-guest-composer .aui-composer-action-wrapper button {
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-right: 0.25rem;
+}
+.aui-guest-composer
+  .aui-composer-action-wrapper
+  button[type="submit"]:disabled {
+  background: color-mix(in srgb, var(--guided-text) 38%, var(--guided-white));
+  color: var(--guided-white);
+}
+.aui-new-question {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding-left: 1.5rem;
+  font-size: 0.875rem;
+  color: var(--guided-text-warm);
+}
+
+.aui-guest-questions {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-block: 0.75rem;
+  border-radius: 1.875rem;
+  background: var(--guided-white);
+  box-shadow: 0 0.75rem 2.5rem
+    color-mix(in srgb, var(--guided-shade) 22%, transparent);
+  animation: aomi-guided-in 0.2s both;
+}
+.aui-guest-questions:not([data-in-flow]) {
+  position: absolute;
+  inset: auto 0 calc(100% + 0.5rem);
+  z-index: 10;
+}
+.aui-guest-questions[data-in-flow] {
+  margin-bottom: 0.5rem;
+}
+/* The @ and $ picker needs the same place. */
+.aui-guest-composer:has([role="textbox"][aria-expanded="true"])
+  .aui-guest-questions {
+  display: none;
+}
+.aui-guest-questions > p {
+  margin: 0;
+  padding: 0.5rem 1.5rem;
+  font-size: 0.9375rem;
+  color: var(--guided-text-warm);
+}
+.aui-guest-questions > button {
+  flex: none;
+  min-height: 2.75rem;
+  padding: 0.5rem 1.5rem;
+  font-size: 1.0625rem;
+  line-height: 1.4;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.aui-guest-questions > button:hover {
+  background: var(--guided-hover);
+}
+.aui-guest-questions > button:focus-visible {
+  outline: 3px solid var(--guided-text);
+  outline-offset: -3px;
+  border-radius: 1rem;
+}
+.aui-guest-questions > .aui-guest-questions-more {
+  color: var(--guided-text-warm);
+}
+@media (prefers-reduced-motion: reduce) {
+  .aui-guest-questions {
+    animation: none;
+  }
+}
+@media (forced-colors: active) {
+  .aui-guest-questions,
+  .aui-guest-composer > .bg-aomi-well {
+    border: 1px solid;
+  }
+}

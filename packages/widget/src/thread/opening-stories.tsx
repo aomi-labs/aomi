@@ -1,9 +1,6 @@
 import { useState } from "react";
-import {
-  useComposerRuntime,
-  useThread,
-  useThreadRuntime,
-} from "@assistant-ui/react";
+import { useThread, useThreadRuntime } from "@assistant-ui/react";
+import { useGuestQuestion } from "@/composer/guest-questions";
 import { useCapabilityComposer } from "@/composer/capability-composer/provider";
 import { useThreadSafety } from "@/controls/safety-select";
 import { useComposerControl } from "@/frame/aomi-frame";
@@ -30,6 +27,13 @@ function viewQuestion({ prompt, url, askView }: Story) {
     return prompt.slice(0, -invitation.length);
 }
 
+export const questionOf = (story: Story) => viewQuestion(story) ?? story.prompt;
+
+/** Every question a guest can be offered: today's stories, then the starters. */
+export const guestQuestions = (stories: readonly Story[]) => [
+  ...new Set([...stories.map(questionOf), ...STARTERS]),
+];
+
 export function OpeningStories({
   onboarding,
   index,
@@ -43,7 +47,7 @@ export function OpeningStories({
   selected?: Story;
   select: (story?: Story) => void;
 }) {
-  const composerRuntime = useComposerRuntime();
+  const guest = useGuestQuestion();
   const thread = useThreadRuntime();
   const { hostError } = useCapabilityComposer();
   const { sendDisabled } = useComposerControl();
@@ -157,7 +161,7 @@ export function OpeningStories({
           <GuidedStories
             stories={onboarding.suggestions.map((story) => ({
               ...story,
-              prompt: viewQuestion(story) ?? story.prompt,
+              prompt: questionOf(story),
               context: story.context ?? story.topic,
             }))}
             index={index}
@@ -189,7 +193,7 @@ export function OpeningStories({
                   disabled={disabled}
                   onClick={() => {
                     setShowTopics(true);
-                    composerRuntime.setText(text);
+                    guest?.pick(text);
                   }}
                 >
                   {text}

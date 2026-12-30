@@ -100,6 +100,13 @@ import {
   useCapabilityComposer,
 } from "@/composer/capability-composer/provider";
 import { CapabilityMentionInput } from "@/composer/capability-composer/input";
+import {
+  GuestComposer,
+  GuestQuestionProvider,
+  NewQuestionMark,
+  ShownQuestion,
+  useGuestQuestion,
+} from "@/composer/guest-questions";
 
 import { TraceAttributionProvider } from "./trace-attribution";
 import { testIds } from "@/test-ids";
@@ -109,7 +116,7 @@ import { requestWalletPickerOpen } from "@/wallet/picker/wallet-picker-context";
 import { useFrameNavigation } from "@/frame/navigation";
 import { GuidedStage } from "@/frame/guided";
 import { QuestionContext } from "@/frame/guided-evidence";
-import { OpeningStories } from "./opening-stories";
+import { OpeningStories, questionOf } from "./opening-stories";
 import {
   GuidedQuestionSlot,
   ExploreIdeas,
@@ -203,13 +210,15 @@ const ThreadBody = memo(function ThreadBody({
                     )}
                   >
                     {onboarding ? (
-                      <PagedTranscript
-                        viewportProps={viewportProps}
-                        onboarding={onboarding}
-                        questionRef={setQuestionSlot}
-                      >
-                        {footer}
-                      </PagedTranscript>
+                      <GuestQuestionProvider>
+                        <PagedTranscript
+                          viewportProps={viewportProps}
+                          onboarding={onboarding}
+                          questionRef={setQuestionSlot}
+                        >
+                          {footer}
+                        </PagedTranscript>
+                      </GuestQuestionProvider>
                     ) : (
                       <>
                         <ThreadPrimitive.Viewport
@@ -363,6 +372,8 @@ function PagedTranscript({
     !request &&
     !runtime?.pendingActions.length &&
     runtime?.turnState === "processing";
+  const top =
+    preview ?? onboarding.suggestions[story] ?? onboarding.suggestions[0];
   const scene = index === 0 && !preview ? "home" : waiting ? "wait" : "result";
   return (
     <GuidedStage scene={scene}>
@@ -515,7 +526,11 @@ function PagedTranscript({
           </div>
         )}
       </ThreadPrimitive.Viewport>
-      {children}
+      <ShownQuestion.Provider
+        value={index === 0 && top ? questionOf(top) : undefined}
+      >
+        {children}
+      </ShownQuestion.Provider>
     </GuidedStage>
   );
 }
@@ -838,9 +853,12 @@ const ComposerBox: FC<{ placeholder: string }> = ({ placeholder }) => {
   const { prepareSubmit, mentions } = useCapabilityComposer();
   const { sendDisabled, placeholder: hostPlaceholder } = useComposerControl();
   const safety = useThreadSafety();
+  const guest = useGuestQuestion();
   const committing = useRef(false);
   const submit = (event: FormEvent<HTMLFormElement>) => {
     if (sendDisabled) return event.preventDefault();
+    guest?.guard(event);
+    if (event.defaultPrevented) return;
     prepareSubmit(event);
     if (event.defaultPrevented || !safety?.hasHeld()) return;
     // Save a new chat's held safety level first so turn one runs under it.
@@ -854,44 +872,53 @@ const ComposerBox: FC<{ placeholder: string }> = ({ placeholder }) => {
       if (saved) form.requestSubmit();
     });
   };
-  return (
+  const box = (
     <div className="border-aomi-border bg-aomi-well rounded-card shadow-lift duration-base ease-aomi focus-within:shadow-popover relative flex w-full flex-col border transition-shadow">
       <QuestionDock
         references={
-          mentions?.length
+          mentions?.length && !guest?.isNew
             ? expandPositions(mentions).map((m) => m.kind + ":" + m.id)
             : undefined
         }
-        composer={(reply) => (
-          <ComposerPrimitive.Root
-            onSubmit={
-              reply
-                ? (event) => {
-                    event.preventDefault();
-                    reply.submit();
-                  }
-                : submit
-            }
-            data-testid={testIds.composer}
-            className="aui-composer-root relative flex w-full flex-col pt-3"
-          >
-            <ComposerInput
-              reply={reply}
-              placeholder={reply?.placeholder ?? hostPlaceholder ?? placeholder}
-              autoFocus={reply?.typed}
-              className={cn(
-                "aui-composer-input text-aomi-fg placeholder:text-aomi-muted type-control max-h-32 w-full resize-none overflow-x-hidden bg-transparent pt-1.5 pb-2 break-words whitespace-pre-wrap outline-none",
-                // On the question's left edge while it answers one.
-                reply ? "px-5" : "px-4",
-              )}
-            />
-            <ComposerAction reply={reply} />
-            <ComposerSafetyStatus />
-          </ComposerPrimitive.Root>
-        )}
+        composer={(question) => {
+          // A picked question leaves the pending one, so it is no answer.
+          const reply = guest?.isNew ? undefined : question;
+          return (
+            <ComposerPrimitive.Root
+              onSubmit={
+                reply
+                  ? (event) => {
+                      event.preventDefault();
+                      if (!guest || reply.canSubmit) reply.submit();
+                    }
+                  : submit
+              }
+              data-testid={testIds.composer}
+              className="aui-composer-root relative flex w-full flex-col pt-3"
+            >
+              {guest && <NewQuestionMark />}
+              <ComposerInput
+                reply={reply}
+                placeholder={
+                  reply?.placeholder ??
+                  (guest ? "" : (hostPlaceholder ?? placeholder))
+                }
+                autoFocus={reply?.typed}
+                className={cn(
+                  "aui-composer-input text-aomi-fg placeholder:text-aomi-muted type-control max-h-32 w-full resize-none overflow-x-hidden bg-transparent pt-1.5 pb-2 break-words whitespace-pre-wrap outline-none",
+                  // On the question's left edge while it answers one.
+                  reply ? "px-5" : "px-4",
+                )}
+              />
+              <ComposerAction reply={reply} />
+              <ComposerSafetyStatus />
+            </ComposerPrimitive.Root>
+          );
+        }}
       />
     </div>
   );
+  return guest ? <GuestComposer>{box}</GuestComposer> : box;
 };
 
 // The send button follows text, running and safety state on every turn; the
@@ -1005,15 +1032,17 @@ const ComposerAction: FC<{ reply?: QuestionReply }> = ({ reply }) => {
   const committingSafety = Boolean(safety?.pending && safety.busy);
   const running = useThread((thread) => thread.isRunning);
   const threadRuntime = useThreadRuntime();
+  const isNew = useGuestQuestion()?.isNew;
   const hasText = useComposer((composer) => Boolean(composer.text.trim()));
   const canSend = useComposer((composer) => composer.canSend);
-  // Typed text while the turn works sends a follow-up into that turn.
+  // Typed text while the turn works sends a follow-up into that turn. A
+  // guest's picked question ends that turn first, also one that waits.
   const followUp =
     answering === undefined &&
     running &&
     hasText &&
-    aomiRuntime?.turnState === "processing" &&
-    !aomiRuntime.isSubmitting;
+    (isNew || aomiRuntime?.turnState === "processing") &&
+    !aomiRuntime?.isSubmitting;
   // A question answered by typing has one button: Stop turns into Send.
   const answer = reply?.typed && answering;
   const stop = running && !followUp && !answer;
@@ -1036,7 +1065,10 @@ const ComposerAction: FC<{ reply?: QuestionReply }> = ({ reply }) => {
       {(!composerControl.enabled || onboarding) && <div className="flex-1" />}
 
       <div className="flex shrink-0 items-center">
-        {(answering === undefined || running || answer) && (
+        {(answering === undefined ||
+          running ||
+          answer ||
+          (onboarding && !answering)) && (
           <SendButton
             stop={stop}
             stopping={Boolean(aomiRuntime?.isStopping)}
@@ -1045,7 +1077,8 @@ const ComposerAction: FC<{ reply?: QuestionReply }> = ({ reply }) => {
                 ? false
                 : answer
                   ? reply.isDisabled
-                  : !canSend ||
+                  : answering === false ||
+                    !canSend ||
                     Boolean(hostError) ||
                     committingSafety ||
                     Boolean(composerControl.sendDisabled)
