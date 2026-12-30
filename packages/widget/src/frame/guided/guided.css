@@ -1,5 +1,7 @@
 @import "./palette.css";
 @import "./stage.css";
+@import "./trace.css";
+@import "./composer.css";
 
 /* Guided onboarding: one page at a time, on one blue sky.
    Put .aomi-guided-page on the container that holds the stage. The gradient is
