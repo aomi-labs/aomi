@@ -501,52 +501,46 @@ describe("the list", () => {
     expect(listed()).toContain("Question 0?");
   });
 
-  it("adds real questions until none are left", async () => {
+  it("adds real questions until none are left, and moves focus to them", async () => {
     const refresh = vi.fn();
     open({ onboarding: { refresh } });
     fireEvent.click(input());
-    click("More questions");
-    await settle();
-    click("More questions");
-    await settle();
+    const more = screen.getByRole("button", { name: "More questions" });
+    act(() => more.focus());
+    fireEvent.click(more);
+    expect(screen.getByRole("button", { name: "Question 5?" })).toHaveFocus();
+    act(() => more.focus());
+    fireEvent.click(more);
+    expect(
+      screen.getByRole("button", { name: "Get a spot quote" }),
+    ).toHaveFocus();
     expect(listed()).toEqual([
       ...stories.slice(1).map((story) => story.prompt),
       "Can I try a small perp?",
       "Check a prediction market",
       "Compare lending rates",
       "Get a spot quote",
-      "New ideas",
     ]);
     expect(refresh).not.toHaveBeenCalled();
   });
 
-  it("turns its last row into New ideas, and stays open with the typed words", async () => {
-    const refresh = vi.fn();
-    const view = open({ onboarding: { refresh } });
+  it("takes a new batch while open, and keeps the typed words", async () => {
+    const view = open();
     write("My own words");
     fireEvent.click(input());
-    click("More questions");
-    click("More questions");
-    const row = screen.getByRole("button", { name: "New ideas" });
-    act(() => row.focus());
-    fireEvent.click(row);
-    expect(refresh).toHaveBeenCalledOnce();
-
-    view.show({ onboarding: { refresh, suggestions: [], loading: true } });
+    act(() => screen.getByRole("button", { name: "Question 1?" }).focus());
+    view.show({ onboarding: { suggestions: [], loading: true } });
     await settle();
-    expect(row).toHaveTextContent("Loading new ideas…");
-    expect(row).toHaveFocus();
-    fireEvent.click(row);
-    expect(refresh).toHaveBeenCalledOnce();
-
-    const fresh = [6, 7, 8].map((i) => ({
+    expect(list()).toHaveTextContent("Reading today’s markets.");
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(input()).toHaveFocus();
+    const fresh = [6, 7].map((i) => ({
       label: `Story ${i}`,
       prompt: `Question ${i}?`,
     }));
-    view.show({ onboarding: { refresh, suggestions: fresh } });
+    view.show({ onboarding: { suggestions: fresh } });
     await settle();
-    expect(listed().slice(0, 2)).toEqual(["Question 7?", "Question 8?"]);
-    expect(listed().at(-1)).toBe("More questions");
+    expect(listed()[0]).toBe("Question 7?");
     expect(
       screen.getByRole("button", { name: "Story 6. Question 6?" }),
     ).toBeVisible();
@@ -554,21 +548,15 @@ describe("the list", () => {
     expect(onNew).not.toHaveBeenCalled();
   });
 
-  it("says when stories are loading or failed, and can load them again", async () => {
+  it("offers Try again as its last row only when loading failed", async () => {
     const refresh = vi.fn();
-    const none = { suggestions: [], refresh };
-    const view = open({ onboarding: { ...none, loading: true } });
+    open({ onboarding: { suggestions: [], refresh } });
     fireEvent.click(input());
-    expect(listed()).toHaveLength(5);
-    expect(listed().at(-1)).toBe("Loading new ideas…");
-    view.show({ onboarding: none });
-    await settle();
     expect(list()).toHaveTextContent("Today’s stories didn’t load.");
-    click("New ideas");
-    expect(refresh).toHaveBeenCalledTimes(1);
-    view.show({ onboarding: { suggestions: stories } });
-    await settle();
-    expect(listed()).toContain("Question 1?");
+    expect(listed().at(-1)).toBe("Try again");
+    fireEvent.click(within(list()!).getByRole("button", { name: "Try again" }));
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(list()).toBeVisible();
   });
 
   it("opens for a click or Tab, not for focus the page moves", async () => {

@@ -20,7 +20,7 @@ import {
 } from "@assistant-ui/react";
 import { useChatViewFlag, useOptionalAomiRuntime } from "@aomi-labs/react";
 import { useOnboarding } from "@/frame/onboarding";
-import { CircleNotchIcon, XIcon } from "@/icons/ui-icons";
+import { XIcon } from "@/icons/ui-icons";
 import { guestQuestions } from "@/thread/opening-stories";
 import { AomiButton } from "@/ui/aomi/button";
 import { useIsomorphicLayoutEffect } from "@/ui/aomi/motion";
@@ -176,7 +176,6 @@ export function GuestRights() {
 /** The guest composer: the message box, with other questions above it. */
 export function GuestComposer({ children }: { children: ReactNode }) {
   const guest = useGuestQuestion()!;
-  const loading = useOnboarding()?.loading;
   const root = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   // Only a click or Tab opens the list. Focus the page moves does not.
@@ -280,10 +279,7 @@ export function GuestComposer({ children }: { children: ReactNode }) {
       onSubmit={() => setOpen(false)}
     >
       <p role="status" className="sr-only">
-        {open &&
-          (loading
-            ? "Loading new ideas."
-            : "Other questions are above the message.")}
+        {open && "Other questions are above the message."}
       </p>
       {open && (
         <QuestionList
@@ -345,8 +341,8 @@ function QuestionList({
     );
   }, [messages, onboarding.suggestions, shown, written]);
   const stories = onboarding.suggestions.length;
-  const loading = Boolean(onboarding.loading);
-  const hasMore = !loading && questions.length > count;
+  const failed = !stories && !onboarding.loading;
+  const hasMore = questions.length > count;
 
   useIsomorphicLayoutEffect(() => {
     const measure = () => {
@@ -378,7 +374,15 @@ function QuestionList({
       viewport?.removeEventListener("resize", measure);
       viewport?.removeEventListener("scroll", measure);
     };
-  }, [inFlow, root, shown, stories, loading]);
+  }, [inFlow, root, shown, stories, failed]);
+  // The first added question takes over from "More questions". When a row with
+  // focus leaves for another reason, such as a new batch, the message does.
+  const focused = useRef<Element>(null);
+  useIsomorphicLayoutEffect(() => {
+    if (!focused.current || focused.current.isConnected) return;
+    focused.current = null;
+    if (focusAt.current === undefined) inputIn(root.current)?.focus();
+  });
   useEffect(() => {
     if (focusAt.current === undefined) return;
     list.current?.querySelectorAll("button")[focusAt.current]?.focus();
@@ -395,46 +399,48 @@ function QuestionList({
       style={{ maxHeight: height }}
       // Focus stays in the message.
       onMouseDown={(event) => event.preventDefault()}
+      onFocus={(event) => {
+        focused.current = event.target;
+      }}
+      onBlur={() => {
+        focused.current = null;
+      }}
     >
       <div>
-        {!stories && !loading && (
-          <p role="status">Today’s stories didn’t load.</p>
+        {!stories && (
+          <p role="status">
+            {failed
+              ? "Today’s stories didn’t load."
+              : "Reading today’s markets."}
+          </p>
         )}
         {questions.slice(0, count).map((question) => (
           <button key={question} type="button" onClick={() => onPick(question)}>
             {question}
           </button>
         ))}
-        <button
-          type="button"
-          className="aui-guest-questions-more"
-          // It keeps focus while the stories load.
-          aria-disabled={loading || undefined}
-          onClick={(event) => {
-            if (loading) return;
-            if (hasMore) {
+        {hasMore && (
+          <button
+            type="button"
+            className="aui-guest-questions-more"
+            onClick={(event) => {
               if (document.activeElement === event.currentTarget)
                 focusAt.current = count;
-              return setCount(count + PAGE);
-            }
-            // The new stories come first, so start again from the top.
-            setCount(PAGE);
-            list.current?.firstElementChild?.scrollTo({ top: 0 });
-            onboarding.refresh();
-          }}
-        >
-          {loading && (
-            <CircleNotchIcon
-              aria-hidden
-              className="animate-spin motion-reduce:animate-none"
-            />
-          )}
-          {loading
-            ? "Loading new ideas…"
-            : hasMore
-              ? "More questions"
-              : "New ideas"}
-        </button>
+              setCount(count + PAGE);
+            }}
+          >
+            More questions
+          </button>
+        )}
+        {failed && (
+          <button
+            type="button"
+            className="aui-guest-questions-more"
+            onClick={onboarding.refresh}
+          >
+            Try again
+          </button>
+        )}
       </div>
     </div>
   );

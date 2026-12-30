@@ -135,7 +135,7 @@ test("onboarding opens at /start for a new browser, once", async ({ page }) => {
   await expect(paged).toHaveCount(0);
 });
 
-test("refreshing ideas keeps the same guest, selecting one and following up advance once", async ({
+test("turning the stories keeps the same guest, selecting one and following up advance once", async ({
   widget,
   agent,
   page,
@@ -153,13 +153,6 @@ test("refreshing ideas keeps the same guest, selecting one and following up adva
     await pick.press("ArrowRight");
   }
   await expect(headline).toHaveText(suggestions[0]!.label);
-  await widget.input.click();
-  await button(page, "More questions").click();
-  await button(page, "More questions").click();
-  await button(page, "New ideas").click();
-  await expect(headline).not.toHaveText(suggestions[0]!.label);
-  await expect(button(page, "More questions")).toBeVisible();
-  await page.keyboard.press("Escape");
   await expect(pick).toBeVisible();
   expect(agent.starts()).toHaveLength(0);
   await hold(page);
@@ -226,6 +219,7 @@ test("business topics only fill the composer and leave the guest in control", as
   await widget.input.click();
   await button(page, "More questions").click();
   await button(page, "More questions").click();
+  await expect(button(page, "More questions")).toHaveCount(0);
   for (const topic of [
     "Can I try a small perp?",
     "Check a prediction market",

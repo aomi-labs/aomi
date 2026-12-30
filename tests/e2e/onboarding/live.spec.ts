@@ -70,14 +70,6 @@ if (evalFile) {
     const widget = new WidgetPage(page);
     await open(widget);
     await expect(page.locator(".aomi-guided-headline")).toBeVisible();
-    await widget.input.click();
-    const more = page.getByRole("button", { name: "More questions" });
-    const refresh = page.getByRole("button", { name: "New ideas" });
-    await expect(async () => {
-      if (await more.isVisible()) await more.click();
-      await expect(refresh).toBeVisible({ timeout: 500 });
-    }).toPass();
-    await refresh.click();
     await turn(widget, "Chart ETH prices in USD for the last 30 days.");
     await expect(widget.replies.getByRole("slider")).toBeVisible();
   });

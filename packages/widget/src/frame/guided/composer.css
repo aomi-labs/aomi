@@ -128,13 +128,7 @@
   border-radius: 1rem;
 }
 .aui-guest-questions .aui-guest-questions-more {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
   color: var(--guided-text-warm);
-}
-.aui-guest-questions-more[aria-disabled] {
-  cursor: default;
 }
 
 /* The one way to load the stories again, under the words that say they failed. */
