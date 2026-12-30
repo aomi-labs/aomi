@@ -240,11 +240,11 @@ export const chainMark = (chain: string) => {
   return <Mark aria-hidden className="size-3" />;
 };
 
-/** The networks as logos alone, named on hover and to a screen reader. */
+/** The networks as logos alone, named to a screen reader. */
 export function ChainMarks({ chains }: { chains: readonly string[] }) {
   const names = chains.map(tokenChainLabel).join(", ");
   return (
-    <span role="img" aria-label={names} title={names} className="inline-flex">
+    <span role="img" aria-label={names} className="inline-flex">
       <MarkStack marks={chains.map(chainMark)} limit={5} />
     </span>
   );

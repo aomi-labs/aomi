@@ -6,7 +6,9 @@ import { BrandMark } from "@/account/account-management/controls";
 import { cn } from "@/lib/cn";
 import { formatPercent, shortAddress } from "@/lib/format";
 import { Fact } from "@/ui/aomi/fact";
+import { CopyButton } from "@/ui/aomi/copy-button";
 import { ScrollRows } from "@/ui/aomi/scroll-rows";
+import { Preview, Row as CardRow, Rows } from "@/thread/reference-preview/card";
 import type { PositionRow } from "./model";
 import { WalletLabel } from "./parts";
 
@@ -24,6 +26,59 @@ export const WalletMark = ({ holder }: { holder: Holder }) => (
 
 export const holderName = ({ wallet, address }: Holder) =>
   wallet.name || shortAddress(address);
+
+/** A wallet's hover card: its address to copy, and what it holds part by part. */
+export function HolderCard({
+  holder,
+  parts,
+}: {
+  holder: Holder;
+  parts: readonly {
+    key: string;
+    mark: ReactNode;
+    name: string;
+    amount?: string;
+    usd: number | null;
+  }[];
+}) {
+  return (
+    <>
+      <div className="flex items-center gap-1.5">
+        <WalletMark holder={holder} />
+        <span className="type-row truncate">{holderName(holder)}</span>
+        <span className="text-aomi-muted ml-auto flex shrink-0 items-center">
+          {holder.wallet.name && (
+            <span className="type-address">{shortAddress(holder.address)}</span>
+          )}
+          <CopyButton
+            value={holder.address}
+            label="Copy wallet address"
+            className="-my-1 -mr-1.5"
+          />
+        </span>
+      </div>
+      <Rows>
+        {parts.map(({ key, mark, name, amount, usd }) => (
+          <CardRow
+            key={key}
+            label={
+              <span className="inline-flex items-baseline gap-1.5">
+                <span className="self-center">{mark}</span>
+                {name}
+              </span>
+            }
+          >
+            {amount}
+            <span className="text-aomi-muted font-normal">
+              {amount && " · "}
+              {usd === null ? "Not priced" : formatUsd(usd)}
+            </span>
+          </CardRow>
+        ))}
+      </Rows>
+    </>
+  );
+}
 
 const FADE = [1, 0.5, 0.28, 0.14];
 
@@ -53,8 +108,8 @@ export type Holding = {
   usd: number | null;
   /** Under the value, in place of its share. */
   note?: ReactNode;
-  /** The full text of a shortened name. */
-  title?: string;
+  /** What hovering the row shows. */
+  card?: ReactNode;
   onSelect?: () => void;
 };
 
@@ -92,17 +147,20 @@ export function Holdings({
         bodyClassName="divide-aomi-border-soft divide-y"
       >
         {items.map(
-          ({ key, mark, name, subtitle, usd, note, title, onSelect }, i) => {
+          ({ key, mark, name, subtitle, usd, note, card, onSelect }, i) => {
             const Row = onSelect ? "button" : "div";
             const under =
               note ?? (shares ? formatPercent(shares[i]) : undefined);
-            return (
+            const row = (
               <Row
                 key={key}
                 type={onSelect ? "button" : undefined}
-                title={title}
                 data-page-focus={key === returnKey || undefined}
                 onClick={onSelect}
+                // Coming back to a row must not open its card over the list.
+                onFocus={
+                  key === returnKey ? (e) => e.stopPropagation() : undefined
+                }
                 className={cn(
                   "flex w-full items-center gap-3 py-2.5 text-left",
                   onSelect &&
@@ -123,6 +181,13 @@ export function Holdings({
                   </span>
                 </span>
               </Row>
+            );
+            return card ? (
+              <Preview key={key} card={card} link block beside>
+                {row}
+              </Preview>
+            ) : (
+              row
             );
           },
         )}

@@ -39,7 +39,13 @@ import {
   SPANS,
   useSpanRead,
 } from "./history-chart";
-import { holderName, Holdings, WalletMark, type Holding } from "./holdings";
+import {
+  HolderCard,
+  holderName,
+  Holdings,
+  WalletMark,
+  type Holding,
+} from "./holdings";
 import {
   changeTone,
   dayChange,
@@ -50,10 +56,13 @@ import {
   signedUsd,
   tokenGroups,
   walletGroup,
+  type ChainHolding,
   type TokenGroup,
+  type WalletHolding,
 } from "./model";
 import {
   ChainLabel,
+  chainMark,
   ChainMarks,
   groupAmount,
   TokenMark,
@@ -295,6 +304,18 @@ function tokenHoldings(
   { wallets, rows, chains, symbol }: TokenGroup,
   onPick: (wallet: string) => void,
 ): Holding[] {
+  const networks = (holder: WalletHolding, held: readonly ChainHolding[]) => (
+    <HolderCard
+      holder={holder}
+      parts={held.map(({ chain, amount, usd }) => ({
+        key: chain,
+        mark: chainMark(chain),
+        name: tokenChainLabel(chain),
+        amount: heldAmount(amount, symbol),
+        usd,
+      }))}
+    />
+  );
   const [only] = wallets;
   if (only && wallets.length === 1) {
     if (chains.length === 1)
@@ -303,7 +324,7 @@ function tokenHoldings(
           key: only.wallet.id,
           mark: <WalletMark holder={only} />,
           name: holderName(only),
-          title: only.address,
+          card: networks(only, chains),
           usd: only.usd,
           subtitle: (
             <span className="flex flex-wrap items-center gap-x-1">
@@ -332,7 +353,7 @@ function tokenHoldings(
       key: held.wallet.id,
       mark: <WalletMark holder={held} />,
       name: holderName(held),
-      title: held.address,
+      card: networks(held, own.chains),
       usd: held.usd,
       subtitle: (
         <span className="flex items-center gap-1.5">

@@ -28,7 +28,13 @@ import {
   MoreDetails,
 } from "./detail-sheet";
 import { HistoryBlock, useSpanRead } from "./history-chart";
-import { holderName, Holdings, WalletFact, WalletMark } from "./holdings";
+import {
+  HolderCard,
+  holderName,
+  Holdings,
+  WalletFact,
+  WalletMark,
+} from "./holdings";
 import {
   changeTone,
   claimLegs,
@@ -479,7 +485,20 @@ function PositionBody({
                     key: held.position.key,
                     mark: <WalletMark holder={held} />,
                     name: holderName(held),
-                    title: held.address,
+                    card: (
+                      <HolderCard
+                        holder={held}
+                        parts={listedLegs(own).map((leg, i) => ({
+                          key: String(i),
+                          mark: (
+                            <LegMark leg={leg} className="size-3.5 shrink-0" />
+                          ),
+                          name: legLabel(kind, leg),
+                          amount: legAmount(leg),
+                          usd: leg.usd,
+                        }))}
+                      />
+                    ),
                     usd: held.position.usd,
                     subtitle: state ? (
                       <span className={toneText[state.tone]}>{state.text}</span>

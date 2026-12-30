@@ -22,15 +22,19 @@ export function Preview({
   card,
   link = false,
   block = false,
+  beside = false,
 }: {
   children: ReactNode;
   card: ReactNode;
   link?: boolean;
   block?: boolean;
+  /** Open next to a row, so the rows under it stay in reach. */
+  beside?: boolean;
 }) {
   const plain = useContext(StaticLabel);
-  const [side, setSide] = useState<"top" | "bottom" | null>(null);
-  const open = side !== null;
+  const [open, setOpen] = useState(false);
+  // Kept while the card fades, so it does not jump over what is hovered next.
+  const [side, setSide] = useState<"top" | "bottom" | "right">("top");
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const anchor = useRef<HTMLSpanElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -39,14 +43,15 @@ export function Preview({
   if (plain) return <>{children}</>;
   const change = (next: boolean) => {
     cancel();
+    setOpen(next);
+    if (!next) return;
+    if (beside) return setSide("right");
     // Give async content (prices, balances) room to grow. Once Radix
     // caps a short panel on one side it can no longer measure a taller one.
     const node = anchor.current;
     const rect = node?.getBoundingClientRect();
     const height = node?.ownerDocument.defaultView?.innerHeight ?? 0;
-    setSide(
-      !next ? null : rect && height - rect.bottom > rect.top ? "bottom" : "top",
-    );
+    setSide(rect && height - rect.bottom > rect.top ? "bottom" : "top");
   };
   const leave = () => {
     cancel();
@@ -97,7 +102,7 @@ export function Preview({
       </PopoverAnchor>
       <PopoverContent
         ref={panel}
-        side={side ?? "top"}
+        side={side}
         sideOffset={8}
         hideWhenDetached
         aria-label="Reference details"
@@ -110,7 +115,7 @@ export function Preview({
         onPointerLeave={leave}
         onFocus={cancel}
         onBlur={leave}
-        className="rounded-card text-aomi-fg type-meta max-h-[var(--radix-popover-content-available-height)] w-[290px] max-w-[calc(100vw-24px)] overflow-y-auto px-4 py-3.5 font-normal [overflow-wrap:anywhere] [@media(max-height:480px)]:py-2"
+        className="rounded-card text-aomi-fg type-meta max-h-[var(--radix-popover-content-available-height)] w-[290px] max-w-[calc(100vw-24px)] overflow-y-auto px-4 py-3.5 font-normal [overflow-wrap:anywhere] data-[state=closed]:pointer-events-none [@media(max-height:480px)]:py-2"
       >
         {card}
       </PopoverContent>
