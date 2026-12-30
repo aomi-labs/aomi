@@ -1424,7 +1424,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["aomi:act"]
+            "aomiOAuth": ["aomi:execute"]
           }
         ]
       }
@@ -1587,7 +1587,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["aomi:act"]
+            "aomiOAuth": ["aomi:execute"]
           }
         ]
       }
@@ -1640,7 +1640,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["aomi:act"]
+            "aomiOAuth": ["aomi:read"]
           }
         ]
       }
@@ -1693,7 +1693,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["aomi:act"]
+            "aomiOAuth": ["aomi:read"]
           }
         ]
       }
@@ -1756,7 +1756,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["aomi:act"]
+            "aomiOAuth": ["aomi:execute"]
           }
         ]
       }
@@ -1819,7 +1819,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["aomi:act"]
+            "aomiOAuth": ["aomi:execute"]
           }
         ]
       }
@@ -1882,7 +1882,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["aomi:act"]
+            "aomiOAuth": ["aomi:execute"]
           }
         ]
       }
@@ -1945,7 +1945,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["aomi:act"]
+            "aomiOAuth": ["aomi:execute"]
           }
         ]
       }
@@ -2017,7 +2017,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["aomi:act"]
+            "aomiOAuth": ["aomi:execute"]
           }
         ]
       }
@@ -2089,7 +2089,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["aomi:act"]
+            "aomiOAuth": ["aomi:execute"]
           }
         ]
       }
@@ -2147,7 +2147,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["aomi:act"]
+            "aomiOAuth": ["aomi:execute"]
           }
         ]
       }
@@ -2205,7 +2205,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["aomi:act"]
+            "aomiOAuth": ["aomi:execute"]
           }
         ]
       }
@@ -2263,7 +2263,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["aomi:act"]
+            "aomiOAuth": ["aomi:execute"]
           }
         ]
       }
@@ -2324,7 +2324,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["aomi:act"]
+            "aomiOAuth": ["aomi:execute"]
           }
         ]
       }
@@ -2382,7 +2382,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["aomi:act"]
+            "aomiOAuth": ["aomi:execute"]
           }
         ]
       }
@@ -2440,7 +2440,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["aomi:act"]
+            "aomiOAuth": ["aomi:execute"]
           }
         ]
       }
@@ -2498,7 +2498,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["aomi:act"]
+            "aomiOAuth": ["aomi:execute"]
           }
         ]
       }
@@ -2559,7 +2559,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["aomi:act"]
+            "aomiOAuth": ["aomi:execute"]
           }
         ]
       }
@@ -2618,7 +2618,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["aomi:act"]
+            "aomiOAuth": ["aomi:execute"]
           }
         ]
       }
@@ -2677,7 +2677,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["aomi:act"]
+            "aomiOAuth": ["aomi:execute"]
           }
         ]
       }
@@ -2736,7 +2736,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["aomi:act"]
+            "aomiOAuth": ["aomi:execute"]
           }
         ]
       }
@@ -2795,7 +2795,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["aomi:act"]
+            "aomiOAuth": ["aomi:execute"]
           }
         ]
       }
@@ -2854,7 +2854,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["aomi:act"]
+            "aomiOAuth": ["aomi:execute"]
           }
         ]
       }
@@ -2913,7 +2913,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["aomi:act"]
+            "aomiOAuth": ["aomi:execute"]
           }
         ]
       }
@@ -2972,7 +2972,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["aomi:act"]
+            "aomiOAuth": ["aomi:execute"]
           }
         ]
       }
@@ -3031,7 +3031,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["aomi:act"]
+            "aomiOAuth": ["aomi:execute"]
           }
         ]
       }
@@ -3090,7 +3090,7 @@
         },
         "security": [
           {
-            "aomiOAuth": ["aomi:act"]
+            "aomiOAuth": ["aomi:execute"]
           }
         ]
       }
