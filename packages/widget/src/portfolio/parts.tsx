@@ -1,6 +1,6 @@
 "use client";
 
-import { formatChange, formatAmount, formatSmallUsd } from "@/lib/format";
+import { formatChange, formatAmount } from "@/lib/format";
 import { MarkStack } from "@/icons/mark-stack";
 import type { KeyboardEvent, ReactNode } from "react";
 import {
@@ -42,11 +42,11 @@ import {
   legLabel,
   legSymbol,
   perpLeverage,
+  perpPnl,
   perpSize,
   positionState,
   positionTitle,
-  positionTotals,
-  usdOrDash,
+  signedUsd,
   type PositionBreakdown,
   type PositionGroup,
   type PositionRow,
@@ -166,11 +166,9 @@ export function PerpPnl({
   quote: PortfolioPerp;
   detailed?: boolean;
 }) {
-  const { collateral_usd: collateral, equity_usd: equity } = quote;
-  const pnl =
-    quote.unrealized_pnl_usd ??
-    (equity != null && collateral !== null ? equity - collateral : null);
-  if (pnl === null) return detailed ? "–" : null;
+  const { collateral_usd: collateral } = quote;
+  const pnl = perpPnl(quote);
+  if (pnl === null) return null;
   return (
     <span
       className={cn(
@@ -179,8 +177,7 @@ export function PerpPnl({
       )}
     >
       <span className={detailed ? "type-section-page" : undefined}>
-        {pnl >= 0.005 && "+"}
-        {formatUsd(pnl)}
+        {signedUsd(pnl)}
       </span>
       {detailed && collateral !== null && collateral > 0 && (
         <span>({formatChange((100 * pnl) / collateral)})</span>
@@ -448,40 +445,6 @@ export function PortfolioSummary({ totals }: { totals: PositionBreakdown }) {
           );
         })}
       </div>
-    </div>
-  );
-}
-
-export function PositionSummary({ rows }: { rows: PositionRow[] }) {
-  const totals = positionTotals(rows);
-  const items = [
-    ["supplied", TrayArrowDownIcon],
-    ["borrowed", TrayArrowUpIcon],
-    ["claimable", HandCoinsIcon],
-  ] as const;
-  const visible = items.filter(([role]) => totals[role] !== 0);
-  if (!visible.length) return null;
-  return (
-    <div className="type-meta flex flex-wrap items-center gap-x-4 gap-y-1">
-      {visible.map(([role, Icon]) => {
-        const usd = totals[role];
-        return (
-          <span
-            key={role}
-            className={cn(
-              "inline-flex items-center gap-1 whitespace-nowrap",
-              visible.length === 3 &&
-                "max-sm:grid max-sm:grid-cols-[auto_1fr] max-sm:gap-y-0.5",
-            )}
-          >
-            <Icon aria-hidden className="text-aomi-muted size-3.5 shrink-0" />
-            <span className="text-aomi-fg col-span-2 row-start-1 tabular-nums">
-              {usd === null ? "Not priced" : formatSmallUsd(usd)}
-            </span>
-            <span className="text-aomi-muted">{role}</span>
-          </span>
-        );
-      })}
     </div>
   );
 }

@@ -172,13 +172,11 @@ React chat widget and for first-party host composition.
   it a value. The dust tab uses the priced rows already loaded.
 - Portfolio also labels networks from the package catalog, including Gnosis
   and Unichain. A portfolio network does not imply wallet signing support.
-- From 768px token and position sheets show two columns and no tabs, except
-  Overview and What if on a perpetual. The price chart fills its column, and
-  a position's technical facts sit behind More details. Below that they use tabs and default to
-  Holdings except for ranges and quoted perpetual trades. For multiple wallets, the
-  first view shows each wallet's share. A selected or sole wallet shows
-  the split under By network. Shares use listed dollar values and are omitted
-  for missing prices, negative balances or a zero total.
+- Token and position sheets have no tabs. From 768px they show two columns,
+  below that one column with the same content. A fact the API does not send
+  hides its row, tile or chart. Wallets and chains appear only where the
+  asset is held, with a share bar only for several. Shares use listed dollar
+  values and are omitted for missing prices, negative balances or a zero total.
 - An exchange is one more chain (`service:<publisher>:<package>:<network>`)
   in the same lists, filters and sheets, shown only when a wallet holds
   something there. Its USDC joins the USDC held elsewhere and its trades are
@@ -187,43 +185,39 @@ React chat widget and for first-party host composition.
   total, share or history. One line under the total says so when there are any.
 - Tokens join by the API's asset group across wallets and chains. A wallet
   selection includes all its networks in the current filters. Chain rows
-  show balances and shares. Details lists sources, counts and copyable
-  contract addresses by network. Price requests `GET /v1/prices/history`
-  on first opening.
+  show balances and shares. Contract addresses are copyable by network. Price
+  requests `GET /v1/prices/history` on first opening. The day's change in
+  dollars comes from the value and its percentage. The 30-day low, high and
+  distance below the high always come from the 30-day history.
 - Cards and Ledger combine matching lending markets, vaults, pool shares,
   receipts and stakes across wallets on the same chain. Requests, NFTs and
-  trades stay separate. Assets groups nonzero balances by role. A single
-  position shows its assets directly below its chain in Holdings. Pool fees
-  appear as Claimable rows with each token’s icon, amount and symbol.
-  The position total includes the fees’ dollar value. Lending
-  positions with debt and a reported health factor or debt ratio also have
-  a Health tab. Its health scale marks 1.00 as the liquidation threshold.
-  The marker stops at 2.50+, and the number above it keeps the reported
-  value to two decimal places. Both use the same risk colors as the summary.
-  Debt / supply appears when both sides have prices.
-- Concentrated positions with range data open on Range. Without it, they
-  open on Holdings. Range shows the price band, the move to each bound
-  and the token mix by priced value excluding fees. A reported
+  trades stay separate. Pool fees appear as claimable amounts and count in
+  the position total. Rates join across wallets weighted by value.
+- Lending with debt shows a health scale that marks 1.00 as the liquidation
+  threshold and stops at 2.50+; the number keeps the reported value. Debt /
+  supply appears when both sides have prices. Interest over a year appears
+  only when every asset reports its rate. "Liquidated at" appears only for
+  one supplied asset that is not a stablecoin, debt that is all stablecoins
+  (within 3% of $1) and a health factor above 1: the price divided by it.
+- Vaults, stakes and receipts with a yield read
+  `GET /v1/portfolio/position` when opened, once per position and
+  span, for the yield history, fee, curator and lending markets. Shares do
+  not count in the total, only the underlying does.
+- Concentrated positions with range data show the price band, the move to
+  each bound and the token mix by priced value excluding fees. A reported
   current tick or bin enables the marker. The upper tick is exclusive and
-  the upper bin is inclusive. Prices use both decimals and preserve pool order,
-  even when one side has a zero balance. A tick gives an approximate price.
-- Vault Holdings shows shares and the amount per share for a single
-  underlying asset. Only the underlying contributes to the total.
+  the upper bin is inclusive. Prices use both decimals; a tick gives an
+  approximate price. What the position becomes below and above the range
+  comes from its liquidity, so bins do not show it.
+- Requests list what is ready and what still waits, with the date it was
+  asked for when the API states it.
 - A perpetual trade's market, side and size come from the API, not from its
-  legs. One with a dollar size or collateral opens on Overview. A missing
-  price or amount shows a dash, and nothing is derived from it. The direction
-  badge shows size divided by collateral. The API sets the position value to
-  the quoted equity and excludes the individual legs from net worth. Net
-  P&L is equity less posted collateral, with the percentage relative to
-  collateral. Liquidation distance is measured from the mark price.
-  The underlying token symbol remains in Details alongside the read source,
-  block and chain coverage when available.
-- What if estimates a single perpetual trade’s linear P&L change from its
-  signed underlying quantity times the change in mark price. Quantity already
-  reflects leverage. The slider changes no holdings, equity or drafts. It
-  excludes fees, funding and liquidation. Estimates require a priced position,
-  full chain coverage, no reported reader failure, a valid quantity and mark,
-  and a position update within the portfolio’s one-minute freshness window.
+  legs. The direction badge shows size divided by collateral. The API sets
+  the position value to the quoted equity and excludes the individual legs
+  from net worth. Net P&L is equity less posted collateral, with the
+  percentage relative to collateral. Liquidation distance is measured from
+  the mark price. Positive funding was received, negative was paid. Free on
+  exchange is the USDC the same wallet holds there.
 - All, Tokens and Positions filter both layouts. Filter holdings combines
   token, protocol, wallet and chain choices. Wallet and chain mirror the header.
   Token and protocol narrow the lists and their subtotals. Matching positions
@@ -237,8 +231,8 @@ React chat widget and for first-party host composition.
   tokens. Picking a market adds one position tag for all its holdings.
   A wallet tag narrows the selection to that holder.
 - Token and position actions open editable chat drafts. Select a wallet in
-  Holdings or the wallet filter to tag it with the asset. Inside a sheet, the
-  wallet label returns to the same row in Holdings. Group actions include
+  the sheet's list or the wallet filter to tag it with the asset. The wallet
+  label returns to the whole list. Group actions include
   all eligible linked holdings without adding wallet tags. Linked wallets
   can draft while disconnected. Watched addresses support read-only questions.
   The composer checks linkage again on send. Signing still requires the

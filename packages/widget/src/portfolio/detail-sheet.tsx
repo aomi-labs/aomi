@@ -1,39 +1,30 @@
 "use client";
 
 import { SheetFooter, SheetHeader } from "@/ui/aomi/aomi-sheet";
-import { useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { CaretLeftIcon, ChatCircleIcon } from "@/icons/ui-icons";
 import { AomiButton } from "@/ui/aomi/button";
 import { SheetPage, SheetStack } from "@/ui/aomi/sheet-stack";
 
-const WIDE = "(min-width: 768px)";
-
-/** Token and position sheets show two columns here, tabs below it. Read before
- * the first paint, so only one layout ever mounts. */
-export function useTwoColumns() {
-  return useSyncExternalStore(
-    (changed) => {
-      const media = window.matchMedia?.(WIDE);
-      media?.addEventListener("change", changed);
-      return () => media?.removeEventListener("change", changed);
-    },
-    () => window.matchMedia?.(WIDE).matches ?? false,
-    () => false,
-  );
-}
-
 /** A named part of a column. */
 export function DetailSection({
   title,
+  side,
+  className,
   children,
 }: {
   title: string;
+  side?: ReactNode;
+  className?: string;
   children: ReactNode;
 }) {
   return (
-    <section>
-      <h3 className="type-row mb-1">{title}</h3>
+    <section aria-label={title} className={className}>
+      <div className="mb-1 flex items-baseline justify-between gap-3">
+        <h3 className="type-row">{title}</h3>
+        {side}
+      </div>
       {children}
     </section>
   );
@@ -53,7 +44,7 @@ export function BackToHoldings({
       onClick={onBack}
       title="Back to holdings"
       aria-label="Back to holdings"
-      className="type-meta text-aomi-muted hover:text-aomi-fg rounded-control group -my-1 flex min-h-8 min-w-0 items-center gap-1 transition-colors"
+      className="type-meta text-aomi-muted hover:text-aomi-fg rounded-control group -my-1 flex min-h-8 min-w-0 items-center gap-1 self-start transition-colors"
     >
       <CaretLeftIcon
         aria-hidden
@@ -64,53 +55,105 @@ export function BackToHoldings({
   );
 }
 
-export function DetailBody({
+/** What the popup is about, in one large value, and one figure beside it. */
+export function Hero({
   label,
   value,
-  side,
+  note,
   sideLabel,
-  summary,
-  children,
-  aside,
+  side,
 }: {
   label: string;
   value: string;
-  side?: ReactNode;
+  note?: ReactNode;
   sideLabel?: string;
-  summary?: ReactNode;
-  children: ReactNode;
-  /** The right column, when the sheet shows two. */
-  aside?: ReactNode;
+  side?: ReactNode;
 }) {
-  const body = (
-    <>
-      <div className="text-aomi-muted type-meta flex justify-between gap-2">
-        {label}
-        {sideLabel && <span>{sideLabel}</span>}
-      </div>
-      <div className="mb-4 flex flex-col gap-1">
-        <div
-          className={cn(
-            "mt-1 flex flex-wrap gap-x-3 gap-y-1",
-            aside ? "items-baseline" : "items-center justify-between",
-          )}
-        >
-          <span className="type-amount max-sm:type-title-page min-w-0 leading-tight! break-words">
+  return (
+    <div className="flex items-end justify-between gap-3">
+      <div className="min-w-0">
+        <div className="text-aomi-muted type-meta">{label}</div>
+        <div className="mt-1 flex flex-wrap items-baseline gap-x-3">
+          <span className="type-amount max-sm:type-title-page min-w-0 break-words">
             {value}
           </span>
-          {side}
+          {note && (
+            <span className="type-meta text-aomi-muted break-words tabular-nums">
+              {note}
+            </span>
+          )}
         </div>
-        {summary}
       </div>
-      {children}
-    </>
+      {side && (
+        <div className="flex shrink-0 flex-col items-end gap-1 self-stretch text-right">
+          <div className="text-aomi-muted type-meta">{sideLabel}</div>
+          <div className="type-meta mt-auto tabular-nums md:mb-1">{side}</div>
+        </div>
+      )}
+    </div>
   );
-  if (!aside) return body;
+}
+
+/** A small label over its value. */
+export function Figure({
+  label,
+  children,
+  className,
+}: {
+  label: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={cn("min-w-0", className)}>
+      <div className="text-aomi-muted type-meta">{label}</div>
+      <div className="type-section mt-0.5 break-words tabular-nums">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** Up to three figures under a line, by default at the foot of the first
+ * column. One without a value is left out. */
+export function Figures({
+  items,
+  className,
+}: {
+  items: [string, ReactNode][];
+  className?: string;
+}) {
+  const known = items.filter(([, value]) => value != null);
+  if (!known.length) return null;
+  return (
+    <div
+      className={cn(
+        "border-aomi-border mt-auto grid grid-cols-3 gap-3 border-t pt-4",
+        className,
+      )}
+    >
+      {known.map(([label, value]) => (
+        <Figure key={label} label={label}>
+          {value}
+        </Figure>
+      ))}
+    </div>
+  );
+}
+
+/** Two columns from 768px, one below it. */
+export function DetailColumns({
+  children,
+  aside,
+}: {
+  children: ReactNode;
+  aside: ReactNode;
+}) {
   return (
     // Tokens and positions open at one height, however little one has to say.
-    <div className="grid min-h-96 grid-cols-[minmax(0,1fr)_minmax(0,20rem)] gap-8">
-      <div className="flex flex-col">{body}</div>
-      <div className="border-aomi-border flex flex-col gap-5 border-l pl-8">
+    <div className="grid gap-6 md:min-h-96 md:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] md:gap-8">
+      <div className="flex min-w-0 flex-col gap-6">{children}</div>
+      <div className="border-aomi-border flex min-w-0 flex-col gap-6 max-md:border-t max-md:pt-5 md:border-l md:pl-8">
         {aside}
       </div>
     </div>
@@ -122,7 +165,7 @@ export function DetailSheet({
   mark,
   title,
   description,
-  wallet,
+  picked,
   children,
   actions,
   onAsk,
@@ -132,13 +175,20 @@ export function DetailSheet({
   mark: ReactNode;
   title: ReactNode;
   description: ReactNode;
-  wallet: boolean;
+  /** One of several wallets is open. */
+  picked: boolean;
   children: ReactNode;
   actions?: ReactNode;
   onAsk?: () => void;
   onClose: () => void;
 }) {
-  const wide = useTwoColumns();
+  const body = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // The control that takes focus: "Back" at the top, or the row left from.
+    body.current
+      ?.querySelector("[data-page-focus]")
+      ?.scrollIntoView?.({ block: "nearest" });
+  }, [picked]);
   return (
     <SheetStack size="large" fullMobile onClose={onClose}>
       <SheetHeader
@@ -148,10 +198,9 @@ export function DetailSheet({
         description={description}
       />
       <div className="flex min-h-0 flex-1 flex-col overflow-clip">
-        <SheetPage depth={wallet ? 1 : 0}>
+        <SheetPage depth={picked ? 1 : 0}>
           <div
-            // Tabs start over for each wallet. Columns keep the chart and its span.
-            key={String(!wide && wallet)}
+            ref={body}
             data-testid={`portfolio-${kind}-sheet`}
             className="min-h-0 overflow-y-auto px-5 pt-2 pb-5 max-sm:px-4"
           >

@@ -516,6 +516,7 @@ function PortfolioContents() {
           key={openedGroup.group}
           group={openedGroup}
           balancesAt={view?.updatedAt ?? null}
+          total={portfolio.all?.net ?? null}
           history={portfolio.history}
           onClose={() => setOpenedToken(null)}
           onAsk={(group, text, walletId) => {
@@ -529,6 +530,7 @@ function PortfolioContents() {
           key={openedMarket.group}
           group={openedMarket}
           names={packageNames}
+          details={portfolio.details}
           onClose={() => setOpened(null)}
           onAsk={(rows, text, walletId) => {
             setOpened(null);

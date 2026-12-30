@@ -1,62 +1,72 @@
 "use client";
 
 import { formatUsd } from "@aomi-labs/client/trace";
-import { shortAddress, tokenChainLabel } from "@aomi-labs/client";
 import type { ReactNode } from "react";
-import { CaretRightIcon } from "@/icons/ui-icons";
-import { traceIcon } from "@/thread/trace-icons";
+import { BrandMark } from "@/account/account-management/controls";
+import { cn } from "@/lib/cn";
+import { formatPercent, shortAddress } from "@/lib/format";
 import { Fact } from "@/ui/aomi/fact";
-import { BackToHoldings, useTwoColumns } from "./detail-sheet";
-import {
-  positionState,
-  type PositionGroup,
-  type PositionRow,
-  type TokenGroup,
-} from "./model";
-import { GroupWallets, WalletLabel } from "./parts";
-import { formatAmount, formatPercent } from "@/lib/format";
-import { toneText } from "@/ui/aomi/status-pill";
+import type { PositionRow } from "./model";
+import { WalletLabel } from "./parts";
 
 type Holder = Pick<PositionRow, "wallet" | "address">;
 
-export function WalletFact({
-  holder,
-  onBack,
-  label = "Wallet",
-}: {
-  holder: Holder;
-  onBack?: () => void;
-  label?: string;
-}) {
-  const identity = (
+export const WalletFact = ({ holder }: { holder: Holder }) => (
+  <Fact label="Wallet">
     <WalletLabel wallet={holder.wallet} address={holder.address} mark={14} />
-  );
+  </Fact>
+);
+
+export const WalletMark = ({ holder }: { holder: Holder }) => (
+  <BrandMark brand={holder.wallet.brand ?? "Wallet"} size={20} box={20} />
+);
+
+export const holderName = ({ wallet, address }: Holder) =>
+  wallet.name || shortAddress(address);
+
+const FADE = [1, 0.5, 0.28, 0.14];
+
+/** Shares of one whole, largest first. What they leave out stays empty. */
+export function ShareBar({ shares }: { shares: readonly number[] }) {
   return (
-    <Fact label={label}>
-      {onBack ? (
-        <BackToHoldings onBack={onBack}>{identity}</BackToHoldings>
-      ) : (
-        identity
+    <div aria-hidden className="mt-2 mb-1 flex gap-[3px]">
+      {shares.map(
+        (share, i) =>
+          share > 0 && (
+            <span
+              key={i}
+              className="bg-aomi-accent h-2 min-w-1 rounded-full"
+              style={{ flex: share, opacity: FADE[i] ?? FADE.at(-1) }}
+            />
+          ),
       )}
-    </Fact>
+    </div>
   );
 }
 
-type Slice = {
+export type Holding = {
   key: string;
-  name: ReactNode;
+  mark: ReactNode;
+  name: string;
   subtitle?: ReactNode;
   usd: number | null;
-  select?: () => void;
+  /** Under the value, in place of its share. */
+  note?: ReactNode;
+  /** The full text of a shortened name. */
+  title?: string;
+  onSelect?: () => void;
 };
 
-export function Distribution({
-  heading,
+/** What something is made of: a bar of shares over two or more priced parts,
+ * then one row each. */
+export function Holdings({
   items,
+  shared = true,
   returnKey,
 }: {
-  heading: ReactNode;
-  items: Slice[];
+  items: readonly Holding[];
+  shared?: boolean;
+  /** The row that takes focus when the person comes back to the list. */
   returnKey?: string;
 }) {
   // A share of net value is misleading for incomplete or negative balances.
@@ -65,171 +75,50 @@ export function Distribution({
       sum === null || usd === null || usd < 0 ? null : sum + usd,
     0,
   );
+  const shares =
+    shared && items.length > 1 && total
+      ? items.map(({ usd }) => usd! / total)
+      : null;
   return (
-    <section aria-label="Holdings" className="pt-2">
-      {heading}
-      {total !== null && total > 0 && (
-        <div aria-hidden className="mt-1 mb-2 flex gap-[3px]">
-          {items.map(
-            ({ key, usd }, i) =>
-              usd !== null &&
-              usd > 0 && (
-                <span
-                  key={key}
-                  className="bg-aomi-accent h-2 min-w-1 rounded-full"
-                  style={{
-                    flex: usd / total,
-                    opacity: Math.max(0.16, 1 / (i + 1)),
-                  }}
-                />
-              ),
-          )}
-        </div>
-      )}
+    <>
+      {shares && <ShareBar shares={shares} />}
       <div className="divide-aomi-border-soft divide-y">
-        {items.map(({ key, name, subtitle, usd, select }) => {
-          const percentage =
-            total && usd !== null ? formatPercent(usd / total) : null;
-          if (!select && !subtitle)
+        {items.map(
+          ({ key, mark, name, subtitle, usd, note, title, onSelect }, i) => {
+            const Row = onSelect ? "button" : "div";
+            const under =
+              note ?? (shares ? formatPercent(shares[i]) : undefined);
             return (
-              <div
+              <Row
                 key={key}
-                className="type-row flex items-center justify-between py-2"
+                type={onSelect ? "button" : undefined}
+                title={title}
+                data-page-focus={key === returnKey || undefined}
+                onClick={onSelect}
+                className={cn(
+                  "flex w-full items-center gap-3 py-2.5 text-left",
+                  onSelect &&
+                    "hover:text-aomi-accent-strong focus-visible:ring-aomi-ring transition-colors outline-none focus-visible:ring-2",
+                )}
               >
-                {name}
-                <span className="type-meta text-aomi-muted tabular-nums">
-                  {percentage}
+                {mark}
+                <span className="min-w-0 flex-1">
+                  <span className="type-row flex items-baseline justify-between gap-3">
+                    <span className="truncate">{name}</span>
+                    <span className="shrink-0 tabular-nums">
+                      {usd === null ? "Not priced" : formatUsd(usd)}
+                    </span>
+                  </span>
+                  <span className="type-label text-aomi-muted flex items-baseline justify-between gap-3 tabular-nums">
+                    <span className="min-w-0 break-words">{subtitle}</span>
+                    {under && <span className="shrink-0">{under}</span>}
+                  </span>
                 </span>
-              </div>
+              </Row>
             );
-          const Row = select ? "button" : "div";
-          return (
-            <Row
-              key={key}
-              type={select ? "button" : undefined}
-              data-page-focus={key === returnKey || undefined}
-              onClick={select}
-              className="type-row group flex w-full items-center gap-2.5 py-3 text-left"
-            >
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                {name}
-                {subtitle && (
-                  <span className="type-label text-aomi-muted pl-6.5 break-words tabular-nums">
-                    {subtitle}
-                  </span>
-                )}
-              </span>
-              <span className="flex flex-col items-end gap-0.5 tabular-nums">
-                {usd === null ? "Not priced" : formatUsd(usd)}
-                {percentage && (
-                  <span className="type-label text-aomi-muted">
-                    {percentage}
-                  </span>
-                )}
-              </span>
-              {select && (
-                <CaretRightIcon
-                  aria-hidden
-                  className="text-aomi-muted group-hover:text-aomi-fg size-3.5 shrink-0 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
-                />
-              )}
-            </Row>
-          );
-        })}
+          },
+        )}
       </div>
-    </section>
-  );
-}
-
-export function WalletDistribution({
-  group,
-  onSelect,
-  returnKey,
-}: {
-  group: PositionGroup | TokenGroup;
-  onSelect: (key: string, walletId: string) => void;
-  returnKey?: string;
-}) {
-  // A column is too narrow for a name, its address and a value on one line.
-  const wide = useTwoColumns();
-  return (
-    <Distribution
-      heading={
-        <Fact label="By wallet">
-          <GroupWallets group={group} />
-        </Fact>
-      }
-      returnKey={returnKey}
-      items={group.wallets.map((held) => {
-        const { wallet, address } = held;
-        const key = "position" in held ? held.position.key : wallet.id;
-        const state = "position" in held && positionState(held.position);
-        const description =
-          "amount" in held && "symbol" in group
-            ? held.amount === null
-              ? "Amount unknown"
-              : `${formatAmount(held.amount)} ${group.symbol}`
-            : state && (
-                <span className={toneText[state.tone]}>{state.text}</span>
-              );
-        return {
-          key,
-          name: (
-            <span className="flex min-w-0 [&>span]:gap-2">
-              <WalletLabel
-                wallet={wallet}
-                address={wide && wallet.name ? undefined : address}
-                mark={16}
-              />
-            </span>
-          ),
-          usd: "position" in held ? held.position.usd : held.usd,
-          subtitle:
-            wide && wallet.name ? (
-              <>
-                {description && <>{description} · </>}
-                <span className="type-address whitespace-nowrap">
-                  {shortAddress(address)}
-                </span>
-              </>
-            ) : (
-              description
-            ),
-          select: () => onSelect(key, wallet.id),
-        };
-      })}
-    />
-  );
-}
-
-export function ChainDistribution({
-  holder,
-  onBack,
-  chains,
-}: {
-  holder: Holder;
-  onBack?: () => void;
-  chains: { chain: string; usd: number | null; subtitle?: string }[];
-}) {
-  return (
-    <Distribution
-      heading={
-        <WalletFact holder={holder} onBack={onBack} label="By network" />
-      }
-      items={chains.map(({ chain, usd, subtitle }) => {
-        const Mark = traceIcon(`chain:${chain}`);
-        return {
-          key: chain,
-          name: (
-            <span className="flex min-w-0 items-center gap-2.5">
-              <Mark aria-hidden className="size-4 shrink-0" />
-              <span className="truncate">{tokenChainLabel(chain)}</span>
-            </span>
-          ),
-          usd,
-          subtitle,
-        };
-      })}
-    />
+    </>
   );
 }
