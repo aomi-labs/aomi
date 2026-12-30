@@ -128,7 +128,11 @@
 .aomi-guided-link:hover {
   text-decoration-color: currentColor;
 }
-:is(.aomi-guided-act, .aomi-guided-link, .aomi-guided-meta a):focus-visible {
+:is(
+  .aomi-guided-act,
+  .aomi-guided-link,
+  .aomi-guided-meta :is(a, button)
+):focus-visible {
   outline: 2px solid var(--guided-ink, currentColor);
   outline-offset: 3px;
 }
@@ -204,6 +208,23 @@
 }
 .aomi-guided-meta a:hover {
   text-decoration-color: currentColor;
+}
+/* How the news is doing: as tall as a story's line, so nothing moves. */
+.aomi-guided-note {
+  gap: 0 0.75rem;
+  font-size: var(--guided-small);
+  line-height: calc(var(--guided-rem) * 1.5);
+}
+.aomi-guided-note button {
+  position: relative;
+  text-decoration: underline 1px;
+  text-underline-offset: 0.3em;
+  cursor: pointer;
+}
+.aomi-guided-note button::after {
+  content: "";
+  position: absolute;
+  inset: -0.75rem;
 }
 .aomi-guided-story .aomi-guided-act {
   margin-top: calc(var(--guided-rem) * 1.5);

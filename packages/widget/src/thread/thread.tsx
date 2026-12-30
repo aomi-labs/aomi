@@ -119,7 +119,12 @@ import { useFrameNavigation } from "@/frame/navigation";
 import { GuidedStage } from "@/frame/guided";
 import { QuestionContext } from "@/frame/guided-evidence";
 import { GuidedQuestionText, useRequestLabel } from "./guided-question";
-import { OpeningStories, questionOf } from "./opening-stories";
+import {
+  OpeningStories,
+  onDial,
+  questionOf,
+  useCalmDial,
+} from "./opening-stories";
 import {
   GuidedQuestionSlot,
   ExploreIdeas,
@@ -269,7 +274,7 @@ function FollowUpGate({ children }: { children: React.ReactNode }) {
 // message context used by the vertical transcript (including edits and retries).
 function PagedTranscript({
   viewportProps,
-  onboarding,
+  onboarding: live,
   questionRef,
   children,
 }: {
@@ -278,6 +283,7 @@ function PagedTranscript({
   onboarding: Onboarding;
   questionRef: (node: HTMLDivElement | null) => void;
 }) {
+  const { onboarding, turned } = useCalmDial(live);
   const { onAdvance } = onboarding;
   const { navigate: goToPage } = useFrameNavigation();
   const runtime = useOptionalAomiRuntime();
@@ -375,8 +381,8 @@ function PagedTranscript({
     !request &&
     !runtime?.pendingActions.length &&
     runtime?.turnState === "processing";
-  const top =
-    preview ?? onboarding.suggestions[story] ?? onboarding.suggestions[0];
+  const stories = onDial(onboarding.suggestions);
+  const top = preview ?? stories[story] ?? stories[0];
   const scene = index === 0 && !preview ? "home" : waiting ? "wait" : "result";
   return (
     <GuidedStage scene={scene}>
@@ -456,8 +462,11 @@ function PagedTranscript({
             <OpeningStories
               key={`${runtime?.currentThreadId}:${Boolean(preview)}`}
               onboarding={onboarding}
-              index={story < onboarding.suggestions.length ? story : 0}
-              onIndex={setStory}
+              index={story < stories.length ? story : 0}
+              onIndex={(at) => {
+                setStory(at);
+                turned();
+              }}
               selected={preview}
               select={setPreview}
             />

@@ -131,18 +131,6 @@
   color: var(--guided-text-warm);
 }
 
-/* The one way to load the stories again, under the words that say they failed. */
-.aui-ideas-wait .aui-ideas-retry {
-  padding-block: 0;
-  margin-block: -0.75rem -0.25rem;
-  background: none;
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 0.3em;
-}
-.aui-ideas-wait:focus {
-  outline: none;
-}
 @media (prefers-reduced-motion: reduce) {
   .aui-guest-questions {
     animation: none;

@@ -28,6 +28,8 @@ type Dial = {
   turned: number;
   /** Where it is in this frame. */
   spin: number;
+  /** How far the planet had turned with the stories that were here before. */
+  past: number;
   /** The headline, its line and its question. The other stories keep clear. */
   words: Element | null;
   /** The live list, so their pearls can still fade once the page has moved on. */
@@ -106,7 +108,7 @@ export const storyDial = (dial: Dial): Layer => ({
   kind: "home",
   rest: (view, room) => ({
     ...planet(view, room.y, room.height, dial.tallest),
-    turn: 2.75 + dial.turned * 2.1,
+    turn: 2.75 + (dial.past + dial.turned) * 2.1,
   }),
   draw(view, room, shown) {
     const { context, pearl, width, rem, ease } = view;
@@ -127,7 +129,7 @@ export const storyDial = (dial: Dial): Layer => ({
           : "";
     }
     const taken = Array.from(
-      dial.words?.querySelectorAll("h2, p > *, button") ?? [],
+      dial.words?.querySelectorAll("h1, h2, p > *, button") ?? [],
       view.box,
     );
     const reach = pearl.r * 1.105;
@@ -147,6 +149,8 @@ export const storyDial = (dial: Dial): Layer => ({
       // Past the edge of the page a story goes round below, unseen.
       if (far > 1.5 || far < 0.02) {
         card.style.visibility = "hidden";
+        // Left below, it would add empty room to scroll into.
+        card.style.transform = "";
         continue;
       }
       const sign = place < 0 ? -1 : 1;

@@ -417,10 +417,12 @@ turns an hour old. While one is researched, or for up to five minutes after
 one fails, others get 503 with `retry-after`. The page asks again every 20
 seconds for that long.
 `OPENING_LIMIT` bounds starts. The dial shows the whole batch. A new
-batch arrives by itself when the old one ends. A card links to its story. The panel also lists editable starters for
+batch arrives by itself when the old one ends. It waits until the visitor has stopped turning the
+dial, and takes the same places. A card links to its story. The panel also lists editable starters for
 perpetuals, prediction markets, lending and spot. While stories load or after they
-fail, the page shows the starters too, with “Try again” once they have failed.
-Selecting one fills the composer without sending a request.
+fail, the same dial holds the starters under one title, with a short line on how
+the stories are doing and “Try again” once they have failed. Selecting a starter
+fills the composer without sending a request.
 
 For a neutral price direction question the opening agent can request a local
 first question with `askView: true`. Edge appends “Ask my view first, then help me

@@ -361,7 +361,7 @@ function QuestionList({
       if (inFlow) return setHeight(Math.max(0, room / 2));
       // The story and its question stay clear, unless a keyboard or a long
       // headline leaves too little under them for a few questions.
-      const clear = end - under(".aomi-guided-story, .aui-ideas-wait") - 24;
+      const clear = end - under(".aomi-guided-story") - 24;
       setHeight(Math.max(0, clear < LEAST ? room : Math.min(clear, room)));
     };
     measure();

@@ -197,8 +197,9 @@ export function createGuidedCanvas({ sky: wantsSky }: { sky: boolean }) {
         const room = active
           ? view.box(active.host)
           : { x: 0, y: 0, width, height };
-        // The pearl stays on its room when words above it open or close.
-        if (place) {
+        // The pearl stays on its room when words above it open or close. The
+        // planet under the stories glides to its new height instead.
+        if (place && layer?.kind !== "home") {
           pearl.x += room.x - place.x;
           pearl.y += room.y - place.y;
         }

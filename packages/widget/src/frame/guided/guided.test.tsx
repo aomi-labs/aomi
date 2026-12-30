@@ -101,6 +101,25 @@ it("still turns while picking is off, and shows a single story alone", () => {
   expect(screen.getAllByRole("button")).toHaveLength(1);
 });
 
+it("holds one title and a note over questions that are not news", () => {
+  render(
+    <GuidedStories
+      stories={stories}
+      index={0}
+      onIndex={vi.fn()}
+      onPick={vi.fn()}
+      disabled={false}
+      title="What is new?"
+      note={<span>Reading</span>}
+    />,
+  );
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+    "What is new?",
+  );
+  expect(screen.getByText("Reading")).toBeVisible();
+  expect(screen.getByRole("button", { name: "First question?" })).toBeVisible();
+});
+
 it("goes the short way round, and seats two stories on one side each", () => {
   expect(turnTo(0, 0, 22, 23)).toBe(-1);
   expect(turnTo(22, 22, 0, 23)).toBe(23);

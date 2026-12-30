@@ -1,4 +1,10 @@
-import { useId, useLayoutEffect, useRef, type KeyboardEvent } from "react";
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { useLayer } from "./canvas";
 import { placeOf, step, storyDial, turnTo } from "./dial";
 import type { Onboarding } from "../onboarding";
@@ -11,6 +17,10 @@ type GuidedStoriesProps = {
   onPick: (index: number) => void;
   /** Stops picking. The dial still turns. */
   disabled: boolean;
+  /** One title over every question, for ways to start that are not news. */
+  title?: string;
+  /** What stands under that title in place of a story's figure. */
+  note?: ReactNode;
 };
 
 /** Longer words step down in size. They are never cut. */
@@ -33,6 +43,8 @@ export function GuidedStories({
   onIndex,
   onPick,
   disabled,
+  title,
+  note,
 }: GuidedStoriesProps) {
   const id = useId();
   const room = useRef<HTMLDivElement>(null);
@@ -45,6 +57,7 @@ export function GuidedStories({
   const dial = useRef({
     turned: at,
     spin: at,
+    past: 0,
     words: null as Element | null,
     cards: [] as ArrayLike<Element>,
     tallest: 0,
@@ -56,8 +69,11 @@ export function GuidedStories({
     const wheel = dial.current;
     wheel.words = words.current;
     if (room.current) wheel.cards = room.current.children;
-    if (before.count !== count) wheel.turned = wheel.spin = at;
-    else if (before.at !== at)
+    if (before.count !== count) {
+      // Other stories take the same places, and the planet stays as it lies.
+      wheel.past += wheel.turned - at;
+      wheel.turned = wheel.spin = at;
+    } else if (before.at !== at)
       wheel.turned = turnTo(wheel.turned, before.at, at, count);
     // The card that was pressed is gone, so focus follows its story to the top.
     if (focus.current) ask.current?.focus({ preventScroll: true });
@@ -88,6 +104,7 @@ export function GuidedStories({
     turn(step(at, by, count));
   };
   const site = siteOf(story);
+  const Headline = title ? "h1" : "h2";
   return (
     <section
       className="aomi-guided-stories"
@@ -95,14 +112,15 @@ export function GuidedStories({
       onKeyDown={onKeyDown}
     >
       <div ref={words} className="aomi-guided-story" aria-live="polite">
-        <div key={at} className="aomi-guided-in">
-          <h2
+        <div key={title ?? at} className="aomi-guided-in">
+          <Headline
             id={id}
             className="aomi-guided-headline"
-            data-length={lengthOf(story.label, 80, 130)}
+            data-length={lengthOf(title ?? story.label, 80, 130)}
           >
-            {story.label}
-          </h2>
+            {title ?? story.label}
+          </Headline>
+          {note && <p className="aomi-guided-meta aomi-guided-note">{note}</p>}
           {(story.context || site) && (
             <p className="aomi-guided-meta">
               {story.context && (
@@ -130,7 +148,7 @@ export function GuidedStories({
           ref={ask}
           type="button"
           className="aomi-guided-act"
-          aria-label={`${story.label}. ${story.prompt}`}
+          aria-label={title ? undefined : `${story.label}. ${story.prompt}`}
           disabled={disabled}
           onClick={() => onPick(at)}
         >

@@ -349,7 +349,12 @@ describe("guest story selection", () => {
       "Compare lending rates",
       "Get a spot quote",
     ]) {
-      fireEvent.click(view.getByRole("button", { name: text }));
+      const front = view.container.querySelector(".aomi-guided-act")!;
+      // One beside the headline only turns the dial. The one in front fills.
+      if (front.textContent !== text)
+        fireEvent.click(view.getByText(text, { selector: "em" }));
+      expect(front).toHaveTextContent(text);
+      fireEvent.click(front);
       await waitFor(() => expect(view.getByRole("textbox")).toHaveValue(text));
     }
     fireEvent.click(view.getByRole("button", { name: "Try again" }));
