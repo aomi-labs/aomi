@@ -450,15 +450,16 @@ A later choice replaces the dock’s Help request. A typed answer replaces
 the agent’s Help option and preserves any ordinary choice as context.
 The marker grants no permissions. The service owns the guest allowance. There is no page-count gate.
 
-Guest mode hides the sidebar and regular toolbar. The logo, sign-in button and
-composer stay in place as the foreground moves. Up to three earlier exchanges
-stay above the current one. There are no stage labels, page totals or final
-scene. A horizontal swipe or the left and right arrow keys step through history
-outside text entry and interactive controls.
-The background can show a visitor's price level over price history, a
-leveraged trade's entry and stated liquidation price, or the two networks
-in a transfer (`frame/onboarding-scene.ts`). It stays abstract until the
-conversation supplies the relevant details.
-A wallet that `portfolio_read` read for a guest is watched in memory, so forms
-and the background show its public balances. The activity panel is not mounted.
-Reduced motion disables the ambient transitions and page slides.
+Guest mode hides the sidebar, regular toolbar and activity panel. The logo,
+sign-in button and composer stay in place as the visitor moves through the
+thread. A horizontal swipe or the left and right arrow keys step through
+history outside text entry and interactive controls. Up to three earlier
+exchanges can appear above the current one. Full-page guided controls hide
+them to keep the current step in focus.
+
+`GuidedStage` (`frame/guided/stage.tsx`) keeps the sky and pearl on screen
+across the story dial, waiting screen, questions and results. With reduced
+motion, the canvas switches scenes in one frame. Guided illustrations use
+structured readings. Interactive charts in replies still use the shared
+chat renderers. When `portfolio_read` reads a public wallet for a guest,
+the widget watches it in memory to enrich form options.
