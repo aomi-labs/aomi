@@ -23,10 +23,9 @@ import {
 
 // Runs the guest journeys against a live Portal as a guest, over the same
 // routes the page uses. It answers questions, never an approval, and signs
-// nothing. Sector, fluency and news type exist only here: the agent sees the
-// visitor's words and optional card hints. A person reviews the answer,
-// figures, direction and any sign-in benefit against what the visitor actually
-// said. An unanswered question ends the case before the next one starts.
+// nothing. The agent sees only the visitor's words. A person reviews the
+// answer, figures, direction and any sign-in benefit against what the visitor
+// actually said. An unanswered question ends the case before the next one starts.
 
 type Case = Visitor & {
   sector: string;

@@ -636,6 +636,136 @@ test("a saved guided thread reopens guided and New chat exits", async ({
   expect(agent.starts()).toHaveLength(1);
 });
 
+test("q04 BTC funding draws on replay and one guest tap starts one read", async ({
+  page,
+  widget,
+  agent,
+  guestOwner,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  // [wallets] holds the fake turn open for appendTurnEvents. No wallet is installed.
+  const prompt = "[wallets] Everyone is shorting BTC. Are they right?";
+  await widget.submit(prompt);
+  await expect(widget.stop).toBeVisible();
+  const thread = agent.sessions()[0]!.id;
+  // Fixed q04 readings, in the host's displayed percent units.
+  const points = ["-0.0022", "-0.0031", "-0.004"].map((value, i) => ({
+    id: `t_149ba69207#/funding/${i}/fundingRate`,
+    reading: {
+      subject: "BTC",
+      metric: "funding_rate",
+      unit: "pct",
+      value,
+      asOf: `2026-12-30T${10 + i}:00:00.000Z`,
+      source: "hyperliquid_funding:t_149ba69207",
+      basis: "read" as const,
+    },
+  }));
+  const headline = "Crowded shorts do not prove BTC is headed lower";
+  agent.appendTurnEvents(thread, [
+    { ...holdingsRead, type: "tool_complete", result: {} },
+    {
+      type: "message",
+      sender: "agent",
+      message_key: "funding-answer",
+      content:
+        "Short positioning is a sentiment indicator—not proof of direction.",
+      onboarding: {
+        facts: [
+          {
+            text: "Shorts are crowded while BTC has fallen only slightly, so positioning is not confirmation of a breakdown",
+          },
+          {
+            text: "Negative funding means shorts are paying longs, increasing the risk of a squeeze if selling stalls",
+          },
+        ],
+        evidence: Object.fromEntries(
+          points.map(({ id, reading }) => [id, reading]),
+        ),
+        visual: {
+          relation: "series",
+          event: "funding",
+          refs: { points: points.map(({ id }) => id) },
+        },
+        result: {
+          status: "partial",
+          headline,
+          action: {
+            kind: "explore",
+            target: "conversation",
+            gate: "guest",
+            label: "Explore alternatives",
+          },
+        },
+      },
+    },
+    { type: "turn_state_changed", state: "complete" },
+  ]);
+
+  const result = page.locator('[data-guided-result="partial"]');
+  const chart = result.locator('[data-picture="blades"]').getByRole("img");
+  const checkPicture = async () => {
+    await at(page, 1);
+    await expect(result.getByRole("heading", { name: headline })).toBeVisible();
+    await expect(chart).toBeInViewport();
+    await expect(chart).toHaveAccessibleName(
+      /BTC, funding_rate: 3 readings .*−0\.004%/,
+    );
+    await expect
+      .poll(() =>
+        chart.evaluate((room) => {
+          // The last canvas holds the artwork, separate from the sky.
+          const art = document.querySelector<HTMLCanvasElement>(
+            ".aomi-guided-canvas canvas:last-child",
+          );
+          if (!art || !art.width || !art.height) return false;
+          const box = art.getBoundingClientRect();
+          const area = room.getBoundingClientRect();
+          if (!box.width || !box.height || !area.width || !area.height)
+            return false;
+          const x = art.width / box.width;
+          const y = art.height / box.height;
+          const pixels = art.getContext("2d")!.getImageData(
+            (area.left - box.left) * x,
+            (area.top - box.top) * y,
+            area.width * x,
+            area.height * y,
+          );
+          return pixels.data.some((v, i) => i % 4 === 3 && v > 0);
+        }),
+      )
+      .toBe(true);
+  };
+  await checkPicture();
+  await page.reload();
+  await widget.ready();
+  await guestOwner.assertOwnerAfterReload();
+  await checkPicture();
+  await result.getByText("View readings").click();
+  const rows = result.locator('[data-event="funding"] [data-role="point"]');
+  await expect(rows).toHaveCount(points.length);
+  for (const [i, { reading }] of points.entries()) {
+    await expect(rows.nth(i)).toContainText(reading.value + " pct");
+    await expect(rows.nth(i).locator("time")).toHaveAttribute(
+      "datetime",
+      reading.asOf,
+    );
+  }
+  expect(agent.starts()).toHaveLength(1);
+  const mark = agent.mark();
+  await button(page, "Explore alternatives").click();
+  await at(page, 2);
+  await expect(widget.stop).toBeHidden();
+  expect(agent.starts().map(({ message }) => message)).toEqual([
+    prompt,
+    "Explore the next step for my original question and explain any limits. Read only. Ask before changing my goal. Don’t prepare, sign or submit anything.",
+  ]);
+  expect(agent.starts()[1]?.userState?.ext?.onboardingContinue).toBe(true);
+  expect(agent.requestsSince(mark, "chat.start")).toHaveLength(1);
+  expect(agent.requestsSince(0, "chat.action")).toHaveLength(0);
+  expect(agent.sessions().map(({ id }) => id)).toEqual([thread]);
+});
+
 test("sign in and check my loans runs exactly one read in this thread", async ({
   page,
   portal,
