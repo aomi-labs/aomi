@@ -1,16 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createGuidedCanvas, type Layer } from "./canvas";
 
-/** Runs the next animation frames, 16 ms apart. */
-let frames: (count?: number) => void;
+/** Runs the next animation frames, 16 ms apart unless the computer is slow. */
+let frames: (count?: number, apart?: number) => void;
 let reduced: boolean;
 
 beforeEach(() => {
   let next: FrameRequestCallback | undefined;
   let now = performance.now();
   reduced = false;
-  frames = (count = 1) => {
-    for (let i = 0; i < count; i++) next?.((now += 16));
+  frames = (count = 1, apart = 16) => {
+    for (let i = 0; i < count; i++) next?.((now += apart));
   };
   vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => {
     next = frame;
@@ -78,7 +78,14 @@ function setUp(sky = false) {
     }
     return last;
   };
-  return { show, settled };
+  /** What the last of these frames drew. */
+  const after = (count: number, apart?: number) => {
+    frames(count - 1, apart);
+    drawn = {};
+    frames(1, apart);
+    return drawn;
+  };
+  return { show, settled, after };
 }
 
 describe.each([
@@ -123,5 +130,41 @@ describe.each([
     show("answer", "picture").leave();
     show("answer", "picture");
     expect(settled()).toEqual({ answer: expect.closeTo(1) });
+  });
+});
+
+describe("a picture that leaves", () => {
+  it.each([
+    ["home", 16],
+    ["home", 125],
+    ["wait", 16],
+    ["wait", 125],
+  ] as const)(
+    "is gone before the words of the %s page can be read, with a frame every %i ms",
+    (kind, apart) => {
+      const { show, settled, after } = setUp();
+      const answer = show("answer", "picture");
+      settled();
+      answer.leave();
+      show("next", kind);
+      // The words start after 100 ms and are half there after 250 ms.
+      const { answer: old = 0, next } = after(Math.round(250 / apart), apart);
+      expect(old).toBeLessThan(0.06);
+      // The next page does not wait for it.
+      expect(next).toBeGreaterThan(0.3);
+    },
+  );
+
+  it.each([
+    ["reduced motion", true, false],
+    ["no WebGL", false, true],
+  ])("is gone in one frame with %s", (_, calm, sky) => {
+    reduced = calm;
+    const { show, settled, after } = setUp(sky);
+    const answer = show("answer", "picture");
+    settled();
+    answer.leave();
+    show("home", "home");
+    expect(after(1)).toEqual({ home: 1 });
   });
 });

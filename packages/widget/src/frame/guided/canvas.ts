@@ -149,7 +149,8 @@ export function createGuidedCanvas({ sky: wantsSky }: { sky: boolean }) {
         const page = holder.getBoundingClientRect();
         const { width, height } = page;
         if (!context || !width || !height) return;
-        const passed = Math.min(0.06, (now - last) / 1000);
+        const since = (now - last) / 1000;
+        const passed = Math.min(0.06, since);
         last = now;
         // Without WebGL there is no moving light, so the page rests too.
         const still = reduced.matches || (wantsSky && !sky);
@@ -252,6 +253,9 @@ export function createGuidedCanvas({ sky: wantsSky }: { sky: boolean }) {
         context.clearRect(0, 0, width, height);
         context.lineCap = context.lineJoin = "round";
         context.imageSmoothingQuality = "high";
+        // A picture that leaves is gone before the next page's words can be
+        // read over it. Words appear in real time, so slow frames count whole.
+        const gone = jump ? 1 : 1 - Math.exp(-since * 12);
         for (const entry of entries) {
           const own = entry.layer();
           const held = waiting && own.kind === "picture" && entry === active;
@@ -259,7 +263,9 @@ export function createGuidedCanvas({ sky: wantsSky }: { sky: boolean }) {
             entry.shown = mix(
               entry.shown,
               +(entry === active),
-              ease(waiting && own.kind === "wait" ? 7 : 3.4),
+              entry !== active && own.kind === "picture"
+                ? gone
+                : ease(waiting && own.kind === "wait" ? 7 : 3.4),
             );
           if (entry !== active && entry.shown < 0.01) {
             if (!entry.mounted) entries.delete(entry);
