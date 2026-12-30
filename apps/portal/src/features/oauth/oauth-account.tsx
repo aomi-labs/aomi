@@ -16,8 +16,12 @@ import {
 } from "@aomi-labs/client";
 import {
   AomiButton,
+  AomiSheet,
   AomiWalletKitContextProvider,
   LoadingPane,
+  Notice,
+  SheetHeader,
+  sheetBody,
   useAomiWalletKit,
 } from "@aomi-labs/widget/host-composition";
 import { CatchBoundary } from "@tanstack/react-router";
@@ -306,9 +310,18 @@ export function OAuthAccount({
 
   if (restart || (!returning && !params.get("client_id")))
     return (
-      <p role="alert">
-        This sign-in expired or your account changed. Start again from your app.
-      </p>
+      <AomiSheet backdrop={false}>
+        <SheetHeader
+          title="This sign-in ended"
+          onClose={() => window.close()}
+        />
+        <div className={sheetBody}>
+          <Notice>
+            It expired or your account changed. Start again from your app.
+          </Notice>
+          <AomiButton onClick={() => window.close()}>Close window</AomiButton>
+        </div>
+      </AomiSheet>
     );
   async function refreshAccount() {
     setMethods(undefined);

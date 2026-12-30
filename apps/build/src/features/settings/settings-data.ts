@@ -1,58 +1,20 @@
 import {
-  BellIcon,
-  CardholderIcon,
   CreditCardIcon,
-  GearSixIcon,
   type IconComponent,
-  KeyIcon,
-  PaletteIcon,
-  PulseIcon,
-  ShieldWarningIcon,
-  UserIcon,
+  SlidersHorizontalIcon,
+  WalletIcon,
 } from "@aomi-labs/widget/icons";
 
 export type SettingsSection = {
   slug: string;
   title: string;
   icon: IconComponent;
-  group: "account" | "related" | "planned";
 };
 
 export const settingsSections: SettingsSection[] = [
-  { slug: "general", title: "General", icon: UserIcon, group: "account" },
-  {
-    slug: "appearance",
-    title: "Appearance",
-    icon: PaletteIcon,
-    group: "account",
-  },
-  { slug: "secrets", title: "Secrets", icon: KeyIcon, group: "account" },
-  { slug: "billing", title: "Billing", icon: CreditCardIcon, group: "account" },
-  {
-    slug: "integrations",
-    title: "Integrations",
-    icon: GearSixIcon,
-    group: "account",
-  },
-  { slug: "wallets", title: "Wallets", icon: CardholderIcon, group: "related" },
-  {
-    slug: "observability",
-    title: "Observability",
-    icon: PulseIcon,
-    group: "related",
-  },
-  {
-    slug: "notifications",
-    title: "Notifications",
-    icon: BellIcon,
-    group: "planned",
-  },
-  {
-    slug: "danger",
-    title: "Danger zone",
-    icon: ShieldWarningIcon,
-    group: "planned",
-  },
+  { slug: "general", title: "General", icon: SlidersHorizontalIcon },
+  { slug: "billing", title: "Billing", icon: CreditCardIcon },
+  { slug: "wallets", title: "Wallets", icon: WalletIcon },
 ];
 
 export function getSettingsSection(slug: string) {

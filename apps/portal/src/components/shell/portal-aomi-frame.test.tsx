@@ -161,8 +161,12 @@ vi.mock("@/lib/portal-client-options", () => ({
 
 vi.mock("@aomi-labs/widget/host-composition", async () => {
   const React = await vi.importActual<typeof import("react")>("react");
+  const { AomiButton, Notice } = await vi.importActual<
+    typeof import("@aomi-labs/widget/controls")
+  >("@aomi-labs/widget/controls");
   return {
-    AomiButton: "button",
+    AomiButton,
+    Notice,
     DEFAULT_SIDEBAR_PRODUCTS: [],
     useAomiWalletKit: () => walletKitState.current,
     getBackendUrl: () => backendUrlState.current,
@@ -309,7 +313,10 @@ describe("PortalAomiFrame account bootstrap", () => {
     expect(refreshAccount.mock.calls).toEqual([[{ background: true }]]);
   });
 
-  it("starts guided on anonymous home, keeps that intent on save and leaves it for New chat", async () => {
+  it("starts guided at /start, keeps that intent on save and leaves it for New chat", async () => {
+    window.history.replaceState({}, "", "/start?utm_source=x");
+    const left = vi.fn(async () => new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", left);
     walletKitState.current = { accountStatus: "ready" };
     const view = await show();
     const frame = screen.getByTestId("aomi-frame");
@@ -322,7 +329,7 @@ describe("PortalAomiFrame account bootstrap", () => {
     await view.rerender();
     await waitFor(() =>
       expect(location.pathname + location.search).toBe(
-        "/chat/initial?onboarding=1",
+        "/chat/initial?utm_source=x&onboarding=1",
       ),
     );
     walletKitState.current = {
@@ -337,14 +344,70 @@ describe("PortalAomiFrame account bootstrap", () => {
     );
     fireEvent.click(screen.getByText("New chat"));
     await waitFor(() => expect(frame.dataset.guided).toBe("false"));
-    expect(location.search).toBe("?onboarding=0");
+    expect(location.pathname + location.search).toBe("/?utm_source=x");
+    expect(left).toHaveBeenCalledWith(
+      "/start",
+      expect.objectContaining({ method: "POST" }),
+    );
+  });
+
+  it.each(["loading", "error", "visitor", "guest", "user"] as const)(
+    "never guides plain home (%s)",
+    async (who) => {
+      window.history.replaceState({}, "", "/?onboarding=1");
+      walletKitState.current =
+        who === "loading" || who === "error"
+          ? { accountStatus: who }
+          : {
+              accountStatus: "ready",
+              accountUser: who === "user" ? { id: "u" } : undefined,
+              accountGuest: who === "guest",
+              accountGuestUserId: who === "guest" ? "g" : undefined,
+            };
+      await show();
+      expect(screen.getByTestId("aomi-frame").dataset.guided).toBe("false");
+      expect(screen.getByTestId("aomi-frame").dataset.showSidebar).toBe("true");
+    },
+  );
+
+  it("takes a signed-in account from /start to home unless onboarding is forced", async () => {
+    walletKitState.current = {
+      accountStatus: "ready",
+      accountUser: { id: "u" },
+    };
+    window.history.replaceState({}, "", "/start?show=1");
+    const forced = await show();
+    expect(screen.getByTestId("aomi-frame").dataset.guided).toBe("true");
+    expect(location.pathname).toBe("/start");
+    forced.unmount();
+    window.history.replaceState({}, "", "/start?utm_source=x");
+    await show();
+    await waitFor(() =>
+      expect(location.pathname + location.search).toBe("/?utm_source=x"),
+    );
+    expect(screen.getByTestId("aomi-frame").dataset.guided).toBe("false");
+  });
+
+  it("ends forced onboarding once someone signs in there", async () => {
+    window.history.replaceState({}, "", "/start?show=1");
+    walletKitState.current = { accountStatus: "ready" };
+    const view = await show();
+    expect(screen.getByTestId("aomi-frame").dataset.guided).toBe("true");
+    walletKitState.current = {
+      accountStatus: "ready",
+      accountUser: { id: "u" },
+    };
+    await view.rerender();
+    await waitFor(() => expect(location.pathname + location.search).toBe("/"));
+    expect(screen.getByTestId("aomi-frame").dataset.guided).toBe("false");
   });
 
   it.each([
     ["/chat/saved?onboarding=1", null, false, true],
     ["/chat/saved", null, false, false],
-    ["/?onboarding=1", "demo", false, false],
-    ["/?onboarding=1", "demo", true, false],
+    ["/start", null, false, true],
+    ["/start", "demo", false, false],
+    ["/start", "demo", true, false],
   ] as const)(
     "restores guest entry %s agent=%s locked=%s",
     async (path, agent, locked, guided) => {
@@ -409,7 +472,6 @@ describe("PortalAomiFrame account bootstrap", () => {
   });
 
   it("shows the Library to everyone and Settings to a signed-in account", async () => {
-    window.history.replaceState({}, "", "/?onboarding=0");
     walletKitState.current = { accountStatus: "ready" };
     const view = await show();
     expect(
@@ -573,7 +635,7 @@ describe("PortalAomiFrame account bootstrap", () => {
   });
 
   it("keeps regular chat controls out of the guided startup until a user is known", async () => {
-    window.history.replaceState({}, "", "/?onboarding=1");
+    window.history.replaceState({}, "", "/start");
     walletKitState.current = { accountStatus: "loading" };
     const view = await show();
     expect(screen.getByTestId("aomi-frame")).toHaveAttribute(
@@ -622,8 +684,7 @@ describe("PortalAomiFrame account bootstrap", () => {
       "aria-busy",
       "false",
     );
-    expect(frame).toHaveClass("aui-suggestions-grid");
-    expect(frame).not.toHaveClass("aui-suggestions-marquee");
+    expect(frame).toHaveClass("aui-suggestions-marquee");
     expect(frame).toHaveAttribute("data-account-session-available", "true");
     expect(frame).toHaveAttribute("data-persist-thread", "false");
     expect(frame).toHaveAttribute("data-display-persistence", "account");
@@ -640,7 +701,7 @@ describe("PortalAomiFrame account bootstrap", () => {
     };
     await show();
     expect(screen.getByTestId("aomi-frame").dataset.guided).toBe("false");
-    fireEvent.click(screen.getByText("Retry"));
+    fireEvent.click(screen.getByText("Try again"));
     expect(refreshAccount).toHaveBeenCalledOnce();
     expect(screen.getByTestId("composer")).toHaveAttribute(
       "data-send-disabled",

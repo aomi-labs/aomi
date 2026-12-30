@@ -9,7 +9,11 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import type { Event, SpawnedThreadCompletedEvent } from "@aomi-labs/client";
+import type {
+  Event,
+  SpawnedThreadCompletedEvent,
+  WorkflowEntry,
+} from "@aomi-labs/client";
 import { projectAssistantMessages } from "@aomi-labs/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ScheduledContext, ScheduledProvider as Provider } from "./frame";
@@ -18,12 +22,66 @@ import {
   useFrameNavigation,
 } from "@/frame/navigation";
 import { onCapabilityMentionRequest } from "@/composer/capability-composer/model";
-import { PencilSimpleIcon } from "@/icons/ui-icons";
 import { RemoveWorkflow } from "./detail";
 import { WorkflowLink } from "./workflow-link";
 import { nextTrigger } from "./schedule-fields";
 import { ScheduledView } from "./view";
+import { Report } from "./receipt";
 import { ReportCard, ScheduledCard } from "./cards";
+
+// Delivered summary from the saved_releases synthetic venue replay.
+it("renders the delivered exposure report with its account and position breakdown", async () => {
+  const summary = [
+    "## Afternoon exposure · 16:00 UTC",
+    "",
+    "Synthetic arithmetic example · Complete report",
+    "",
+    "Hyperliquid (0) — current · as of 2026-12-26T15:14:29.504Z  ",
+    "Lighter (7) — current · received 2026-12-26T15:14:30.582Z",
+    "",
+    "| Venue | Asset | Size | Entry ($) | Mark ($) | Gross ($) | P&L ($) |",
+    "|---|---|---:|---:|---:|---:|---:|",
+    "| Hyperliquid | ETH | 1.5 | 3100 | 3180 | 4770 | 120 |",
+    "| Lighter | ETH | -1 | 3200 | 3181 | 3181 | 19 |",
+    "| Lighter | SOL | 20 | 150 | 148 | 2960 | -40 |",
+    "",
+    "Gross $10911 · Signed $4549 · Unrealized P&L $99",
+    "",
+    "Account equity · $17345.67",
+    "ETH · 0.5 units · $1589",
+    "SOL · 20 units · $2960",
+  ].join("\n");
+  const { container } = render(<Report run={{ summary }} />);
+  expect(
+    await screen.findByRole("heading", {
+      name: "Afternoon exposure · 16:00 UTC",
+    }),
+  ).toBeVisible();
+  const table = within(screen.getByRole("table"));
+  expect(table.getAllByRole("columnheader")).toHaveLength(7);
+  const rows = table.getAllByRole("row").slice(1);
+  expect(
+    rows.map((row) =>
+      within(row)
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent),
+    ),
+  ).toEqual([
+    ["Hyperliquid", "ETH", "1.5", "3100", "3180", "4770", "120"],
+    ["Lighter", "ETH", "-1", "3200", "3181", "3181", "19"],
+    ["Lighter", "SOL", "20", "150", "148", "2960", "-40"],
+  ]);
+  for (const label of [
+    "Synthetic arithmetic example · Complete report",
+    "Hyperliquid (0) — current · as of",
+    "Lighter (7) — current · received",
+    "Gross $10911 · Signed $4549 · Unrealized P&L $99",
+    "Account equity · $17345.67",
+    "ETH · 0.5 units · $1589",
+    "SOL · 20 units · $2960",
+  ])
+    expect(container).toHaveTextContent(label);
+});
 
 const runtime = vi.hoisted(() => ({
   currentThreadId: "chat",
@@ -65,6 +123,7 @@ vi.mock("@aomi-labs/react", async () => ({
 vi.mock("@/composer/capability-composer/catalog", async () => ({
   ...(await vi.importActual("@/composer/capability-composer/catalog")),
   usePackagePickerItems: () => [],
+  useTracePackages: () => ({ packages: [], urls: new Map() }),
 }));
 
 vi.mock("@/wallet/context", async () => ({
@@ -99,7 +158,8 @@ function Nav() {
   return (
     <>
       <button onClick={() => navigate({ name: "workflows" })}>
-        Tasks {scheduled.count} {scheduled.unread ? "unread" : ""}
+        Tasks {scheduled.count}{" "}
+        {scheduled.unread ? scheduled.unread + " unread" : ""}
       </button>
       <button onClick={() => navigate({ name: "chat" })}>New chat</button>
       {page.name === "workflows" && (
@@ -319,7 +379,7 @@ it("refreshes idle chats, marks reports seen per viewer and deletes only on conf
     </ScheduledProvider>
   );
   const { rerender } = render(frame("alice"));
-  fireEvent.click(await screen.findByText("Tasks 2 unread"));
+  fireEvent.click(await screen.findByText("Tasks 2 1 unread"));
   fireEvent.click(await screen.findByText("Scheduled"));
   expect(runtime.refreshThread).toHaveBeenCalled();
   fireEvent.click(screen.getByLabelText("Filter schedules"));
@@ -340,7 +400,7 @@ it("refreshes idle chats, marks reports seen per viewer and deletes only on conf
   fireEvent.click(screen.getByText("New chat"));
   expect(screen.queryByText(/unread/)).toBeNull();
   rerender(frame("bob"));
-  fireEvent.click(await screen.findByText("Tasks 2 unread"));
+  fireEvent.click(await screen.findByText("Tasks 2 1 unread"));
   fireEvent.click(await screen.findByText("Scheduled"));
   fireEvent.click(screen.getByText("Track price"));
   fireEvent.click(screen.getByRole("button", { name: "Schedule actions" }));
@@ -377,7 +437,7 @@ it("opens a report outside the recent list, and says so once it is gone", async 
       <Nav />
     </ScheduledProvider>,
   );
-  expect(screen.getByText("Run failed")).toBeTruthy();
+  expect(screen.getByText("Failed")).toBeTruthy();
   fireEvent.click(screen.getByText("Open report"));
   expect(await screen.findByText("Final answer")).toBeTruthy();
   expect(runtime.account.getWorkflowRun).toHaveBeenLastCalledWith(
@@ -511,7 +571,7 @@ it("recovers a durable completed report on origin chat reload and opens its run"
     </ScheduledProvider>,
   );
 
-  expect(screen.getByText("Report ready")).toBeTruthy();
+  expect(screen.getByText("Done")).toBeTruthy();
   expect(screen.getByText("ETH crossed $4,000")).toBeTruthy();
   await waitFor(() => expect(runtime.account.listScheduled).toHaveBeenCalled());
   expect(runtime.refreshThread).not.toHaveBeenCalled();
@@ -591,23 +651,34 @@ it("counts an in-flight final attempt as active, keeps polling, and does not tre
   fireEvent.click(navButton);
   fireEvent.click(await screen.findByText("Scheduled"));
   expect(screen.getByText("Run final attempt")).toBeTruthy();
-  expect(screen.getByText("Running")).toBeTruthy();
-  expect(screen.queryByText("Last run failed")).toBeNull();
+  expect(screen.getByText("Working")).toBeTruthy();
+  expect(screen.queryByText("Failed")).toBeNull();
 
   fireEvent.click(screen.getByLabelText("Filter schedules"));
-  fireEvent.click(await screen.findByText("Finished"));
+  fireEvent.click(await screen.findByText("Done"));
   expect(screen.queryByText("Run final attempt")).toBeNull();
 });
 
+const mainRun: WorkflowEntry = {
+  name: "main",
+  file: "main.md",
+  about: "",
+  inputs: [],
+  packages: [],
+  can_trade: false,
+};
 const workflow = {
   name: "Morning brief",
-  kind: "instructions",
-  body: "Compare net worth",
-  inputs: [],
+  files: [{ path: "main.md", text: "Compare net worth" }],
+  runs: [mainRun],
   description: "Daily summary",
   id: "wf_01",
   version: 2,
   updated_at: 20,
+};
+const script = {
+  files: [{ path: "main.ts", text: "return inputs" }],
+  runs: [{ ...mainRun, file: "main.ts", can_trade: true }],
 };
 function openWorkflows(
   item: Record<string, unknown> = workflow,
@@ -676,7 +747,7 @@ it("finds another saved report by reading within the same minute", async () => {
   fireEvent.change(history.getByRole("textbox", { name: "Search runs" }), {
     target: { value: "1.42" },
   });
-  fireEvent.click(history.getByText("Completed"));
+  fireEvent.click(history.getByText("Done"));
   expect(await screen.findByText("Health factor 1.42")).toBeVisible();
   expect(runtime.account.runWorkflow).not.toHaveBeenCalled();
 });
@@ -747,11 +818,9 @@ it("creates private instructions manually from the Workflows menu", async () => 
   await waitFor(() =>
     expect(runtime.account.saveWorkflow).toHaveBeenCalledWith({
       name: "Check debt",
-      kind: "instructions",
-      intent: "report",
-      body: "Summarize my debt",
       description: "Summarize my debt",
-      inputs: [],
+      files: [{ path: "main.md", text: "Summarize my debt" }],
+      runs: [mainRun],
     }),
   );
   expect(await screen.findByText("Check debt")).toBeTruthy();
@@ -800,8 +869,8 @@ it("opens a pinned run in the same sheet without an extra confirmation", async (
     expect(runtime.account.runWorkflow).toHaveBeenCalledWith(workflow.id, {
       request_id: expect.any(String),
       version: 2,
+      run: "main",
       inputs: {},
-      permission: "read",
     }),
   );
   fireEvent.click(await screen.findByRole("button", { name: /Worked for/ }));
@@ -840,8 +909,8 @@ const conditionJob = {
   kind: "condition",
   workflow_id: workflow.id,
   workflow_version: 2,
+  workflow_run: "main",
   condition_program: "return units.compare(inputs.amount, '0') > 0",
-  condition_packages: ["aomi/aave"],
   condition_recurring: true,
   condition_summary: "Balance is positive",
   created_at: 100,
@@ -863,13 +932,18 @@ it("keeps the approved revision visible after editing a scheduled workflow", asy
   expect(await screen.findByText(/Instructions · v2/)).toBeTruthy();
 });
 
-it("reuses just the program from the same version and requires fresh bindings at review", async () => {
+it("reuses a condition only for the version and input values it was written for", async () => {
   openWorkflows(
     {
       ...workflow,
-      inputs: [
-        { name: "amount", type: "amount" },
-        { name: "note", type: "text" },
+      runs: [
+        {
+          ...mainRun,
+          inputs: [
+            { name: "amount", type: "amount" },
+            { name: "note", type: "text" },
+          ],
+        },
       ],
     },
     [conditionJob, { ...conditionJob, id: "old", workflow_version: 1 }],
@@ -879,23 +953,25 @@ it("reuses just the program from the same version and requires fresh bindings at
     .mockResolvedValue({ id: "new-watch" });
   fireEvent.click(await screen.findByText(workflow.name));
   fireEvent.click(await screen.findByRole("button", { name: "Schedule" }));
-  fireEvent.click(await screen.findByText("Use condition"));
+  const enter = (label: string, value: string) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  expect(screen.queryByText("Use condition")).toBeNull();
+  enter("amount", "100");
+  fireEvent.click(screen.getByText("Use condition"));
   expect(screen.getByText("When Balance is positive")).toBeTruthy();
-  fireEvent.change(screen.getByLabelText("note"), {
-    target: { value: "w_123" },
-  });
-  expect(screen.getByLabelText("amount")).toHaveValue("");
-  fireEvent.change(screen.getByLabelText("amount"), {
-    target: { value: "42.50" },
-  });
+  enter("amount", "42.50");
+  expect(screen.queryByText("When Balance is positive")).toBeNull();
+  enter("amount", "100");
+  enter("note", "w_123");
   fireEvent.click(screen.getByText("Review"));
   expect(runtime.account.scheduleWorkflow).not.toHaveBeenCalled();
   expect(screen.getByText("When Balance is positive")).toBeTruthy();
-  expect(screen.getByText("View code").closest("details")).not.toHaveAttribute(
-    "open",
+  expect(screen.getByRole("button", { name: "View code" })).toHaveAttribute(
+    "aria-expanded",
+    "false",
   );
   expect(screen.getByText("w_123")).toBeVisible();
-  expect(screen.getByText("42.50")).toBeTruthy();
+  expect(screen.getByText("100")).toBeTruthy();
   fireEvent.click(await screen.findByText("Save schedule"));
   await screen.findByRole("alert");
   fireEvent.click(screen.getByText("Save schedule"));
@@ -907,13 +983,12 @@ it("reuses just the program from the same version and requires fresh bindings at
   await waitFor(() =>
     expect(runtime.account.scheduleWorkflow).toHaveBeenCalledWith(workflow.id, {
       version: 2,
-      inputs: { amount: "42.50", note: "w_123" },
-      permission: "read",
+      run: "main",
+      inputs: { amount: "100", note: "w_123" },
       request_id: expect.any(String),
       condition: {
         program: conditionJob.condition_program,
         summary: conditionJob.condition_summary,
-        packages: conditionJob.condition_packages,
         recurring: true,
       },
     }),
@@ -932,12 +1007,14 @@ it("says why a schedule stopped, and keeps it open when a later poll fails", asy
   openWorkflows(workflow, [paused]);
   fireEvent.click(await screen.findByText("Scheduled"));
   fireEvent.click(await screen.findByText(conditionJob.intent));
-  const reason = "Paused because Aave was updated. Review and save it again.";
+  const reason =
+    "Paused because a package it uses was updated. Review and save it again.";
   expect(screen.getByRole("alert")).toHaveTextContent(reason);
   expect(screen.getByText("When Balance is positive")).toBeVisible();
   expect(screen.getByText("Every time this becomes true")).toBeVisible();
-  expect(screen.getByText("View code").closest("details")).not.toHaveAttribute(
-    "open",
+  expect(screen.getByRole("button", { name: "View code" })).toHaveAttribute(
+    "aria-expanded",
+    "false",
   );
   expect(screen.getByText("Review with Aomi")).toBeVisible();
   const failed = vi.fn(async () => Promise.reject(new Error("offline")));
@@ -976,7 +1053,7 @@ it.each([
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     openReceipt({ ...sampleRun, status });
     fireEvent.click(screen.getByText("Tasks"));
-    await screen.findByText("Your workflows");
+    await screen.findByText("Last run");
     runtime.account.listWorkflows.mockClear();
     vi.advanceTimersByTime(3_500);
     expect(runtime.account.listWorkflows).toHaveBeenCalledTimes(polls);
@@ -992,20 +1069,18 @@ it("puts runs that need the person first on every tab and groups the rest by day
     started_at: 10,
   });
   fireEvent.click(screen.getByText(/^Tasks/));
-  const needs = within(
-    await screen.findByRole("region", { name: "Needs you" }),
-  );
+  const needs = within(await screen.findByRole("region", { name: "To sign" }));
   expect(needs.getAllByRole("button")).toHaveLength(1);
   fireEvent.click(screen.getByRole("button", { name: /^Runs/ }));
-  expect(screen.queryByRole("region", { name: "Needs you" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "To sign" })).toBeNull();
   const groups = screen.getAllByRole("heading", { level: 3 });
   expect(groups.map((group) => group.textContent)).toEqual([
-    "Needs you1",
+    "To sign1",
     expect.stringMatching(/19(69|70)1$/),
   ]);
 });
 
-it("opens only actionable runs in Needs you and skips test runs", async () => {
+it("opens only actionable runs in To sign and skips test runs", async () => {
   const waiting = {
     ...sampleRun,
     permission: "ask",
@@ -1015,15 +1090,11 @@ it("opens only actionable runs in Needs you and skips test runs", async () => {
   openReceipt(waiting, { ...waiting, thread_id: "trial", test: true });
   runtime.account.getWorkflowRun.mockResolvedValue({ run: waiting });
   fireEvent.click(screen.getByText(/^Tasks/));
-  const queue = within(
-    await screen.findByRole("region", { name: "Needs you" }),
-  );
-  expect(queue.getByRole("button")).toHaveTextContent("1 transaction");
+  const queue = within(await screen.findByRole("region", { name: "To sign" }));
+  expect(queue.getByRole("button")).toHaveTextContent("1 request");
   fireEvent.click(screen.getByText("Scheduled"));
   fireEvent.click(
-    within(screen.getByRole("region", { name: "Needs you" })).getByRole(
-      "button",
-    ),
+    within(screen.getByRole("region", { name: "To sign" })).getByRole("button"),
   );
   await screen.findByText("Wallet review");
   expect(runtime.account.runWorkflow).not.toHaveBeenCalled();
@@ -1042,9 +1113,9 @@ it("starts a workflow from its row, through the same launch step", async () => {
 it("keeps script source out of Saved rows", async () => {
   openWorkflows({
     ...workflow,
-    kind: "script",
+    ...script,
     description: "",
-    body: "return 100",
+    files: [{ path: "main.ts", text: "return 100" }],
   });
   expect(await screen.findByText("Runs without an agent")).toBeTruthy();
   expect(screen.queryByText("return 100")).toBeNull();
@@ -1126,7 +1197,8 @@ it("resolves a chat job id to the right receipt without switching threads", asyn
         name: "Job from chat",
         test: true,
         test_result: { outcome: "completed_without_staging" },
-        summary: "Checked {{wallet:w_100}} and {{holding:w_5/eip155:8453/native}}",
+        summary:
+          "Checked {{wallet:w_100}} and {{holding:w_5/eip155:8453/native}}",
         inputs: { wallet: "w_100" },
         permission: "read",
         steps: [
@@ -1168,6 +1240,84 @@ it("resolves a chat job id to the right receipt without switching threads", asyn
   expect(runtime.createThread).not.toHaveBeenCalled();
 });
 
+it("offers only an active Instant signer for the package in the script and keeps the owner as its source", async () => {
+  const owner = "0x" + "cd".repeat(20);
+  runtime.walletRows = [
+    {
+      address: owner,
+      kind: "external",
+      linked: true,
+      linkedWalletId: 6,
+      label: "My wallet",
+      capability: "read",
+      family: "evm",
+    },
+  ];
+  const delegation = {
+    owner,
+    package: "example/service",
+    network: "testnet",
+    name: "Example",
+    status: "active",
+    expires_at_ms: Date.now() + 60000,
+    ask_only: false,
+  };
+  const service = {
+    id: "agent-id",
+    addresses: [],
+    connections: [{ key: "portal", ask_mode: "instant" }],
+    delegation,
+  };
+  runtime.account.wallets.agentWallets.mockResolvedValue({
+    pause_all: false,
+    wallets: [
+      service,
+      {
+        ...service,
+        id: "other",
+        delegation: { ...delegation, name: "Other", package: "other/service" },
+      },
+      {
+        ...service,
+        id: "paused",
+        paused: true,
+        delegation: { ...delegation, name: "Paused" },
+      },
+      {
+        ...service,
+        id: "expired",
+        delegation: { ...delegation, name: "Expired", expires_at_ms: 0 },
+      },
+    ],
+  });
+  runtime.account.scheduleWorkflow.mockResolvedValue({ id: "daily" });
+  openWorkflows({
+    ...workflow,
+    ...script,
+    runs: [{ ...script.runs[0], packages: ["example/service"] }],
+  });
+  fireEvent.click(await screen.findByText(workflow.name));
+  fireEvent.click(await screen.findByRole("button", { name: "Schedule" }));
+  fireEvent.click(await screen.findByRole("radio", { name: "Instant" }));
+  fireEvent.click(screen.getByRole("button", { name: "Signing wallet" }));
+  expect(screen.queryByText("Other · Testnet")).toBeNull();
+  expect(screen.queryByText("Paused · Testnet")).toBeNull();
+  expect(screen.queryByText("Expired · Testnet")).toBeNull();
+  fireEvent.click(await screen.findByText("Example · Testnet"));
+  fireEvent.click(screen.getByText("Review"));
+  expect(screen.queryByText(/delegation:agent/)).toBeNull();
+  fireEvent.click(await screen.findByText("Enable and save"));
+  await waitFor(() =>
+    expect(runtime.account.scheduleWorkflow).toHaveBeenCalledWith(
+      workflow.id,
+      expect.objectContaining({
+        automatic_signer: "delegation:agent-id",
+        inputs: {},
+      }),
+    ),
+  );
+});
+
 it.each(["Time", "Condition"])(
   "binds the selected agent wallet after checking Portal Instant access for %s",
   async (trigger) => {
@@ -1203,27 +1353,36 @@ it.each(["Time", "Condition"])(
       ],
     });
     runtime.account.scheduleWorkflow.mockResolvedValue({ id: "daily" });
+    const watch = {
+      ...conditionJob,
+      condition_program: "return tools.isFunded(inputs.wallet)",
+      inputs: { wallet: "w_6" },
+    };
     openWorkflows(
       {
         ...workflow,
-        kind: "script",
-        intent: "transaction",
-        inputs: [{ name: "wallet", type: "wallet", role: "recipient" }],
+        ...script,
+        runs: [
+          {
+            ...script.runs[0],
+            inputs: [{ name: "wallet", type: "wallet", role: "recipient" }],
+          },
+        ],
       },
-      [conditionJob],
+      [watch],
     );
     fireEvent.click(await screen.findByText(workflow.name));
     fireEvent.click(await screen.findByRole("button", { name: "Schedule" }));
+    fireEvent.click(screen.getByRole("button", { name: "wallet" }));
+    fireEvent.click(await screen.findByText("Savings"));
     if (trigger === "Condition") {
       fireEvent.click(await screen.findByText("Use condition"));
       fireEvent.click(screen.getByRole("radio", { name: "Once" }));
     }
-    fireEvent.click(screen.getByRole("button", { name: "wallet" }));
-    fireEvent.click(await screen.findByText("Savings"));
     await waitFor(() =>
-      expect(screen.getByRole("radio", { name: "Automatic" })).toBeEnabled(),
+      expect(screen.getByRole("radio", { name: "Instant" })).toBeEnabled(),
     );
-    fireEvent.click(screen.getByRole("radio", { name: "Automatic" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Instant" }));
     fireEvent.click(screen.getByText("Review"));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Choose an agent wallet",
@@ -1241,14 +1400,12 @@ it.each(["Time", "Condition"])(
         expect.objectContaining({
           version: 2,
           inputs: { wallet: destination },
-          wallet: address,
-          permission: "automatic",
+          automatic_signer: address,
           ...(trigger === "Condition"
             ? {
                 condition: {
-                  program: conditionJob.condition_program,
-                  summary: conditionJob.condition_summary,
-                  packages: conditionJob.condition_packages,
+                  program: watch.condition_program,
+                  summary: watch.condition_summary,
                   recurring: false,
                 },
               }
@@ -1287,8 +1444,13 @@ it("names an amount's token only from the version a schedule uses", async () => 
   openWorkflows(
     {
       ...workflow,
-      inputs: [
-        { type: "amount", name: "supply", asset: "eip155:8453/" + address },
+      runs: [
+        {
+          ...mainRun,
+          inputs: [
+            { type: "amount", name: "supply", asset: "eip155:8453/" + address },
+          ],
+        },
       ],
     },
     [
@@ -1316,22 +1478,13 @@ it("names an amount's token only from the version a schedule uses", async () => 
 
 it("confirms removal of the inspected version and explains what happens to schedules and receipts", async () => {
   const onRemoved = vi.fn();
-  const item = { ...workflow, kind: "instructions" as const };
   runtime.account.removeWorkflow.mockResolvedValue({ removed: true });
   render(
-    <RemoveWorkflow
-      edit={{
-        label: "Edit workflow",
-        icon: PencilSimpleIcon,
-        onSelect: vi.fn(),
-      }}
-      workflow={item}
-      onRemoved={onRemoved}
-    />,
+    <RemoveWorkflow items={[]} workflow={workflow} onRemoved={onRemoved} />,
   );
   fireEvent.click(screen.getByRole("button", { name: "Workflow actions" }));
   fireEvent.click(
-    await screen.findByRole("menuitem", { name: "Remove workflow" }),
+    await screen.findByRole("menuitem", { name: "Delete workflow" }),
   );
   expect(screen.getByRole("alertdialog")).toHaveTextContent(
     /cancels its schedules.*Past runs stay/,
@@ -1340,9 +1493,9 @@ it("confirms removal of the inspected version and explains what happens to sched
   expect(runtime.account.removeWorkflow).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Workflow actions" }));
   fireEvent.click(
-    await screen.findByRole("menuitem", { name: "Remove workflow" }),
+    await screen.findByRole("menuitem", { name: "Delete workflow" }),
   );
-  fireEvent.click(screen.getByText("Remove"));
+  fireEvent.click(screen.getByText("Delete"));
   await waitFor(() => expect(onRemoved).toHaveBeenCalledOnce());
   expect(runtime.account.removeWorkflow).toHaveBeenCalledWith(
     workflow.id,
@@ -1352,22 +1505,21 @@ it("confirms removal of the inspected version and explains what happens to sched
 
 it("allows approval without a wallet input on instruction workflows", async () => {
   runtime.account.scheduleWorkflow.mockResolvedValue({ id: "job" });
-  openWorkflows({ ...workflow, inputs: [] });
+  openWorkflows({ ...workflow, runs: [{ ...mainRun, can_trade: true }] });
   fireEvent.click(await screen.findByText(workflow.name));
   fireEvent.click(await screen.findByRole("button", { name: "Schedule" }));
-  expect(screen.queryByRole("radio", { name: "Automatic" })).toBeNull();
-  fireEvent.click(screen.getByRole("radio", { name: "Transactions" }));
+  expect(screen.queryByRole("radio", { name: "Instant" })).toBeNull();
   fireEvent.click(screen.getByText("Review"));
   expect(runtime.account.wallets.agentWallets).not.toHaveBeenCalled();
   fireEvent.click(await screen.findByText("Save schedule"));
   await waitFor(() =>
     expect(runtime.account.scheduleWorkflow).toHaveBeenCalledWith(
       workflow.id,
-      expect.objectContaining({ inputs: {}, permission: "ask" }),
+      expect.objectContaining({ run: "main", inputs: {} }),
     ),
   );
   expect(runtime.account.scheduleWorkflow.mock.calls[0][1]).not.toHaveProperty(
-    "wallet",
+    "automatic_signer",
   );
 });
 
@@ -1386,10 +1538,15 @@ it("keeps source and destination independent when running from the button", asyn
   runtime.account.runWorkflow.mockResolvedValue({ id: "run" });
   openWorkflows({
     ...workflow,
-    intent: "transaction",
-    inputs: [
-      { name: "source", type: "wallet", role: "source" },
-      { name: "destination", type: "wallet", role: "recipient" },
+    runs: [
+      {
+        ...mainRun,
+        can_trade: true,
+        inputs: [
+          { name: "source", type: "wallet", role: "source" },
+          { name: "destination", type: "wallet", role: "recipient" },
+        ],
+      },
     ],
   });
   fireEvent.click(await screen.findByText(workflow.name));
@@ -1407,8 +1564,8 @@ it("keeps source and destination independent when running from the button", asyn
     expect(runtime.account.runWorkflow).toHaveBeenCalledWith(workflow.id, {
       request_id: expect.any(String),
       version: 2,
+      run: "main",
       inputs: { source, destination },
-      permission: "ask",
     }),
   );
 });
@@ -1432,9 +1589,14 @@ it("only binds registry deployments on the chosen network and clears the token w
   runtime.account.runWorkflow.mockResolvedValue({ id: "job" });
   openWorkflows({
     ...workflow,
-    inputs: [
-      { name: "network", type: "chain" },
-      { name: "asset", type: "token" },
+    runs: [
+      {
+        ...mainRun,
+        inputs: [
+          { name: "network", type: "chain" },
+          { name: "asset", type: "token" },
+        ],
+      },
     ],
   });
   fireEvent.click(await screen.findByText(workflow.name));
@@ -1477,8 +1639,8 @@ it("only binds registry deployments on the chosen network and clears the token w
     expect(runtime.account.runWorkflow).toHaveBeenCalledWith(workflow.id, {
       request_id: expect.any(String),
       version: 2,
+      run: "main",
       inputs: { network: "eip155:1", asset: key },
-      permission: "read",
     }),
   );
 });
@@ -1498,7 +1660,10 @@ it("groups token deployments, binds only the selected network and preserves it w
       },
     ],
   });
-  openWorkflows({ ...workflow, inputs: [{ name: "asset", type: "token" }] });
+  openWorkflows({
+    ...workflow,
+    runs: [{ ...mainRun, inputs: [{ name: "asset", type: "token" }] }],
+  });
   fireEvent.click(await screen.findByText(workflow.name));
   fireEvent.click(await screen.findByRole("button", { name: "Schedule" }));
   const dialog = screen.getByRole("dialog");
@@ -1519,7 +1684,7 @@ it("groups token deployments, binds only the selected network and preserves it w
 });
 
 it("reuses a lost launch key but never reuses a test key to prepare a live batch", async () => {
-  openWorkflows({ ...workflow, kind: "script", intent: "transaction" });
+  openWorkflows({ ...workflow, ...script });
   runtime.account.runWorkflow.mockRejectedValue(new Error("lost response"));
   fireEvent.click(await screen.findByText(workflow.name));
   fireEvent.click(await screen.findByText("Run now"));
@@ -1531,7 +1696,6 @@ it("reuses a lost launch key but never reuses a test key to prepare a live batch
     ([, binding]) => binding,
   );
   expect(a).toMatchObject({
-    permission: "ask",
     test: true,
     request_id: expect.any(String),
   });
@@ -1562,23 +1726,26 @@ it("keeps script details accessible and distinguishes scheduled amounts on two n
   });
   openWorkflows({
     ...workflow,
-    kind: "script",
-    body: "return inputs",
-    intent: "transaction",
-    inputs: [
-      { type: "wallet", name: "source", role: "source" },
-      ...deployments.map(({ chain }, index) => ({
-        type: "amount",
-        name: index ? "supply" : "withdraw",
-        asset: chain + "/" + address,
-        max: { balanceOf: { input: "source" } },
-      })),
+    ...script,
+    runs: [
+      {
+        ...script.runs[0],
+        inputs: [
+          { type: "wallet", name: "source", role: "source" },
+          ...deployments.map(({ chain }, index) => ({
+            type: "amount",
+            name: index ? "supply" : "withdraw",
+            asset: chain + "/" + address,
+            max: { balanceOf: { input: "source" } },
+          })),
+        ],
+      },
     ],
   });
   fireEvent.click(await screen.findByText(workflow.name));
-  const script = await screen.findByText("View script");
-  expect(script.closest("details")).not.toHaveAttribute("open");
-  fireEvent.click(script);
+  const fold = await screen.findByText("View script");
+  expect(fold.closest("button")).toHaveAttribute("aria-expanded", "false");
+  fireEvent.click(fold);
   expect(screen.getByText("return inputs")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Schedule" }));
   fireEvent.click(screen.getByRole("button", { name: "source" }));
@@ -1611,24 +1778,28 @@ it("uses the bound wallet only for a capped amount and submits exact decimals wi
   runtime.account.runWorkflow.mockResolvedValue({ id: "job" });
   openWorkflows({
     ...workflow,
-    kind: "script",
-    intent: "transaction",
-    inputs: [
-      { type: "wallet", name: "source", role: "source" },
+    ...script,
+    runs: [
       {
-        type: "amount",
-        name: "deposit",
-        asset,
-        max: { balanceOf: { input: "source" } },
+        ...script.runs[0],
+        inputs: [
+          { type: "wallet", name: "source", role: "source" },
+          {
+            type: "amount",
+            name: "deposit",
+            asset,
+            max: { balanceOf: { input: "source" } },
+          },
+          { type: "amount", name: "target", asset },
+          {
+            type: "split",
+            name: "allocation",
+            options: ["Aave", "Fluid"],
+            total: { input: "target" },
+          },
+          { type: "choice", name: "compare", options: ["Yes", "No"] },
+        ],
       },
-      { type: "amount", name: "target", asset },
-      {
-        type: "split",
-        name: "allocation",
-        options: ["Aave", "Fluid"],
-        total: { input: "target" },
-      },
-      { type: "choice", name: "compare", options: ["Yes", "No"] },
     ],
   });
   fireEvent.click(await screen.findByText(workflow.name));
@@ -1660,7 +1831,6 @@ it("uses the bound wallet only for a capped amount and submits exact decimals wi
       workflow.id,
       expect.objectContaining({
         test: true,
-        permission: "ask",
         inputs: {
           source: account,
           deposit: "48.062374",
@@ -1719,20 +1889,26 @@ it("prepares a waiting run on demand, stays on that receipt, and recovers a lost
 });
 
 it("keeps the correct balance and instruction references through a field rename", async () => {
+  const inputs: WorkflowEntry["inputs"] = [
+    { type: "wallet", name: "Wallet" },
+    { type: "wallet", name: "Wallet 2" },
+    { type: "token", name: "Token" },
+    {
+      type: "amount",
+      name: "Budget",
+      asset: { input: "Token" },
+      max: { balanceOf: { input: "Wallet" } },
+    },
+  ];
   const item = {
     ...workflow,
-    body: "Compare $Wallet 2 and $Wallet with $Budget.",
-    inputs: [
-      { type: "wallet", name: "Wallet" },
-      { type: "wallet", name: "Wallet 2" },
-      { type: "token", name: "Token" },
+    files: [
       {
-        type: "amount",
-        name: "Budget",
-        asset: { input: "Token" },
-        max: { balanceOf: { input: "Wallet" } },
+        path: "main.md",
+        text: "Compare $Wallet 2 and $Wallet with $Budget.",
       },
     ],
+    runs: [{ ...mainRun, inputs }],
   };
   openWorkflows(item);
   runtime.account.saveWorkflow.mockResolvedValue(item);
@@ -1758,11 +1934,16 @@ it("keeps the correct balance and instruction references through a field rename"
     expect(runtime.account.saveWorkflow).toHaveBeenCalledWith(
       expect.objectContaining({
         description: workflow.description,
-        inputs: [
-          { type: "wallet", name: "Primary" },
-          item.inputs[1],
-          item.inputs[2],
-          { ...item.inputs[3], max: { balanceOf: { input: "Primary" } } },
+        runs: [
+          {
+            ...mainRun,
+            inputs: [
+              { type: "wallet", name: "Primary" },
+              inputs[1],
+              inputs[2],
+              { ...inputs[3], max: { balanceOf: { input: "Primary" } } },
+            ],
+          },
         ],
       }),
     ),
@@ -1771,9 +1952,9 @@ it("keeps the correct balance and instruction references through a field rename"
 
 it.each([
   ["needs_signature", "To sign"],
-  ["partial", "Partly completed"],
+  ["partial", "Partly done"],
   ["confirmed", "Confirmed"],
-  ["interrupted", "Interrupted"],
+  ["interrupted", "Failed"],
 ] as const)(
   "shows %s consistently in Scheduled and its history",
   async (status, label) => {
@@ -1782,7 +1963,7 @@ it.each([
     openWorkflows(workflow, [{ ...job, last_run: latest }]);
     fireEvent.click(await screen.findByText("Scheduled"));
     expect(await screen.findByText(label)).toBeVisible();
-    expect(screen.queryByText("Report ready")).toBeNull();
+    expect(screen.queryByText("Done")).toBeNull();
     fireEvent.click(await screen.findByText(job.intent));
     await waitFor(() =>
       expect(screen.getAllByText(label).length).toBeGreaterThan(1),
@@ -1790,3 +1971,137 @@ it.each([
     expect(screen.queryByText("needs_signature")).toBeNull();
   },
 );
+
+const treasury = {
+  ...workflow,
+  name: "Treasury",
+  files: [
+    { path: "check.md", text: "Report my $Asset exposure" },
+    { path: "hedge.ts", text: "return exposure(inputs)" },
+    { path: "exposure.ts", text: "export const exposure = 1" },
+  ],
+  runs: [
+    { ...mainRun, file: "check.md", inputs: [{ name: "Asset", type: "text" }] },
+    {
+      ...mainRun,
+      name: "hedge-sol",
+      file: "hedge.ts",
+      about: "Prepares the SOL short",
+      can_trade: true,
+      packages: ["aomi/drift"],
+    },
+  ],
+};
+
+it("lists several runs on the workflow's page and binds the chosen one", async () => {
+  runtime.account.runWorkflow.mockResolvedValue({ id: "job" });
+  openWorkflows(treasury, [
+    { ...conditionJob, workflow_run: "main" },
+    { ...conditionJob, id: "hedge", workflow_run: "hedge-sol" },
+  ]);
+  const row = await screen.findByText(treasury.name);
+  expect(screen.queryByRole("button", { name: /^Run / })).toBeNull();
+  fireEvent.click(row);
+  const page = within(screen.getByRole("dialog"));
+  expect(await page.findByText(/2 runs · v2/)).toBeVisible();
+  expect(page.queryByText("Run now")).toBeNull();
+  expect(page.getByText("Prepares the SOL short")).toBeVisible();
+  expect(page.getByText("Prepares transactions")).toBeVisible();
+  expect(page.getByText("Report, read only")).toBeVisible();
+  expect(page.getByText(/^Main · /)).toBeVisible();
+  fireEvent.click(page.getByRole("button", { name: "Schedule Hedge sol" }));
+  // The other run's condition reads that run's inputs.
+  expect(screen.getAllByText("Use condition")).toHaveLength(1);
+  expect(screen.queryByLabelText("Asset")).toBeNull();
+  fireEvent.click(screen.getByText("Back"));
+  fireEvent.click(await page.findByRole("button", { name: "Run Hedge sol" }));
+  fireEvent.click(await screen.findByText("Prepare transactions"));
+  await waitFor(() =>
+    expect(runtime.account.runWorkflow).toHaveBeenCalledWith(treasury.id, {
+      request_id: expect.any(String),
+      version: 2,
+      run: "hedge-sol",
+      inputs: {},
+    }),
+  );
+});
+
+it("shows one file of a workflow at a time", async () => {
+  openWorkflows(treasury);
+  fireEvent.click(await screen.findByText(treasury.name));
+  fireEvent.click(await screen.findByText("View files"));
+  expect(screen.getByText(/Report my/)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "File" }));
+  fireEvent.click(await screen.findByText("exposure.ts"));
+  expect(screen.getByText("export const exposure = 1")).toBeVisible();
+  expect(screen.queryByText(/Report my/)).toBeNull();
+});
+
+it("edits one instructions run and keeps the rest of its workflow", async () => {
+  openWorkflows(treasury);
+  runtime.account.saveWorkflow.mockResolvedValue(treasury);
+  fireEvent.click(await screen.findByText(treasury.name));
+  fireEvent.click(screen.getByRole("button", { name: "Workflow actions" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Edit Main" }));
+  fireEvent.change(await screen.findByLabelText("Instructions"), {
+    target: { value: "Report every position" },
+  });
+  fireEvent.click(screen.getByText("Save"));
+  await waitFor(() =>
+    expect(runtime.account.saveWorkflow).toHaveBeenCalledWith({
+      id: treasury.id,
+      version: treasury.version,
+      name: treasury.name,
+      description: treasury.description,
+      files: [
+        { path: "check.md", text: "Report every position" },
+        ...treasury.files.slice(1),
+      ],
+      runs: treasury.runs,
+    }),
+  );
+});
+
+it("names a schedule's run only when its workflow has several", async () => {
+  const hedge = { ...conditionJob, intent: "Treasury" };
+  openWorkflows(treasury, [{ ...hedge, workflow_run: "hedge-sol" }]);
+  fireEvent.click(await screen.findByText("Scheduled"));
+  expect(await screen.findByText("Treasury · Hedge sol")).toBeVisible();
+  cleanup();
+  openWorkflows(workflow, [hedge]);
+  fireEvent.click(await screen.findByText("Scheduled"));
+  expect(await screen.findByText("Treasury")).toBeVisible();
+});
+
+it("names the schedule once and opens a long prompt with Show all", async () => {
+  // jsdom has no layout: a clamped paragraph is 60px of 200.
+  vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(200);
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(60);
+  try {
+    const prompt =
+      "Check every stablecoin position and report the best market.";
+    runtime.account.listScheduledRuns.mockResolvedValue({ runs: [] });
+    openWorkflows(workflow, [
+      {
+        ...job,
+        last_run: null,
+        inline_text: prompt,
+        recurrence_seconds: 300,
+        trigger_at: 10,
+      },
+    ]);
+    fireEvent.click(await screen.findByText("Scheduled"));
+    fireEvent.click(await screen.findByText("Track price"));
+    const dialog = within(screen.getByRole("dialog", { name: "Track price" }));
+    expect(dialog.getByText("Every 5 minutes")).toBeVisible();
+    expect(dialog.queryByText("Starts")).toBeNull();
+    const text = dialog.getByText(prompt);
+    expect(text).toHaveClass("line-clamp-3", "font-normal");
+    fireEvent.click(dialog.getByRole("button", { name: "Show all" }));
+    expect(text).not.toHaveClass("line-clamp-3");
+    fireEvent.click(dialog.getByRole("button", { name: "Show less" }));
+    expect(text).toHaveClass("line-clamp-3");
+  } finally {
+    vi.restoreAllMocks();
+  }
+});

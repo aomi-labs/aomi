@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@/ui/aomi/notice";
 import { useEffect, useState } from "react";
 import {
   shortAddress,
@@ -7,17 +8,14 @@ import {
   type PortfolioInventory,
 } from "@aomi-labs/client";
 import { cn } from "@/lib/cn";
+import { focusRing } from "@/sidebar/activity/presentation";
 import { EyeSlashIcon, WarningOctagonIcon } from "@/icons/ui-icons";
-import { AomiSheet } from "@/ui/aomi/aomi-sheet";
+import { AomiSheet, SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
 import { AomiButton } from "@/ui/aomi/button";
 import { Segmented } from "@/ui/aomi/segmented";
-import { SheetHeader } from "@/wallet/picker/sheet-parts";
 import { SearchField } from "@/library/navigation";
-import { CopyButton } from "@/account/account-management/controls";
-import { CappedList } from "./capped-list";
 import {
   deploymentKey,
-  formatAmount,
   positionTitle,
   positionValue,
   type PositionRow,
@@ -35,6 +33,9 @@ import {
 } from "./parts";
 
 import type { PortfolioContextValue } from "./portfolio-context";
+import { formatAmount, formatCount, formatSmallUsd } from "@/lib/format";
+import { CopyButton } from "@/ui/aomi/copy-button";
+import { Fold } from "@/ui/aomi/fold";
 
 export type HiddenTab = "unverified" | "spam" | "dust" | "hidden";
 
@@ -47,29 +48,24 @@ type InventorySource = Pick<
   counts: InventoryCounts;
 };
 
-const TABS: { value: HiddenTab; label: string; noun: string; why: string }[] = [
+const TABS: { value: HiddenTab; label: string; why?: string }[] = [
   {
     value: "unverified",
     label: "Unverified",
-    noun: "unverified",
-    why: "Aomi could not verify these tokens or find a trusted price. Not in the total.",
+    why: "No trusted price. Not in the total.",
   },
   {
     value: "spam",
     label: "Spam",
-    noun: "suspected spam",
     why: "Hidden from the page. Names show as plain text, never as links.",
   },
   {
     value: "hidden",
     label: "Hidden",
-    noun: "hidden",
-    why: "You hid these tokens. Restore one to show it in its original category.",
   },
   {
     value: "dust",
     label: "Dust",
-    noun: "under $0.01",
     why: "Worth under $0.01 each. Counted in the total, not listed.",
   },
 ];
@@ -78,18 +74,12 @@ const TABS: { value: HiddenTab; label: string; noun: string; why: string }[] = [
  * every row. */
 const STEP = 60;
 
-const count = (n: number) => n.toLocaleString("en-US");
-
 /** A hidden balance's amount: unknown without decimals, never a guess. */
 function hiddenAmount(amount: number | null): string {
   if (amount === null) return "Amount unknown";
   if (amount > 0 && amount < 1e-8) return "<0.00000001";
   return formatAmount(amount);
 }
-
-/** A dust value to four places: "$0.0064". */
-const dustUsd = (usd: number) =>
-  usd >= 0.0001 ? `$${usd.toFixed(4).replace(/0+$/, "")}` : "<$0.0001";
 
 /** Search on the server before taking a page. An aborted search cannot append to its successor. */
 function useInventory(
@@ -293,8 +283,8 @@ export function HiddenTokensSheet({
             }
           />
         </button>
-        {open ? (
-          <div className="border-aomi-border-soft flex flex-col gap-2.5 border-t px-4 pb-3 pt-2.5">
+        <Fold open={open}>
+          <div className="border-aomi-border-soft flex flex-col gap-2.5 border-t px-4 pt-2.5 pb-3">
             <div className="flex items-center justify-between gap-4">
               <span className="type-meta text-aomi-muted">Name on chain</span>
               <span className="type-meta min-w-0 truncate">
@@ -352,7 +342,7 @@ export function HiddenTokensSheet({
               </div>
             )}
           </div>
-        ) : null}
+        </Fold>
       </div>
     );
   };
@@ -364,7 +354,7 @@ export function HiddenTokensSheet({
         row={group.rows[0]!}
         title={group.symbol}
         value={<span className="type-meta">{hiddenAmount(group.amount)}</span>}
-        amount={dustUsd(group.usd ?? 0)}
+        amount={formatSmallUsd(group.usd ?? 0)}
       />
     )),
     ...dustPositions.map((row) => (
@@ -379,7 +369,9 @@ export function HiddenTokensSheet({
           </div>
           <MetaLine>
             {[
-              <ChainLabel key="chain" chain={row.position.chain} />,
+              row.position.chain && (
+                <ChainLabel key="chain" chain={row.position.chain} />
+              ),
               <WalletLabel
                 key="wallet"
                 wallet={row.wallet}
@@ -389,27 +381,25 @@ export function HiddenTokensSheet({
           </MetaLine>
         </div>
         <span className="text-aomi-muted type-meta shrink-0 tabular-nums">
-          {dustUsd(positionValue(row.position))}
+          {formatSmallUsd(positionValue(row.position))}
         </span>
       </div>
     )),
   ];
   const listed =
     tab === "dust" ? dustRows.length : (remote?.total ?? rows.length);
+  const drawn = tab === "dust" ? dustRows.slice(0, limit) : rows.map(tokenRow);
+  const more = remote?.more ?? (() => setLimit((shown) => shown + STEP));
 
   return (
-    <AomiSheet fullMobile onClose={onClose}>
+    <AomiSheet size="medium" onClose={onClose}>
       <SheetHeader
         onClose={onClose}
-        leading={
-          <span className="bg-aomi-surface-2 text-aomi-muted mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full">
-            <EyeSlashIcon aria-hidden className="size-4" />
-          </span>
-        }
+        mark={<EyeSlashIcon aria-hidden className="size-5" />}
         title="Hidden tokens"
         description={
           <span className="tabular-nums">
-            {count(
+            {formatCount(
               counts.unverified + counts.spam + counts.dust + counts.hidden,
             )}{" "}
             not listed on the page
@@ -418,7 +408,19 @@ export function HiddenTokensSheet({
       />
       <div
         data-testid="portfolio-hidden-sheet"
-        className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-5"
+        role="region"
+        // Scrollable, so it takes focus: arrow keys scroll it.
+        tabIndex={0}
+        aria-label={`${current.label}: ${formatCount(listed)}`}
+        onScroll={({ currentTarget: el }) => {
+          if (
+            drawn.length < listed &&
+            el.scrollTop > 0 &&
+            el.scrollHeight - el.scrollTop - el.clientHeight < el.clientHeight
+          )
+            more();
+        }}
+        className={cn(sheetBody, focusRing, "flex-1")}
       >
         <Segmented
           label="Hidden tokens"
@@ -436,16 +438,20 @@ export function HiddenTokensSheet({
           ).map(({ value, label }) => ({
             value,
             label: (
-              <span className="flex min-w-0 flex-col items-center gap-0.5">
+              <span className="flex min-w-0 items-center gap-x-1.5 gap-y-0.5 max-sm:flex-col">
                 {label}
                 <span className="font-normal tabular-nums opacity-70">
-                  {count(counts[value])}
+                  {formatCount(counts[value])}
                 </span>
               </span>
             ),
           }))}
         />
-        <p className="type-label text-aomi-muted font-normal">{current.why}</p>
+        {current.why ? (
+          <p className="type-label text-aomi-muted font-normal">
+            {current.why}
+          </p>
+        ) : null}
         {tab !== "dust" ? (
           <SearchField
             query={query}
@@ -459,11 +465,7 @@ export function HiddenTokensSheet({
             clearOnEscape
           />
         ) : null}
-        {failure && (
-          <p role="alert" className="type-meta text-aomi-danger">
-            Could not update this token. Please try again.
-          </p>
-        )}
+        {failure && <Notice>Couldn’t update this token. Try again.</Notice>}
         {undo && (
           <div
             role="status"
@@ -483,37 +485,17 @@ export function HiddenTokensSheet({
           </div>
         )}
         {remote?.error ? (
-          <div
-            role="alert"
-            className="type-meta flex items-center justify-between gap-2"
-          >
-            Could not load tokens.
-            <AomiButton size="sm" variant="secondary" onClick={remote.retry}>
-              Retry
-            </AomiButton>
-          </div>
+          <Notice onRetry={remote.retry}>Couldn’t load tokens.</Notice>
         ) : null}
         {q && !remote?.loading && !remote?.error ? (
           <p className="type-label text-aomi-muted -mt-2 font-normal tabular-nums">
-            {count(listed)} of {count(counts[tab])} match
+            {formatCount(listed)} of {formatCount(counts[tab])} match
           </p>
         ) : null}
         {listed > 0 ? (
-          <CappedList
-            key={`${tab}:${q}`}
-            max={7}
-            label={current.label}
-            noun={q ? "matches" : current.noun}
-            total={listed}
-            onMore={remote?.more ?? (() => setLimit((shown) => shown + STEP))}
-            className={cn(
-              "border-aomi-border bg-aomi-raised rounded-card shrink-0 border",
-              listed <= 7 && "overflow-hidden",
-            )}
-            rowsClassName="divide-aomi-border divide-y"
-          >
-            {tab === "dust" ? dustRows.slice(0, limit) : rows.map(tokenRow)}
-          </CappedList>
+          <div className="border-aomi-border divide-aomi-border rounded-card shrink-0 divide-y overflow-hidden border">
+            {drawn}
+          </div>
         ) : remote?.error || remote?.loading ? null : (
           <p className="type-meta text-aomi-muted py-6 text-center">
             {q ? "No hidden token matches." : "No tokens here."}

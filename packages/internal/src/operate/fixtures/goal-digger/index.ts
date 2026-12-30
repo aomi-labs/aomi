@@ -57,7 +57,7 @@ export const goalDigger: AgentFixture = {
       },
       { label: "Tx failures", value: "8.3%", tone: "warn" },
       { label: "P95 turn", value: "8.4 s" },
-      { label: "Inflight", value: "2" },
+      { label: "Active", value: "2" },
       { label: "Active users", value: "9", sub: "24h" },
       { label: "Credits", value: "3.42", sub: "0.073 / turn" },
       { label: "Fee accrued", value: "4.53 USDC", sub: "10 bps on value" },

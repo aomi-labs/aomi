@@ -123,7 +123,7 @@ export function extractPayerSignature(
 async function signV1(wallet: SafeSvmWalletState, txs: Uint8Array[]) {
   const sign = wallet.signV1Transactions;
   if (!sign) {
-    throw new Error("The connected Solana wallet cannot sign v1 transactions.");
+    throw new Error("The connected SVM wallet cannot sign v1 transactions.");
   }
   const signed = await requestSignature(() => sign(txs));
   if (signed.length !== txs.length) throw signingFailure("signature");
@@ -244,7 +244,7 @@ export function buildSvmTransactionMethods(
     signSolanaMessage: signMessage
       ? async (payload: WalletSolanaSignMessagePayload) => {
           if (payload.signer && payload.signer !== wallet.publicKey) {
-            throw new Error("The requested Solana wallet is not connected.");
+            throw new Error("The requested SVM wallet is not connected.");
           }
           if (!payload.message) {
             throw new Error("Missing message payload");
@@ -290,7 +290,7 @@ export async function sendSolana(
   const here = kit.selectedSolanaNetwork?.cluster ?? DEFAULT_SVM_CLUSTER;
   if (payload.cluster && normalizeSolanaCluster(payload.cluster) !== here)
     throw new Error(
-      `This transaction is for ${payload.cluster}, and your Solana wallet here is on ${here}. Nothing was sent.`,
+      `This transaction is for ${payload.cluster}, and your SVM wallet here is on ${here}. Nothing was sent.`,
     );
   if (kit.signAndSendSolanaTransaction) {
     return kit.signAndSendSolanaTransaction(payload);
@@ -305,5 +305,5 @@ export async function sendSolana(
     await confirmSubmittedTransaction(connection, signature);
     return { signature, signedTx: signed.signedTx };
   }
-  throw new Error("Solana wallet provider is not ready");
+  throw new Error("SVM wallet provider is not ready");
 }

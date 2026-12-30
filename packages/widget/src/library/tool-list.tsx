@@ -1,14 +1,11 @@
 "use client";
 
-import { AomiButton } from "@/ui/aomi/button";
 import { useState, type FC } from "react";
 import {
   ArrowDownLeftIcon,
   ArrowsLeftRightIcon,
   ArrowUpRightIcon,
   BankIcon,
-  CaretDownIcon,
-  CaretRightIcon,
   ClockCounterClockwiseIcon,
   ClockIcon,
   CoinsIcon,
@@ -23,7 +20,7 @@ import {
 } from "@/icons/ui-icons";
 
 import { cn } from "@/lib/cn";
-import { Fold } from "@/thread/trace-motion";
+import { Fold, FoldCaret } from "@/ui/aomi/fold";
 
 type Tool = { name: string; description: string };
 
@@ -131,17 +128,16 @@ const ToolRow: FC<{ tool: Tool; title: string }> = ({ tool, title }) => {
         )}
       >
         {line}
-        <CaretRightIcon
+        <FoldCaret
+          open={open}
           className={cn(
-            "text-aomi-muted group-hover/tool:text-aomi-fg size-3 shrink-0 transition-[rotate,opacity,color] duration-slow",
-            open
-              ? "rotate-90 opacity-75"
-              : "opacity-40 group-hover/tool:opacity-75",
+            "group-hover/tool:text-aomi-fg size-3",
+            open ? "opacity-75" : "opacity-40 group-hover/tool:opacity-75",
           )}
         />
       </button>
       <Fold open={open}>
-        <p className="type-meta text-aomi-muted pb-2.5 pl-[26px] pr-2">
+        <p className="type-meta text-aomi-muted pr-2 pb-2.5 pl-[26px]">
           {summary}
         </p>
       </Fold>
@@ -175,19 +171,15 @@ export const ToolList: FC<{ tools: readonly Tool[]; packageId: string }> = ({
           <Fold open={all}>
             <ul>{rows(tools.slice(limit))}</ul>
           </Fold>
-          <AomiButton
+          <button
+            type="button"
             aria-expanded={all}
             onClick={() => setAll((value) => !value)}
-            className="text-aomi-fg focus-visible:outline-aomi-ring flex h-auto min-h-[34px] w-fit gap-2.5 px-3 font-normal outline-offset-2 focus-visible:outline-2"
+            className="text-aomi-muted hover:text-aomi-fg rounded-control focus-visible:outline-aomi-ring type-control flex min-h-[34px] w-fit items-center gap-2.5 outline-offset-2 transition-colors focus-visible:outline-2"
           >
-            <CaretDownIcon
-              className={cn(
-                "mx-0.5 size-3 opacity-75 transition-[rotate] duration-slow",
-                all && "rotate-180",
-              )}
-            />
+            <FoldCaret open={all} className="mx-0.5 size-3 text-current" />
             {all ? "Show fewer" : `Show all ${tools.length} tools`}
-          </AomiButton>
+          </button>
         </>
       ) : null}
     </div>

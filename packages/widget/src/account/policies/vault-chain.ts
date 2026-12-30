@@ -30,7 +30,7 @@ export function viemVaultReader(
     const chain = [...supportedChains, ...KNOWN].find(
       (entry) => entry.id === chainId,
     );
-    if (!chain) throw new Error(`Chain ${chainId} is not available here.`);
+    if (!chain) throw new Error(`Network ${chainId} is not available here.`);
     const made = createPublicClient({
       chain,
       transport: http(),

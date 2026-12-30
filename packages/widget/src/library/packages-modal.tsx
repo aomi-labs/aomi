@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@/ui/aomi/notice";
 import {
   AomiError,
   asksConsent,
@@ -22,8 +23,7 @@ import { useShellTransport } from "@/account/transport";
 import { useAccountOverview } from "@/account/account-overview";
 import { requestCapabilityMention } from "@/composer/capability-composer/model";
 import { useAomiWalletKit } from "@/wallet/context";
-import { LoadingPane } from "@/ui/aomi/loading-pane";
-import { AomiButton, aomiButton } from "@/ui/aomi/button";
+import { AomiButton } from "@/ui/aomi/button";
 import { ConfirmDialog } from "@/ui/aomi/confirm-dialog";
 import {
   ModalNav,
@@ -33,6 +33,11 @@ import {
 } from "@/ui/aomi/modal-shell";
 import { SectionHeader } from "@/ui/aomi/section-header";
 import { LibraryDetailPanel } from "./library-detail-panel";
+import {
+  LibraryDetailLoading,
+  LibraryListLoading,
+  LibraryNetworksLoading,
+} from "./library-loading";
 import { PackageNotice } from "./package-notice";
 import { AddWithCodeSheet, ConnectSheet } from "./package-sheets";
 import { usePackageCatalog } from "./use-package-catalog";
@@ -134,7 +139,9 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
   // reads every row, so a package that leaves the view after a change stays.
   const selected =
     rows.find((row) => row.id === selectedId) ?? groups[0]?.rows[0] ?? null;
-  const inspector = selected !== null && desktop;
+  const loading = loaded === null && !failure;
+  // Open while loading too, so the list keeps its width when the rows arrive.
+  const inspector = desktop && (loading || selected !== null);
 
   /**
    * One write, for the account whose screen asked for it. Another tab can sign
@@ -291,7 +298,6 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
     signedIn && group === "verified" && view === "all"
       ? "More packages"
       : GROUP_TITLES[group](agent);
-  const loading = loaded === null && !failure;
   const count = (predicate: (row: AomiPublicPackage) => boolean) =>
     failure
       ? undefined
@@ -379,6 +385,7 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
               {views.filter((item) => !quickView(item)).map(viewButton)}
             </ModalNav>
           )}
+          {loading ? <LibraryNetworksLoading /> : null}
           <FilterNav
             title="Networks"
             label="Library networks"
@@ -413,7 +420,7 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
           </div>
           {signedIn ? (
             <AomiButton
-              className="h-10 max-md:size-10 max-md:p-0"
+              className="max-md:size-9 max-md:p-0"
               onClick={() => setCodeOpen(true)}
             >
               <PlusIcon /> <span className="max-md:sr-only">Add with code</span>
@@ -425,7 +432,7 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
             <span className="truncate">{filters.join(" · ")}</span>
             <button
               type="button"
-              className={aomiButton({ size: "sm" })}
+              className="text-aomi-accent-strong shrink-0 py-1 font-medium hover:underline"
               onClick={() =>
                 pick(() => {
                   setView("all");
@@ -439,7 +446,7 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
           </div>
         )}
         {signedIn ? null : (
-          <div className="bg-aomi-surface-2 rounded-control mt-3 flex min-h-8 items-center justify-between gap-3 py-1 pl-3 pr-1 md:hidden">
+          <div className="bg-aomi-surface-2 rounded-control mt-3 flex min-h-8 items-center justify-between gap-3 py-1 pr-1 pl-3 md:hidden">
             <span className="type-meta text-aomi-muted">
               Sign in to turn packages on and add your own
             </span>
@@ -448,14 +455,7 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
             </AomiButton>
           </div>
         )}
-        {actionError ? (
-          <p
-            role="alert"
-            className="bg-aomi-surface-2 text-aomi-danger rounded-control type-meta mt-3 px-3 py-2"
-          >
-            {actionError}
-          </p>
-        ) : null}
+        {actionError ? <Notice className="mt-3">{actionError}</Notice> : null}
         <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto">
           {failure ? (
             <LoadFailureNotice
@@ -464,7 +464,7 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
               onRetry={() => void refetch()}
             />
           ) : loading ? (
-            <LoadingPane label="Loading library" className="h-full" />
+            <LibraryListLoading />
           ) : groups.length === 0 ? (
             <EmptyList />
           ) : (
@@ -480,7 +480,6 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
                   as="h2"
                   title={groupTitle(group)}
                   count={members.length}
-                  className="px-1"
                 />
                 <div className="mt-2 space-y-0.5">
                   {members.map((row) => (
@@ -502,6 +501,7 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
         </div>
       </main>
 
+      {loading && inspector ? <LibraryDetailLoading /> : null}
       {selected && (inspector || mobileDetailOpen) ? (
         <div
           /* z-10: local stacking, the phone detail view over the list. */
@@ -554,7 +554,7 @@ export function PackagesModal({ onClose }: PackagesModalProps) {
           open
           tone="danger"
           title={`Remove ${removeRow.display_name}?`}
-          description="It leaves your Library and your saved secrets for it are permanently deleted. To add it again you need a valid code from the publisher."
+          description="Its secrets are deleted. You’ll need a code to add it again."
           confirmLabel="Remove"
           onConfirm={() => void remove(removeRow)}
           onOpenChange={() => setRemoveRow(null)}

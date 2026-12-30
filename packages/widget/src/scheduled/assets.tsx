@@ -9,7 +9,7 @@ import {
 } from "@aomi-labs/client";
 import { useChatNetworks } from "@/composer/capability-composer/catalog";
 import { MarkStack } from "@/icons/mark-stack";
-import { EntityPicker, type EntityOption } from "@/ui/aomi/entity-picker";
+import { Menu, type MenuOption } from "@/ui/aomi/menu";
 import {
   deploymentKey,
   tokenMark,
@@ -86,11 +86,11 @@ export function TokenField({
   const [query, setQuery] = useState<string | null>(null);
   const results = useTokenSearch(query, chain);
   const tokens = new Map<string, ChosenToken>();
-  const options: EntityOption[] = [];
+  const options: MenuOption[] = [];
   // A catalog row identifies an asset. Only a deployment can bind an input.
   for (const { token, Icon } of results.items) {
     if (!token) continue;
-    const branches: EntityOption[] = [];
+    const branches: MenuOption[] = [];
     for (const deployment of token.deployments) {
       const id = deploymentKey(deployment);
       if (!validDeployment(id, networks, chain) || tokens.has(id)) continue;
@@ -130,14 +130,19 @@ export function TokenField({
   }
   const Mark = selected && tokenMark(selected.icon, selected.symbol);
   return (
-    <EntityPicker
-      name={name}
-      label="tokens"
-      icon={<CoinIcon size={16} />}
+    <Menu
+      look="field"
+      label={name}
+      search="tokens"
       value={value}
       disabled={chain === ""}
-      placeholder={chain === "" ? "Choose a network first" : "Select token"}
-      selected={
+      placeholder={
+        <>
+          <CoinIcon size={16} />
+          {chain === "" ? "Choose a network first" : "Select token"}
+        </>
+      }
+      trigger={
         selected && Mark && value ? (
           <span title={value} className="flex min-w-0 items-center gap-2">
             <Mark className="size-4 shrink-0" />

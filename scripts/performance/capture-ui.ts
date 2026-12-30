@@ -130,15 +130,6 @@ try {
       continue;
     }
 
-    // Keep cold loads on guided home. Library and the sidebar live in ordinary chat.
-    await page
-      .locator("header")
-      .getByRole("button", { name: "New chat", exact: true })
-      .click();
-    await page.waitForURL(
-      (next) => next.searchParams.get("onboarding") === "0",
-    );
-
     captures.push({
       kind: "library-opens",
       run,
@@ -262,7 +253,7 @@ async function libraryOpens(
     const before = { ...requestsByPath };
     const opened = Date.now();
     await page
-      .getByRole("button", { name: "Open capability library", exact: true })
+      .getByRole("button", { name: "Open Library", exact: true })
       .click();
     const dialog = page.getByRole("dialog", { name: "Library", exact: true });
     await dialog.waitFor({ state: "visible" });

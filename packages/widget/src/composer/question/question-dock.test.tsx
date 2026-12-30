@@ -201,11 +201,15 @@ const panel = () => (
     <QuestionDock
       composer={(r) =>
         r && (
-          <input
-            aria-label="Reply"
-            value={r.value}
-            onChange={(e) => r.setText(e.target.value)}
-          />
+          <>
+            <input
+              aria-label="Reply"
+              placeholder={r.placeholder}
+              value={r.value}
+              onChange={(e) => r.setText(e.target.value)}
+            />
+            {r.canSubmit && <button onClick={r.submit}>Send</button>}
+          </>
         )
       }
     />
@@ -451,7 +455,7 @@ describe("Composer questions", () => {
       reply({
         route: field_type === "select" ? "fastest" : ["best_price", "fastest"],
       });
-      expect(screen.getByText("Sending…").closest("button")).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
     },
   );
   it("keeps a legacy selection while folded and resets it on a thread change", () => {
@@ -508,7 +512,7 @@ describe("Composer questions", () => {
     const textarea = screen.getByRole("textbox");
     expect(textarea).toHaveValue("Urgent");
     fireEvent.change(textarea, { target: { value: "Urgent today" } });
-    click("Continue");
+    click("Send");
     reply({ network: "base", amount: 0, dry: false, memo: "Urgent today" });
   });
   it("keeps bounded number controls synchronized", () => {
@@ -598,7 +602,7 @@ describe("Composer questions", () => {
       expect(submit).toBeDisabled();
     }
     type("0.000001");
-    await waitFor(() => expect(screen.getByText("<$0.01")).toBeVisible());
+    await waitFor(() => expect(screen.getByText("<$0.0001")).toBeVisible());
     type("0.0000001");
     expect(input).toHaveAccessibleDescription("Up to 6 decimals");
     expect(submit).toBeDisabled();
@@ -739,6 +743,32 @@ describe("Composer questions", () => {
     expect(splitShares(quantity, 50)).toEqual(["0.5", "0.500000000000000001"]);
     click("Continue");
     reply({ size: quantity.max, allocation: 50 });
+  });
+  it("sends a typed answer from the composer, with no buttons above the input", () => {
+    const zone = {
+      name: "zone",
+      label: "Which time zone?",
+      field_type: "text",
+      placeholder: "CET or New York",
+      required: true,
+    } as const;
+    const note = {
+      name: "note",
+      label: "A note?",
+      field_type: "text",
+    } as const;
+    open({ ...formRequest, fields: [zone, note] });
+    for (const name of ["Next", "Continue", "Send"])
+      expect(screen.queryByRole("button", { name })).toBeNull();
+    expect(screen.getByRole("button", { name: "Skip all" })).toBeEnabled();
+    fireEvent.change(screen.getByPlaceholderText("CET or New York"), {
+      target: { value: "CET" },
+    });
+    click("Send");
+    expect(screen.getByText("A note?")).toBeInTheDocument();
+    // An optional step can be passed empty.
+    click("Send");
+    reply({ zone: "CET" });
   });
   it("honors SDK busy state, retries a failed skip, and animates out on confirmation", async () => {
     runtimeState.actionAttempts.set("act-1", { state: "responding" });

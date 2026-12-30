@@ -16,14 +16,11 @@ import type {
   PortfolioTokenChoice,
 } from "@aomi-labs/client";
 import { addressKey } from "@aomi-labs/client/trace";
-import { hasHoldings, keepKnown } from "./model";
+import { FRESH_ENOUGH_MS, hasHoldings, keepKnown } from "./model";
 import { apiLoader } from "./source";
 
 /** A manual refresh at most this often (the backend re-reads every chain). */
 const REFRESH_EVERY_MS = 30_000;
-
-/** A stored answer this young is shown without starting a fresh read. */
-const FRESH_ENOUGH_MS = 60_000;
 
 /** While a fresh read lands in stages, what is stored is re-read this often. */
 export const STAGE_POLL_MS = 1_500;
@@ -38,13 +35,23 @@ const staging = (response: PortfolioResponse | null) =>
  * `FRESH_ENOUGH_MS`. */
 const freshEnough = (response: PortfolioResponse | null) =>
   !!response?.wallets.length &&
-  response.wallets.every((wallet) =>
-    wallet.chains.every(
-      (chain) =>
-        (chain.coverage === "full" ||
-          (chain.coverage === "partial" && chain.balances_only)) &&
-        Date.now() - chain.updated_at * 1000 < FRESH_ENOUGH_MS,
-    ),
+  response.wallets.every(
+    (wallet) =>
+      (!wallet.observation ||
+        (["fresh", "confirmed_zero"].includes(wallet.observation.state) &&
+          wallet.observation.fresh_until != null &&
+          Math.floor(Date.now() / 1000) <= wallet.observation.fresh_until)) &&
+      (wallet.services ?? []).every(
+        (service) =>
+          service.coverage === "full" &&
+          Date.now() - service.updated_at * 1000 < FRESH_ENOUGH_MS,
+      ) &&
+      wallet.chains.every(
+        (chain) =>
+          (chain.coverage === "full" ||
+            (chain.coverage === "partial" && chain.balances_only)) &&
+          Date.now() - chain.updated_at * 1000 < FRESH_ENOUGH_MS,
+      ),
   );
 
 export type PortfolioStatus = "idle" | "loading" | "ready" | "failed";
@@ -63,6 +70,7 @@ export function usePortfolioReads({
   scope,
   addresses,
   commits,
+  serviceReceipt,
   open,
 }: {
   client: AomiClient;
@@ -70,6 +78,7 @@ export function usePortfolioReads({
   scope: string;
   addresses: string[];
   commits?: readonly CommitView[];
+  serviceReceipt?: string;
   open: boolean;
 }) {
   const loader = useMemo(() => apiLoader(client), [client]);
@@ -210,19 +219,42 @@ export function usePortfolioReads({
 
   // A new confirmation bypasses the age limit now or on the next picker read.
   const commitStates = useRef(new Map<string, string>());
+  const seenReceipts = useRef(new Set([serviceReceipt]));
   useEffect(() => {
-    let confirmed = false;
+    let confirmed =
+      !!serviceReceipt && !seenReceipts.current.has(serviceReceipt);
+    if (confirmed) seenReceipts.current.add(serviceReceipt);
     for (const commit of commits ?? []) {
       const before = commitStates.current.get(commit.commit_id);
-      if (commit.state === "confirmed" && before && before !== "confirmed")
+      const receipt = commit.service_receipt;
+      if (
+        receipt?.portfolio_changed === true &&
+        receipt.request_id === commit.commit_id &&
+        typeof receipt.status === "string"
+      ) {
+        const key = commit.commit_id + ":" + receipt.status;
+        if (before && !seenReceipts.current.has(key)) confirmed = true;
+        seenReceipts.current.add(key);
+      }
+      const settled =
+        commit.state === "confirmed" &&
+        commit.continuation?.state === "completed";
+      const state = settled ? "settled" : commit.state;
+      if (
+        before &&
+        !receipt &&
+        commit.state === "confirmed" &&
+        before !== state &&
+        before !== "settled"
+      )
         confirmed = true;
-      commitStates.current.set(commit.commit_id, commit.state);
+      commitStates.current.set(commit.commit_id, state);
     }
     if (!confirmed) return;
     reset(active.current.key, true);
     if (open) void read("fresh");
     else setRefreshing(false);
-  }, [commits, open, read, reset]);
+  }, [commits, serviceReceipt, open, read, reset]);
 
   const updating = refreshing || staging(data);
   const revision = data?.revision;

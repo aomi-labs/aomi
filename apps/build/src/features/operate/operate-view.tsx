@@ -6,39 +6,43 @@ import {
   type RouterHistory,
 } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ControlPlaneLink } from "@/components/control-plane/control-plane-link";
 import { useGitHubSession } from "@/components/control-plane/github-session-context";
-import { LoadingPanel } from "@/components/control-plane/state-panels";
 import {
   buildQueryKeys,
   buildQueryStaleTime,
   githubAccountKey,
 } from "@/lib/query-keys";
 import { operateFetch, operatePaymentsFetch, type OperateKind } from "./client";
-import {
-  countLabel,
-  numberLabel,
-  percentLabel,
-  unitLabel,
-  usdLabel,
-} from "./format";
 import { TransactionRows } from "./tx-rows";
 import {
   EMPTY_LOGS_PAGE_FILTER,
   LogRows,
   type LogsPageFilter,
 } from "./log-rows";
-import { PageHeader, pageFrame } from "@/components/control-plane/page";
+import { LoadingPage, PageHeader, pageFrame } from "@/components/control-plane/page";
 import {
   aomiButton,
   dataTable,
   EmptyState,
-  PillDropdown,
+  Menu,
+  PageBar,
+  PageTools,
   StatusPill,
   type StatusTone,
+  formatAmount,
+  formatCount,
+  formatMs,
+  formatPercent,
+  formatUsd,
+  plural,
+  Notice,
+  LoadingRows,
+  AomiButton,
 } from "@aomi-labs/widget/controls";
 import { SectionHeader } from "@aomi-labs/widget/host-composition";
+import { ArrowSquareOutIcon } from "@aomi-labs/widget/icons";
 
 // OperateView renders every operate surface except Channels, which has its own
 // dedicated ChannelsView (register form + table) instead of the generic
@@ -71,18 +75,10 @@ type PaymentState = {
   retry: () => void;
 };
 
-const meta: Record<ViewKind, { title: string; summary?: string }> = {
+const meta: Record<ViewKind, { title: string }> = {
   transactions: { title: "Transactions" },
-  logs: {
-    title: "Logs",
-    summary:
-      "Review tool calls and model usage. Search and row filters apply to loaded records.",
-  },
-  observability: {
-    title: "Health",
-    summary:
-      "Review runtime metrics and past deployments. Check Agents for current readiness.",
-  },
+  logs: { title: "Logs" },
+  observability: { title: "Health" },
 };
 
 const capitalize = (text: string) =>
@@ -172,6 +168,7 @@ function Sparkline({ points }: { points: number[] }) {
       aria-hidden
     >
       <polyline
+ className="aui-draw"
         points={path}
         fill="none"
         stroke="currentColor"
@@ -189,14 +186,14 @@ function TrendTile({
   series,
 }: {
   label: string;
-  count: unknown;
+  count: number | null | undefined;
   series?: number[] | null;
 }) {
   return (
     <div className="min-w-0">
       <div className="text-aomi-muted">{label}</div>
       <div className="text-aomi-fg type-section tabular-nums">
-        {countLabel(count)}
+        {formatCount(count)}
       </div>
       {series?.length ? <Sparkline points={series} /> : null}
     </div>
@@ -212,6 +209,8 @@ type ViewState = {
   setLogsFilter: (filter: LogsPageFilter) => void;
   logOpen: string | null;
   setLogOpen: (id: string | null) => void;
+  repository: ReactNode;
+  clearRepository?: () => void;
 };
 
 function Rows({
@@ -240,6 +239,8 @@ function Rows({
     const agents = [...new Set(rows.map((tx) => String(tx.agent)))];
     return (
       <TransactionRows
+        repository={view.repository}
+        onClearRepository={view.clearRepository}
         rows={rows}
         agents={agents}
         agentFilter={view.txAgentFilter}
@@ -267,6 +268,8 @@ function Rows({
     ];
     return (
       <LogRows
+        repository={view.repository}
+        onClearRepository={view.clearRepository}
         rows={rows}
         agents={agents}
         tools={tools}
@@ -318,6 +321,7 @@ function Rows({
                 className={aomiButton({ size: "sm" })}
               >
                 {link.label || "Open dashboard"}
+                <ArrowSquareOutIcon />
               </a>
             ))}
           </div>
@@ -325,55 +329,34 @@ function Rows({
       </div>
 
       {payment?.loading ? (
-        <div className="border-aomi-border bg-aomi-raised rounded-card border px-4 py-3">
-          <div className="text-aomi-fg type-row font-normal">
-            Payment health
-          </div>
-          <div className="text-aomi-muted type-meta mt-2">
-            Loading payment health…
-          </div>
-        </div>
+        <LoadingRows label="Loading payment health" />
       ) : payment?.error ? (
-        <div className="bg-aomi-danger-tint rounded-card px-4 py-3">
-          <div className="text-aomi-fg type-row font-normal">
-            Payment health
-          </div>
-          <div className="text-aomi-danger type-meta mt-1">{payment.error}</div>
-          <button
-            type="button"
-            onClick={payment.retry}
-            className={aomiButton({ size: "sm", className: "mt-2" })}
-          >
-            Retry
-          </button>
-        </div>
+        <Notice onRetry={payment.retry}>Payment health: {payment.error}</Notice>
       ) : payments?.available ||
         (Array.isArray(payments?.resources) && payments.resources.length) ? (
         <section className="flex flex-col gap-2">
           <SectionHeader
             as="h2"
-            size="page"
             title="Payment health"
             detail="24h activity"
-            help="Outstanding is the live recipient-bucket balance."
           />
           <div className="border-aomi-border bg-aomi-raised rounded-card type-meta grid grid-cols-2 gap-3 border px-4 py-3 lg:grid-cols-4">
             <div>
               <div className="text-aomi-muted">Priced calls</div>
               <div className="text-aomi-fg type-section tabular-nums">
-                {countLabel(paymentSummary?.pricedCalls)}
+                {formatCount(paymentSummary?.pricedCalls)}
               </div>
             </div>
             <div>
               <div className="text-aomi-muted">Accrued</div>
               <div className="text-aomi-fg type-section tabular-nums">
-                {usdLabel(paymentSummary?.accruedUsd)}
+                {formatUsd(paymentSummary?.accruedUsd)}
               </div>
             </div>
             <div>
               <div className="text-aomi-muted">Settled</div>
               <div className="text-aomi-fg type-section tabular-nums">
-                {usdLabel(paymentSummary?.settledUsd)}
+                {formatUsd(paymentSummary?.settledUsd)}
               </div>
             </div>
             <div>
@@ -385,7 +368,7 @@ function Rows({
                     : "text-aomi-success"
                 }`}
               >
-                {usdLabel(paymentSummary?.outstandingUsd)}
+                {formatUsd(paymentSummary?.outstandingUsd)}
               </div>
             </div>
           </div>
@@ -395,11 +378,10 @@ function Rows({
       <section className="flex flex-col gap-2">
         <SectionHeader
           as="h2"
-          size="page"
           title="Agents"
           count={agents.length}
         />
-        <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
           {agents.map((agent) => {
             const metrics = agent.metrics ?? {};
             const hasTrend =
@@ -411,10 +393,10 @@ function Rows({
             const lifecycle = [
               agent.sdkVersion ? `SDK ${agent.sdkVersion}` : null,
               Object.keys(agent.pricing?.config?.resources ?? {}).length
-                ? `${Object.keys(agent.pricing.config.resources).length} priced tool${Object.keys(agent.pricing.config.resources).length === 1 ? "" : "s"}`
+                ? plural(Object.keys(agent.pricing.config.resources).length, "priced tool")
                 : null,
               metrics.coldStartMs != null
-                ? `cold start ${unitLabel(metrics.coldStartMs, "ms", 0)}`
+                ? `cold start ${formatMs(metrics.coldStartMs)}`
                 : null,
             ].filter(Boolean);
             const detailHref = agentDetailHref(agent);
@@ -462,7 +444,7 @@ function Rows({
                     <div>
                       <div className="text-aomi-muted">Requests/min</div>
                       <div className="text-aomi-fg font-medium">
-                        {numberLabel(metrics.requestsPerMinute)}
+                        {metrics.requestsPerMinute == null ? "–" : formatAmount(metrics.requestsPerMinute)}
                       </div>
                     </div>
                   )}
@@ -471,7 +453,7 @@ function Rows({
                       {hasErrorSplit ? "Chat errors" : "Error rate"}
                     </div>
                     <div className="text-aomi-fg font-medium">
-                      {percentLabel(metrics.errorRate)}
+                      {formatPercent(metrics.errorRate)}
                     </div>
                   </div>
                   {hasErrorSplit ? (
@@ -479,13 +461,13 @@ function Rows({
                       <div>
                         <div className="text-aomi-muted">Tool errors</div>
                         <div className="text-aomi-fg font-medium">
-                          {percentLabel(metrics.toolErrorRate)}
+                          {formatPercent(metrics.toolErrorRate)}
                         </div>
                       </div>
                       <div>
                         <div className="text-aomi-muted">Tx failures</div>
                         <div className="text-aomi-fg font-medium">
-                          {percentLabel(metrics.txErrorRate)}
+                          {formatPercent(metrics.txErrorRate)}
                         </div>
                       </div>
                     </>
@@ -493,13 +475,13 @@ function Rows({
                   <div>
                     <div className="text-aomi-muted">P95 latency</div>
                     <div className="text-aomi-fg font-medium">
-                      {unitLabel(metrics.p95LatencyMs, "ms", 0)}
+                      {formatMs(metrics.p95LatencyMs)}
                     </div>
                   </div>
                   <div>
-                    <div className="text-aomi-muted">Inflight</div>
+                    <div className="text-aomi-muted">Active</div>
                     <div className="text-aomi-fg font-medium">
-                      {numberLabel(metrics.inflightRequests, 0)}
+                      {formatCount(metrics.inflightRequests)}
                     </div>
                   </div>
                 </div>
@@ -605,7 +587,6 @@ export function OperateView({ kind }: { kind: ViewKind }) {
         ? dataQuery.error.message
         : String(dataQuery.error)
       : null;
-  const error = paginationError ?? queryError;
   const payment: PaymentState | null =
     kind === "observability"
       ? {
@@ -650,11 +631,7 @@ export function OperateView({ kind }: { kind: ViewKind }) {
   }, [accountKey, kind, projectId]);
 
   if (account.loading) {
-    return (
-      <div className={pageFrame}>
-        <LoadingPanel label="Checking GitHub session..." />
-      </div>
-    );
+    return <LoadingPage label="Checking GitHub session" />;
   }
 
   async function loadMore() {
@@ -707,53 +684,53 @@ export function OperateView({ kind }: { kind: ViewKind }) {
     setLogsFilter,
     logOpen,
     setLogOpen,
+    repository: projects.length ? (
+      <Menu
+        label="Filter by source repository"
+        value={projectId == null ? "" : String(projectId)}
+        onChange={(value) => setSourceId(value ? Number(value) : null)}
+        options={[
+          { id: "", label: "All repositories" },
+          ...projects.map((ref) => ({
+            id: String(ref.project.id),
+            label: projects.some(
+              (other) =>
+                other.project.id !== ref.project.id &&
+                projectLabel(other) === projectLabel(ref),
+            )
+              ? `${projectLabel(ref)} (#${ref.project.id})`
+              : projectLabel(ref),
+          })),
+        ]}
+      />
+    ) : null,
+    clearRepository: projectId == null ? undefined : () => setSourceId(null),
   };
+  // Those lists put the repository beside their own filters.
+  const listed = !!(kind === "transactions"
+    ? payload?.transactions?.length
+    : kind === "logs" && payload?.logs?.length);
 
   return (
     <div className={pageFrame}>
-      <PageHeader
-        title={meta[kind].title}
-        description={meta[kind].summary ? <p>{meta[kind].summary}</p> : null}
-        actions={
-          projects.length ? (
-            <PillDropdown
-              label="Filter by source repository"
-              prefix="Repository"
-              align="end"
-              value={projectId == null ? "" : String(projectId)}
-              onChange={(value) => setSourceId(value ? Number(value) : null)}
-              options={[
-                { id: "", label: "All" },
-                ...projects.map((ref) => ({
-                  id: String(ref.project.id),
-                  label: projects.some(other => other.project.id !== ref.project.id && projectLabel(other) === projectLabel(ref))
-                    ? `${projectLabel(ref)} (#${ref.project.id})`
-                    : projectLabel(ref),
-                })),
-              ]}
-            />
-          ) : null
-        }
-      />
-      {loading ? (
-        <LoadingPanel label="Loading" />
-      ) : error ? (
-        <div className="bg-aomi-danger-tint text-aomi-danger rounded-card type-row px-4 py-3 font-normal">
-          {error}
-        </div>
-      ) : payload ? (
+      {view.repository && !listed ? (
+        <PageBar>
+          <PageTools onClear={view.clearRepository}>{view.repository}</PageTools>
+        </PageBar>
+      ) : null}
+      {loading ? <LoadingRows label="Loading" /> : null}
+      {queryError ? (
+        <Notice onRetry={() => void dataQuery.refetch()}>{queryError}</Notice>
+      ) : null}
+      {payload ? (
         <>
           <Rows kind={kind} payload={payload} view={view} payment={payment} />
+          {paginationError ? <Notice>{paginationError}</Notice> : null}
           {nextCursor ? (
             <div className="flex justify-center">
-              <button
-                type="button"
-                onClick={loadMore}
-                disabled={loadingMore}
-                className={aomiButton()}
-              >
-                {loadingMore ? "Loading" : kind === "logs" ? "Load older records" : "Load more"}
-              </button>
+              <AomiButton onClick={loadMore} busy={loadingMore}>
+                {kind === "logs" ? "Load older records" : "Load more"}
+              </AomiButton>
             </div>
           ) : null}
         </>

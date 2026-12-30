@@ -1,57 +1,88 @@
-import { publishCommand } from "./commands";
-import { buildDescription, packageVersion } from "@aomi-labs/internal/release-format";
-import { NavigationTab } from "@aomi-labs/widget/controls";
+import { cn } from "@aomi-labs/widget";
+import {
+  AomiButton,
+  EmptyState,
+  fieldClass,
+  formatDateTime,
+  formatMs,
+  Notice,
+  PageBar,
+  plural,
+  SectionTabs,
+  Switch,
+} from "@aomi-labs/widget/controls";
+import {
+  buildDescription,
+  packageVersion,
+} from "@aomi-labs/internal/release-format";
 import {
   aomiButton,
-  SectionHeader,
   PackageTile,
   StatusPill,
-  Tag,
   VerificationMark,
   type StatusTone,
 } from "@aomi-labs/widget/host-composition";
 import {
   ArrowSquareOutIcon,
   GithubLogoIcon,
+  GlobeIcon,
+  KeyIcon,
   MagicWandIcon,
-  TagIcon,
+  PlusIcon,
+  RocketIcon,
+  UserIcon,
+  WrenchIcon,
 } from "@aomi-labs/widget/icons";
-import { useState } from "react";
-
-import { PageHeader, pageFrame } from "@/components/control-plane/page";
+import { useState, type ReactNode } from "react";
 
 import {
-  ErrorPanel,
-  LoadingPanel,
-} from "@/components/control-plane/state-panels";
+  LoadingPage,
+  PageHeader,
+  pageFrame,
+} from "@/components/control-plane/page";
+import { UrlLink as Link } from "@/components/url-link";
 
-import { releaseLabel, shortName, type Package } from "./client";
 import { Chains } from "./chains";
-import { usePackageCatalog, useListing, usePackage, useSecret } from "./hooks";
+import { releaseLabel, shortName, type Package } from "./client";
+import { publishCommand } from "./commands";
+import {
+  useListing,
+  usePackage,
+  usePackageCatalog,
+  usePublisher,
+  useReleases,
+  usePromote,
+  useSecret,
+} from "./hooks";
 import { IconCard } from "./icon-card";
 import { ReleaseHistory } from "./release-history";
 import {
+  AgentMark,
   Card,
   Cell,
   Columns,
-  EmptyRow,
+  Dim,
   Field,
-  INPUT,
+  manifestUrl,
   Mono,
-  Notice,
-  Row,
-  formatTime,
+  More,
   packageKind,
   repoUrl,
+  Row,
+  Source,
+  Tile,
 } from "./ui";
+import { callsLabel } from "./usage-view";
 
+type Live = NonNullable<Package["live"]>;
 type Slot = Package["slots"][number];
 
-const SLOT_STATUS: Record<Slot["status"], { label: string; tone: StatusTone }> = {
-  set: { label: "Set", tone: "success" },
-  missing: { label: "Missing", tone: "warning" },
-  users_add_their_own: { label: "Users add their own", tone: "neutral" },
-};
+const SLOT_STATUS: Record<Slot["status"], { label: string; tone: StatusTone }> =
+  {
+    set: { label: "Set", tone: "success" },
+    missing: { label: "Missing", tone: "warning" },
+    users_add_their_own: { label: "People add it", tone: "neutral" },
+  };
 
 /** One builder slot: Set or Missing, never its value. Replace or Add value types a new one. */
 function SecretRow({ name, slot }: { name: string; slot: Slot }) {
@@ -69,6 +100,11 @@ function SecretRow({ name, slot }: { name: string; slot: Slot }) {
   return (
     <div>
       <Row
+        leading={
+          <Tile>
+            <KeyIcon />
+          </Tile>
+        }
         label={<Mono>{slot.name}</Mono>}
         hint={`${slot.description}${slot.required ? " · required" : ""}`}
       >
@@ -94,7 +130,7 @@ function SecretRow({ name, slot }: { name: string; slot: Slot }) {
       </Row>
       {value != null ? (
         <form
-          className="flex flex-wrap items-center gap-2 px-3.5 pb-3"
+          className="flex flex-wrap items-center gap-2 pr-4 pb-3 pl-15"
           onSubmit={(event) => {
             event.preventDefault();
             save();
@@ -104,20 +140,21 @@ function SecretRow({ name, slot }: { name: string; slot: Slot }) {
             type="password"
             autoComplete="off"
             aria-label={`New value for ${slot.name}`}
-            className={`${INPUT} font-mono`}
+            className={cn(fieldClass, "w-auto flex-1 font-mono")}
             value={value}
             onChange={(event) => setValue(event.target.value)}
           />
-          <button
+          <AomiButton
             type="submit"
-            className={aomiButton({ size: "sm" })}
-            disabled={secret.isPending || !value.trim()}
+            size="lg"
+            busy={secret.isPending}
+            disabled={!value.trim()}
           >
             Save
-          </button>
+          </AomiButton>
           <button
             type="button"
-            className={aomiButton({ size: "sm" })}
+            className={aomiButton({ size: "lg" })}
             onClick={() => setValue(null)}
           >
             Cancel
@@ -133,151 +170,275 @@ function SecretRow({ name, slot }: { name: string; slot: Slot }) {
   );
 }
 
-const TABS = ["Overview", "Skills", "Tools", "Guards", "Secrets", "Releases"] as const;
+const TABS = [
+  "Overview",
+  "Skills",
+  "Tools",
+  "Guards",
+  "Secrets",
+  "Releases",
+] as const;
 type Tab = (typeof TABS)[number];
 
-/** The repo, manifest path, commit and live release, one line under the title. */
-function ReleaseStrip({ live }: { live: NonNullable<Package["live"]> }) {
-  const dot = <span className="text-aomi-muted-soft">·</span>;
+const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
+  <div className="min-w-0">
+    <dt className="type-meta text-aomi-muted">{label}</dt>
+    <dd className="type-control mt-1 flex min-h-5 min-w-0 flex-wrap items-center gap-x-2">
+      {children}
+    </dd>
+  </div>
+);
+
+/** The package as people meet it, next to what is live. */
+function LiveCard({ data, live }: { data: Package; live: Live }) {
+  const { id, display_name, description, icon_url } = data.package;
   return (
-    <div className="border-aomi-border bg-aomi-surface rounded-card flex flex-wrap items-center gap-x-2 gap-y-1 border px-3.5 py-2.5 type-meta">
-      <span className="w-full">{packageVersion(live, live.release)} · {buildDescription(live)}</span>
-      <GithubLogoIcon className="text-aomi-muted size-4 shrink-0" aria-hidden />
-      {live.source_repo ? (
-        <span className="font-medium">{live.source_repo}</span>
-      ) : (
-        <span className="text-aomi-muted">no source recorded</span>
-      )}
-      {dot}
-      <Mono>aomi.yaml</Mono>
-      {live.commit ? (
-        <>
-          {dot}
-          <span className="text-aomi-muted">
-            commit <Mono>{live.commit.slice(0, 7)}</Mono>
-          </span>
-        </>
-      ) : null}
-      {dot}
-      <span className="text-aomi-muted">
-        Release{" "}
-        <span className="text-aomi-fg">
-          <Mono>{releaseLabel({ number: live.release, digest: live.digest })}</Mono>
-        </span>{" "}
-        · Uploaded {formatTime(live.created_at)}
-      </span>
-      {live.source_repo ? (
-        <a
-          href={`${repoUrl(live.source_repo)}/blob/${live.commit ?? "HEAD"}/aomi.yaml`}
-          target="_blank"
-          rel="noreferrer"
-          className="text-aomi-muted hover:text-aomi-fg ml-auto flex items-center gap-1"
-        >
-          View on GitHub
-          <ArrowSquareOutIcon className="size-3" aria-hidden />
-        </a>
-      ) : null}
-    </div>
+    <section
+      aria-label="Live release"
+      className="border-aomi-border bg-aomi-raised rounded-card grid overflow-hidden border @3xl:grid-cols-[380px_minmax(0,1fr)]"
+    >
+      <div className="bg-aomi-well border-aomi-border flex flex-col justify-center gap-2.5 p-5 @max-3xl:border-b @3xl:border-r">
+        <div className="border-aomi-border bg-aomi-raised rounded-card shadow-lift border p-4">
+          <div className="flex items-start justify-between">
+            <PackageTile id={id} iconUrl={icon_url} size="detail" />
+            {/* The Library's own button, drawn. Nothing to press here. */}
+            <span
+              aria-hidden
+              className={cn(
+                aomiButton({ variant: "primary", size: "sm" }),
+                "pointer-events-none",
+              )}
+            >
+              <PlusIcon />
+              Add
+            </span>
+          </div>
+          <p className="type-section mt-3">{display_name}</p>
+          <p className="type-meta text-aomi-muted mt-0.5">{description}</p>
+          <div className="type-meta text-aomi-muted mt-3 flex flex-wrap items-center gap-1.5">
+            {live.chains?.length ? (
+              <Chains chains={live.chains} compact />
+            ) : null}
+            by {id.split("/")[0]}
+          </div>
+        </div>
+        <p className="type-meta text-aomi-muted text-center">
+          How people see it in the Library
+        </p>
+      </div>
+      <dl className="grid content-center gap-x-8 gap-y-5 p-6 @xl:grid-cols-2">
+        <Fact label="Live release">
+          <span className="type-row">{packageVersion(live, live.release)}</span>
+          <Dim>
+            <Mono>
+              {releaseLabel({ number: live.release, digest: live.digest })}
+            </Mono>
+          </Dim>
+        </Fact>
+        <Fact label="Uploaded">{formatDateTime(live.created_at)}</Fact>
+        <Fact label="Source">
+          <Source repo={live.source_repo} commit={live.commit} />
+        </Fact>
+        <Fact label="From">
+          {live.source_repo ? (
+            <a
+              href={manifestUrl(live.source_repo, live.commit)}
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-center gap-1 hover:underline"
+            >
+              <Mono>aomi.yaml</Mono>
+              <ArrowSquareOutIcon className="size-3" aria-hidden />
+            </a>
+          ) : (
+            <Mono>aomi.yaml</Mono>
+          )}
+        </Fact>
+        <Fact label="Built with">
+          {buildDescription({ ...live, engine: undefined }).replace(
+            /^built with /,
+            "",
+          )}
+        </Fact>
+        <Fact label="Runs in">
+          Sandbox
+          {live.engine ? (
+            <Dim>
+              engine <Mono>{live.engine}</Mono>
+            </Dim>
+          ) : null}
+        </Fact>
+      </dl>
+    </section>
   );
 }
 
-function SkillsCard({ live }: { live: NonNullable<Package["live"]> }) {
+/** Calls over the 30 days Aomi counts, and who made them. */
+function CallsCard({ calls }: { calls: Package["calls"] }) {
+  const { data: publisher } = usePublisher();
+  if (!calls?.coverage_from)
+    return (
+      <Card title="Calls">
+        <EmptyState compact title="No calls counted yet" />
+      </Card>
+    );
+  const numbers = [
+    [calls.calls.toLocaleString("en-US"), "calls"],
+    [calls.errors.toLocaleString("en-US"), "failed"],
+    [formatMs(calls.p95_ms), `95% are faster, ${plural(calls.p95_days, "day")}`],
+  ];
+  const caller = (place: (typeof calls.where)[number]) => {
+    if (!place.agent)
+      return {
+        mark: <UserIcon className="text-aomi-muted size-4" aria-hidden />,
+        name: place.kind === "aomi_chat" ? "Aomi Chat" : "Others",
+      };
+    return {
+      mark: <AgentMark id={place.agent} size={16} />,
+      name:
+        publisher?.agents.find((agent) => agent.id === place.agent)
+          ?.display_name ?? shortName(place.agent),
+    };
+  };
   return (
     <Card
-      title="Skills"
-      count={live.skills.length}
-      origin="repo"
-      footer="Opening any skill loads this package's tools. A skill does not list tools of its own."
+      title="Calls"
+      action={
+        <Dim>{callsLabel(calls).note ?? `${plural(calls.days, "day")}`}</Dim>
+      }
     >
-      {live.skills.length === 0 ? <EmptyRow>No skills</EmptyRow> : null}
-      {live.skills.map((skill) => (
-        <Row
-          key={skill.id}
-          leading={
-            <span className="bg-aomi-surface-2 text-aomi-muted rounded-control flex size-8 shrink-0 items-center justify-center">
-              <MagicWandIcon className="size-4" aria-hidden />
+      <div className="flex flex-wrap gap-x-10 gap-y-3 p-5">
+        {numbers.map(([value, label]) => (
+          <div key={label}>
+            <span className="type-section-page block tabular-nums">
+              {value}
             </span>
-          }
-          label={<Mono>{skill.id}</Mono>}
-          hint={skill.description}
-        />
-      ))}
-    </Card>
-  );
-}
-
-function ToolsCard({ live }: { live: NonNullable<Package["live"]> }) {
-  return (
-    <Card title="Tools" count={live.tools.length} origin="repo">
-      {live.tools.length === 0 ? (
-        <EmptyRow>No tools</EmptyRow>
-      ) : (
-        <div className="type-eyebrow text-aomi-muted bg-aomi-surface flex gap-3 px-3.5 py-2.5">
-          <span className="flex-1">Tool</span>
-          <span className="w-[160px] shrink-0">Audience</span>
-        </div>
-      )}
-      {live.tools.map((tool) => (
-        <div key={tool.name} className="flex min-h-11 items-center gap-3 px-3.5 py-2.5">
-          <span className="min-w-0 flex-1">
-            <span className="block truncate font-mono type-meta">{tool.name}</span>
-            {tool.description ? (
-              <span className="type-meta text-aomi-muted block truncate">
-                {tool.description}
+            <Dim>{label}</Dim>
+          </div>
+        ))}
+      </div>
+      {calls.where.length ? (
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-5 py-3">
+          <Dim>Called by</Dim>
+          {calls.where.map((place) => {
+            const { mark, name } = caller(place);
+            return (
+              <span
+                key={`${place.kind}:${place.agent}`}
+                className="type-control flex items-center gap-2"
+              >
+                {mark}
+                {name}
+                <Dim>
+                  {place.calls.toLocaleString("en-US")}
+                  {place.errors ? ` · ${place.errors} failed` : ""}
+                </Dim>
               </span>
-            ) : null}
-          </span>
-          <Cell width={160}>
-            <StatusPill tone={tool.audience === "model" ? "neutral" : "accent"}>
-              {tool.audience}
-            </StatusPill>
-          </Cell>
+            );
+          })}
         </div>
-      ))}
+      ) : null}
     </Card>
   );
 }
 
-function GuardsCards({ live }: { live: NonNullable<Package["live"]> }) {
-  return (
-    <>
-      <Card title="Guards" origin="repo">
-        <Field label="Transaction guards">{live.guards ? "Declared" : "None"}</Field>
-        <Field
-          label="Aomi checks"
-          hint="Simulation, balance changes and approvals on every transaction"
-        >
-          Always on
-        </Field>
-      </Card>
-      <Card
-        title="Can reach"
-        count={live.envelope.hosts.length}
-        origin="repo"
-        footer="The package's code can call only these hosts. Anything else is blocked."
+const SkillsCard = ({ live }: { live: Live }) => (
+  <Card
+    title="Skills"
+    count={live.skills.length}
+    help="Opening any skill loads this package’s tools."
+  >
+    {live.skills.length === 0 ? <EmptyState compact title="No skills" /> : null}
+    {live.skills.map((skill) => (
+      <Row
+        key={skill.id}
+        leading={
+          <Tile>
+            <MagicWandIcon />
+          </Tile>
+        }
+        label={<Mono>{skill.id}</Mono>}
+        hint={skill.description}
+      />
+    ))}
+  </Card>
+);
+
+const ToolsCard = ({ live }: { live: Live }) => (
+  <Card title="Tools" count={live.tools.length}>
+    {live.tools.length === 0 ? <EmptyState compact title="No tools" /> : null}
+    {live.tools.map((tool) => (
+      <Row
+        key={tool.name}
+        leading={
+          <Tile>
+            <WrenchIcon />
+          </Tile>
+        }
+        label={<Mono>{tool.name}</Mono>}
+        hint={tool.description}
       >
-        {live.envelope.hosts.length === 0 ? (
-          <EmptyRow>No hosts</EmptyRow>
-        ) : (
-          live.envelope.hosts.map((host) => (
-            <Row key={host} label={<Mono>{host}</Mono>} />
-          ))
-        )}
-      </Card>
-    </>
-  );
-}
+        <span title="Who the tool answers">
+          <StatusPill tone={tool.audience === "model" ? "neutral" : "accent"}>
+            {tool.audience}
+          </StatusPill>
+        </span>
+      </Row>
+    ))}
+  </Card>
+);
+
+/** The hosts the package's code can call. Anything else is blocked. */
+const HostsCard = ({ live }: { live: Live }) => (
+  <Card
+    title="Talks to"
+    help="The package’s code can call only these hosts."
+  >
+    {live.envelope.hosts.length === 0 ? (
+      <EmptyState compact title="No hosts" />
+    ) : (
+      <ul className="flex flex-col gap-2.5 p-4">
+        {live.envelope.hosts.map((host) => (
+          <li key={host} className="type-control flex min-w-0 items-center gap-2">
+            <GlobeIcon className="text-aomi-muted size-4 shrink-0" aria-hidden />
+            <span className="min-w-0 break-all">{host}</span>
+          </li>
+        ))}
+      </ul>
+    )}
+  </Card>
+);
+
+const GuardsCards = ({ live }: { live: Live }) => (
+  <>
+    <Card title="Guards">
+      <Field label="Its own checks on transactions">
+        {live.guards ? "Declared" : "None"}
+      </Field>
+      <Field label="Aomi’s simulation, balance and approval checks">
+        Always on
+      </Field>
+    </Card>
+    <HostsCard live={live} />
+  </>
+);
 
 function SecretsCard({ data, name }: { data: Package; name: string }) {
   return (
     <Card
       title="Secrets"
       count={data.slots.length}
-      origin="build"
-      footer="The repo lists which secrets the package needs. Values are typed here and never shown again."
+      help="The repo lists the secrets a package needs. A value is never shown again."
     >
       {data.slots.length === 0 ? (
-        <EmptyRow>{data.live ? "No secrets declared" : "Promote a release to inspect its secret requirements."}</EmptyRow>
+        <EmptyState
+          compact
+          title={
+            data.live
+              ? "No secrets needed"
+              : "Promote a release to see what secrets it needs"
+          }
+        />
       ) : (
         data.slots.map((slot) => (
           <SecretRow key={slot.name} name={name} slot={slot} />
@@ -287,23 +448,102 @@ function SecretsCard({ data, name }: { data: Package; name: string }) {
   );
 }
 
-export function PackageDetailView({ name }: { name: string }) {
-  const { data, error, isPending } = usePackage(name);
-  const catalog = usePackageCatalog();
+/** What each secret is, on the package's first page. */
+const SecretsSummary = ({
+  slots,
+  onManage,
+}: {
+  slots: Slot[];
+  onManage: () => void;
+}) => (
+  <Card title="Secrets" action={<More onClick={onManage}>Manage</More>}>
+    {slots.map((slot) => (
+      <Field key={slot.name} label={<Mono>{slot.name}</Mono>}>
+        {slot.status === "missing" ? (
+          <StatusPill tone="warning">Missing</StatusPill>
+        ) : (
+          <Dim>{SLOT_STATUS[slot.status].label}</Dim>
+        )}
+      </Field>
+    ))}
+  </Card>
+);
+
+function LibraryCard({ data, name }: { data: Package; name: string }) {
   const listing = useListing(name);
+  const { listed, delisted, active } = data.package;
+  const removed = data.package.listing === "delisted";
+  return (
+    <Card title="Library">
+      <div className="flex min-h-[58px] items-center justify-between gap-3 px-4 py-2.5">
+        <div className="min-w-0">
+          <p className="type-row">
+            {removed ? "Removed by Aomi" : listed ? "Listed" : "Not listed"}
+          </p>
+          <p className="type-meta text-aomi-muted">
+            {removed ? (
+              delisted?.reason
+            ) : !listed ? (
+              <>
+                People need a{" "}
+                <Link href="/keys" className="underline">
+                  code
+                </Link>
+              </>
+            ) : data.live ? (
+              "Anyone can add it"
+            ) : (
+              "Shows once a release is live"
+            )}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          {active ? null : <StatusPill tone="warning">Off</StatusPill>}
+          <Switch
+            aria-label="Listed in the Library"
+            checked={listed && !removed}
+            disabled={listing.isPending || removed}
+            onCheckedChange={(next) => listing.mutate(next)}
+          />
+        </div>
+      </div>
+      {listing.error ? (
+        <Notice className="m-3">{listing.error.message}</Notice>
+      ) : null}
+    </Card>
+  );
+}
+
+export function PackageDetailView({ name }: { name: string }) {
+  const { data, error, isPending, refetch } = usePackage(name);
+  const catalog = usePackageCatalog();
+  const releases = useReleases("package", name).data;
+  const promote = usePromote("package", name);
   const [tab, setTab] = useState<Tab>("Overview");
-  if (isPending) return <LoadingPanel label="Loading package…" />;
-  if (error) return <ErrorPanel message={error.message} />;
+  if (isPending) return <LoadingPage label="Loading package" />;
+  if (error)
+    return (
+      <div className={pageFrame}>
+        <Notice onRetry={() => void refetch()}>{error.message}</Notice>
+      </div>
+    );
   const { live } = data;
   const chains = live?.chains ?? catalog.data?.get(data.package.id)?.chains;
-  const publisher = data.package.id.slice(0, data.package.id.indexOf("/"));
-  const count: Partial<Record<Tab, number>> = live
-    ? { Skills: live.skills.length, Tools: live.tools.length }
-    : {};
+  const missing = data.slots.filter((slot) => slot.status === "missing").length;
+  // A newer upload that is not live yet.
+  const next = releases?.releases.find(
+    (release) => release.number > (releases.live ?? 0),
+  );
   return (
     <div className={pageFrame}>
       <PageHeader
-        leading={<PackageTile id={data.package.id} iconUrl={data.package.icon_url} size="detail" />}
+        leading={
+          <PackageTile
+            id={data.package.id}
+            iconUrl={data.package.icon_url}
+            size="detail"
+          />
+        }
         title={shortName(data.package.id)}
         badges={
           <>
@@ -317,55 +557,96 @@ export function PackageDetailView({ name }: { name: string }) {
             ) : (
               <StatusPill>No release live</StatusPill>
             )}
+            {live ? (
+              <StatusPill>{packageKind(live.tools.length)}</StatusPill>
+            ) : null}
             {chains?.length ? <Chains chains={chains} /> : null}
-            {live ? <Tag>{packageKind(live.tools.length)}</Tag> : null}
           </>
         }
         description={
-          <p>
-            {data.package.description}
-            {data.package.description ? " " : ""}Published by {publisher}.
-          </p>
+          data.package.description ? <p>{data.package.description}</p> : null
         }
         actions={
-          <button
-            type="button"
-            className={aomiButton({ variant: "primary" })}
-            onClick={() => setTab("Releases")}
-          >
-            <TagIcon />
-            Releases
-          </button>
+          <>
+            {live?.source_repo ? (
+              <a
+                href={repoUrl(live.source_repo)}
+                target="_blank"
+                rel="noreferrer"
+                className={aomiButton()}
+              >
+                <GithubLogoIcon />
+                Repo
+              </a>
+            ) : null}
+            {next && "size" in next ? (
+              <AomiButton
+                variant="primary"
+                busy={promote.isPending}
+                onClick={() =>
+                  promote.mutate({
+                    number: next.number,
+                    expectedLive: releases?.live ?? null,
+                  })
+                }
+              >
+                <RocketIcon />
+                Promote {packageVersion(next, next.number)}
+              </AomiButton>
+            ) : null}
+          </>
         }
       />
+      {promote.error ? <Notice>{promote.error.message}</Notice> : null}
       {live ? (
-        <ReleaseStrip live={live} />
+        <LiveCard data={data} live={live} />
       ) : (
-        <Notice>
-          No release is live. Check Releases for an upload to promote. If none is available, run{" "}
-          <code className="font-mono break-all">{publishCommand("package", name)}</code> and
-          promote it under Releases.
+        <Notice tone="neutral">
+          {next ? (
+            "Nothing is live yet. Promote a release to turn it on."
+          ) : (
+            <>
+              Nothing is live yet. Publish it, then promote it:{" "}
+              <code className="font-mono break-all">
+                {publishCommand("package", name)}
+              </code>
+            </>
+          )}
         </Notice>
       )}
-      <nav aria-label="Package sections" className="flex flex-wrap gap-1">
-        {TABS.map((name) => (
-          <NavigationTab
-            key={name}
-            active={tab === name}
-            onClick={() => setTab(name)}
+      <PageBar
+        tabs={
+          <SectionTabs
+            label="Package sections"
+            items={TABS}
+            value={tab}
+            onChange={setTab}
+            counts={
+              live
+                ? { Skills: live.skills.length, Tools: live.tools.length }
+                : {}
+            }
+          />
+        }
+      >
+        {missing ? (
+          <button
+            type="button"
+            onClick={() => setTab("Secrets")}
+            className="self-start @max-xl:my-2 @xl:ml-auto @xl:self-center"
           >
-            {name}
-            {count[name] !== undefined ? (
-              <span className="text-aomi-muted font-normal">{count[name]}</span>
-            ) : null}
-          </NavigationTab>
-        ))}
-      </nav>
+            <StatusPill tone="warning">
+              {plural(missing, "secret")} missing
+            </StatusPill>
+          </button>
+        ) : null}
+      </PageBar>
       {tab === "Overview" ? (
         <Columns
           main={
             live ? (
               <>
+                <CallsCard calls={data.calls} />
                 <SkillsCard live={live} />
                 <ToolsCard live={live} />
               </>
@@ -375,61 +656,35 @@ export function PackageDetailView({ name }: { name: string }) {
           }
           side={
             <>
-              {live ? (
-                <>
-                  <Card title="Status">
-                    <Field label="Release">
-                      <Mono>
-                        {releaseLabel({ number: live.release, digest: live.digest })}
-                      </Mono>
-                    </Field>
-                    {live.engine && <Field label="Engine"><Mono>{live.engine}</Mono></Field>}
-                    <Field label="Uploaded">{formatTime(live.created_at)}</Field>
-                    <Field label="Runs in">Sandbox</Field>
-                  </Card>
-                  <Notice>One file runs on every host. Built for the sandbox.</Notice>
-                </>
+              <LibraryCard data={data} name={name} />
+              {live && data.slots.length ? (
+                <SecretsSummary
+                  slots={data.slots}
+                  onManage={() => setTab("Secrets")}
+                />
               ) : null}
-              <IconCard id={data.package.id} iconUrl={data.package.icon_url} />
-              <section className="flex flex-col gap-2">
-                <SectionHeader as="h2" size="page" title="Access" />
-                <div className="border-aomi-border bg-aomi-raised rounded-card type-meta flex flex-col items-start gap-2 border px-3.5 py-3">
-                  <span>
-                    {data.package.listing === "delisted"
-                      ? "Removed by Aomi"
-                      : data.package.listed
-                        ? live ? "Listed in the Library" : "Listing enabled · awaiting a live release"
-                        : "Unlisted"}
-                  </span>
-                  {data.package.delisted && (
-                    <span>{data.package.delisted.reason}</span>
-                  )}
-                  <button
-                    type="button"
-                    className={aomiButton({ size: "sm" })}
-                    disabled={
-                      listing.isPending || data.package.listing === "delisted"
-                    }
-                    onClick={() => listing.mutate(!data.package.listed)}
-                  >
-                    {data.package.listed ? "Unlist" : "List publicly"}
-                  </button>
-                  {listing.error && <p role="alert">{listing.error.message}</p>}
-                  {data.package.active ? null : (
-                    <StatusPill tone="warning">Off</StatusPill>
-                  )}
-                </div>
-              </section>
+              {live ? <HostsCard live={live} /> : null}
+              <IconCard
+                id={data.package.id}
+                iconUrl={data.package.icon_url}
+              />
             </>
           }
         />
       ) : null}
-      {!live && (tab === "Skills" || tab === "Tools" || tab === "Guards") && (
-        <Card title={tab} origin="repo">
-          <EmptyRow>Promote a release to inspect its {tab.toLowerCase()}.</EmptyRow>
-          <button className={aomiButton({size: "sm"})} onClick={() => setTab("Releases")}>View releases</button>
+      {!live && (tab === "Skills" || tab === "Tools" || tab === "Guards") ? (
+        <Card title={tab}>
+          <EmptyState
+            compact
+            title={`Promote a release to see its ${tab.toLowerCase()}`}
+            action={
+              <AomiButton size="sm" onClick={() => setTab("Releases")}>
+                View releases
+              </AomiButton>
+            }
+          />
         </Card>
-      )}
+      ) : null}
       {tab === "Skills" && live ? <SkillsCard live={live} /> : null}
       {tab === "Tools" && live ? <ToolsCard live={live} /> : null}
       {tab === "Guards" && live ? <GuardsCards live={live} /> : null}

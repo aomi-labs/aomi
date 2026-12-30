@@ -7,7 +7,6 @@ import {
   matches,
   networkItems,
   packageAction,
-  shortDigest,
   tagItems,
   walletLines,
 } from "./model";
@@ -267,6 +266,27 @@ describe("library model", () => {
     ).toHaveLength(2);
   });
 
+  it("keeps testnets out of the network filter", () => {
+    const chains = [
+      "ethereum",
+      "sepolia",
+      "base-sepolia",
+      "robinhood-testnet",
+      "monad-testnet",
+      "arc-testnet",
+      "unifi-testnet",
+      "solana:devnet",
+      "solana:testnet",
+    ];
+    expect(
+      networkItems([packageRow({ chains })]).map((item) => item.label),
+    ).toEqual(["Ethereum"]);
+    // A host that serves nothing else still has networks to filter by.
+    expect(
+      networkItems([packageRow({ chains: ["sepolia"] })]).map(({ id }) => id),
+    ).toEqual(["sepolia"]);
+  });
+
   it("shows the host's exact Solana networks by name and mark, and filters by them", () => {
     const rows = [
       packageRow({ chains: ["solana:mainnet"] }),
@@ -287,23 +307,11 @@ describe("library model", () => {
     expect(networkItems(rows).map(({ id, label }) => [id, label])).toEqual([
       ["base", "Base"],
       ["solana:mainnet", "Solana"],
-      ["solana:devnet", "Solana Devnet"],
-    ]);
-    // The Solana mark, not the globe kept for unknown networks.
-    const solana = chainItem("svm:*").icon;
-    expect(networkItems(rows).map((item) => item.icon)).toEqual([
-      chainItem("base").icon,
-      solana,
-      solana,
     ]);
     const filter = { view: "all" as const, query: "", tag: null };
     const on = (chain: string) =>
       rows.filter((row) => matches(row, { ...filter, chain })).length;
     expect(on("solana:mainnet")).toBe(3);
     expect(on("solana:devnet")).toBe(2);
-  });
-
-  it("shortens a release digest", () => {
-    expect(shortDigest("sha256:7c21deadbeef9a")).toBe("7c21…9a");
   });
 });

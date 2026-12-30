@@ -22,7 +22,7 @@ import { policyFailure, sameWallet } from "@/account/policies/policy-format";
 
 const SOL_FUNDING_ERROR =
   /insufficient[ _-]?(funds|lamports)|no record of a prior credit|simulation failed/i;
-const FAMILY = { evm: "an EVM", svm: "a Solana" };
+const FAMILY = { evm: "an EVM", svm: "an SVM" };
 
 export async function switchToChain(
   kit: Pick<AomiWalletKit, "identity" | "switchChain">,
@@ -120,7 +120,7 @@ function unable(
   if (kind === "transaction")
     return canSendSolana(kit)
       ? null
-      : `This wallet can’t sign Solana transactions here. Connect another Solana ${end}`;
+      : `This wallet can’t sign Solana transactions here. Connect another SVM ${end}`;
   if (send ? kit.sendTransaction : kit.signTypedData) return null;
   return `This wallet can’t ${send ? "send transactions" : "sign this policy"} here. Connect another EVM ${end}`;
 }
@@ -140,14 +140,14 @@ export function failureText(cause: unknown): string {
             ].find((text): text is string => typeof text === "string" && !!text)
           : undefined;
   const text = (message ?? "").trim();
-  // The Solana wallet adapter's own errors carry a name and no message.
+  // The SVM wallet adapter's own errors carry a name and no message.
   if (
     !text &&
     /^Wallet(NotSelected|NotConnected|NotReady)Error$/.test(
       (cause as { name?: unknown } | null)?.name as string,
     )
   )
-    return "No Solana wallet is connected to sign this. Connect one and try again.";
+    return "No SVM wallet is connected to sign this. Connect one and try again.";
   // Solana nodes refuse a transaction built against another network.
   if (/blockhash not found|block ?hash.*(expired|not found)/i.test(text))
     return "Your wallet’s Solana network doesn’t know the block this transaction was built on. Use a wallet on the same network as Aomi, or try again.";

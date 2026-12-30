@@ -15,7 +15,7 @@ describe("LatencyChart", () => {
     const root = chart(values);
     expect(
       root
-        .querySelector('[title="21h ago: 43.5 s"]')
+        .querySelector('[title="21 h ago: 44s"]')
         ?.classList.contains("size-2"),
     ).toBe(true);
     expect(root.querySelectorAll("polyline")).toHaveLength(0);
@@ -28,8 +28,8 @@ describe("LatencyChart", () => {
     const root = chart([0, 2, null, 3, 4]);
     expect(root.querySelectorAll("polyline")).toHaveLength(2);
     expect(root.querySelectorAll("[title]")).toHaveLength(4);
-    expect(root.querySelector('[title="4h ago: 0.0 s"]')).not.toBeNull();
-    expect(root.querySelector('[title="Now: 4.0 s"]')).not.toBeNull();
+    expect(root.querySelector('[title="4 h ago: 0ms"]')).not.toBeNull();
+    expect(root.querySelector('[title="just now: 4s"]')).not.toBeNull();
   });
 
   it("labels seven-day samples by their actual bucket age", () => {
@@ -38,7 +38,7 @@ describe("LatencyChart", () => {
     const markup = renderToStaticMarkup(
       <LatencyChart values={values} window="7d" />,
     );
-    expect(markup).toContain("6.7d ago: 1.0 s");
+    expect(markup).toContain("7 days ago: 1s");
     expect(markup).toContain("selected 7d window");
   });
 

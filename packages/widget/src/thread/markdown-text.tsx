@@ -8,24 +8,17 @@ import {
   useIsMarkdownCodeBlock,
 } from "@assistant-ui/react-markdown";
 import remarkGfm from "remark-gfm";
-import {
-  type ComponentPropsWithoutRef,
-  type FC,
-  memo,
-  useMemo,
-  useState,
-} from "react";
+import { type ComponentPropsWithoutRef, type FC, memo, useMemo } from "react";
 import { useMessage } from "@assistant-ui/react";
-import { CheckIcon, CopyIcon } from "@/icons/ui-icons";
 
 import { SignInOffer } from "@/frame/onboarding";
 import { ReplyPrompts } from "./reply-prompts";
 import { remarkReply } from "./reply-markdown";
 import type { TraceToolPart } from "@aomi-labs/client/trace";
 import { ReplyBlock, ReplyLabel, ReplyScope } from "./reply";
-import { TooltipIconButton } from "./tooltip-icon-button";
 import { ReplyLink } from "./reference-preview/labels";
 import { remarkExplorerLinks, toolExplorerLinks } from "./explorer-links";
+import { CopyButton } from "@/ui/aomi/copy-button";
 
 // Each renderer owns its selector cache. Text/tool updates with unchanged
 // explorer meaning must not recreate the Markdown parser's adapter inputs.
@@ -47,8 +40,11 @@ const MarkdownTextImpl = ({
   reply = false,
   foldDetails = false,
   replyTools,
+  partial = false,
 }: {
-  reply?: boolean;
+  reply?: boolean | "labels";
+  /** More of this text is still to be shown. */
+  partial?: boolean;
   foldDetails?: boolean;
   replyTools?: readonly TraceToolPart[];
   text?: string;
@@ -62,7 +58,7 @@ const MarkdownTextImpl = ({
       optional: true,
       selector: (message: { status?: { type: string } }) =>
         message.status?.type === "running",
-    }) ?? false;
+    }) || partial;
   const structured = useMessage({
     optional: true,
     selector: (message: { metadata?: { custom?: Record<string, unknown> } }) =>
@@ -75,7 +71,7 @@ const MarkdownTextImpl = ({
       reply
         ? [
             remarkGfm,
-            [remarkReply, { running, foldDetails, structured }],
+            [remarkReply, { running, foldDetails, structured, labelsOnly: reply === "labels" }],
             [remarkExplorerLinks, links],
           ]
         : [
@@ -115,42 +111,14 @@ const MarkdownDisplay = memo(function MarkdownDisplay({
 export const MarkdownText = memo(MarkdownTextImpl);
 
 const CodeHeader: FC<CodeHeaderProps> = ({ language, code }) => {
-  const { isCopied, copyToClipboard } = useCopyToClipboard();
-  const onCopy = () => {
-    if (!code || isCopied) return;
-    copyToClipboard(code);
-  };
-
   return (
     <div className="aui-code-header-root border-border/50 bg-muted/50 type-meta mt-2.5 flex items-center justify-between rounded-t-lg border border-b-0 px-3 py-1.5">
       <span className="aui-code-header-language text-muted-foreground font-medium lowercase">
         {language}
       </span>
-      <TooltipIconButton tooltip="Copy" onClick={onCopy}>
-        {!isCopied && <CopyIcon />}
-        {isCopied && <CheckIcon />}
-      </TooltipIconButton>
+      {code ? <CopyButton value={code} label="Copy" /> : null}
     </div>
   );
-};
-
-const useCopyToClipboard = ({
-  copiedDuration = 3000,
-}: {
-  copiedDuration?: number;
-} = {}) => {
-  const [isCopied, setIsCopied] = useState<boolean>(false);
-
-  const copyToClipboard = (value: string) => {
-    if (!value) return;
-
-    navigator.clipboard.writeText(value).then(() => {
-      setIsCopied(true);
-      setTimeout(() => setIsCopied(false), copiedDuration);
-    });
-  };
-
-  return { isCopied, copyToClipboard };
 };
 
 const defaultComponents = memoizeMarkdownComponents({
@@ -224,7 +192,7 @@ const defaultComponents = memoizeMarkdownComponents({
   h2: ({ className, ...props }) => (
     <h2
       className={cn(
-        "aui-md-h2 type-row mb-1.5 mt-3 scroll-m-20 font-semibold first:mt-0 last:mb-0",
+        "aui-md-h2 type-row mt-3 mb-1.5 scroll-m-20 font-semibold first:mt-0 last:mb-0",
         className,
       )}
       {...(props as ComponentPropsWithoutRef<"h2">)}
@@ -233,7 +201,7 @@ const defaultComponents = memoizeMarkdownComponents({
   h3: ({ className, ...props }) => (
     <h3
       className={cn(
-        "aui-md-h3 type-row mb-1 mt-2.5 scroll-m-20 font-semibold first:mt-0 last:mb-0",
+        "aui-md-h3 type-row mt-2.5 mb-1 scroll-m-20 font-semibold first:mt-0 last:mb-0",
         className,
       )}
       {...(props as ComponentPropsWithoutRef<"h3">)}
@@ -242,7 +210,7 @@ const defaultComponents = memoizeMarkdownComponents({
   h4: ({ className, ...props }) => (
     <h4
       className={cn(
-        "aui-md-h4 type-row mb-1 mt-2 scroll-m-20 font-normal first:mt-0 last:mb-0",
+        "aui-md-h4 type-row mt-2 mb-1 scroll-m-20 font-normal first:mt-0 last:mb-0",
         className,
       )}
       {...(props as ComponentPropsWithoutRef<"h4">)}
@@ -251,7 +219,7 @@ const defaultComponents = memoizeMarkdownComponents({
   h5: ({ className, ...props }) => (
     <h5
       className={cn(
-        "aui-md-h5 type-row mb-1 mt-2 font-normal first:mt-0 last:mb-0",
+        "aui-md-h5 type-row mt-2 mb-1 font-normal first:mt-0 last:mb-0",
         className,
       )}
       {...(props as ComponentPropsWithoutRef<"h5">)}
@@ -260,7 +228,7 @@ const defaultComponents = memoizeMarkdownComponents({
   h6: ({ className, ...props }) => (
     <h6
       className={cn(
-        "aui-md-h6 type-row mb-1 mt-2 font-normal first:mt-0 last:mb-0",
+        "aui-md-h6 type-row mt-2 mb-1 font-normal first:mt-0 last:mb-0",
         className,
       )}
       {...(props as ComponentPropsWithoutRef<"h6">)}
@@ -364,7 +332,7 @@ const defaultComponents = memoizeMarkdownComponents({
   pre: ({ className, ...props }) => (
     <pre
       className={cn(
-        "aui-md-pre border-border/50 bg-muted/30 type-meta overflow-x-auto rounded-b-lg rounded-t-none border border-t-0 p-3 leading-relaxed",
+        "aui-md-pre border-border/50 bg-muted/30 type-meta overflow-x-auto rounded-t-none rounded-b-lg border border-t-0 p-3 leading-relaxed",
         className,
       )}
       {...(props as ComponentPropsWithoutRef<"pre">)}

@@ -6,6 +6,14 @@ const apiError = (status: number, code: string) =>
   new AgentApiError(status, code, `${code} from server`, false);
 
 describe("send failure notices", () => {
+  it("asks the visitor to sign in when a new widget guest is refused", () => {
+    expect(
+      describeSendFailure(apiError(401, "guest_chat_denied"), false).notice,
+    ).toMatchObject({
+      title: "Sign in to chat with this agent",
+      duration: Infinity,
+    });
+  });
   it("distinguishes an exhausted guest from a temporary rate limit", () => {
     expect(
       describeSendFailure(apiError(429, "guest_allowance_exhausted"), false)
@@ -75,12 +83,7 @@ describe("send failure notices", () => {
   );
 
   it.each([
-    [
-      apiError(404, "session_not_found"),
-      false,
-      "Conversation unavailable",
-      true,
-    ],
+    [apiError(404, "session_not_found"), false, "Chat not found", true],
     [apiError(409, "execution_conflict"), false, "Account busy", undefined],
     [new Error("socket closed"), true, "Unable to confirm message", undefined],
     [

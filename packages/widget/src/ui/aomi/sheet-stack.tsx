@@ -10,6 +10,7 @@ import {
   type RefObject,
 } from "react";
 import { AomiSheet } from "./aomi-sheet";
+import { DURATION, EASE } from "./motion";
 
 type Snapshot = { depth: number; height: number };
 const Stack = createContext<RefObject<Snapshot | null> | null>(null);
@@ -68,8 +69,8 @@ export function SheetPage({
         !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
       ) {
         const transition = {
-          duration: 240,
-          easing: "cubic-bezier(.2,.8,.2,1)",
+          duration: DURATION.slow,
+          easing: EASE,
         };
         const offset = depth > before.depth ? 24 : -24;
         // The previous page has unmounted. Keep text visible on the first frame.
@@ -101,7 +102,12 @@ export function SheetPage({
     };
   }, [last, depth]);
   return (
-    <div ref={ref} tabIndex={-1} className="flex min-h-0 flex-col outline-none">
+    <div
+      ref={ref}
+      tabIndex={-1}
+      // On a phone a full-height card keeps its footer at the bottom.
+      className="flex min-h-0 flex-col outline-none max-sm:grow"
+    >
       {children}
     </div>
   );

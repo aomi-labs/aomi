@@ -9,7 +9,7 @@ describe("/policy/$changeId", () => {
   it("is the page a policy change is reviewed on", async () => {
     expect(Route.options.component).toBeTypeOf("function");
     const head = await Route.options.head!({} as never);
-    expect(head?.meta).toContainEqual({ title: "Review policy change — Aomi" });
+    expect(head?.meta).toContainEqual({ title: "Rule change — Aomi" });
   });
 
   it("is where /rules/$changeId, the address Telegram links, redirects", () => {

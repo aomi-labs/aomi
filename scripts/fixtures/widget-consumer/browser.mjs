@@ -134,7 +134,7 @@ export async function verifyConsumer({ origin, upstream, css, provider }) {
     for (let index = 0; index < 2; index++) {
       await widgets
         .nth(index)
-        .getByRole("combobox")
+        .getByRole("button")
         .filter({ hasText: "Auto" })
         .evaluate((element) => element.click());
     }

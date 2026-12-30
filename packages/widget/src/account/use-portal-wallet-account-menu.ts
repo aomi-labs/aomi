@@ -5,13 +5,20 @@ import { useAccountCredits } from "./use-account-credits";
 import { useAomiWalletKit } from "@/wallet/context";
 import type { WalletAccountMenuOptions } from "@/account/account-menu-types";
 import { tierLabel, useAccountOverview } from "./account-overview";
-import { billingFromPosition, formatDollars } from "./usage/credits/format";
-import { useShellTransport } from "./transport";
-import { useSettings } from "./use-settings";
+import { billingFromPosition } from "./usage/credits/format";
+import { requestSettingsOpen } from "./settings-events";
+import { useSettings, type ColorMode } from "./use-settings";
 import {
   accountDisplayName,
   providerEmailDisplayHint,
 } from "@/wallet/account-presentation";
+import { formatUsd } from "@/lib/format";
+
+const THEMES: Record<ColorMode, { label: string; next: ColorMode }> = {
+  light: { label: "Light", next: "dark" },
+  dark: { label: "Dark", next: "auto" },
+  auto: { label: "System", next: "light" },
+};
 
 /**
  * Shared Portal and widget account menu config for the sidebar wallet chip.
@@ -34,16 +41,14 @@ export function usePortalWalletAccountMenu(
       : billingFromPosition(position.data);
   // Hosts publish this menu into shell state. Keep its memo dependencies on
   // displayed values; the billing projection is a new object every render.
-  const secondaryLine = billing
-    ? formatDollars(billing.availableUsd)
-    : undefined;
+  const secondaryLine = billing ? formatUsd(billing.availableUsd) : undefined;
   const allowanceLeft =
     billing && billing.allowanceUsd > 0
       ? Math.round(billing.allowanceLeft * 100) / 100
       : undefined;
   const secondaryLoading = billing === undefined;
   const { settings, updateSetting } = useSettings();
-  const { themeRoot } = useShellTransport();
+  const { colorMode } = settings;
   const adapter = useAomiWalletKit();
   const { accounts, accountGuest, accountUser, accountError, identity } =
     adapter;
@@ -58,12 +63,6 @@ export function usePortalWalletAccountMenu(
     // replaces this temporary session with a verified wallet sign-in.
     if (!accountUser || accountGuest) return undefined;
 
-    const isDark =
-      settings.colorMode === "dark" ||
-      (settings.colorMode === "auto" &&
-        typeof document !== "undefined" &&
-        (themeRoot ?? document.documentElement).classList.contains("dark"));
-
     return {
       enabled: true,
       primaryLine: accountDisplayName(accountUser, displayEmailHint),
@@ -73,13 +72,17 @@ export function usePortalWalletAccountMenu(
       secondaryLoading,
       noticeLine: accountError,
       walletLabel: activeAccount?.walletName,
-      themeLabel: isDark ? "Dark" : "Light",
+      themeLabel: THEMES[colorMode].label,
       onToggleTheme:
         options.theme === false
           ? undefined
-          : () => updateSetting("colorMode", isDark ? "light" : "dark"),
+          : () => updateSetting("colorMode", THEMES[colorMode].next),
       onManageAccount,
       onOpenSettings: options.settings === false ? undefined : onOpenSettings,
+      onOpenBilling:
+        options.settings === false
+          ? undefined
+          : () => requestSettingsOpen("usage"),
       // DualWalletBar owns the unified sign-out and wallet disconnect action.
     };
   }, [
@@ -94,9 +97,8 @@ export function usePortalWalletAccountMenu(
     planLabel,
     allowanceLeft,
     secondaryLoading,
-    settings.colorMode,
+    colorMode,
     updateSetting,
-    themeRoot,
     options.settings,
     options.theme,
   ]);

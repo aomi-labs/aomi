@@ -1,12 +1,10 @@
 import type { CommitView, Event } from "@aomi-labs/client";
 import {
   parseRecord,
-  stepOutcome,
   type TraceItem as TraceRow,
-  type TraceToolPart,
 } from "@aomi-labs/client/trace";
 import type { TaskRunState } from "@aomi-labs/react";
-import type { DisplayToolPart } from "./trace-burst";
+import { burstFailed, type DisplayToolPart } from "./trace-burst";
 import { transcriptAgent } from "./working-agent";
 
 type TraceItem = TraceRow<DisplayToolPart, TaskRunState>;
@@ -15,54 +13,22 @@ type Commit = Pick<
   "commit_id" | "stage_id" | "chain_family" | "state" | "batch"
 >;
 
-/** Whether a row shows a failure, including saved-output reads and children. */
-function itemFailed(item: TraceItem): boolean {
-  switch (item.kind) {
-    case "tool":
-      return stepOutcome(item.tool.display, item.tool.result) === "failed";
-    case "read":
-      return item.parts.some(
-        (part) => stepOutcome(part.display, part.result) === "failed",
-      );
-    case "agent":
-      return ["failed", "stalled", "cancelled"].includes(
-        (item.run ?? transcriptAgent(item.agentId, item.tool)).status,
-      );
-    default:
-      return false;
-  }
+/** Whether the row still says it failed. A failed try that a later step made
+ * good is no longer one. */
+function itemsFailed(items: readonly TraceItem[]): boolean {
+  return (
+    burstFailed(
+      items.filter((item) => item.kind === "tool" || item.kind === "read"),
+    ) ||
+    items.some(
+      (item) =>
+        item.kind === "agent" &&
+        ["failed", "stalled", "cancelled"].includes(
+          (item.run ?? transcriptAgent(item.agentId, item.tool)).status,
+        ),
+    )
+  );
 }
-
-/** A known read tool with the display the host gives it. Failed package actions
- * can default to contract-read or search, so the name alone is not enough. */
-function isResearchRead(
-  item: TraceRow<TraceToolPart, TaskRunState>,
-): item is Extract<typeof item, { kind: "tool" }> {
-  if (item.kind !== "tool" || item.tool.display?.tier !== 3) return false;
-  const { icon } = item.tool.display;
-  switch (item.tool.toolName) {
-    case "evm_call":
-      return icon === "glyph:contract-read";
-    case "portfolio_read":
-      return ["glyph:coins", "glyph:wallet", "glyph:contract-read"].includes(
-        icon,
-      );
-    case "web_search":
-    case "web_fetch":
-      return icon === "glyph:globe";
-    case "search_tokens":
-    case "price_history":
-      return icon === "glyph:search";
-    default:
-      return false;
-  }
-}
-
-/** A failed lookup, which another source can make up for. A failed transaction
- * or signature never is one. */
-export const researchFailed = (item: TraceRow<TraceToolPart, TaskRunState>) =>
-  isResearchRead(item) &&
-  stepOutcome(item.tool.display, item.tool.result) === "failed";
 
 const ids = (family: string, values: readonly unknown[]) =>
   values.filter((id) => id != null).map((id) => `${family}:${id}`);
@@ -96,9 +62,9 @@ function commitIds({ stage_id }: Commit): string[] {
 }
 
 /**
- * Whether a finished turn did what it set out to do: no step failed, except a
- * lookup that a later lookup made up for, the reader rejected nothing, and every transaction it staged is confirmed. The
- * header's mark and its words both come from this one answer.
+ * Whether a finished turn did what it set out to do: no step failed, the
+ * reader rejected nothing, and every transaction it staged is confirmed. Only
+ * then does the mark become a star.
  */
 export function traceSucceeded({
   items,
@@ -111,16 +77,7 @@ export function traceSucceeded({
   events?: readonly Event[];
   turnIds?: readonly string[];
 }): boolean {
-  const lastRead = items.findLastIndex(
-    (item) => isResearchRead(item) && !researchFailed(item),
-  );
-  if (
-    items.some(
-      (item, index) =>
-        itemFailed(item) && !(researchFailed(item) && index < lastRead),
-    )
-  )
-    return false;
+  if (itemsFailed(items)) return false;
   if (
     events.some(
       (event) =>

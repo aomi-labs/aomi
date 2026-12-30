@@ -62,15 +62,15 @@ export const policyErrorCode = (error: unknown): string | undefined =>
   error instanceof AomiApiError ? error.code : undefined;
 
 const FAILURES: Record<string, string> = {
-  rules_app_unknown: "That app isn't available on this chain.",
+  rules_app_unknown: "That app isn't available on this network.",
   rules_asset_invalid: "That token isn't supported.",
-  rules_address_invalid: "That address isn't one for this chain.",
+  rules_address_invalid: "That address isn't one for this network.",
   rules_duplicate: "That policy is already there.",
   rules_period_invalid: "Pick an end date in the future.",
   rules_change_rate_limited:
     "Too many changes were filed in the last hour. Try again later.",
   rules_not_enforceable: "These policies can't go on chain yet.",
-  rules_admin_wallet_not_linked: "Link that wallet to your account first.",
+  rules_admin_wallet_not_linked: "Add that wallet to your account first.",
   rules_connection_invalid: "That connection can't use this wallet.",
   agent_wallet_not_found: "This wallet no longer exists.",
   rules_change_not_found: "This change doesn't exist.",

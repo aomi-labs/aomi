@@ -7,6 +7,7 @@ import {
   type WorkflowRun,
 } from "@aomi-labs/client";
 import { useAomiRuntime } from "@aomi-labs/react";
+import { useState } from "react";
 import type { MenuItem } from "@/account/account-management/controls";
 import {
   CalendarBlankIcon,
@@ -17,6 +18,7 @@ import {
 } from "@/icons/ui-icons";
 import { AomiButton } from "@/ui/aomi/button";
 import { Fact } from "@/ui/aomi/fact";
+import { Menu } from "@/ui/aomi/menu";
 import { type Ask } from "./ask";
 import {
   ConditionProgram,
@@ -29,9 +31,17 @@ import {
 } from "./dialog";
 import { useOpenWorkflows } from "./frame";
 import { type Panel } from "./hub";
-import { inputLabel, Instructions } from "./inputs";
-import { Mark } from "./mark";
-import { cadence, permissionLabel } from "./model";
+import { inputLabel, Instructions, runLabel } from "./inputs";
+import { KindIcon, Mark } from "./mark";
+import {
+  cadence,
+  mainRun,
+  permissionLabel,
+  purpose,
+  runKind,
+  runName,
+  runState,
+} from "./model";
 import { PackageNames, whenCondition } from "./plan";
 import { RunRow } from "./receipt";
 import { RemovalMenu } from "./removal-menu";
@@ -39,22 +49,21 @@ import { When } from "./when";
 
 export function RemoveWorkflow({
   workflow,
-  edit,
+  items,
   onRemoved,
 }: {
   workflow: Workflow;
-  edit: MenuItem;
+  items: MenuItem[];
   onRemoved: () => void;
 }) {
   const { account } = useAomiRuntime();
   return (
     <RemovalMenu
       subject="Workflow"
-      verb="Remove"
-      items={[edit]}
+      items={items}
       description={
         <>
-          Removing <strong className="break-words">{workflow.name}</strong>{" "}
+          Deleting <strong className="break-words">{workflow.name}</strong>{" "}
           cancels its schedules. Past runs stay in Runs.
         </>
       }
@@ -67,12 +76,43 @@ export function RemoveWorkflow({
           if (!removed) throw new Error();
         } catch (error) {
           return error instanceof AomiApiError && error.status === 409
-            ? "This workflow changed. Reopen it before removing it."
-            : "Couldn’t remove the workflow. Refresh and try again.";
+            ? "This workflow changed. Reopen it before deleting it."
+            : "Couldn’t delete the workflow. Refresh and try again.";
         }
         onRemoved();
       }}
     />
+  );
+}
+
+/** The workflow's code or instructions, one file at a time. */
+function Files({ item }: { item: Workflow }) {
+  const [chosen, choose] = useState(mainRun(item).file);
+  const file = item.files.find(({ path }) => path === chosen)!;
+  return (
+    <>
+      {item.files.length > 1 && (
+        <Menu
+          look="field"
+          label="File"
+          value={chosen}
+          onChange={choose}
+          options={item.files.map(({ path }) => ({
+            id: path,
+            label: path,
+            leading: <KindIcon kind={runKind({ file: path })} size={16} />,
+          }))}
+        />
+      )}
+      {runKind({ file: chosen }) === "script" ? (
+        <ConditionProgram program={file.text} />
+      ) : (
+        <Instructions
+          body={file.text}
+          inputs={item.runs.find((r) => r.file === chosen)?.inputs ?? []}
+        />
+      )}
+    </>
   );
 }
 
@@ -96,44 +136,72 @@ export function Detail({
   change: (p: Panel) => void;
   onRemoved: () => void;
 }) {
-  const script = item.kind === "script";
+  const main = mainRun(item);
+  const script = runKind(main) === "script";
+  const several = item.runs.length > 1;
+  const packages = [...new Set(item.runs.flatMap((run) => run.packages))];
   const open = useOpenWorkflows();
   // The run in progress already has its own row at the top.
   const recent = runs.filter((r) => r.thread_id !== activeRun?.thread_id);
   return (
     <Dialog
       title={item.name}
-      description={(script ? "Script" : "Instructions") + " · v" + item.version}
+      description={
+        (several
+          ? item.runs.length + " runs"
+          : script
+            ? "Script"
+            : "Instructions") +
+        " · v" +
+        item.version
+      }
       leading={<Mark workflow={item} />}
       close={close}
       menu={
         <RemoveWorkflow
           workflow={item}
           onRemoved={onRemoved}
-          edit={{
-            label: script ? "Ask Aomi" : "Edit workflow",
-            icon: script ? ChatCircleIcon : PencilSimpleIcon,
-            onSelect: () =>
-              script
-                ? ask(`Edit the script “${item.name}” with`)
-                : change({ step: "write", item }),
-          }}
+          items={[
+            ...item.runs
+              .filter((run) => runKind(run) === "instructions")
+              .map((run) => ({
+                label: "Edit " + (runName(run.name, item) ?? "workflow"),
+                icon: PencilSimpleIcon,
+                onSelect: () => change({ step: "write", item, run }),
+              })),
+            ...(several || script
+              ? [
+                  {
+                    label: "Ask Aomi",
+                    icon: ChatCircleIcon,
+                    onSelect: () =>
+                      ask(
+                        `Edit the ${several ? "workflow" : "script"} “${item.name}” with`,
+                      ),
+                  },
+                ]
+              : []),
+          ]}
         />
       }
       actions={
-        <span className="ml-auto flex gap-2">
-          <AomiButton onClick={() => change({ step: "schedule", item })}>
-            <CalendarBlankIcon />
-            Schedule
-          </AomiButton>
-          <AomiButton
-            variant="primary"
-            onClick={() => change({ step: "launch", item })}
-          >
-            <PlayIcon />
-            Run now
-          </AomiButton>
-        </span>
+        !several && (
+          <>
+            <AomiButton
+              onClick={() => change({ step: "schedule", item, run: main })}
+            >
+              <CalendarBlankIcon />
+              Schedule
+            </AomiButton>
+            <AomiButton
+              variant="primary"
+              onClick={() => change({ step: "launch", item, run: main })}
+            >
+              <PlayIcon />
+              Run now
+            </AomiButton>
+          </>
+        )
       }
     >
       {activeRun && (
@@ -144,9 +212,7 @@ export function Detail({
         >
           <span className="min-w-0 flex-1">
             <span className="block font-medium">
-              {activeRun.status === "review"
-                ? "A run is ready to prepare"
-                : "A transaction is waiting for you"}
+              {runState(activeRun).label}
             </span>
             <span className="text-aomi-muted">
               <When at={activeRun.started_at} />
@@ -156,22 +222,49 @@ export function Detail({
         </button>
       )}
       {item.description && <p className="type-body">{item.description}</p>}
+      {several && (
+        <Section label="Runs">
+          {item.runs.map((run) => {
+            const name = runLabel(run.name);
+            return (
+              <div key={run.name} className="flex items-center gap-2 py-2">
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                  <span className="block font-medium">{name}</span>
+                  {run.about && <span className="block">{run.about}</span>}
+                  <span className="text-aomi-muted">{purpose(run)}</span>
+                </span>
+                <AomiButton
+                  size="icon"
+                  variant="ghost"
+                  aria-label={"Schedule " + name}
+                  title={"Schedule " + name}
+                  onClick={() => change({ step: "schedule", item, run })}
+                >
+                  <CalendarBlankIcon />
+                </AomiButton>
+                <AomiButton
+                  size="icon"
+                  aria-label={"Run " + name}
+                  title={"Run " + name}
+                  onClick={() => change({ step: "launch", item, run })}
+                >
+                  <PlayIcon />
+                </AomiButton>
+              </div>
+            );
+          })}
+        </Section>
+      )}
       <Facts>
-        {item.intent && (
-          <Fact label="Purpose">
-            {item.intent === "transaction"
-              ? "Prepares transactions"
-              : "Report, read only"}
+        {!several && <Fact label="Purpose">{purpose(main)}</Fact>}
+        {!several && main.inputs.length > 0 && (
+          <Fact label={main.inputs.length === 1 ? "Input" : "Inputs"}>
+            {main.inputs.map((i) => inputLabel(i.name)).join(", ")}
           </Fact>
         )}
-        {item.inputs.length > 0 && (
-          <Fact label={item.inputs.length === 1 ? "Input" : "Inputs"}>
-            {item.inputs.map((i) => inputLabel(i.name)).join(", ")}
-          </Fact>
-        )}
-        {!!item.packages?.length && (
-          <Fact label={item.packages.length === 1 ? "Package" : "Packages"}>
-            <PackageNames ids={item.packages} />
+        {packages.length > 0 && (
+          <Fact label={packages.length === 1 ? "Package" : "Packages"}>
+            <PackageNames ids={packages} />
           </Fact>
         )}
       </Facts>
@@ -192,6 +285,7 @@ export function Detail({
                 </span>
                 <span className="text-aomi-muted">
                   {[
+                    runName(t.workflow_run, item),
                     t.paused
                       ? "Paused"
                       : t.permission && permissionLabel(t.permission),
@@ -214,6 +308,7 @@ export function Detail({
             <RunRow
               key={run.thread_id}
               run={run}
+              name={runName(run.workflow_run, item)}
               select={() => open("runs", run.thread_id)}
             />
           ))}
@@ -221,14 +316,16 @@ export function Detail({
       )}
       <Folds>
         <Disclosure
-          title={script ? "View script" : "View instructions"}
+          title={
+            item.files.length > 1
+              ? "View files"
+              : script
+                ? "View script"
+                : "View instructions"
+          }
           expanded={!item.description}
         >
-          {script ? (
-            <ConditionProgram program={item.body} />
-          ) : (
-            <Instructions body={item.body} inputs={item.inputs} />
-          )}
+          <Files key={item.id + item.version} item={item} />
         </Disclosure>
       </Folds>
     </Dialog>

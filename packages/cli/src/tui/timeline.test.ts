@@ -34,6 +34,65 @@ const render = (turn: TurnView, open = true, width = 80) =>
   strip(timeline(turn, width, labels, open).lines.join("\n"));
 
 describe("interactive turn display", () => {
+  it("shows no script from the SDK fallback, only what it threw away", () => {
+    const result = { error: { code: "invalid_program", phase: "draft" } };
+    const display: TurnView["steps"][number]["display"] = {
+      tier: 2,
+      icon: "glyph:code",
+      title: { done: "Code failed", running: "Running code", source: "host" },
+      chips: [],
+    };
+    const step = { id: "c", name: "run_code", display, result };
+    const event = {
+      ...tool("c", "Code failed"),
+      tool_name: step.name,
+      result,
+    } as Event;
+    for (const ms of [undefined, 60000]) {
+      for (const events of [[], [event]]) {
+        const turn = view(events, { ms, steps: [step] });
+        expect(render(turn)).not.toContain("Code failed");
+      }
+      const ended = (code: string) =>
+        render(
+          view([], { ms, steps: [{ ...step, result: { error: { code } } }] }),
+        );
+      expect(ended("program_check_failed")).not.toContain("Code failed");
+      expect(ended("program_drafts_discarded")).toContain(
+        "Prepared transactions were discarded",
+      );
+    }
+  });
+  it("says when a signature request never reached the wallet", () => {
+    const shown = render(
+      view([], {
+        ms: 1000,
+        steps: [
+          {
+            id: "s",
+            name: "evm_commit_txs",
+            result: {
+              status: "preparation_failed",
+              error: { code: "commit_service_unavailable" },
+            },
+            display: {
+              tier: 0,
+              icon: "glyph:sign",
+              title: {
+                done: "Requested swap",
+                running: "Requesting",
+                source: "model",
+              },
+              chips: [{ kind: "wallet", icon: "wallet:rabby", label: "Rabby" }],
+            },
+          },
+        ],
+      }),
+    );
+    expect(shown).toContain("Couldn’t open Rabby");
+    expect(shown).toContain("Nothing was sent");
+    expect(shown).not.toContain("Requested swap");
+  });
   it("keeps a late tool completion from swallowing the final answer or duplicating the draft", () => {
     const before = {
       ...text("Partial", "live"),

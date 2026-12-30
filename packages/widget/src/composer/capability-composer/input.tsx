@@ -19,6 +19,7 @@ import { pastedParts } from "./clipboard";
 import { useCapabilityComposer } from "./provider";
 import { useCapabilityCatalog } from "./catalog";
 import { CapabilityPicker } from "./picker";
+import { cn } from "@/lib/cn";
 import { testIds } from "@/test-ids";
 import { MENTION_NOUN, pickerGroups, type PickerItem } from "./model";
 import {
@@ -32,10 +33,13 @@ import {
   type TriggerChar,
   type TriggerRange,
 } from "./editor-dom";
-import { tokenSearchChain, useTokenSearch } from "./tokens";
+import { tokenSearchChain, usePrepareTokens, useTokenSearch } from "./tokens";
+import { usePreloadMarks } from "@/icons/package-mark";
 import { splitCapabilityText } from "@/thread/capability-message-text";
 import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
 import { dollarPickerGroups } from "./positions";
+
+const EMPTY = { __html: "" };
 
 const MENTION_GLYPH: Record<PickerItem["kind"], string> = {
   package: "▣",
@@ -138,6 +142,8 @@ export const CapabilityMentionInput: FC<{
   const [trigger, setTrigger] = useState<TriggerChar>("@");
   const [highlighted, setHighlighted] = useState(-1);
   const [hasText, setHasText] = useState(false);
+  // False while the page is still the server's HTML.
+  const [live, setLive] = useState(false);
   const [mentionIconPortals, setMentionIconPortals] = useState<IconPortal[]>(
     [],
   );
@@ -168,6 +174,14 @@ export const CapabilityMentionInput: FC<{
   useEffect(() => {
     if (picking) loadPortfolio?.();
   }, [loadPortfolio, picking]);
+
+  // Marks load when tagging is near, never with the page.
+  const prepareTokens = usePrepareTokens();
+  const preloadMarks = usePreloadMarks();
+  const tagging = hintsEnabled && trigger === "@" && query !== null;
+  useEffect(() => {
+    if (tagging) preloadMarks(items.map(({ iconUrl }) => iconUrl));
+  }, [items, preloadMarks, tagging]);
 
   useEffect(() => () => retainMentions([]), [retainMentions]);
 
@@ -304,7 +318,13 @@ export const CapabilityMentionInput: FC<{
   // shows its tags as tags again.
   useEffect(() => {
     const editor = editorRef.current;
-    if (!editor || value === lastTextRef.current) return;
+    if (!editor) return;
+    if (!live) {
+      setLive(true);
+      // Keep what someone typed before the page came alive.
+      if (!value && editor.textContent) return syncEditor();
+    }
+    if (value === lastTextRef.current) return;
     const byToken = assetTags(
       hintsEnabled && originalHints ? originalHints : [],
     );
@@ -357,11 +377,26 @@ export const CapabilityMentionInput: FC<{
     closePicker,
     hintsEnabled,
     items,
+    live,
     originalHints,
     picked,
     retainMentions,
+    syncEditor,
     value,
   ]);
+
+  // An empty input has no text to restore above, so it takes the cursor here.
+  // Not on touch, where it would open the keyboard, nor from another field.
+  useEffect(() => {
+    if (
+      autoFocus &&
+      !window.matchMedia?.("(pointer: coarse)").matches &&
+      !document.activeElement?.matches(
+        "input, textarea, select, [contenteditable=true]",
+      )
+    )
+      editorRef.current?.focus();
+  }, [autoFocus]);
 
   useEffect(() => {
     if (capabilityPickerRequest === 0 || !hintsEnabled || isDisabled) return;
@@ -637,7 +672,12 @@ export const CapabilityMentionInput: FC<{
         <div className={`${className} flex flex-wrap items-baseline gap-x-1`}>
           <div className="relative grid min-w-0 flex-1">
             {!hasText ? (
-              <span className="text-aomi-muted pointer-events-none col-start-1 row-start-1 min-w-0 [overflow-wrap:anywhere]">
+              <span
+                className={cn(
+                  "text-aomi-muted pointer-events-none col-start-1 row-start-1 min-w-0 [overflow-wrap:anywhere]",
+                  !live && "[&:has(+:not(:empty))]:invisible",
+                )}
+              >
                 {placeholder}
               </span>
             ) : null}
@@ -657,7 +697,13 @@ export const CapabilityMentionInput: FC<{
               }
               contentEditable={!isDisabled}
               suppressContentEditableWarning
-              onFocus={prepareGuestSession}
+              // Never React's to fill, so text typed early is no mismatch.
+              suppressHydrationWarning
+              dangerouslySetInnerHTML={EMPTY}
+              onFocus={() => {
+                prepareGuestSession();
+                if (hintsEnabled) prepareTokens();
+              }}
               onPointerDown={prepareGuestSession}
               onInput={() => {
                 prepareGuestSession();

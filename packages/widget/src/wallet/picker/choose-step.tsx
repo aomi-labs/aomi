@@ -1,5 +1,6 @@
 "use client";
 
+import { SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
 import { useContext, useMemo } from "react";
 import { GoogleLogoIcon } from "@/icons/ui-icons";
 import { AomiButton } from "@/ui/aomi/button";
@@ -8,20 +9,21 @@ import { SectionHeader } from "@/ui/aomi/section-header";
 import { useAomiWalletKit } from "@/wallet/context";
 import { WalletSignInOptionsContext } from "@/wallet/picker/picker-context";
 import { useApprovalAuthority } from "@/commit/approval-authority";
-import { buildWalletChoices, type WalletChoice } from "./wallet-options";
+import { FamilyMark } from "@/icons/family-mark";
+import { buildWalletChoices } from "./wallet-options";
 import type { SheetMode } from "./sheet-machine";
 import type { SheetFlow } from "./use-sheet-flow";
 import type { SheetPurpose } from "./wallet-picker-context";
 import { AomiMark } from "@/ui/aomi-mark";
-import {
-  BrandMark,
-  ChoiceRow,
-  SheetAlert,
-  SheetFootnote,
-  SheetHeader,
-} from "./sheet-parts";
+import { Notice } from "@/ui/aomi/notice";
+import { BrandMark, ChoiceRow } from "./sheet-parts";
 
-/** Social sign-in, then the wallets in this browser, then other ways to connect. */
+const FAMILIES = [
+  { family: "evm", title: "EVM networks" },
+  { family: "svm", title: "Solana" },
+] as const;
+
+/** An agent wallet and social sign-in, then each family's wallets, installed first. */
 export function ChooseStep({
   mode,
   error,
@@ -81,17 +83,26 @@ export function ChooseStep({
   // Adding to a signed-in account can also create a wallet Aomi hosts, from
   // the portal only: an embed on a partner site can't create one.
   const agent = mode === "add" && !kit.accountGuest && approvalAuthority;
-  const detected = choices.filter((choice) => choice.section === "detected");
-  const more = choices.filter((choice) => choice.section === "more");
-  const walletRow = (choice: WalletChoice) => (
-    <ChoiceRow
-      key={choice.id}
-      leading={<BrandMark brand={choice.id} iconUrl={choice.iconUrl} />}
-      title={choice.label}
-      description={choice.description}
-      onClick={() => flow.pick(choice)}
-    />
-  );
+  // Phantom has both families, so it is in both lists: the heading says which.
+  const wallets = FAMILIES.map(({ family, title }) => {
+    const rows = choices.filter((choice) => choice.options[family]);
+    return rows.length ? (
+      <section key={family} aria-label={title} className="flex flex-col gap-2">
+        <SectionHeader mark={<FamilyMark family={family} />} title={title} />
+        <ListGroup>
+          {rows.map((choice) => (
+            <ChoiceRow
+              key={choice.id}
+              leading={<BrandMark brand={choice.id} iconUrl={choice.iconUrl} />}
+              title={choice.label}
+              description={choice.description}
+              onClick={() => flow.pick(choice, family)}
+            />
+          ))}
+        </ListGroup>
+      </section>
+    ) : null;
+  });
 
   return (
     <>
@@ -102,17 +113,11 @@ export function ChooseStep({
             : "Add a wallet"
         }
         description={
-          mode === "sign-in"
-            ? purpose?.title
-              ? purpose.text
-              : "Your chats follow your account on any device."
-            : agent
-              ? "Create one Aomi hosts, or connect one you own"
-              : "Connect another wallet to this account."
+          mode === "sign-in" && purpose?.title ? purpose.text : undefined
         }
         onClose={flow.close}
       />
-      <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-5 pb-5">
+      <div className={sheetBody}>
         {purpose && !purpose.title ? (
           <p
             data-sheet-purpose
@@ -123,12 +128,34 @@ export function ChooseStep({
           </p>
         ) : null}
         {error || flow.error || kit.accountError ? (
-          <SheetAlert>{error ?? flow.error ?? kit.accountError}</SheetAlert>
+          <Notice>{error ?? flow.error ?? kit.accountError}</Notice>
         ) : null}
-        {agent ? (
+        {google && (
+          <AomiButton
+            variant="primary"
+            size="lg"
+            className="w-full"
+            disabled={flow.busy}
+            onClick={() => void flow.pickSocial(google.connect)}
+          >
+            <GoogleLogoIcon className="size-4" aria-hidden />
+            {google.label}
+          </AomiButton>
+        )}
+        {wallet && alternatives.length ? (
           <section className="flex flex-col gap-2">
-            <SectionHeader title="Agent wallet" detail="Hosted by Aomi" />
-            <ListGroup>
+            <SectionHeader title="Other ways to sign in" />
+            <ListGroup>{alternatives.map(choiceRow)}</ListGroup>
+          </section>
+        ) : null}
+        {wallet ? (
+          <section className="flex flex-col gap-2">
+            <SectionHeader title="Wallets" detail="Optional" />
+            <ListGroup>{choiceRow(wallet)}</ListGroup>
+          </section>
+        ) : agent || alternatives.length ? (
+          <ListGroup>
+            {agent ? (
               <ChoiceRow
                 leading={
                   <span
@@ -139,54 +166,24 @@ export function ChooseStep({
                   </span>
                 }
                 title="New agent wallet"
-                description="EVM + SVM, no extension"
+                description="No extension needed"
+                detail={
+                  <span
+                    role="img"
+                    aria-label="Solana and EVM networks"
+                    className="flex items-center gap-2"
+                  >
+                    <FamilyMark family="svm" />
+                    <FamilyMark family="evm" />
+                  </span>
+                }
                 onClick={flow.newAgentWallet}
               />
-            </ListGroup>
-          </section>
+            ) : null}
+            {alternatives.map(choiceRow)}
+          </ListGroup>
         ) : null}
-        {google && (
-          <AomiButton
-            variant="primary"
-            className="h-10 w-full"
-            disabled={flow.busy}
-            onClick={() => void flow.pickSocial(google.connect)}
-          >
-            <GoogleLogoIcon className="size-4" aria-hidden />
-            {google.label}
-          </AomiButton>
-        )}
-        {alternatives.length ? (
-          <section className="flex flex-col gap-2">
-            <SectionHeader
-              title={wallet ? "Other ways to sign in" : "Social sign-in"}
-            />
-            <ListGroup>{alternatives.map(choiceRow)}</ListGroup>
-          </section>
-        ) : null}
-        {wallet && (
-          <>
-            <section className="flex flex-col gap-2">
-              <SectionHeader title="Wallets" detail="Optional" />
-              <ListGroup>{choiceRow(wallet)}</ListGroup>
-            </section>
-            <SheetFootnote>You don’t need a wallet to connect.</SheetFootnote>
-          </>
-        )}
-        {detected.length ? (
-          <section className="flex flex-col gap-2">
-            <SectionHeader title="Wallets" detail="Detected in this browser" />
-            <ListGroup>{detected.map(walletRow)}</ListGroup>
-          </section>
-        ) : null}
-        {more.length ? (
-          <section className="flex flex-col gap-2">
-            <SectionHeader
-              title={detected.length ? "More wallets" : "Wallets"}
-            />
-            <ListGroup>{more.map(walletRow)}</ListGroup>
-          </section>
-        ) : null}
+        {wallets}
       </div>
     </>
   );

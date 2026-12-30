@@ -3,7 +3,6 @@
 // (goal-digger: SVM, playground-example: SVM+EVM, geckoterminal: EVM) in the
 // exact Build API wire shape. Only the agent drill-down remains a design mock.
 
-import { NavigationTab } from "@aomi-labs/widget/controls";
 import { Suspense, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { GitHubSessionProvider } from "@/components/control-plane/github-session-context";
@@ -174,7 +173,7 @@ function logWire(log: LogRecord, index: number) {
 }
 
 const OBSERVABILITY = {
-  projects: [SOURCE],
+  projects: [{ project: SOURCE }],
   scope: "owned_agents",
   monitoring: {
     provider: "grafana_prometheus",
@@ -236,7 +235,7 @@ const OBSERVABILITY = {
 };
 
 const TRANSACTIONS = {
-  projects: [SOURCE],
+  projects: [{ project: SOURCE }],
   transactions: [
     {
       id: `partner-payout:${SOMM_RECEIPT}`,
@@ -290,7 +289,7 @@ const TRANSACTIONS = {
 };
 
 const LOGS = {
-  projects: [SOURCE],
+  projects: [{ project: SOURCE }],
   logs: [
     {
       occurredAt: 1_785_119_866,
@@ -432,14 +431,18 @@ export default function DevOperatePreview() {
     <GitHubSessionProvider>
       <div className="border-aomi-border mx-auto flex w-full max-w-7xl gap-2 border-b px-4 pt-4 sm:px-6 lg:px-8">
         {KINDS.map((k) => (
-          <NavigationTab
+          <button
             key={k}
-            active={k === kind}
+            type="button"
             onClick={() => setKind(k)}
-            className="capitalize"
+            className={`rounded-t-control px-3 py-1.5 type-control capitalize ${
+              k === kind
+                ? "bg-aomi-raised text-aomi-fg border-aomi-border border border-b-0"
+                : "text-aomi-muted"
+            }`}
           >
             {k}
-          </NavigationTab>
+          </button>
         ))}
       </div>
       {/* Harness-only: clicking any agent card opens its drill-down mock. */}
@@ -447,12 +450,14 @@ export default function DevOperatePreview() {
         onClickCapture={(event) => {
           if (kind !== "observability") return;
           const card = (event.target as HTMLElement).closest(
-            "div.rounded-control.border",
+            ".rounded-card.border",
           );
           const name = AGENT_NAMES.find((agentName) =>
             card?.textContent?.includes(agentName),
           );
-          if (name) setDetailAgent(name);
+          if (!name) return;
+          event.preventDefault();
+          setDetailAgent(name);
         }}
       >
         <Suspense fallback={null}>

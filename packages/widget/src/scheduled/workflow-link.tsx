@@ -2,12 +2,13 @@
 
 import { useContext, useEffect } from "react";
 import {
-  ArrowUpRightIcon,
+  CaretRightIcon,
   ClockIcon,
   FlowArrowIcon,
   ReceiptIcon,
 } from "@/icons/ui-icons";
 import { ScheduledContext, useOpenWorkflows } from "./frame";
+import { runTitle } from "./model";
 import { useWorkflows } from "./use-workflows";
 
 /** A schedule, workflow or run referenced in a chat reply. */
@@ -48,7 +49,17 @@ function OwnedLink({
     if (missing) refresh();
   }, [missing, refresh]);
   const wf = kind === "workflow" && data?.workflows.find((w) => w.id === id);
-  const name = task ? task.intent : wf ? wf.name : run ? run.name : null;
+  const name = task
+    ? runTitle(task.intent, task.workflow_run)
+    : wf
+      ? wf.name
+      : run
+        ? runTitle(
+            run.name,
+            run.workflow_run,
+            data?.workflows.find((w) => w.id === run.workflow_id),
+          )
+        : null;
   const Icon = task ? ClockIcon : wf ? FlowArrowIcon : ReceiptIcon;
   if (!name) {
     const pending = kind === "schedule" ? !tasks : isLoading;
@@ -65,7 +76,7 @@ function OwnedLink({
   return (
     <button
       type="button"
-      className="bg-aomi-surface hover:bg-aomi-fill-hover text-aomi-fg rounded-pill type-control inline-flex max-w-full items-center gap-2 px-2.5 py-1.5 align-middle"
+      className="border-aomi-border hover:bg-aomi-fill-hover text-aomi-fg rounded-control type-control inline-flex max-w-full items-center gap-2 border px-2.5 py-1.5 align-middle"
       onClick={() => {
         if (task) open("schedules", task.id);
         if (wf) open("saved", value);
@@ -77,7 +88,7 @@ function OwnedLink({
       <span className="text-aomi-muted">
         {wf ? "Workflow" : run ? "Run" : "Schedule"}
       </span>
-      <ArrowUpRightIcon size={14} />
+      <CaretRightIcon size={14} />
     </button>
   );
 }

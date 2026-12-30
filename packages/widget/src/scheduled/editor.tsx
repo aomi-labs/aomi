@@ -1,9 +1,11 @@
 "use client";
 
+import { Notice } from "@/ui/aomi/notice";
 import { useRef, useState } from "react";
 import {
   type Workflow,
   type WorkflowDraft,
+  type WorkflowEntry,
   type WorkflowInput,
 } from "@aomi-labs/client";
 import { useAomiRuntime } from "@aomi-labs/react";
@@ -11,7 +13,7 @@ import { PlusIcon, XIcon } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
 import { AomiButton } from "@/ui/aomi/button";
 import { fieldClass, FormField as Field } from "@/ui/aomi/form-field";
-import { PillMenu } from "@/ui/aomi/pill-dropdown";
+import { Menu, MenuRow } from "@/ui/aomi/menu";
 import { Segmented } from "@/ui/aomi/segmented";
 import { workflowError } from "./ask";
 import { Dialog } from "./dialog";
@@ -23,6 +25,7 @@ import {
 } from "./field-options";
 import { InputIcon, inputLabel, instructionParts } from "./inputs";
 import { Mark } from "./mark";
+import { runName, runText } from "./model";
 
 const inputTypes: WorkflowInput["type"][] = [
   "wallet",
@@ -41,16 +44,19 @@ export function Write({
   close,
   done,
 }: {
-  initial?: Workflow;
+  /** The instructions run to edit. Everything else in its workflow stays. */
+  initial?: { item: Workflow; run: WorkflowEntry };
   back: () => void;
   close: () => void;
   done: (workflow: Workflow) => void;
 }) {
-  const [name, setName] = useState(initial?.name ?? "");
+  const [name, setName] = useState(initial?.item.name ?? "");
   const editor = useRef<HTMLTextAreaElement>(null);
   const [insertAt, setInsertAt] = useState<number>();
-  const [body, setBody] = useState(initial?.body ?? "");
-  const [inputs, setInputs] = useState(initial?.inputs ?? []);
+  const [body, setBody] = useState(
+    initial ? runText(initial.item, initial.run) : "",
+  );
+  const [inputs, setInputs] = useState(initial?.run.inputs ?? []);
   const editing = useRef<{ inputs: WorkflowInput[]; body: string }>(undefined);
   function rename(index: number, name: string) {
     // Resolve against the original text so intermediate edits, including an
@@ -86,9 +92,7 @@ export function Write({
     setInputs(inputs.filter((_, i) => i !== index));
     setInsertAt(undefined);
   }
-  const [intent, setIntent] = useState<"report" | "transaction">(
-    initial?.intent ?? "report",
-  );
+  const [trades, setTrades] = useState(initial?.run.can_trade ?? false);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const { account } = useAomiRuntime();
@@ -127,27 +131,35 @@ export function Write({
     }
     setBusy(true);
     setError("");
-    const fields: Omit<WorkflowDraft, "id" | "version"> = {
-      name: name.trim(),
-      body: body.trim(),
-      description:
-        initial?.description || body.trim().split("\n")[0]!.slice(0, 100),
-      kind: "instructions",
-      intent,
+    const text = body.trim();
+    const run = {
+      ...(initial?.run ?? {
+        name: "main",
+        file: "main.md",
+        about: "",
+        packages: [],
+      }),
+      can_trade: trades,
       inputs: inputs.map((i) =>
         i.options ? { ...i, options: i.options.map((o) => o.trim()) } : i,
       ),
     };
-    const draft: WorkflowDraft = initial
-      ? {
-          ...fields,
-          id: initial.id,
-          version: initial.version,
-          packages: initial.packages,
-        }
-      : fields;
+    const file = { path: run.file, text };
+    const { item } = initial ?? {};
+    const draft: WorkflowDraft = {
+      name: name.trim(),
+      description: item?.description || text.split("\n")[0]!.slice(0, 100),
+      files: item
+        ? item.files.map((f) => (f.path === file.path ? file : f))
+        : [file],
+      runs: (item?.runs ?? [run]).map((r) => (r.name === run.name ? run : r)),
+    };
     try {
-      done(await account.saveWorkflow(draft));
+      done(
+        await account.saveWorkflow(
+          item ? { ...draft, id: item.id, version: item.version } : draft,
+        ),
+      );
     } catch (e) {
       setError(workflowError(e));
     } finally {
@@ -158,7 +170,10 @@ export function Write({
     <Dialog
       depth={initial ? 1 : 0}
       title={initial ? "Edit workflow" : "New workflow"}
-      description="Instructions · Private"
+      description={
+        ((initial && runName(initial.run.name, initial.item)) ??
+          "Instructions") + " · Private"
+      }
       leading={<Mark kind="instructions" />}
       close={close}
       actions={
@@ -166,10 +181,11 @@ export function Write({
           <AomiButton onClick={back}>Cancel</AomiButton>
           <AomiButton
             variant="primary"
-            disabled={!name.trim() || !body.trim() || busy}
+            busy={busy}
+            disabled={!name.trim() || !body.trim()}
             onClick={save}
           >
-            {busy ? "Saving…" : "Save"}
+            Save
           </AomiButton>
         </>
       }
@@ -185,8 +201,8 @@ export function Write({
       </Field>
       <Segmented
         label="Workflow purpose"
-        value={intent}
-        onChange={setIntent}
+        value={trades ? "transaction" : "report"}
+        onChange={(value) => setTrades(value === "transaction")}
         fullWidth
         options={[
           { value: "report", label: "Report" },
@@ -195,7 +211,7 @@ export function Write({
       />
       <Field label="Instructions">
         <textarea
-          className={cn(fieldClass, "min-h-32 resize-y")}
+          className={cn(fieldClass, "field-sizing-content min-h-60 resize-y")}
           ref={editor}
           value={body}
           maxLength={8000}
@@ -220,15 +236,15 @@ export function Write({
       </Field>
       {insertAt !== undefined && (
         <div
-          className="aomi-menu-panel -mt-3 max-h-36 overflow-y-auto p-1"
+          className="aomi-menu-panel -mt-3 max-h-36 overflow-y-auto p-1.5"
           role="group"
           aria-label="Insert input"
         >
           {inputs.map(({ name, type }, i) => (
-            <button
-              type="button"
-              className="aomi-menu-row flex w-full items-center gap-2 p-2"
+            <MenuRow
               key={i}
+              label={inputLabel(name)}
+              leading={<InputIcon type={type} />}
               onClick={() => {
                 const text = name.trim();
                 setBody(body.slice(0, insertAt) + text + body.slice(insertAt));
@@ -241,10 +257,7 @@ export function Write({
                   );
                 });
               }}
-            >
-              <InputIcon type={type} />
-              {inputLabel(name)}
-            </button>
+            />
           ))}
         </div>
       )}
@@ -255,15 +268,14 @@ export function Write({
             {inputs.length || "· Optional"}
           </span>
         </h3>
-        <PillMenu
+        <Menu
+          label="Add input"
           align="end"
-          trigger={
-            <>
-              <PlusIcon size={14} /> Add input
-            </>
-          }
-          contentClassName="w-40 p-1"
-          className="h-7"
+          options={inputTypes.map((type) => ({
+            id: type,
+            label: inputLabel(type),
+            leading: <InputIcon type={type} />,
+          }))}
           onChange={(type) => {
             const names = new Set(inputs.map((i) => i.name.toLowerCase()));
             let name = inputLabel(type);
@@ -280,22 +292,11 @@ export function Write({
             ]);
           }}
         >
-          {(select) => (
-            <>
-              {inputTypes.map((t) => (
-                <button
-                  type="button"
-                  key={t}
-                  className="aomi-menu-row type-row flex w-full items-center gap-2.5 px-3 py-2 text-left"
-                  onClick={() => select(t)}
-                >
-                  <InputIcon type={t} />
-                  {inputLabel(t)}
-                </button>
-              ))}
-            </>
-          )}
-        </PillMenu>
+          <AomiButton size="sm">
+            <PlusIcon />
+            Add input
+          </AomiButton>
+        </Menu>
       </div>
       {inputs.length > 0 && (
         <div className="flex flex-col gap-3">
@@ -352,16 +353,11 @@ export function Write({
           ))}
         </div>
       )}
-      <p className="type-meta text-aomi-muted">
+      <p className="type-meta text-aomi-muted empty:hidden">
         {inputs.length > 0 && "Type $ in instructions to insert an input. "}
-        Choose values when you run or schedule.{" "}
         {initial && "Existing schedules stay pinned to their current version."}
       </p>
-      {error && (
-        <p role="alert" className="text-aomi-danger">
-          {error}
-        </p>
-      )}
+      {error && <Notice>{error}</Notice>}
     </Dialog>
   );
 }

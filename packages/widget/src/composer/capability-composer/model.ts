@@ -90,7 +90,7 @@ export function onCapabilityMentionRequest(
 export const MENTION_NOUN: Record<CapabilityKind, string> = {
   agent: "Agent",
   package: "Package",
-  chain: "Chain",
+  chain: "Network",
   wallet: "Wallet",
   token: "Token",
   position: "Position",
@@ -100,6 +100,8 @@ export type PickerItem = CapabilityMention & {
   disabled?: boolean;
   searchText: string;
   Icon: FC<{ className?: string }>;
+  /** The file `Icon` draws, to load it before the row shows. */
+  iconUrl?: string | null;
   fullDescription?: string;
   chainIds?: number[];
   /** Test and local networks stay out of the picker until searched for. */

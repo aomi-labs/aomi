@@ -217,7 +217,7 @@ describe("NetworkSelect", () => {
     expect(list).toHaveTextContent("Base");
     expect(list).toHaveTextContent("Robinhood Chain");
     expect(list).toHaveTextContent("Solana");
-    expect(screen.getByText("Every network, no switching")).toBeTruthy();
+    expect(screen.getByText("No need to switch networks.")).toBeTruthy();
     expect(screen.queryByRole("option")).toBeNull();
 
     fireEvent.click(screen.getByText("Robinhood Chain"));
@@ -267,7 +267,7 @@ describe("NetworkSelect", () => {
     expect(stack[3]).toBe("solana:solana-mainnet");
   });
 
-  it("folds testnets into a count instead of listing them", () => {
+  it("leaves testnets out", () => {
     renderSelect({ evmChains: evmChainsWithTestnet });
 
     fireEvent.click(screen.getByRole("button", { name: "Supported networks" }));
@@ -275,7 +275,7 @@ describe("NetworkSelect", () => {
     const list = screen.getByRole("list", { name: "Supported networks" });
     expect(list).not.toHaveTextContent("Base Sepolia");
     expect(list).not.toHaveTextContent("Solana Devnet");
-    expect(screen.getByText(/Plus 2 testnets/)).toBeTruthy();
+    expect(screen.queryByText(/testnet/i)).toBeNull();
   });
 
   it("opens on mouse hover", async () => {

@@ -219,6 +219,7 @@ export { EMPTY_TASK_RUNS }
 // @public
 export function ExtUserProvider(input: {
     children: ReactNode;
+    includeDeviceTimeZone?: boolean;
 }): react_jsx_runtime.JSX.Element;
 
 // @public

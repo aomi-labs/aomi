@@ -1,6 +1,6 @@
 "use client";
 
-import { formatWalletAddress } from "./identity";
+import { shortAddress } from "@aomi-labs/client";
 import type { AomiAccount } from "./types";
 import { evmAccountId, walletKey } from "./wallet-utils";
 import type { AccountWallet } from "@/wallet/account/types";
@@ -82,7 +82,7 @@ export function buildAccounts(input: {
       id: evmAccountId((activeConn ?? display).id, display.address),
       family: "evm",
       address: display.address,
-      label: formatWalletAddress(display.address),
+      label: shortAddress(display.address),
       walletName: display.walletName,
       chainId: display.chainId,
       provider: display.provider,
@@ -101,7 +101,7 @@ export function buildAccounts(input: {
       id: connection.id ?? connection.walletName ?? connection.publicKey,
       family: "svm",
       address: connection.publicKey,
-      label: formatWalletAddress(connection.publicKey),
+      label: shortAddress(connection.publicKey),
       walletName: connection.walletName,
       provider: connection.provider,
       walletKind: connection.walletKind,

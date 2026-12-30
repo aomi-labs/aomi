@@ -1,14 +1,14 @@
 "use client";
 import { useState, useEffect } from "react";
 import type { WorkflowRun } from "@aomi-labs/client";
-import { AomiMark } from "@/ui/aomi-mark";
-import { CaretDownIcon } from "@/icons/ui-icons";
+import { LivingMark } from "@/ui/living-mark";
 import { cn } from "@/lib/cn";
 import { activityItems } from "@/thread/trace-display";
-import { Fold, Grow, StepWindow } from "@/thread/trace-motion";
+import { Grow, StepWindow } from "@/thread/trace-motion";
+import { Fold, FoldCaret } from "@/ui/aomi/fold";
 import { useTraceAttribution } from "@/thread/trace-attribution";
 import { activityRows, RowView } from "@/thread/trace-burst";
-import { formatDuration } from "@/thread/working-trace";
+import { formatDuration, plural } from "@/lib/format";
 import { foldRow } from "./dialog";
 
 type Step = WorkflowRun["steps"][number];
@@ -31,25 +31,13 @@ function Elapsed({ start }: { start: number }) {
 const failedStep = (step: Step) =>
   ["error", "failed", "interrupted"].includes(step.status);
 
-/** Chat drops a failed program or read that a later step made good. A write,
- * simulation or signature that failed always stays. */
-const recovered = (step: Step, i: number, steps: Step[]) =>
-  failedStep(step) &&
-  (step.tool === "run_code" || (step.display?.tier ?? 1) > 1) &&
-  steps
-    .slice(i + 1)
-    .some((next) => !failedStep(next) && next.status !== "running");
-
 export function RunTrace({ run, live }: { run?: WorkflowRun; live: boolean }) {
   const [expanded, setExpanded] = useState(false);
   const [chosen, setChosen] = useState<boolean>();
   const { wallets } = useTraceAttribution();
-  const receipts = (run?.steps ?? []).filter(
-    (step, i, steps) => !recovered(step, i, steps),
-  );
   const { rows, steps } = activityRows(
     activityItems(
-      receipts.map((step, i) => ({
+      (run?.steps ?? []).map((step, i) => ({
         kind: "tool_call",
         childSeq: step.index ?? i,
         toolName: step.tool,
@@ -64,6 +52,7 @@ export function RunTrace({ run, live }: { run?: WorkflowRun; live: boolean }) {
     ),
     wallets,
     run?.thread_id ?? "preparing",
+    live,
   );
   const open = !!steps.length && (chosen ?? live);
   const [start] = useState(() => Date.now() / 1000);
@@ -86,7 +75,7 @@ export function RunTrace({ run, live }: { run?: WorkflowRun; live: boolean }) {
       >
         {live ? (
           <>
-            <AomiMark className="text-aomi-fg" size={26} />
+            <LivingMark state="work" />
             <span role="status" className="aui-working-shimmer font-medium">
               Working
             </span>
@@ -100,16 +89,13 @@ export function RunTrace({ run, live }: { run?: WorkflowRun; live: boolean }) {
         {!!steps.length && (
           <>
             <span className="text-aomi-muted ml-auto font-normal">
-              {steps.length} {steps.length === 1 ? "step" : "steps"}
+              {plural(steps.length, "step")}
             </span>
-            <CaretDownIcon
-              size={14}
-              className={cn("text-aomi-muted", open && "rotate-180")}
-            />
+            <FoldCaret open={open} />
           </>
         )}
       </button>
-      <Fold open={open}>
+      <Fold keep open={open}>
         <StepWindow
           open={open}
           live={live}

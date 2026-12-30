@@ -4,6 +4,8 @@
 export {
   buildTraceItems,
   isFailedResult,
+  isFailedStep,
+  scriptDisplay,
   isFinished,
   mergeTracePart,
   traceFromEvents,
@@ -16,7 +18,7 @@ export {
   contextStepDetail,
   type ContextStep,
 } from "./context";
-export { stepOutcome, type StepOutcome } from "./display";
+export { stepOutcome, unopenedWallet, type StepOutcome } from "./display";
 export { readOutputDetail } from "./read-output";
 export type {
   Display,
@@ -60,7 +62,7 @@ export {
   type Resolve as ChartResolve,
 } from "./chart";
 export { plainReplyLabels, type ReplyFacts } from "./labels";
-export { replyFrame } from "./frame";
+export { closeFrame, replyFrame } from "./frame";
 export { traceSegments, isSignatureStep, type TraceSegment } from "./segments";
 export {
   parseTokenSearch,
@@ -69,6 +71,7 @@ export {
   type TokenDeployment,
 } from "./tokens";
 export { replyPrompts } from "./prompts";
+export { hasWorked, leadOf, settleFailures } from "./failures";
 export * from "./rows";
 export * from "./amount";
 export * from "./task-runs";

@@ -12,12 +12,12 @@ import {
   shortAddress,
   type ReplyFact,
 } from "@aomi-labs/client";
-import type { TraceToolPart } from "@aomi-labs/client/trace";
+import { addressKey, type TraceToolPart } from "@aomi-labs/client/trace";
 import { CoinsIcon } from "@/icons/ui-icons";
 import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
 import {
   tokenMark,
-  useRegistryToken,
+  useRegistryLookup,
 } from "@/composer/capability-composer/tokens";
 import { resolveReference } from "@/composer/capability-composer/references";
 import {
@@ -112,7 +112,47 @@ export function FactLabel({
     symbol: label,
     badge: chip.kind === "token" ? chip.badge : undefined,
   });
-  if (chip.kind === "contract")
+  if (chip.kind === "contract") {
+    // A package can issue several tokens. Only the same call's verified
+    // token can clarify this exact contract. Keep its brand and preview.
+    const source =
+      context && id && context.facts.get(id) === fact
+        ? context.tools.find(
+            (tool) =>
+              !("codeCallId" in tool) &&
+              tool.display?.references?.[id] === fact,
+          )
+        : undefined;
+    // Stored answers can predate host labels. Additional subjects may
+    // have moved into details when the original row was folded.
+    const display = source?.display;
+    const matches =
+      display &&
+      [
+        ...display.chips,
+        ...(display.details?.flatMap(({ chip }) => (chip ? [chip] : [])) ?? []),
+      ].filter(
+        (candidate) =>
+          candidate.kind === "token" &&
+          candidate.chain === chain &&
+          addressKey(candidate.address) === addressKey(address),
+      );
+    // The host can repeat the subject in a detail. Every copy must
+    // agree with the contract and with all other copies.
+    const symbol = matches?.[0]?.label;
+    const inline =
+      symbol &&
+      chip.name &&
+      matches?.every(
+        (token) =>
+          token.kind === "token" &&
+          token.vouched !== false &&
+          !token.lookalike &&
+          token.name === chip.name &&
+          token.label === symbol,
+      )
+        ? symbol
+        : label;
     return (
       <Preview
         card={
@@ -132,9 +172,10 @@ export function FactLabel({
           </>
         }
       >
-        {marked(label, Icon)}
+        {marked(inline, Icon)}
       </Preview>
     );
+  }
   const pair = context && id && quote(context.facts, id);
   const Mark = chip.vouched === false ? CoinsIcon : Icon;
   return tokenLabel(
@@ -170,7 +211,7 @@ export function RegistryLabel({
   fallback?: ReactNode;
 }) {
   const deployment = chain && address ? { chain, address } : undefined;
-  const row = useRegistryToken(symbol, deployment);
+  const { match: row, loading } = useRegistryLookup(symbol, deployment);
   if (!row && fallback) return <>{fallback}</>;
   const name =
     row?.symbol ||
@@ -180,6 +221,7 @@ export function RegistryLabel({
   const explorer =
     href ??
     (deployment && linkFor(deployment.chain, deployment.address, "token"));
+  if (loading) return <span data-mark-loading>{name}</span>;
   return tokenLabel(
     name,
     Icon,
@@ -242,8 +284,20 @@ function CatalogOwnedLabel({
   const address =
     ref.owner ??
     wallet?.walletAddresses?.[wallet.walletIds!.indexOf(id.slice(7))];
-  if (!name)
-    return <span className="text-aomi-muted">Reference unavailable</span>;
+  const position = id.startsWith("position:");
+  if (!name) {
+    const loading =
+      position && (portfolio?.updating || portfolio?.status === "loading");
+    return (
+      <span className="text-aomi-muted">
+        {loading
+          ? "Loading position…"
+          : position
+            ? "No matching live position"
+            : "Reference unavailable"}
+      </span>
+    );
+  }
   if (wallet && address)
     return (
       <Preview
@@ -259,12 +313,20 @@ function CatalogOwnedLabel({
           <Header
             Icon={ref.Icon}
             title={name}
-            detail={ref.chain ? <Network chain={ref.chain} /> : "Wallet"}
+            detail={
+              ref.chain ? (
+                <Network chain={ref.chain} />
+              ) : position ? (
+                "Position"
+              ) : (
+                "Wallet"
+              )
+            }
           />
           {ref.holding && (
             <div
               title={ref.exact}
-              className="type-title-page mt-3 font-medium tabular-nums tracking-tight"
+              className="type-title-page mt-3 font-medium tracking-tight tabular-nums"
             >
               {ref.holding}
             </div>

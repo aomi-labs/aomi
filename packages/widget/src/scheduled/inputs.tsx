@@ -1,3 +1,4 @@
+import { Chip } from "@/ui/aomi/status-pill";
 import { Fragment } from "react";
 import type { WorkflowInput } from "@aomi-labs/client";
 import {
@@ -37,12 +38,17 @@ export function inputLabel(name: string) {
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
+/** A run's name as a label. */
+export const runLabel = (name: string) => inputLabel(name.replaceAll("-", " "));
+
 export function InputTag({ input }: { input: WorkflowInput }) {
   return (
-    <span className="type-control rounded-chip bg-aomi-surface-2 inline-flex max-w-full items-center gap-1.5 px-2 py-1 font-medium">
-      <InputIcon type={input.type} />
-      <span className="break-words">{inputLabel(input.name)}</span>
-    </span>
+    <Chip
+      icon={<InputIcon type={input.type} />}
+      className="h-auto min-h-6 whitespace-normal"
+    >
+      {inputLabel(input.name)}
+    </Chip>
   );
 }
 

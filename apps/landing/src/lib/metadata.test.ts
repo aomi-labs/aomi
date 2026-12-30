@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { landingHead } from "./metadata";
+import { getResearchMetadata, postHref, posts } from "./research";
 describe("Landing SEO metadata", () => {
   it("keeps default site and absolute sharing-image metadata", () => {
     expect(landingHead().meta).toContainEqual({
@@ -31,6 +32,23 @@ describe("Landing SEO metadata", () => {
       type: "text/markdown",
       href: "https://aomi.dev/agents.md",
     });
+  });
+  it("emits the same absolute canonical article URL for either route, from the published catalog", () => {
+    const urls = posts.map((post) => postHref(post));
+    expect(new Set(urls).size).toBe(urls.length);
+    for (const post of posts) {
+      // Both article routes call this shared head generator with the slug.
+      const result = landingHead(getResearchMetadata(post.slug));
+      const canonical = `https://aomi.dev${postHref(post)}`;
+      expect(result.links).toContainEqual({
+        rel: "canonical",
+        href: canonical,
+      });
+      expect(result.meta).toContainEqual({
+        property: "og:url",
+        content: canonical,
+      });
+    }
   });
   it("replaces parent OpenGraph fields for articles and emits their publication date", () => {
     const result = landingHead({

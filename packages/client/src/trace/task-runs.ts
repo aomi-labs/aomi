@@ -40,6 +40,8 @@ export type TaskRunState = {
   /** Parent tool, available before its result for new runs. */
   toolName?: string;
   label: string;
+  /** The same child was continued in this invocation. */
+  resumed?: boolean;
   /** The agent's `publisher/name`; empty until its first task event. */
   agent: string;
   status: TaskRunStatus;
@@ -186,6 +188,7 @@ export function selectTaskRuns(
             callId: event.call_id,
             toolName: event.tool_name ?? tools.get(event.call_id),
             label: event.label ?? "",
+            ...(event.resumed && { resumed: true }),
             agent: taskAgent(event),
             startedAt: phaseTimeMs(event.occurred_at),
           };

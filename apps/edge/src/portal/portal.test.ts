@@ -1686,6 +1686,29 @@ describe("portal surface: backend /api allowlist, payment and public routes", ()
     expect((await portal("/api/tokens/usdc/icon", { method: "POST" })).status).toBe(405);
   });
 
+  it("keeps a public icon in the data center's cache and serves it from there", async () => {
+    const kept = new Map<string, Response>();
+    vi.stubGlobal("caches", {
+      default: {
+        match: async (key: string) => kept.get(key)?.clone(),
+        put: async (key: string, icon: Response) => void kept.set(key, icon),
+      },
+    });
+    try {
+      const first = await portal("/api/tokens/usdc/icon");
+      const again = await portal("/api/tokens/usdc/icon?v=2", { headers: { origin: "https://partner.example" } });
+      expect(seen).toHaveLength(1);
+      expect(await again.arrayBuffer()).toEqual(await first.arrayBuffer());
+      expect(again.headers.get("access-control-allow-origin")).toBe("*");
+      expect(again.headers.get("set-cookie")).toBeNull();
+      // Only a 200 the backend calls public is kept.
+      await portal("/api/tokens/missing/icon");
+      expect([...kept.keys()].filter((key) => key.includes("missing"))).toEqual([]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("lets an embedding page load a public icon as a CSS mask, without credentials", async () => {
     for (const path of ["/api/tokens/usdc/icon", "/api/packages/acme%2Ffeed/icon"]) {
       const icon = await portal(path, { headers: { origin: "https://partner.example" } });
@@ -1875,7 +1898,7 @@ describe("portal surface: the backend bearer says who is calling", () => {
 
 describe("portal surface: wallets, agent wallets and connection ask modes", () => {
   const READS = ["/v1/account/wallets", "/v1/account/agent-wallets", "/v1/account/agent-wallets/g-1/balances"];
-  const WRITES = [
+  const PORTAL_ONLY = [
     ["POST", "/v1/account/agent-wallets/g-1/withdraw"],
     ["PUT", "/v1/account/pause-all"],
     ["PUT", "/v1/account/connection-settings/portal"],
@@ -1915,7 +1938,7 @@ describe("portal surface: wallets, agent wallets and connection ask modes", () =
     },
   );
 
-  it.each(WRITES)(
+  it.each(PORTAL_ONLY)(
     "lets only a signed-in portal session %s %s",
     async (method, path) => {
       const ok = await call("portal user", method, path);
@@ -1938,7 +1961,7 @@ describe("portal surface: wallets, agent wallets and connection ask modes", () =
           { error: "portal_session_required" },
         ]);
       }
-      // An OAuth grant never reaches a portal-only write.
+      // An OAuth grant never reaches a Portal-only route.
       expect((await call("OAuth user", method, path)).status).toBe(401);
       expect(seen).toHaveLength(1);
     },

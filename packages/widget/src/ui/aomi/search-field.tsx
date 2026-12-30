@@ -2,13 +2,13 @@
 import type { RefObject } from "react";
 import { MagnifyingGlassIcon, XIcon } from "@/icons/ui-icons";
 /**
- * The Library's search input. Hosts reuse it with their own name and
- * placeholder; `shortcut` is the key hint shown while it is empty, and
+ * The one search input of a toolbar or list: always visible, 32px and round
+ * like the pills and buttons beside it. Search inside a dropdown belongs to
+ * `Menu`. Hosts pass their own name and placeholder; `shortcut` is the key hint shown while it is empty, and
  * `clearOnEscape` lets Escape empty a field that holds a query.
  */
 export function SearchField({
   query,
-  compact = false,
   onQueryChange,
   searchRef,
   label = "Search library",
@@ -17,7 +17,6 @@ export function SearchField({
   clearOnEscape = false,
 }: {
   query: string;
-  compact?: boolean;
   onQueryChange: (query: string) => void;
   searchRef?: RefObject<HTMLInputElement | null>;
   label?: string;
@@ -26,14 +25,8 @@ export function SearchField({
   clearOnEscape?: boolean;
 }) {
   return (
-    <label
-      className={
-        compact
-          ? "border-aomi-border flex h-10 min-w-0 shrink-0 items-center gap-2 border-b px-3"
-          : "bg-aomi-surface focus-within:ring-aomi-field-ring rounded-control flex h-10 min-w-0 items-center gap-2 px-3 focus-within:ring-1"
-      }
-    >
-      <MagnifyingGlassIcon className="text-aomi-muted size-4 shrink-0" />
+    <label className="bg-aomi-surface-2 focus-within:ring-aomi-field-ring rounded-pill flex h-8 min-w-0 shrink-0 cursor-text items-center gap-2 pr-1.5 pl-3 focus-within:ring-1 max-md:h-9">
+      <MagnifyingGlassIcon className="text-aomi-muted size-3.5 shrink-0" />
       <input
         autoComplete="off"
         ref={searchRef}

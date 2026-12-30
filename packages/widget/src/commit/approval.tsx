@@ -11,8 +11,10 @@ import {
   AomiApiError,
   CommitApprovalForbiddenError,
   CommitExpiredError,
+  commitRefusal,
   CommitStaleError,
   isMessageCommit,
+  verifiedMessageAction,
   type AomiPolicyChangeRequest,
   type CommitHandle,
   type CommitView,
@@ -20,9 +22,13 @@ import {
 import { requestSettingsOpen } from "@/account/settings-events";
 import { useShellAomi } from "@/account/transport";
 import { useAomiWalletKit } from "@/wallet/context";
-import { TransactionReview } from "@/sidebar/activity/transaction-review";
+import {
+  actionNoun,
+  TransactionReview,
+} from "@/sidebar/activity/transaction-review";
 import { useApprovalAuthority } from "./approval-authority";
 import { useSignHref, useSignUrl } from "./sign-href";
+import { shortAddress } from "@/lib/format";
 
 /**
  * The operation also points the agent wallet's own account at new code
@@ -31,28 +37,20 @@ import { useSignHref, useSignUrl } from "./sign-href";
 export function accountChangeNotices(commit: CommitView): string[] {
   const change = commit.account_change;
   if (!change) return [];
-  const short = (address: string) =>
-    `${address.slice(0, 6)}…${address.slice(-4)}`;
   return [
     change.from
-      ? `This also changes your agent wallet's account code (EIP-7702) from ${short(change.from)} to ${short(change.delegate)}. The wallet runs the new contract from now on.`
-      : `This also turns your agent wallet into a smart account (EIP-7702) running ${short(change.delegate)}. The wallet runs that contract from now on.`,
+      ? `This also changes your agent wallet's account code (EIP-7702) from ${shortAddress(change.from)} to ${shortAddress(change.delegate)}. The wallet runs the new contract from now on.`
+      : `This also turns your agent wallet into a smart account (EIP-7702) running ${shortAddress(change.delegate)}. The wallet runs that contract from now on.`,
   ];
 }
 
 export function approveLabel(commit: CommitView): string {
+  const action = verifiedMessageAction(commit.review?.request);
+  if (action) return `Approve ${actionNoun(action.action)}`;
   if (isMessageCommit(commit)) return "Approve message";
   const legs = commit.batch?.ordered_commit_ids.length ?? 1;
   return legs > 1 ? `Approve ${legs} transactions` : "Approve transaction";
 }
-
-/** Why the agent wallet may not sign; Settings changes it. */
-const REFUSALS: Record<string, string> = {
-  commit_wallet_paused: "This wallet is paused. Nothing was signed.",
-  commit_wallet_archived: "This wallet is archived. Nothing was signed.",
-  commit_wallet_no_access:
-    "This connection can't use this wallet. Nothing was signed.",
-};
 
 /** A wallet policy refused the commit; `details.rule.message` says which and why. */
 const isPolicyRefusal = (error: unknown): error is AomiApiError =>
@@ -88,7 +86,9 @@ function approvalError(error: unknown): string {
     return "Expired · nothing was signed";
   if (isPolicyRefusal(error)) return policyMessage(error);
   if (error instanceof AomiApiError)
-    return REFUSALS[error.code] ?? "Couldn't approve right now. Try again.";
+    return (
+      commitRefusal(error.code) ?? "Couldn't approve right now. Try again."
+    );
   return error instanceof Error ? error.message : "The request failed";
 }
 
@@ -144,6 +144,7 @@ export function ParkedReview({ commit }: { commit: CommitView }) {
         revision: commit.review?.revision ?? commit.version,
         request,
         details: commit.display?.details,
+        chips: commit.display?.chips,
       }}
       supportedChains={supportedChains}
       approving={busy}
@@ -275,6 +276,7 @@ export function CommitApprovePanel({
         revision: view.review?.revision ?? view.version,
         request: review,
         details: view.display?.details,
+        chips: view.display?.chips,
       }}
       supportedChains={supportedChains}
       approving={busy || signing}

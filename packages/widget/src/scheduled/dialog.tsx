@@ -1,9 +1,10 @@
 "use client";
 
-import { type ReactNode } from "react";
-import { CaretDownIcon } from "@/icons/ui-icons";
+import { cn } from "@/lib/cn";
+import { sheetBody, SheetFooter, SheetHeader } from "@/ui/aomi/aomi-sheet";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { SheetPage } from "@/ui/aomi/sheet-stack";
-import { SheetHeader } from "@/wallet/picker/sheet-parts";
+import { Disclosure as FoldLine } from "@/ui/aomi/fold";
 
 /** A row that opens something. Its hover fill hangs outside the sheet's two
  * edges, so its text lines up with everything above and below. */
@@ -40,6 +41,46 @@ export function Statement({
         {children}
       </div>
       {detail && <p className="text-aomi-muted mt-0.5">{detail}</p>}
+    </>
+  );
+}
+
+/** Text cut to three lines, with a button for the rest when there is more. */
+export function ClampedText({ children }: { children: string }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  const [open, setOpen] = useState(false);
+  const [cut, setCut] = useState(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    // Opened, nothing is cut. The button stays, to close it again.
+    if (!el || open) return;
+    const measure = () => setCut(el.scrollHeight > el.clientHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [children, open]);
+  return (
+    <>
+      <p
+        ref={ref}
+        className={cn(
+          "font-normal whitespace-pre-wrap",
+          !open && "line-clamp-3",
+        )}
+      >
+        {children}
+      </p>
+      {cut && (
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          className="type-meta text-aomi-accent-strong focus-visible:ring-aomi-ring rounded-control mt-2 font-medium outline-none focus-visible:ring-2"
+        >
+          {open ? "Show less" : "Show all"}
+        </button>
+      )}
     </>
   );
 }
@@ -99,34 +140,26 @@ export const foldRow =
 export function Disclosure({
   title,
   children,
-  expanded = false,
+  expanded,
 }: {
   title: ReactNode;
   children: ReactNode;
   expanded?: boolean;
 }) {
   return (
-    <details open={expanded} className="group">
-      <summary
-        className={
-          foldRow +
-          " cursor-pointer list-none [&::-webkit-details-marker]:hidden"
-        }
-      >
-        {title}
-        <CaretDownIcon
-          className="text-aomi-muted ml-auto group-open:rotate-180"
-          size={14}
-        />
-      </summary>
+    <FoldLine
+      title={<span className="flex-1">{title}</span>}
+      defaultOpen={expanded}
+      className={foldRow}
+    >
       <div className="grid grid-cols-1 gap-3 pb-5">{children}</div>
-    </details>
+    </FoldLine>
   );
 }
 
 export function ConditionProgram({ program }: { program: string }) {
   return (
-    <pre className="bg-aomi-surface-2 type-meta rounded-control max-h-52 overflow-auto p-3 font-mono break-words whitespace-pre-wrap">
+    <pre className="bg-aomi-surface-2 type-meta rounded-control p-3 font-mono break-words whitespace-pre-wrap">
       {program}
     </pre>
   );
@@ -154,24 +187,14 @@ export function Dialog({
   return (
     <SheetPage depth={depth}>
       <SheetHeader
-        title={
-          <span className="type-title block text-balance [overflow-wrap:anywhere]">
-            {title}
-          </span>
-        }
+        title={title}
         description={description}
-        leading={leading}
+        mark={leading}
         actions={menu}
         onClose={close}
       />
-      <div className="type-row flex min-h-0 flex-col gap-5 overflow-y-auto overscroll-contain px-5 pt-2 pb-5 font-normal">
-        {children}
-      </div>
-      {actions && (
-        <footer className="border-aomi-border mt-auto flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-5 py-4">
-          {actions}
-        </footer>
-      )}
+      <div className={cn(sheetBody, "type-row font-normal")}>{children}</div>
+      {actions && <SheetFooter>{actions}</SheetFooter>}
     </SheetPage>
   );
 }

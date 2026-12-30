@@ -1,21 +1,27 @@
 import { describe, expect, it } from "vitest";
 import type { PortfolioResponse } from "@aomi-labs/client";
+import { resolveHolding } from "./service-reference";
 import { holdings as response } from "@/test/holdings";
 import {
-  ago,
   chainValues,
   chainProgress,
   chainReading,
   addPosition,
   coverageSummary,
   coverageDetails,
-  formatAmount,
   FIRST_SHOWN,
   inventoryCounts,
   keepKnown,
   pickerPositions,
   portfolioView,
   positionGroups,
+  perpLeverage,
+  perpSize,
+  serviceKey,
+  groupDeployments,
+  pickerTokens,
+  positionNetwork,
+  positionAmount,
   positionTotals,
   positionState,
   positionTitle,
@@ -33,6 +39,7 @@ import {
 } from "./model";
 import { formatUsd, walletOf, walletTitle } from "@aomi-labs/client/trace";
 import { FIXTURE_WALLETS, shiftTimes } from "@/test/portfolio";
+import { ago, formatAmount } from "@/lib/format";
 
 const all = { wallet: "all", chain: "all" };
 const view = portfolioView(response, FIXTURE_WALLETS, all);
@@ -140,6 +147,17 @@ describe("positions", () => {
     ]);
   });
 
+  it("titles a share nothing names by its vault, never by an address", () => {
+    const row = byTitle("steakUSDC").position;
+    const unnamed = {
+      ...row,
+      legs: row.legs.map((leg) =>
+        leg.role === "held" ? { ...leg, symbol: null } : leg,
+      ),
+    } as typeof row;
+    expect(positionTitle(unnamed)).toBe("Morpho USDC vault");
+  });
+
   it("states debt, never a health number without debt", () => {
     const aave = {
       ...byTitle("Aave").position,
@@ -183,7 +201,7 @@ describe("positions", () => {
     ).toEqual(["Aave", "WETH / USDT #1419047"]);
   });
 
-  it("finds a vault by its full ID when the picker title is shortened", () => {
+  it("finds a vault by its full ID when its title does not hold it", () => {
     const vault = byTitle("steakUSDC");
     const position = {
       ...vault.position,
@@ -191,7 +209,7 @@ describe("positions", () => {
       id: "abcdefghijklmnop",
       legs: vault.position.legs.filter((leg) => leg.role !== "held"),
     };
-    expect(positionTitle(position)).toBe("abcdef…mnop");
+    expect(positionTitle(position)).toBe("Morpho USDC vault");
     expect(pickerPositions([{ ...vault, position }], position.id)).toHaveLength(
       1,
     );
@@ -226,14 +244,14 @@ describe("freshness and coverage", () => {
         label: "Balances only",
         affected: 8,
         total: 8,
-        notes: ["Position readers unavailable"],
+        notes: ["Not supported here"],
       },
       {
         id: "eip155:5042",
         label: "Failed",
         affected: 8,
         total: 8,
-        notes: ["Provider denied access (HTTP 403)"],
+        notes: ["Balances unavailable"],
       },
     ]);
     const mixed = rows.map((row, i) =>
@@ -288,7 +306,7 @@ describe("freshness and coverage", () => {
     expect(readingText(chainProgress(done))).toBeNull();
     expect(coverageSummary(done).text).toBe("Polygon failed");
     const twoFailed = ids.map((id, i) => at(id, i < 2 ? "failed" : "full"));
-    expect(coverageSummary(twoFailed).text).toBe("2 chains failed");
+    expect(coverageSummary(twoFailed).text).toBe("2 networks failed");
   });
 
   it("shifts the fixture so its newest read is as old as asked", () => {
@@ -326,6 +344,201 @@ describe("API fields: name, health factor, claim requests, package coverage", ()
     expect(state()).toBeUndefined();
   });
 
+  it.each(["mainnet", "testnet"])(
+    "keeps account funds, open risk and net worth separate on %s",
+    (network) => {
+      const location = { package: "example/service", name: "Service", network };
+      const wallet = response.wallets[0]!;
+      const trade = {
+        ...lending,
+        chain: undefined,
+        contract: undefined,
+        account: "7",
+        location,
+        package: location.package,
+        key: `service:example:service:${network}/7/opaque/${wallet.wallet}`,
+        kind: "perp",
+        id: null,
+        name: null,
+        legs: [
+          {
+            ...lending.legs[0]!,
+            role: "short",
+            asset: "eth",
+            symbol: "ETH",
+            amount: 2.5,
+            sign: 0,
+            usd: null,
+            icon: "token:eth",
+            raw: "2.5",
+          },
+        ],
+        usd: null,
+        known_usd: 0,
+        perp: {
+          market: "ETH",
+          side: "short" as const,
+          size: 2.5,
+          size_usd: 300,
+          collateral_usd: 30,
+          unrealized_pnl_usd: -2.5,
+          entry_usd: 119,
+          mark_usd: 120,
+          liquidation_usd: null,
+        },
+      };
+      const counted = network === "mainnet" ? 86.25 : null;
+      const data: PortfolioResponse = {
+        wallets: [
+          {
+            ...wallet,
+            services: [
+              {
+                location,
+                coverage: "full",
+                updated_at: 100,
+                accounts: [
+                  {
+                    id: "7",
+                    label: "Unified",
+                    equity_usd: "86.25",
+                    available_usd: "56.25",
+                    usd: counted,
+                    unpriced: 0,
+                    holdings: [
+                      {
+                        id: "a",
+                        asset: "usdc",
+                        icon: "token:usdc-r123456789abc",
+                        symbol: "USDC",
+                        amount: "88.75",
+                        available: null,
+                      },
+                      {
+                        id: "b",
+                        asset: null,
+                        symbol: "USDC",
+                        amount: "1",
+                        available: null,
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+            packages: [
+              {
+                package: location.package,
+                name: location.name,
+                positions: [trade],
+              },
+            ],
+          },
+        ],
+      };
+      expect(positionNetwork(trade)).toBe(serviceKey(location));
+      expect(chainValues(data, FIXTURE_WALLETS, "all")).toContainEqual({
+        chain: serviceKey(location),
+        location,
+        usd: counted ?? 0,
+      });
+      const selected = portfolioView(data, FIXTURE_WALLETS, {
+        ...all,
+        chain: serviceKey(location),
+      });
+      expect(selected.net).toBe(counted ?? 0);
+      const common = {
+        package: location.package,
+        network,
+        owner: wallet.wallet,
+      };
+      const risk = {
+        ...common,
+        kind: "asset" as const,
+        label: "2.5 ETH short",
+        icon: "token:eth",
+        asset: "eth",
+        symbol: "ETH",
+        usage: "position",
+        position: trade.key,
+      };
+      const collateral = {
+        ...common,
+        kind: "asset" as const,
+        label: "USDC",
+        icon: "token:usdc",
+        asset: "usdc",
+        symbol: "USDC",
+      };
+      const resolve = (target: Parameters<typeof resolveHolding>[0]) =>
+        resolveHolding(target, selected, selected.accounts);
+      expect(resolve(risk).position?.position.key).toBe(trade.key);
+      expect(
+        resolve({
+          ...risk,
+          position: undefined,
+          icon: "token:eth-r2",
+          account: "7",
+        }).position?.position.key,
+      ).toBe(trade.key);
+      expect(resolve({ ...risk, account: "8" }).position).toBeUndefined();
+      expect(resolve({ ...collateral, account: "8" }).token).toBeUndefined();
+      expect(resolve({ ...risk, position: "closed" }).position).toBeUndefined();
+      expect(
+        resolve({ ...risk, position: undefined, asset: "other" }).position,
+      ).toBeUndefined();
+      expect(resolve({ ...collateral, usage: "position" }).tokens).toHaveLength(
+        0,
+      );
+      expect(resolve(collateral).token).toBe(selected.tokens[0]);
+      expect(
+        resolve({ ...collateral, asset: undefined }).token,
+      ).toBeUndefined();
+      expect(
+        resolve({ ...collateral, owner: "someone-else" }).places,
+      ).toHaveLength(0);
+      expect(
+        resolve({ ...collateral, network: "other" }).token,
+      ).toBeUndefined();
+      const account = {
+        ...common,
+        kind: "account" as const,
+        account: "7",
+        label: "Account",
+      };
+      expect(resolve(account).places).toHaveLength(1);
+      expect(resolve({ ...account, account: "8" }).places).toHaveLength(0);
+      expect(selected.tokens).toHaveLength(2);
+      expect(selected.tokens[0]?.serviceRows[0]?.token.amount).toBe(88.75);
+      expect(selected.tokens[0]?.icon).toBe("token:usdc-r123456789abc");
+      expect(groupDeployments(selected.tokens[0]!)).toEqual([]);
+      expect(selected.positions).toHaveLength(1);
+      expect(selected.positions[0]?.accountLabel).toBe("Unified");
+      expect(pickerPositions(selected.positions, "Service")).toHaveLength(1);
+      expect(pickerTokens(selected.tokens, "USDC")).toEqual([]);
+      expect(selected.unpriced).toBe(0);
+      expect(perpSize(trade.perp)).toBe("2.5 ETH");
+      expect(perpLeverage(trade.perp)).toBe(10);
+      expect(positionTitle(trade)).toBe("ETH short");
+      expect(positionAmount(trade)).toContain("30.00");
+      expect(positionVerbs(trade)).toEqual(["Exit"]);
+      expect(
+        portfolioView(data, FIXTURE_WALLETS, { ...all, chain: "eip155:1" })
+          .positions,
+      ).toHaveLength(0);
+      const total = portfolioView(data, FIXTURE_WALLETS, all);
+      const original = portfolioView(
+        { wallets: [{ ...wallet, packages: [] }] },
+        FIXTURE_WALLETS,
+        all,
+      );
+      expect(total.net).toBeCloseTo(original.net + (counted ?? 0));
+      const held = total.tokens.find((g) => g.group === "usdc");
+      if (network === "testnet") expect(held?.serviceRows.length ?? 0).toBe(0);
+      else expect(held?.serviceRows.length).toBe(1);
+    },
+  );
+
   it.each([12.5, 0, -0.5])(
     "counts only the trade's equity of %s even with no price for the underlying",
     (usd) => {
@@ -346,6 +559,9 @@ describe("API fields: name, health factor, claim requests, package coverage", ()
           },
         ],
         perp: {
+          market: "BTC",
+          side: "short" as const,
+          size: 2,
           size_usd: 100,
           collateral_usd: 20,
           equity_usd: usd,
@@ -362,6 +578,32 @@ describe("API fields: name, health factor, claim requests, package coverage", ()
       expect([...totals]).toEqual([["in perps", { usd, partial: false }]]);
     },
   );
+
+  it("reads a perp with only a collateral leg, claiming nothing unknown", () => {
+    const trade = {
+      ...lending,
+      kind: "perp",
+      name: "XAU/USD short",
+      usd: null,
+      known_usd: 20,
+      legs: [{ ...lending.legs[0], role: "collateral", usd: 20 }],
+      perp: {
+        market: "XAU/USD",
+        side: "short" as const,
+        size: 0.05,
+        size_usd: null,
+        collateral_usd: 20,
+        entry_usd: null,
+        mark_usd: null,
+        liquidation_usd: null,
+      },
+    };
+    expect(positionTitle(trade)).toBe("XAU/USD short");
+    expect(perpSize(trade.perp)).toBe("0.05 XAU");
+    expect(perpSize({ ...trade.perp, size: null })).toBeNull();
+    expect(perpLeverage(trade.perp)).toBeNull();
+    expect(positionAmount(trade)).toBe("–");
+  });
 
   it("titles by the API's name, never with the chain", () => {
     expect(positionTitle({ ...lending, name: "Aave V3 Pool" })).toBe(
@@ -709,7 +951,7 @@ describe("wallet names", () => {
       FIXTURE_WALLETS,
     );
     expect(watched.name).toBeUndefined();
-    expect(walletTitle(watched)).toBe("0xd6d4…a820");
+    expect(walletTitle(watched)).toBe("0xd6D4…a820");
   });
 });
 
@@ -788,7 +1030,7 @@ describe("selected observations", () => {
               valued: [
                 {
                   ...token,
-                  chain: position.chain,
+                  chain: chain.chain,
                   updated_at: 400,
                   price: { ...token.price!, observed_at: 280 },
                 },
@@ -818,9 +1060,10 @@ describe("selected observations", () => {
         ],
       },
       FIXTURE_WALLETS,
-      { wallet: FIXTURE_WALLETS[0]!.id, chain: position.chain },
+      { wallet: FIXTURE_WALLETS[0]!.id, chain: chain.chain },
     );
     expect(selected.updatedAt).toBe(250);
+    expect(selected.balancesAt).toBe(400);
     expect(selected.quotedAt).toBe(100);
     expect(inventoryCounts(selected.chains)).toEqual({
       hidden: 3,

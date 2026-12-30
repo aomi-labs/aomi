@@ -7,6 +7,7 @@ import {
   hyperEvm,
   polygon,
   arbitrum,
+  arbitrumSepolia,
   optimism,
   base,
   baseSepolia,
@@ -160,12 +161,13 @@ export const SUPPORTED_CHAINS = [
   { id: 1, name: "Ethereum", ticker: "ETH" },
   { id: 137, name: "Polygon", ticker: "MATIC" },
   { id: 42161, name: "Arbitrum", ticker: "ARB" },
+  { id: arbitrumSepolia.id, name: arbitrumSepolia.name, ticker: "ETH" },
   { id: 8453, name: "Base", ticker: "BASE" },
   { id: 84532, name: "Base Sepolia", ticker: "ETH" },
   { id: 10, name: "Optimism", ticker: "OP" },
   { id: 11155111, name: "Sepolia", ticker: "SEP" },
-  { id: 59144, name: "Linea Mainnet", ticker: "LINEA" },
-  { id: 59141, name: "Linea Sepolia Testnet", ticker: "LINEA" },
+  { id: 59144, name: "Linea", ticker: "LINEA" },
+  { id: 59141, name: "Linea Sepolia", ticker: "LINEA" },
   { id: 143, name: "Monad", ticker: "MON" },
   { id: 10143, name: "Monad Testnet", ticker: "MON" },
   { id: 4663, name: "Robinhood Chain", ticker: "ETH" },
@@ -232,8 +234,7 @@ export const DEFAULT_EVM_CHAINS: readonly [Chain, ...Chain[]] = [
 ];
 
 export const CHAINS_BY_ID: Record<number, Chain> = Object.fromEntries(
-  [...DEFAULT_EVM_CHAINS, baseSepolia, foundry].map((chain) => [
-    chain.id,
-    chain,
-  ]),
+  [...DEFAULT_EVM_CHAINS, arbitrumSepolia, baseSepolia, foundry].map(
+    (chain) => [chain.id, chain],
+  ),
 );

@@ -56,7 +56,7 @@ export const playgroundExample: AgentFixture = {
       },
       { label: "Tx failures", value: "0.0%" },
       { label: "P95 turn", value: "4.1 s" },
-      { label: "Inflight", value: "0" },
+      { label: "Active", value: "0" },
       { label: "Active users", value: "3", sub: "24h" },
       { label: "Credits", value: "1.02", sub: "0.113 / turn" },
       { label: "Fee accrued", value: "0.62 USDC", sub: "10 bps on value" },

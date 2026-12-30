@@ -56,7 +56,7 @@ type ThreadStoreOptions = {
   initialThreadId?: string;
 };
 
-// Untitled: the list shows "New Chat" for it without storing that label.
+// Untitled: the list shows "New chat" for it without storing that label.
 const initialMetadata = (): ThreadMetadata => ({
   title: "",
   status: "regular",

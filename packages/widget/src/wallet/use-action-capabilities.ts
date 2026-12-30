@@ -190,13 +190,14 @@ function evmWallet(wallet: ReturnType<typeof useAomiWalletKit>): EvmWallet {
       const chain = wallet.supportedChains?.find(
         (chain) => chain.id === chainId,
       );
-      if (!chain) throw new Error("Commit chain is not configured");
+      if (!chain) throw new Error("Commit network is not configured");
       return createPublicClient({
         chain,
         transport: http(),
       }).sendRawTransaction({ serializedTransaction: bytes as `0x${string}` });
     },
     chainId: () => wallet.identity.chainId,
+    supportsChain: (chainId) => listsEvmChain(wallet, chainId) !== false,
     switchChain: (chainId) => switchEvm(wallet, chainId),
     sendCalls,
     signMessage: wallet.signMessage
@@ -305,16 +306,23 @@ function svmWallet(
   };
 }
 
+/** Whether the kit lists the chain; undefined when it lists no networks. */
+function listsEvmChain(
+  wallet: ReturnType<typeof useAomiWalletKit>,
+  chainId: number,
+): boolean | undefined {
+  return wallet.supportedNetworks?.evm?.some(
+    (network) => parseChainId(network.id) === chainId,
+  );
+}
+
 async function switchEvm(
   wallet: ReturnType<typeof useAomiWalletKit>,
   chainId: number,
 ): Promise<void> {
   if (chainId === wallet.identity.chainId) return;
-  const supported = wallet.supportedNetworks?.evm?.some(
-    (network) => parseChainId(network.id) === chainId,
-  );
-  if (supported === false || !wallet.switchChain) {
-    throw new Error(`The active wallet cannot switch to chain ${chainId}`);
+  if (listsEvmChain(wallet, chainId) === false || !wallet.switchChain) {
+    throw new Error(`The active wallet cannot switch to network ${chainId}`);
   }
   await wallet.switchChain(chainId);
 }
@@ -331,9 +339,7 @@ async function switchSvm(
   if (!target) throw new Error(`Unsupported Solana cluster: ${cluster}`);
   if (wallet.selectedSolanaNetwork?.id === target.id) return;
   if (!wallet.selectNetwork || wallet.solanaNetworkSwitchRequiresReconnect) {
-    throw new Error(
-      `Reconnect the Solana wallet on ${normalized} before signing`,
-    );
+    throw new Error(`Reconnect the SVM wallet on ${normalized} before signing`);
   }
   await wallet.selectNetwork({ family: "svm", networkId: target.id });
 }

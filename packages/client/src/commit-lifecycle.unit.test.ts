@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { CommitView } from "./commits";
-import { projectCommitLifecycle, reviewEligibility } from "./commit-lifecycle";
+import type { CommitView, MessageCommitReview } from "./commits";
+import {
+  projectCommitLifecycle,
+  reviewEligibility,
+  verifiedMessageAction,
+} from "./commit-lifecycle";
 
 const ready: CommitView = {
   version: 1,
@@ -36,6 +40,76 @@ const ready: CommitView = {
     },
   },
 };
+
+describe("service action review", () => {
+  const change = {
+    kind: "balance",
+    asset: "eth",
+    symbol: "ETH",
+    amount: "-0.012345678901234567",
+    label: "Transfer",
+    estimated: false,
+  };
+  const action = {
+    kind: "action",
+    title: "Send ETH",
+    terms: "To account 007",
+    location: {
+      package: "example/service",
+      name: "Example",
+      network: "sandbox",
+    },
+    signer: "delegate",
+    owner: "account-holder",
+    action: "transfer",
+    effects: [change],
+  };
+  function request(
+    rows: unknown[],
+    checks: unknown[] = [{ guardId: "managed_action", state: "complete" }],
+  ) {
+    return {
+      type: "sign",
+      executionKind: "evm_message",
+      chainFamily: "evm",
+      signer: "agent-key",
+      messageReview: { kind: "generic", rows },
+      transactionSafety: {
+        assessment: { coverage: "supported", limitations: [], checks },
+        authority: { eligibility: "eligible" },
+        decision: { eligibility: "eligible" },
+      },
+    } as MessageCommitReview;
+  }
+  it("uses the checked action without rounding its amounts or inferring the asset", () => {
+    const review = request([action]);
+    expect(verifiedMessageAction(review)).toEqual(action);
+    expect(reviewEligibility(review)?.state).toBe("eligible");
+  });
+  it("blocks malformed, mixed, and unverified actions but leaves ordinary messages alone", () => {
+    const text = { kind: "text", text: "Send ETH" };
+    for (const review of [
+      request([action], []),
+      request([null]),
+      request([{ ...action, signer: "owner" }]),
+      request([action], [{ guardId: "managed_action", state: "failed" }]),
+      request([text]),
+      request([text, action]),
+      request([{ ...action, signer: "unknown" }]),
+      request([{ ...action, location: {} }]),
+      request([{ ...action, action: 42 }]),
+      request([{ ...action, effects: [], terms: "" }]),
+      request([{ ...action, effects: [{ ...change, kind: "future" }] }]),
+      request([{ ...action, effects: [{ ...change, amount: "1e6" }] }]),
+    ]) {
+      expect(verifiedMessageAction(review)).toBeNull();
+      expect(reviewEligibility(review)?.state).toBe("blocked");
+    }
+    const regular = request([text], []);
+    expect(verifiedMessageAction(regular)).toBeUndefined();
+    expect(reviewEligibility(regular)?.state).toBe("eligible");
+  });
+});
 
 describe("commit lifecycle projection", () => {
   it("keeps terminal chain outcome separate from assistant recovery", () => {
@@ -198,29 +272,61 @@ describe("commit lifecycle projection", () => {
     });
   });
 
-  it("names a predecessor only when the batch contract identifies one", () => {
-    expect(projectCommitLifecycle({ ...ready, action: null })).toMatchObject({
-      phase: "unavailable",
-      label: "Transaction not ready",
-    });
-    expect(
-      projectCommitLifecycle({
-        ...ready,
-        action: null,
-        batch: {
-          batch_id: "batch",
-          index: 1,
-          ordered_stage_ids: ["evm:0", "evm:1"],
-          ordered_commit_ids: ["first", "commit-1"],
-          sources: [],
-          predecessor_commit_id: "first",
-          review_digest: "digest",
-        },
-      }),
-    ).toMatchObject({
+  it("names a predecessor only for a pending member with a current review", () => {
+    const review = {
+      version: 3,
+      revision: 1,
+      digest: "digest",
+      legs: [],
+      request: { type: "execute_evm" as const, transactions: [] },
+    } as NonNullable<CommitView["review"]>;
+    const member: CommitView = {
+      ...ready,
+      action: null,
+      review,
+      batch: {
+        batch_id: "batch",
+        index: 1,
+        ordered_stage_ids: ["evm:0", "evm:1"],
+        ordered_commit_ids: ["first", "commit-1"],
+        sources: [],
+        predecessor_commit_id: "first",
+        review_digest: "digest",
+      },
+    };
+    expect(projectCommitLifecycle(member)).toMatchObject({
       phase: "waiting_predecessor",
       label: "Waiting for previous transaction",
     });
+    for (const later of [
+      null,
+      { ...review, version: 1 },
+      { ...review, version: 2 },
+    ]) {
+      expect(
+        projectCommitLifecycle({ ...member, review: later }),
+      ).toMatchObject({
+        phase: "unavailable",
+        label: "Review unavailable",
+      });
+    }
+    for (const other of [
+      { batch: null },
+      { atomic: true },
+      { signing_mode: "auto" as const },
+    ]) {
+      expect(projectCommitLifecycle({ ...member, ...other })).toMatchObject({
+        phase: "unavailable",
+        label: "Transaction not ready",
+      });
+    }
+    expect(
+      projectCommitLifecycle({ ...member, review: null, state: "confirmed" })
+        .phase,
+    ).toBe("confirmed");
+    expect(
+      projectCommitLifecycle({ ...member, action: ready.action }).phase,
+    ).toBe("ready");
   });
 
   it("treats explicit failed guards as blockers even after simulation passed", () => {
@@ -252,5 +358,51 @@ describe("commit lifecycle projection", () => {
         typeof reviewEligibility
       >[0]),
     ).toBeUndefined();
+  });
+});
+
+describe("a message refused before signing", () => {
+  const CHANGED =
+    "Your account, its permission or the market changed · nothing was signed";
+  const failed = (failure_code: string | null, signature?: string) =>
+    ({
+      ...ready,
+      state: "failed",
+      failure_code,
+      signature,
+      action: {
+        kind: "sign",
+        review_digest: "digest",
+        payload: { kind: "evm_message" },
+      },
+    }) as unknown as CommitView;
+
+  it.each([
+    ["commit_managed_authority_stale", undefined, CHANGED],
+    ["commit_managed_action_changed", undefined, CHANGED],
+    ["commit_authority_revoked", undefined, CHANGED],
+    [
+      "commit_wallet_paused",
+      undefined,
+      "This wallet is paused. Nothing was signed.",
+    ],
+    [
+      "commit_wallet_no_access",
+      undefined,
+      "This connection can't use this wallet. Nothing was signed.",
+    ],
+    [
+      "commit_managed_authority_stale",
+      "0xsig",
+      "Signature failed: commit_managed_authority_stale",
+    ],
+    ["commit_wallet_paused", "0xsig", "Signature failed: commit_wallet_paused"],
+    ["some_new_code", undefined, "Signature failed: some_new_code"],
+    [null, undefined, "Signature failed"],
+  ])("%s (signature %s) reads %j", (code, signature, label) => {
+    expect(projectCommitLifecycle(failed(code, signature))).toEqual({
+      phase: "failed",
+      label,
+    });
   });
 });

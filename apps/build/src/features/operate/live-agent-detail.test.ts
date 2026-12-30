@@ -231,14 +231,14 @@ describe("liveAgentDetailView", () => {
         view.agent.detail.kpis.map((kpi) => [kpi.label, kpi.value]),
       ),
     ).toMatchObject({
-      "Active users": "—",
-      Credits: "—",
-      "Credits / turn": "—",
+      "Active users": "–",
+      Credits: "–",
+      "Credits / turn": "–",
       "P95 latency": "No samples",
-      Inflight: "Unavailable",
+      Active: "Unavailable",
       "Chat errors": "No samples",
-      "Tool errors": "—",
-      "Tx failures": "—",
+      "Tool errors": "–",
+      "Tx failures": "–",
     });
     expect(view.agent.transactions).toEqual([]);
     expect(view.agent.logs).toEqual([]);
@@ -251,12 +251,12 @@ describe("liveAgentDetailView", () => {
       errorRate: 0,
     });
     const kpis = liveAgentDetailView(payload).agent.detail.kpis;
-    expect(kpis.find((kpi) => kpi.label === "Inflight")).toMatchObject({
+    expect(kpis.find((kpi) => kpi.label === "Active")).toMatchObject({
       value: "0",
       sub: "Active turns now",
     });
     expect(kpis.find((kpi) => kpi.label === "Chat errors")).toMatchObject({
-      value: "0.0%",
+      value: "0%",
       sub: "24h",
     });
     expect(kpis.find((kpi) => kpi.label === "P95 latency")?.sub).toBe("24h");
@@ -273,6 +273,6 @@ describe("liveAgentDetailView", () => {
       calls: null,
       errors: null,
     });
-    expect(view.agent.detail.toolsSummary).toBe("— calls · — errors");
+    expect(view.agent.detail.toolsSummary).toBe("– calls · – errors");
   });
 });

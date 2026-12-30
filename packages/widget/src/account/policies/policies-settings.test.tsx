@@ -422,7 +422,7 @@ describe("Settings › Policies", () => {
   it("lists each live agent wallet with its switches, policies and authority, and counts no spend", async () => {
     const card = await renderPolicies();
     for (const name of [
-      "Only allow transfers to linked wallet",
+      "Only allow transfers to your wallets",
       "Only allow policy-defined actions",
     ])
       expect(within(card).getByRole("switch", { name })).not.toBeChecked();
@@ -520,7 +520,7 @@ describe("Settings › Policies", () => {
     // With the revision it was built from, so a concurrent edit is refused.
     expect(writes()[0]!.body).toMatchObject({ revision: 3 });
     await see("Saved.");
-    await flip("Only allow transfers to linked wallet");
+    await flip("Only allow transfers to your wallets");
     expect(sentRules(1)).toEqual({
       mode: "blacklist",
       rules: [HELD],
@@ -598,7 +598,7 @@ describe("Settings › Policies", () => {
     await renderPolicies();
     fireEvent.click(button("Policy"));
     await submit();
-    await see("Fill in the token, amount, chain and to.");
+    await see("Fill in the token, amount, network and to.");
     fireEvent.click(await screen.findByRole("button", { name: "SOL" }));
     fireEvent.click(button("Jupiter"));
     await submit();
@@ -626,7 +626,7 @@ describe("Settings › Policies", () => {
     );
     fireEvent.click(button("Aerodrome"));
     // A second chain drops a destination it does not have.
-    fireEvent.click(button("Chain"));
+    fireEvent.click(button("Network"));
     fireEvent.click(button("OP"));
     fireEvent.click(button("Next"));
     expect(list().queryByRole("button", { name: "Aerodrome" })).toBeNull();
@@ -713,7 +713,7 @@ describe("Settings › Policies", () => {
     try {
       await renderPolicies();
       await openUsdcOn("Base", "Solana");
-      await see("One address can’t be used across these chains.");
+      await see("One address can’t be used across these networks.");
       expect(
         screen.queryByRole("textbox", { name: "Send to address" }),
       ).toBeNull();
@@ -1098,7 +1098,7 @@ describe("Settings › Policies", () => {
       await see(
         "You’re signing for: Up to 200 USDC on Uniswap (Base), with no end date. Check it in your wallet.",
       );
-      expect(button("Waiting for wallet…")).toBeDisabled();
+      expect(button("Signing…")).toBeDisabled();
       await release({ signature });
       // Moved to Base; numbers read as the integers the types declare.
       expect(kit.switchChain).toHaveBeenCalledWith(8453);
@@ -1304,9 +1304,9 @@ describe("Settings › Policies", () => {
         // No decimals: the chain's number is shown as it is.
         has(
           unknown,
-          "Removed · 0xabcd…1234 on Zzzapp",
-          "· 5000000 0xabcd…1234 left",
-          /Connect 0xAbCd…Ef12 to sign\./,
+          "Removed · 0xABcD…1234 on Zzzapp",
+          "· 5000000 0xABcD…1234 left",
+          /Connect 0xABCD…eF12 to sign\./,
         );
         expect(
           within(unknown!).getByRole("button", { name: "Sign to take off" }),
@@ -1347,7 +1347,7 @@ describe("Settings › Policies", () => {
           "You’re signing for: Take USDC on Uniswap (Base) off the chain. Check it in your wallet.",
         );
         expect(screen.queryByText(/two signatures/)).toBeNull();
-        expect(button("Waiting for wallet…")).toBeDisabled();
+        expect(button("Signing…")).toBeDisabled();
         await release({ signature });
         expect(kit.signTypedData).toHaveBeenCalledTimes(1);
         expect(kit.signTypedData).toHaveBeenCalledWith(
@@ -1442,7 +1442,7 @@ describe("Settings › Policies", () => {
           rules = toSend();
           await renderPolicies();
           const [row] = removedRows();
-          has(row, SENT_NOTE, /Connect 0xAbCd…Ef12 to send\./);
+          has(row, SENT_NOTE, /Connect 0xABCD…eF12 to send\./);
           expect(
             within(row!).getByRole("button", { name: "Send revocation" }),
           ).toBeDisabled();
@@ -1459,7 +1459,7 @@ describe("Settings › Policies", () => {
           await see(
             "You’re sending: Take USDC on Uniswap (Base) off the chain. Your wallet pays the network fee.",
           );
-          expect(button("Waiting for wallet…")).toBeDisabled();
+          expect(button("Signing…")).toBeDisabled();
           // Exactly the prepared transaction: no account abstraction, no value.
           expect(kit.switchChain).toHaveBeenCalledWith(8453);
           expect(kit.sendTransaction).toHaveBeenCalledTimes(1);
@@ -1733,7 +1733,7 @@ describe("Settings › Policies", () => {
       await renderPolicies();
       has(
         await changeCard(),
-        "Only Ledger (0xAbCd…Ef12) can approve this. Aomi can't.",
+        "Only Ledger (0xABCD…eF12) can approve this. Aomi can't.",
       );
       noButton("Approve");
       onPost(() => Response.json((rules = body({ admin: rules.admin }))));
@@ -1768,7 +1768,7 @@ describe("Settings › Policies", () => {
       kit.identity.address = "0x9999000000000000000000000000000000001111";
       rules = adminChange("m", { admin: { kind: "aomi_managed" } });
       await renderPolicies();
-      await see("Connect 0xAbCd…Ef12 to sign. 0x9999…1111 is connected now.");
+      await see("Connect 0xABCD…eF12 to sign. 0x9999…1111 is connected now.");
       expect(button("Sign in wallet")).toBeDisabled();
       expect(kit.signMessage).not.toHaveBeenCalled();
     });
@@ -1890,7 +1890,7 @@ describe("Settings › Policies › vault", () => {
     expect(
       within(row).getByRole("button", { name: "Withdraw" }),
     ).toBeDisabled();
-    has(row, "Connect 0xabcd…ef12 to sign.");
+    has(row, "Connect 0xABCD…eF12 to sign.");
     expect(kit.signTypedData).not.toHaveBeenCalled();
   });
 });

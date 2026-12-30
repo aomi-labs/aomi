@@ -37,6 +37,8 @@ export type SessionSnapshot = Readonly<{
   cursor?: string;
   turnId?: string;
   turnState?: TurnState;
+  /** In session history only, pre-stream legacy messages have stable negative
+   * sequences. Stream positions, event IDs, cursors and wire pages stay raw. */
   events: readonly Event[];
   messages: readonly MessageEvent[];
   /** Provisional display only; never advances the durable cursor. */

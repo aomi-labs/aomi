@@ -502,7 +502,9 @@ export class FakeAgentBackend {
     );
     t.activeTurn = null;
     this.publish(sessionId, { event: "page", data: this.page(t, before) });
-    const response = json(200, { action: updated });
+    // Like the service, the reply carries no place in the event stream.
+    const { event_id, sequence, occurred_at, ...reply } = updated;
+    const response = json(200, { action: reply });
     if (key) this.actionResults.set(key, response);
     return response;
   }
@@ -542,7 +544,7 @@ export class FakeAgentBackend {
       event_id: `fake-event-${++this.sequence}`,
       sequence: this.sequence,
       turn_id: turnId,
-      occurred_at: Date.now() / 1000,
+      occurred_at: Math.floor(Date.now() / 1000),
     } as Event;
   }
 }

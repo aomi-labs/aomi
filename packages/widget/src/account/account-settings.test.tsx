@@ -117,23 +117,19 @@ describe("AccountSettings", () => {
       render(<AccountSettings />, { wrapper: AccountOverviewFixture }),
     );
     expect(screen.getByRole("status", { name: "Loading your account" }));
-    expect(screen.queryByText("Wallets & access")).toBeNull();
+    expect(screen.queryByText("Agent wallets")).toBeNull();
 
     await answer("/v1/account/agent-wallets", {
       pause_all: true,
       version: 2,
       wallets: [],
     });
-    expect(await screen.findByText("Wallets & access")).toBeInTheDocument();
+    expect(await screen.findByText("Agent wallets")).toBeInTheDocument();
     expect(
       screen.queryByRole("status", { name: "Loading your account" }),
     ).toBeNull();
-    expect(
-      screen.getByText("Hosted by Aomi · all paused, nothing signs"),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("None yet. Create one with Add a wallet."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("All paused, nothing signs")).toBeInTheDocument();
+    expect(screen.getByText("None yet")).toBeInTheDocument();
     expect(
       vi
         .mocked(fetch)

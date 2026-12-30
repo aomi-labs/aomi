@@ -9,6 +9,7 @@ import type { AgentRun, AgentRunOptions } from "./agent";
 import type { CommitHandle } from "./commits";
 import type { CodeMode, RunInput } from "./code-mode";
 import { singleBuild, type Build } from "./purchase";
+import { tracePart } from "../trace/items";
 
 /** One tool call of a turn, as the wire reports it. */
 export type ToolStep = {
@@ -324,6 +325,20 @@ function toolSteps(
         result: parsed(payload),
         ...(event.display && { display: event.display }),
       };
+    } else if (
+      event.type === "task_activity" &&
+      event.kind === "code" &&
+      event.ok !== undefined
+    ) {
+      // The tools a script called, before the script itself.
+      const part = tracePart(event)?.part;
+      if (part?.type === "tool-call")
+        step = {
+          id: part.toolCallId,
+          name: part.toolName,
+          ...(part.result !== undefined && { result: part.result }),
+          ...(part.display && { display: part.display }),
+        };
     }
     if (step) steps.set(step.id, { ...steps.get(step.id), ...step, at });
   });

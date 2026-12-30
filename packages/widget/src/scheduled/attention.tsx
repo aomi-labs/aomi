@@ -1,13 +1,13 @@
 "use client";
 
-import { aomiButton } from "@/ui/aomi/button";
 import type { Workflow, WorkflowRun } from "@aomi-labs/client";
 import { CaretRightIcon } from "@/icons/ui-icons";
 import { ListGroup } from "@/ui/aomi/list-group";
 import { SectionHeader } from "@/ui/aomi/section-header";
+import { STATES } from "@/ui/aomi/states";
 import { State } from "./ledger";
 import { Mark } from "./mark";
-import { runState } from "./model";
+import { runState, runTitle } from "./model";
 import { ReviewCaption } from "./receipt";
 import { When } from "./when";
 
@@ -27,18 +27,16 @@ export function Attention({
 }) {
   if (!runs.length) return null;
   return (
-    <section aria-label="Needs you" className="flex flex-col gap-3">
+    <section aria-label={STATES.toSign.label} className="flex flex-col gap-3">
       <SectionHeader
-        title="Needs you"
-        size="page"
+        title={STATES.toSign.label}
         count={runs.length}
-        className="px-0"
         action={
           runs.length > SHOWN && (
             <button
               type="button"
               onClick={all}
-              className={aomiButton({ size: "sm" })}
+              className="type-meta text-aomi-muted hover:text-aomi-fg transition-colors"
             >
               View all in Runs
             </button>
@@ -56,7 +54,11 @@ export function Attention({
             <Mark workflow={workflow(run.workflow_id)} kind={run.kind} />
             <span className="min-w-0 flex-1">
               <span className="type-row text-aomi-fg block truncate">
-                {run.name}
+                {runTitle(
+                  run.name,
+                  run.workflow_run,
+                  workflow(run.workflow_id),
+                )}
               </span>
               <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5">
                 <When at={run.started_at} />

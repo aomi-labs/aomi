@@ -3,131 +3,120 @@ import type {
   PortfolioPerp,
   PortfolioRange,
 } from "@aomi-labs/client";
-import { formatUsd } from "@aomi-labs/client/trace";
 import { cn } from "@/lib/cn";
 import { ArrowRightIcon } from "@/icons/ui-icons";
-import { formatChange } from "@/lib/format-change";
+import { formatChange, formatPercent, formatPrice } from "@/lib/format";
 import { LegMark } from "./parts";
 import { Distribution } from "./holdings";
-import { Fact } from "@/ui/aomi/fact";
 import {
   detailAmount,
-  formatPrice,
   legSymbol,
-  type perpMarket,
+  perpLeverage,
+  perpSize,
   rangeState,
+  usdOrDash,
 } from "./model";
-
-/** One underlying per share can be quoted only for a single-asset vault. */
-export function Shares({ legs }: { legs: PortfolioLeg[] }) {
-  const held = legs.find((leg) => leg.role === "held");
-  if (!held?.amount) return null;
-  const assets = legs.filter((leg) => leg.role === "underlying");
-  const unit = legSymbol(held);
-  return (
-    <div className="border-aomi-border-soft mt-2 border-t pt-2 tabular-nums">
-      <Fact label="Shares held">
-        {detailAmount(held.amount)} {unit}
-      </Fact>
-      {assets.length === 1 && assets[0].amount != null && (
-        <Fact label={`1 ${unit}`}>
-          {detailAmount(assets[0].amount / held.amount)} {legSymbol(assets[0])}
-        </Fact>
-      )}
-    </div>
-  );
-}
 
 export function PerpOverview({
   quote,
-  market,
+  service,
 }: {
   quote: PortfolioPerp;
-  market: NonNullable<ReturnType<typeof perpMarket>>;
+  service: boolean;
 }) {
-  const { leg, symbol } = market;
+  const size = perpSize(quote);
+  const leverage = perpLeverage(quote);
   const {
     mark_usd: mark,
     entry_usd: entry,
     liquidation_usd: liquidation,
   } = quote;
   const move =
-    liquidation != null && mark > 0 ? (liquidation / mark - 1) * 100 : null;
+    liquidation !== null && mark !== null && mark > 0
+      ? (liquidation / mark - 1) * 100
+      : null;
   return (
     <div className="type-meta flex flex-col gap-5 pt-4 tabular-nums">
       <div className="flex flex-wrap justify-between gap-2">
         <div>
-          <div className="text-aomi-muted">Position size</div>
-          <div className="type-section-page mt-1">
-            {formatUsd(quote.size_usd)}
+          <div className="text-aomi-muted">
+            {service ? "Quantity" : "Position size"}
           </div>
-          {leg.amount != null && (
-            <div className="text-aomi-muted mt-0.5">
-              {detailAmount(leg.amount)} {symbol}
-            </div>
+          <div className="type-section-page mt-1">
+            {(service && size) || usdOrDash(quote.size_usd)}
+          </div>
+          {!service && size && (
+            <div className="text-aomi-muted mt-0.5">{size}</div>
           )}
         </div>
         <div className="text-right">
-          <div className="text-aomi-muted">Collateral</div>
-          <div className="type-section-page mt-1">
-            {formatUsd(quote.collateral_usd)}
+          <div className="text-aomi-muted">
+            {service ? "Margin used" : "Collateral"}
           </div>
-          {market.leverage != null && (
-            <div className="text-aomi-muted mt-0.5">
-              {market.leverage}× leverage
-            </div>
+          <div className="type-section-page mt-1">
+            {usdOrDash(quote.collateral_usd)}
+          </div>
+          {leverage !== null && (
+            <div className="text-aomi-muted mt-0.5">{leverage}× leverage</div>
           )}
         </div>
       </div>
       <div className="bg-aomi-surface-2 rounded-card flex items-center justify-between gap-2 p-4">
         <div>
           <div className="text-aomi-muted">Entry price</div>
-          <div className="type-section mt-1">{formatPrice(entry)}</div>
+          <div className="type-section mt-1">
+            {entry === null ? "–" : formatPrice(entry)}
+          </div>
         </div>
         <div className="text-aomi-muted type-label flex flex-col items-center gap-1">
-          {entry > 0 && formatChange((mark / entry - 1) * 100)}
+          {entry !== null &&
+            entry > 0 &&
+            mark !== null &&
+            formatChange((mark / entry - 1) * 100)}
           <ArrowRightIcon className="size-4" aria-hidden />
         </div>
         <div className="text-right">
           <div className="text-aomi-muted">Mark price</div>
-          <div className="type-section mt-1">{formatPrice(mark)}</div>
+          <div className="type-section mt-1">
+            {mark === null ? "–" : formatPrice(mark)}
+          </div>
         </div>
       </div>
-      <section>
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 className="type-row">Est. liquidation price</h3>
-          <span className="type-section">
-            {liquidation == null ? "Unavailable" : formatPrice(liquidation)}
-          </span>
-        </div>
-        {move != null && (
-          <>
-            <div className="text-aomi-muted mt-1 flex flex-wrap items-baseline justify-between gap-1">
-              <span>Distance to liquidation</span>
-              <span className="text-aomi-fg font-medium">
-                {move === 0
-                  ? "At mark"
-                  : `${Math.abs(move).toFixed(2)}% ${move < 0 ? "below" : "above"} mark`}
-              </span>
-            </div>
-            <div aria-hidden className="mt-4">
-              <div className="bg-aomi-fill-hover relative h-3.5 rounded-sm [mask-image:repeating-linear-gradient(to_right,black_0_5px,transparent_5px_8px)]">
-                <div
-                  className="from-aomi-danger to-aomi-accent h-full bg-linear-to-r to-45%"
-                  style={{
-                    clipPath: `inset(0 ${Math.max(0, 100 - Math.abs(move))}% 0 0)`,
-                  }}
-                />
+      {liquidation !== null && (
+        <section>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="type-row">Est. liquidation price</h3>
+            <span className="type-section">{formatPrice(liquidation)}</span>
+          </div>
+          {move != null && (
+            <>
+              <div className="text-aomi-muted mt-1 flex flex-wrap items-baseline justify-between gap-1">
+                <span>Distance to liquidation</span>
+                <span className="text-aomi-fg font-medium">
+                  {move === 0
+                    ? "At mark"
+                    : `${formatPercent(Math.abs(move) / 100)} ${move < 0 ? "below" : "above"} mark`}
+                </span>
               </div>
-              <div className="type-label text-aomi-muted mt-1.5 flex justify-between">
-                <span>0%</span>
-                <span>50%</span>
-                <span>100%+</span>
+              <div aria-hidden className="mt-4">
+                <div className="bg-aomi-fill-hover relative h-3.5 rounded-sm [mask-image:repeating-linear-gradient(to_right,black_0_5px,transparent_5px_8px)]">
+                  <div
+                    className="from-aomi-danger to-aomi-accent h-full bg-linear-to-r to-45%"
+                    style={{
+                      clipPath: `inset(0 ${Math.max(0, 100 - Math.abs(move))}% 0 0)`,
+                    }}
+                  />
+                </div>
+                <div className="type-label text-aomi-muted mt-1.5 flex justify-between">
+                  <span>0%</span>
+                  <span>50%</span>
+                  <span>100%+</span>
+                </div>
               </div>
-            </div>
-          </>
-        )}
-      </section>
+            </>
+          )}
+        </section>
+      )}
     </div>
   );
 }
@@ -245,20 +234,11 @@ export function PoolRange({
           ))}
         </div>
       </section>
-      {spot != null && range.liquidity !== "0" && (
-        <p
-          className={cn(
-            "rounded-control px-3 py-2",
-            outside
-              ? "bg-aomi-warning-tint text-aomi-warning-ink"
-              : "bg-aomi-surface-2 text-aomi-muted",
-          )}
-        >
-          {outside && current === upper
-            ? "The price must fall below the upper limit for your liquidity to earn swap fees again."
-            : outside
-              ? `${legSymbol(base)} would need to ${spot < low ? "rise" : "fall"} ${(Math.abs((spot < low ? low : high) / spot - 1) * 100).toFixed(2)}% to reach your range.`
-              : "Your liquidity can earn swap fees while the price is in range."}
+      {spot != null && outside && range.liquidity !== "0" && (
+        <p className="rounded-control bg-aomi-warning-tint text-aomi-warning-ink px-3 py-2">
+          {current === upper
+            ? "Fees resume below the upper price."
+            : `${legSymbol(base)} would need to ${spot < low ? "rise" : "fall"} ${(Math.abs((spot < low ? low : high) / spot - 1) * 100).toFixed(2)}% to reach your range.`}
         </p>
       )}
       <Distribution

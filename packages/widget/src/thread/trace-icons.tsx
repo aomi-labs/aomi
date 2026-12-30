@@ -1,4 +1,4 @@
-import type { FC, SVGProps } from "react";
+import { createContext, useContext, type FC, type SVGProps } from "react";
 import {
   AppWindowIcon,
   ArchiveIcon,
@@ -16,6 +16,7 @@ import {
   FileMagnifyingGlassIcon,
   FlaskIcon,
   FlowArrowIcon,
+  GasPumpIcon,
   GlobeIcon,
   KeyIcon,
   ListChecksIcon,
@@ -27,6 +28,7 @@ import {
   PlugsIcon,
   ProhibitIcon,
   PuzzlePieceIcon,
+  QuestionIcon,
   ReceiptIcon,
   PlanetIcon,
   ScissorsIcon,
@@ -43,10 +45,11 @@ import {
   WrenchIcon,
   XCircleIcon,
 } from "@/icons/ui-icons";
+import { cn } from "@/lib/cn";
 import { getAgentIcon } from "@/icons/agent-map";
 import { getChainIcon } from "@/icons/chain-map";
 import { SolanaIcon } from "@/icons/chain-icons";
-import { PackageMark } from "@/icons/package-mark";
+import { PackageMark, markUrl } from "@/icons/package-mark";
 import { TokenIcon } from "@/icons/token-icon";
 import { getSkillIcon } from "@/icons/skills/skill-icons";
 import { AGENT_WALLET } from "@/account/account-management/wallet-model";
@@ -69,6 +72,7 @@ const GLYPHS: Record<string, TraceIconComponent> = {
   coins: CoinsIcon,
   contract: FileCodeIcon,
   "contract-read": FileMagnifyingGlassIcon,
+  gas: GasPumpIcon,
   globe: GlobeIcon,
   network: NetworkIcon,
   package: PackageIcon,
@@ -76,6 +80,7 @@ const GLYPHS: Record<string, TraceIconComponent> = {
   // Prepared or staged alike: one transaction ready to review.
   prepare: ListChecksIcon,
   prohibit: ProhibitIcon,
+  question: QuestionIcon,
   quote: TagIcon,
   // A pile: the host's glyph on a count of transactions; counts only.
   receipt: StackIcon,
@@ -120,16 +125,22 @@ function cached(key: string, make: () => TraceIconComponent) {
   return Mark;
 }
 
-/** The icon route of a `token:` or `package:` key; none for `token:generic`
- * or any other key. */
-function markUrl(key?: string): string | undefined {
-  const split = key?.indexOf(":") ?? -1;
-  if (!key || split < 0) return undefined;
-  const id = encodeURIComponent(key.slice(split + 1));
-  const kind = key.slice(0, split);
-  if (kind === "token" && id !== "generic") return `/api/tokens/${id}/icon`;
-  if (kind === "package") return `/api/packages/${id}/icon`;
-  return undefined;
+// Read at render time. A cached component can appear under different accounts.
+// A null map is still loading. A null value means this row has no icon.
+export const TracePackageUrls = createContext<ReadonlyMap<
+  string,
+  string | null
+> | null>(new Map());
+
+function useMarkUrl(key?: string) {
+  const urls = useContext(TracePackageUrls);
+  if (key?.startsWith("package:")) {
+    if (!urls) return undefined;
+    const url = urls.get(key.slice("package:".length));
+    if (url !== undefined) return url;
+  }
+  // Old transcripts can reference packages outside the current catalog.
+  return markUrl(key);
 }
 
 /** What a token mark draws besides its key: where a derivative comes from
@@ -141,8 +152,8 @@ export type TokenMark = { badge?: string; symbol?: string };
 const tokenIcon = (id: string, { badge, symbol }: TokenMark) =>
   cached(`token:${id}|${badge ?? ""}|${symbol ?? ""}`, () => {
     const url = markUrl(`token:${id}`);
-    const badgeUrl = markUrl(badge);
     return function TraceToken({ className }) {
+      const badgeUrl = useMarkUrl(badge);
       return (
         <TokenIcon
           iconUrl={url}
@@ -157,8 +168,17 @@ const tokenIcon = (id: string, { badge, symbol }: TokenMark) =>
 /** A package's mark from the icon route, else the one drawn from its id. */
 const packageIcon = (id: string) =>
   cached(`package:${id}`, () => {
-    const url = markUrl(`package:${id}`);
     return function TracePackage({ className }) {
+      const url = useMarkUrl(`package:${id}`);
+      // Its catalog is on the way: hold the place, not a mark that changes.
+      if (url === undefined)
+        return (
+          <span
+            aria-hidden="true"
+            data-mark-loading
+            className={cn("inline-block size-4 shrink-0", className)}
+          />
+        );
       return <PackageMark id={id} iconUrl={url} className={className} />;
     };
   });

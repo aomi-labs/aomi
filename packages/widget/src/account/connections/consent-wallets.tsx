@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@/ui/aomi/notice";
 import { useEffect, useMemo, useState } from "react";
 import { CheckIcon, LockIcon } from "@/icons/ui-icons";
 import type {
@@ -126,10 +127,10 @@ export function ConsentWallets({
 
   if (failed && (agent || askOnly))
     return (
-      <p role="alert" className="type-control">
+      <Notice>
         Couldn’t load the required wallet settings. Reload this page to try
         again.
-      </p>
+      </Notice>
     );
   if (!rows) return null;
   const label = agent ? titleCase(agent) : null;
@@ -171,8 +172,7 @@ export function ConsentWallets({
       ) : (
         <p className="type-meta text-aomi-muted flex items-start gap-1.5">
           <CheckIcon className="mt-px size-3.5 shrink-0" />
-          Seeing a wallet never spends from it. Trades from sign-in wallets are
-          signed in that wallet.
+          Seeing a wallet never spends from it.
         </p>
       )}
     </div>

@@ -26,11 +26,22 @@ The app surfaces in `apps/` are the main product and validation targets for pack
 
 Build initially opens `/new` on the [Savings Vault starter](https://github.com/aomi-labs/example/tree/main/extend). Forking opens GitHub and reveals setup instructions. The Package and Agent tabs retain drafts while switching tabs. The selected tab and the publisher’s Package inputs survive reloads in the same browser tab through session storage. Publishing clears the saved inputs. Restored source requires a fresh build before publishing. New with CLI shows the install command and task-specific commands.
 
-Build and the Chat Library show family-wide support with a family icon and “All EVM chains” or “All Solana chains”. Library network filters include packages declaring the selected chain’s family. The Build agent page shows the resolved chains.
+Build and the Chat Library show family-wide support with a family icon and “All EVM chains” or “All Solana chains”. Library network filters include packages declaring the selected chain’s family. The Build agent page shows the resolved chains. Lists of networks in Chat, the Library, Workflows and Build show main networks only (`mainNetworks` in `packages/widget/src/controls/network-metadata.ts`), unless there are no others. A testnet still shows where it is in use, such as a transaction or a saved choice, and when searched for with `@`.
 
 Build lists each live agent’s required packages first, followed by its optional defaults in published order. The pinned config supplies membership, and the publisher inventory and public catalog supply package names and logos. The agent page lists them as Library rows (the widget's shared `PackageSummary`) in a searchable list that scrolls in place, with an All / Always on / Optional filter.
 
 Build has two shared layouts. Every list that can grow sits in `ListPanel` (`apps/build/src/components/control-plane/list-panel.tsx`): a search, an optional filter, and rows in a scroll area of fixed maximum height, so a page does not grow with its row count. Label and value rows (Chains, Wallet rules, Reach, Voice) use the widget's `DetailRow`, the row of Chat's Settings, with the value at the row end. A section's longer explanation sits behind its header's (?) as in Chat.
+
+## Public discovery
+
+Landing's public homepage serves its description and canonical URL in the
+initial HTML. Published articles declare the canonical path from their catalog.
+The Landing sitemap lists published article URLs, public guide and example paths;
+it excludes noindexed blog/research/contact index pages and redirects from
+example/playground index routes. It omits unverified last-modified dates.
+The Portal is an application rather than a search landing surface: its root
+metadata declares `noindex, nofollow` for rendered Portal pages. This is a crawler directive, not access control; authorization and
+per-visitor cache behavior remain unchanged.
 
 ## Agent transaction guide
 

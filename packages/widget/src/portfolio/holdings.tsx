@@ -1,20 +1,25 @@
 "use client";
 
 import { formatUsd } from "@aomi-labs/client/trace";
-import { tokenChainLabel } from "@aomi-labs/client";
+import { shortAddress, tokenChainLabel } from "@aomi-labs/client";
 import type { ReactNode } from "react";
 import { CaretRightIcon } from "@/icons/ui-icons";
+import { ServiceMark, serviceName } from "@/icons/service-mark";
 import { traceIcon } from "@/thread/trace-icons";
 import { Fact } from "@/ui/aomi/fact";
-import { BackToHoldings } from "./detail-sheet";
+import { BackToHoldings, useTwoColumns } from "./detail-sheet";
 import {
-  formatAmount,
+  detailAmount,
+  serviceKey,
+  type ServiceRow,
   positionState,
   type PositionGroup,
   type PositionRow,
   type TokenGroup,
 } from "./model";
-import { GroupWallets, WalletLabel, toneText } from "./parts";
+import { GroupWallets, WalletLabel } from "./parts";
+import { formatAmount, formatPercent } from "@/lib/format";
+import { toneText } from "@/ui/aomi/status-pill";
 
 type Holder = Pick<PositionRow, "wallet" | "address">;
 
@@ -41,20 +46,12 @@ export function WalletFact({
   );
 }
 
-function share(part: number, total: number) {
-  const s = part / total;
-  if (s === 0) return "0%";
-  if (s >= 1 - 1e-9) return "100%";
-  if (s >= 0.9995) return ">99.9%";
-  if (s >= 0.01) return `${(s * 100).toFixed(1).replace(/\.0$/, "")}%`;
-  return "<1%";
-}
-
 type Slice = {
   key: string;
   name: ReactNode;
   subtitle?: ReactNode;
   usd: number | null;
+  value?: ReactNode;
   select?: () => void;
 };
 
@@ -77,7 +74,7 @@ export function Distribution({
     <section aria-label="Holdings" className="pt-2">
       {heading}
       {total !== null && total > 0 && (
-        <div aria-hidden className="mb-2 mt-1 flex gap-[3px]">
+        <div aria-hidden className="mt-1 mb-2 flex gap-[3px]">
           {items.map(
             ({ key, usd }, i) =>
               usd !== null &&
@@ -95,9 +92,10 @@ export function Distribution({
         </div>
       )}
       <div className="divide-aomi-border-soft divide-y">
-        {items.map(({ key, name, subtitle, usd, select }) => {
-          const percentage = total && usd !== null ? share(usd, total) : null;
-          if (!select && !subtitle)
+        {items.map(({ key, name, subtitle, usd, value, select }) => {
+          const percentage =
+            total && usd !== null ? formatPercent(usd / total) : null;
+          if (!select && !subtitle && !value)
             return (
               <div
                 key={key}
@@ -127,7 +125,7 @@ export function Distribution({
                 )}
               </span>
               <span className="flex flex-col items-end gap-0.5 tabular-nums">
-                {usd === null ? "Not priced" : formatUsd(usd)}
+                {value ?? (usd === null ? "Not priced" : formatUsd(usd))}
                 {percentage && (
                   <span className="type-label text-aomi-muted">
                     {percentage}
@@ -157,6 +155,8 @@ export function WalletDistribution({
   onSelect: (key: string, walletId: string) => void;
   returnKey?: string;
 }) {
+  // A column is too narrow for a name, its address and a value on one line.
+  const wide = useTwoColumns();
   return (
     <Distribution
       heading={
@@ -181,11 +181,27 @@ export function WalletDistribution({
           key,
           name: (
             <span className="flex min-w-0 [&>span]:gap-2">
-              <WalletLabel wallet={wallet} address={address} mark={16} />
+              <WalletLabel
+                wallet={wallet}
+                address={wide && wallet.name ? undefined : address}
+                mark={16}
+              />
             </span>
           ),
           usd: "position" in held ? held.position.usd : held.usd,
-          subtitle: description,
+          subtitle:
+            wide && wallet.name ? (
+              <>
+                {description && <>{description} · </>}
+                <span className="type-address whitespace-nowrap">
+                  {shortAddress(address)}
+                </span>
+              </>
+            ) : (
+              description
+            ),
+          value:
+            "serviceRows" in group && group.serviceRows.length ? "" : undefined,
           select: () => onSelect(key, wallet.id),
         };
       })}
@@ -197,28 +213,56 @@ export function ChainDistribution({
   holder,
   onBack,
   chains,
+  services = [],
+  onAccount,
 }: {
   holder: Holder;
   onBack?: () => void;
   chains: { chain: string; usd: number | null; subtitle?: string }[];
+  services?: ServiceRow[];
+  onAccount?: (row: ServiceRow) => void;
 }) {
   return (
     <Distribution
-      heading={<WalletFact holder={holder} onBack={onBack} label="By chain" />}
-      items={chains.map(({ chain, usd, subtitle }) => {
-        const Mark = traceIcon(`chain:${chain}`);
-        return {
-          key: chain,
-          name: (
-            <span className="flex min-w-0 items-center gap-2.5">
-              <Mark aria-hidden className="size-4 shrink-0" />
-              <span className="truncate">{tokenChainLabel(chain)}</span>
-            </span>
-          ),
-          usd,
-          subtitle,
-        };
-      })}
+      heading={<WalletFact holder={holder} onBack={onBack} label="Held on" />}
+      items={[
+        ...chains.map(({ chain, usd, subtitle }) => {
+          const Mark = traceIcon(`chain:${chain}`);
+          return {
+            key: chain,
+            name: (
+              <span className="flex min-w-0 items-center gap-2.5">
+                <Mark aria-hidden className="size-4 shrink-0" />
+                <span className="truncate">{tokenChainLabel(chain)}</span>
+              </span>
+            ),
+            usd,
+            subtitle,
+          };
+        }),
+        ...services.map((row) => {
+          const { location, account, address, token, available } = row;
+          return {
+            select: onAccount ? () => onAccount(row) : undefined,
+            key: [serviceKey(location), address, account.id].join("/"),
+            name: (
+              <span className="flex min-w-0 items-center gap-2.5">
+                <ServiceMark location={location} className="size-4 shrink-0" />
+                <span className="truncate">{serviceName(location)}</span>
+              </span>
+            ),
+            subtitle:
+              available === null
+                ? account.label
+                : `${detailAmount(Number(available))} available`,
+            usd: null,
+            value:
+              token.amount == null
+                ? "Amount unknown"
+                : `${detailAmount(token.amount)} ${token.symbol}`,
+          };
+        }),
+      ]}
     />
   );
 }

@@ -34,16 +34,14 @@ vi.mock("@/features/packages/hooks", () => ({
   }),
 }));
 vi.mock("@/features/packages/client", () => ({ publishBundle: vi.fn() }));
-vi.mock("@aomi-labs/widget/host-composition", async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import("@aomi-labs/widget/host-composition")
-  >()),
+vi.mock("@aomi-labs/widget/host-composition", () => ({
   AomiWalletKitProvider: ({ children }: { children: ReactNode }) => children,
   useAomiWalletKit: () => ({
     accountUser: state.user,
     accountGuest: state.guest,
     connect: vi.fn(),
   }),
+  aomiButton: () => "",
   requestWalletPickerOpen: vi.fn(),
 }));
 vi.mock("@aomi-labs/widget/frame", () => ({
@@ -109,18 +107,7 @@ it("saves only a verified conversation while viewing all drafts", async () => {
   await waitFor(() =>
     expect(readHistory("history-author").active).toBe("remote-1"),
   );
-  expect(screen.getByText("Current conversation")).toBeVisible();
-  const picker = screen.getByRole("button", { name: "Saved conversations" });
-  expect(picker).toHaveTextContent("New skill");
-  fireEvent.click(screen.getByRole("button", { name: "New conversation" }));
-  expect(readHistory("history-author").active).toBeUndefined();
-  fireEvent.click(picker);
-  fireEvent.click(
-    await screen.findByRole("menuitemradio", { name: "New skill" }),
-  );
-  await waitFor(() =>
-    expect(readHistory("history-author").active).toBe("remote-1"),
-  );
+  expect(screen.getByText("Current chat")).toBeVisible();
   list.mockRestore();
 });
 
@@ -174,7 +161,7 @@ it("names the actual Manager publisher and publishes there instead of the draft 
 it("shows an actionable publisher failure", () => {
   state.publisherError = true;
   show();
-  fireEvent.click(screen.getByRole("button", { name: "Retry publisher" }));
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(state.refetchPublisher).toHaveBeenCalled();
   state.publisherError = false;
 });

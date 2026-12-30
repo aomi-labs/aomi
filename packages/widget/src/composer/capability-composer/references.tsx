@@ -1,3 +1,4 @@
+import { serviceName } from "@/icons/service-mark";
 import { MarkStack } from "@/icons/mark-stack";
 import {
   parseAomiReference,
@@ -13,12 +14,13 @@ import {
   walletTitle,
   packageName,
 } from "@aomi-labs/client/trace";
-import { formatAmount, positionTitle } from "@/portfolio/model";
+import { positionAmount, positionTitle } from "@/portfolio/model";
 import { LegMark } from "@/portfolio/parts";
 import { traceIcon } from "@/thread/trace-icons";
 import type { PickerItem } from "./model";
 import { positionMark } from "./positions";
 import { registryTokenMark } from "./tokens";
+import { formatAmount } from "@/lib/format";
 
 const unique = <T,>(items: T[]) => (items.length === 1 ? items[0] : undefined);
 
@@ -53,6 +55,7 @@ export function resolveReference(
     );
     if (!row) return {};
     const { position, wallet } = row;
+    const location = position.location;
     const assets = position.legs.filter((leg) => leg.role === "underlying");
     return {
       Icon:
@@ -72,8 +75,13 @@ export function resolveReference(
       chain: position.chain,
       owner: row.address,
       wallet: walletTitle(wallet),
-      description: packageName(position.package),
-      holding: position.usd == null ? undefined : formatUsd(position.usd),
+      description: location
+        ? serviceName(location)
+        : packageName(position.package),
+      holding:
+        position.usd == null && !location
+          ? undefined
+          : positionAmount(position),
     };
   }
   const match = unique(
@@ -165,6 +173,7 @@ export function resolveReference(
             : position.legs
                 .filter(
                   (leg) =>
+                    !!position.chain &&
                     leg.role === "held" &&
                     sameDeployment({
                       chain: position.chain,
@@ -176,7 +185,11 @@ export function resolveReference(
     );
   // The holding may have left the portfolio since the reply was saved.
   if (!source && !group?.symbol && !label && wallet)
-    return { Icon: wallet.Icon, label: wallet.label || shortAddress(holder), owner: holder };
+    return {
+      Icon: wallet.Icon,
+      label: wallet.label || shortAddress(holder),
+      owner: holder,
+    };
   const token = source?.token;
   const ticker = token?.symbol || symbol;
   return {

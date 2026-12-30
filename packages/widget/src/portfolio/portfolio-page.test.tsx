@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -7,7 +8,12 @@ import {
   within,
   waitFor,
 } from "@testing-library/react";
-import type { PortfolioResponse } from "@aomi-labs/client";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+import { AomiClient, type PortfolioResponse } from "@aomi-labs/client";
+import { portfolioView } from "./model";
+import { apiLoader } from "./source";
 import { holdings as response } from "@/test/holdings";
 import { emptyFixtureWallet, FIXTURE_WALLETS } from "@/test/portfolio";
 import type { PortfolioContextValue } from "./portfolio-context";
@@ -42,6 +48,10 @@ let busy = { refreshing: false, updating: false };
 vi.mock("./portfolio-context", () => ({
   usePortfolio: (): Partial<PortfolioContextValue> => ({
     data,
+    all: portfolioView(data, api.wallets ?? FIXTURE_WALLETS, {
+      wallet: "all",
+      chain: "all",
+    }),
     status: "ready",
     wallets: FIXTURE_WALLETS,
     packageNames: new Map(),
@@ -221,7 +231,7 @@ describe("one lending market in two wallets", () => {
     click(/^MetaMask/);
     const holdings = screen.getByRole("region", { name: "Holdings" });
     await waitFor(() =>
-      expect(within(holdings).getByText("By chain")).toBeVisible(),
+      expect(within(holdings).getByText("Held on")).toBeVisible(),
     );
     expect(within(holdings).getByText("Base")).toBeVisible();
     expect(within(holdings).getByText("100%")).toBeVisible();
@@ -275,7 +285,7 @@ describe("portfolio header", () => {
     const details = screen.getByRole("dialog");
     expect(details).toHaveFocus();
     expect(within(details).queryByRole("tooltip")).toBeNull();
-    expect(within(details).getByText("Optimism")).not.toBeVisible();
+    expect(within(details).queryByText("Optimism")).toBeNull();
     fireEvent.click(screen.getByTestId("portfolio-freshness"));
     expect(within(details).getByText("Optimism")).toBeVisible();
     expect(within(details).getByText("Arbitrum")).toBeVisible();
@@ -449,8 +459,13 @@ describe("portfolio header", () => {
     data = response;
     render(<PortfolioPage />);
     expect(screen.queryByRole("button", { name: "Select" })).toBeNull();
+    const [tile] = opens("portfolio-tokens");
     click(/^Positions 7/);
-    expect(screen.queryByTestId("portfolio-tokens")).toBeNull();
+    expect(section("portfolio-tokens")).not.toBeVisible();
+    click(/^All 13/);
+    // The same cards come back; they are not built again.
+    expect(opens("portfolio-tokens")[0]).toBe(tile);
+    click(/^Positions 7/);
     ledger();
     expect(opens("portfolio-ledger")).toHaveLength(7);
     click(/^Tokens 6/);
@@ -591,19 +606,400 @@ describe("holdings filters", () => {
     render(<PortfolioPage />);
     click("Filter holdings");
     choose("Wallet", /^MetaMask/);
-    choose("Chain", /^Ethereum/);
+    choose("Held on", /^Ethereum/);
     expect(
       screen.getByRole("button", { name: "Choose wallet" }),
     ).toHaveTextContent("MetaMask");
     expect(
-      screen.getByRole("button", { name: "Filter by chain" }),
+      screen.getByRole("button", { name: "Filter by network" }),
     ).toHaveTextContent("Ethereum");
     choose("Token", /^WETH/);
     expect(opens("portfolio-tokens")).toHaveLength(1);
     expect(opens("portfolio-positions")).toHaveLength(1);
-    click("Clear all");
+    click("Clear");
     expect(opens("portfolio-tokens")).toHaveLength(6);
     expect(showMore("portfolio-positions")).toHaveTextContent("Show 4 more");
+  });
+});
+
+// Backend WalletView envelopes with poll_revision. The portfolio_clock test uses
+// stored database rows and a fixture ReaderHost. The Market snapshots come from
+// service_accounts_publish_whole_and_survive_a_failed_read (in-memory testnet).
+describe("stored portfolio", () => {
+  afterEach(() => {
+    data = response;
+    vi.useRealTimers();
+  });
+  async function replay(state: string, wallets: string[]) {
+    const body = readFileSync(
+      join(
+        dirname(fileURLToPath(import.meta.url)),
+        "../test/portfolio-clock",
+        "uc-portfolio-" + state + ".json",
+      ),
+      "utf8",
+    );
+    const client = new AomiClient({
+      baseUrl: "https://offline.invalid",
+      guest: false,
+      fetch: async (input) => {
+        const url = new URL(
+          input instanceof Request ? input.url : String(input),
+        );
+        expect(url.pathname).toBe("/v1/portfolio");
+        expect(url.searchParams.get("stored")).toBe("1");
+        expect(url.searchParams.get("wallets")).toBe(wallets.join(","));
+        return new Response(body, {
+          headers: { "Content-Type": "application/json" },
+        });
+      },
+    });
+    const result = await apiLoader(client)(wallets, { stored: true });
+    if ("unchanged" in result) throw Error("missing snapshot");
+    data = result;
+    expect(data.wallets.map((w) => w.wallet)).toEqual(wallets);
+    expect(data.revision).toBeTruthy();
+  }
+
+  it.each(["service", "service-failed"])(
+    "keeps testnet equity separate from position size and P&L (%s)",
+    async (state) => {
+      const owner = "0x00000000000000000000000000000000000ad071";
+      await replay(state, [owner]);
+      const inspectService = vi.fn();
+      api = {
+        wallets: [{ id: owner, name: "Trading", addresses: [owner] }],
+        inspectService,
+      };
+      expect(data.wallets[0].total_usd).toBe(0);
+      const perp = data.wallets[0].packages[0].positions[0].perp!;
+      // Recorded before a perp named its market.
+      Object.assign(perp, { market: "ETH", side: "long", size: 1 });
+      // A loss on the venue, with size and margin only from `perp`.
+      const pnl = state === "service" ? "+$1.00" : "-$16.43";
+      if (state !== "service") perp.unrealized_pnl_usd = -16.43;
+      render(<PortfolioPage />);
+      expect(screen.queryByTestId("portfolio-total")).toBeNull();
+      const balances = within(
+        screen.getByRole("list", { name: "Account balances" }),
+      );
+      expect(balances.getByText("$10.00")).toBeVisible();
+      if (state === "service-failed") {
+        expect(balances.getByText("Last read")).toBeVisible();
+        expect(screen.getByText(/Couldn’t refresh/)).toBeVisible();
+      }
+      fireEvent.click(balances.getByRole("button"));
+      expect(inspectService).toHaveBeenCalledWith(
+        expect.objectContaining({
+          owner,
+          account: "7",
+          network: "testnet",
+          package: "example/market",
+        }),
+      );
+      expect(opens("portfolio-positions")).toHaveLength(1);
+      fireEvent.click(opens("portfolio-positions")[0]);
+      const sheet = within(screen.getByTestId("portfolio-position-sheet"));
+      expect(sheet.getByText("1 ETH")).toBeVisible();
+      expect(screen.getByTestId("portfolio-position-sheet")).toHaveTextContent(
+        /Position size\s*Unrealized P&L\s*\$100\.00/,
+      );
+      expect(sheet.getByText(pnl)).toBeVisible();
+      expect(sheet.getByText("$10.00")).toBeVisible();
+      expect(sheet.getByText("Margin used")).toBeVisible();
+      expect(
+        within(screen.getByRole("dialog")).getByText("Market · Testnet"),
+      ).toBeVisible();
+      expect(sheet.queryByText("Est. liquidation price")).toBeNull();
+      expect(sheet.queryByText(/No valuation/)).toBeNull();
+      fireEvent.click(sheet.getByRole("button", { name: "Details" }));
+      expect(sheet.getByText("7")).toBeVisible();
+      expect(sheet.queryByText("Contract")).toBeNull();
+    },
+  );
+
+  it.each(["fresh", "stale", "partial"])(
+    "renders the %s wallet snapshot",
+    async (state) => {
+      const wallets = [
+        "0xf6c02205b93d4e1fb93de4a492d4496700000000",
+        "2PN82E6mv3sC8nzcSbyFWRsyNLRUvJGVWbZUU9ci6dx8",
+      ];
+      await replay(state, wallets);
+      expect(data.wallets.map((w) => w.total_usd)).toEqual([0, 160]);
+      expect(data.wallets[0].unpriced).toBe(1);
+      expect(data.wallets[1].observation?.state).toBe(state);
+      api = {
+        wallets: wallets.map((id, i) => ({
+          id,
+          name: i ? "Loan" : "Trading",
+          addresses: [id],
+        })),
+      };
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(1798296591000);
+      render(<PortfolioPage />);
+      expect(screen.getByText("Debt 33% of supply")).toBeVisible();
+      expect(screen.queryByText(/Health factor/)).toBeNull();
+      expect(screen.getByText("80 JLP")).toBeVisible();
+      expect(screen.getByText("80 USDC")).toBeVisible();
+      expect(screen.getByText("$240.00")).toBeVisible();
+      expect(screen.getByText("$80.00")).toBeVisible();
+      expect(screen.getByTestId("portfolio-total")).toHaveTextContent(
+        "$160.00",
+      );
+      expect(opens("portfolio-positions")).toHaveLength(2);
+      expect(screen.queryByText(/data for/)).toBeNull();
+      click("Balance details");
+      if (state !== "fresh")
+        expect(
+          screen.getByText(
+            state === "partial"
+              ? "Partial data for Loan"
+              : "Stale data for Loan",
+          ),
+        ).toBeVisible();
+      else expect(screen.queryByText(/data for/)).toBeNull();
+      fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+      fireEvent.click(opens("portfolio-positions")[1]);
+      const sheet = screen.getByTestId("portfolio-position-sheet");
+      expect(sheet).toHaveTextContent(
+        "Excluded from net worth. Collateral is $19.96",
+      );
+      expect(sheet).toHaveTextContent("Trading");
+      expect(sheet).toHaveTextContent("1.6642482");
+      expect(sheet).toHaveTextContent("Short");
+      expect(sheet).toHaveTextContent("$96.53");
+    },
+  );
+});
+
+describe("wallet observation coverage", () => {
+  afterEach(() => {
+    data = response;
+    vi.useRealTimers();
+  });
+
+  it.each(["failed", "unread"] as const)(
+    "keeps prices and partial value without dating %s balances or leaking reader errors",
+    (coverage) => {
+      const wallet = response.wallets[0]!;
+      const now = wallet.chains[0]!.updated_at;
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(now * 1000);
+      data = {
+        wallets: [
+          {
+            ...wallet,
+            chains: wallet.chains.map((chain) => ({
+              ...chain,
+              coverage,
+              updated_at: 0,
+              stage: "done",
+              note: "RPC response: invalid type",
+              packages: [
+                {
+                  package: "reader",
+                  name: "Reader",
+                  coverage: "failed",
+                  note: "ABI decode error",
+                },
+              ],
+            })),
+            observation: {
+              revision: "partial",
+              state: "partial",
+              observed_at: now,
+              fresh_until: now + 60,
+            },
+          },
+        ],
+      };
+      api = { wallets: FIXTURE_WALLETS.slice(0, 1) };
+      render(<PortfolioPage />);
+      expect(screen.queryByText(/data for/)).toBeNull();
+      expect(screen.getByTestId("portfolio-total")).toHaveTextContent(
+        "$31,710.58",
+      );
+      click("Balance details");
+      fireEvent.click(screen.getByTestId("portfolio-freshness"));
+      const dialog = screen.getByRole("dialog");
+      expect(dialog).toHaveTextContent("Partial data for MetaMask");
+      expect(dialog).toHaveTextContent("Oldest price");
+      expect(dialog).not.toHaveTextContent(
+        /Balances (just now|\d)|RPC response|ABI decode/,
+      );
+      expect(dialog).toHaveTextContent(
+        coverage === "failed" ? "Balances unavailable" : "Balances not read",
+      );
+      expect(dialog).toHaveTextContent("Reader · Position read failed");
+    },
+  );
+
+  it.each([false, true])(
+    "dates only successful scans on a shared chain (balances only %s)",
+    (only) => {
+      const now = 1_800_000_000;
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(now * 1000);
+      const first = response.wallets[0]!;
+      const chain = first.chains[0]!;
+      data = {
+        wallets: [
+          {
+            ...emptyFixtureWallet(response.wallets[1]!),
+            chains: [
+              {
+                ...chain,
+                coverage: only ? "partial" : "full",
+                balances_only: only,
+                updated_at: now - 300,
+              },
+            ],
+          },
+          {
+            ...first,
+            chains: [{ ...chain, coverage: "failed", updated_at: now - 600 }],
+          },
+        ],
+      };
+      render(<PortfolioPage />);
+      click("Balance details");
+      const dialog = screen.getByRole("dialog");
+      expect(dialog).toHaveTextContent("Balances 5 min ago");
+      expect(dialog).toHaveTextContent("Ethereum failed");
+    },
+  );
+
+  it("retires a confirmed zero when an unchanged snapshot ages", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1_800_000_000_000);
+    const wallet = emptyFixtureWallet(response.wallets[0]!);
+    data = {
+      wallets: [
+        {
+          ...wallet,
+          chains: wallet.chains.map((chain) => ({
+            ...chain,
+            coverage: "full",
+          })),
+          observation: {
+            revision: "empty",
+            state: "confirmed_zero",
+            observed_at: 1_800_000_000,
+            fresh_until: 1_800_000_060,
+          },
+        },
+      ],
+    };
+    api = { wallets: FIXTURE_WALLETS.slice(0, 1) };
+    render(<PortfolioPage />);
+    expect(screen.getByTestId("portfolio-total")).toHaveTextContent("$0.00");
+    act(() => vi.advanceTimersByTime(61_000));
+    expect(screen.getByText("Holdings unavailable")).toBeVisible();
+    expect(screen.queryByTestId("portfolio-total")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Balance details"));
+    expect(screen.getByText("Stale data for MetaMask")).toBeVisible();
+  });
+
+  it("names the wallets of one problem on one line in Balance details", () => {
+    data = {
+      wallets: response.wallets.slice(0, 2).map((wallet) => ({
+        ...wallet,
+        observation: {
+          revision: "partial",
+          state: "partial",
+          observed_at: 1,
+          fresh_until: null,
+        },
+      })),
+    };
+    const names = FIXTURE_WALLETS.slice(0, 2).map((wallet) => wallet.name);
+    const view = render(<PortfolioPage />);
+    expect(screen.queryByText(/data for/)).toBeNull();
+    click("Balance details");
+    expect(screen.getByText(/data for/)).toHaveTextContent(
+      "Partial data for " + names.join(", "),
+    );
+    view.unmount();
+    api = {
+      wallets: FIXTURE_WALLETS.slice(0, 2).map((wallet) => ({
+        ...wallet,
+        name: "Rabby",
+      })),
+    };
+    render(<PortfolioPage />);
+    click("Balance details");
+    expect(screen.getByText(/data for/)).toHaveTextContent(
+      /^Partial data for Rabby 0x\S+, Rabby 0x\S+$/,
+    );
+  });
+});
+
+describe("service portfolio", () => {
+  afterEach(() => {
+    data = response;
+  });
+  it("shows a funded flat test account as tokens without creating a position or a dollar total", () => {
+    data = {
+      wallets: [
+        {
+          ...emptyFixtureWallet(response.wallets[0]!),
+          services: [
+            {
+              location: {
+                name: "Market",
+                package: "example/service",
+                network: "testnet",
+              },
+              coverage: "full",
+              updated_at: 10,
+              accounts: [
+                {
+                  id: "123",
+                  label: null,
+                  holdings: [
+                    {
+                      symbol: "USDC",
+                      asset: "usdc",
+                      amount: "10000",
+                      available: null,
+                      id: "native",
+                    },
+                    {
+                      symbol: "LIT",
+                      asset: null,
+                      amount: "1000000",
+                      available: "1000000",
+                      id: "other",
+                    },
+                  ],
+                  usd: null,
+                  unpriced: 0,
+                  equity_usd: "9985",
+                  available_usd: "9736",
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    render(<PortfolioPage />);
+    expect(
+      screen.getByText("Testnet balances are excluded from net worth."),
+    ).toBeVisible();
+    expect(screen.queryByTestId("portfolio-total")).toBeNull();
+    expect(screen.getByText("$9,985.00")).toBeVisible();
+    expect(screen.getByText("$9,736.00 available")).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Open USDC · Testnet" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Open LIT · Testnet" }),
+    ).toBeVisible();
+    expect(screen.queryByTestId("portfolio-positions")).toBeNull();
+    expect(screen.queryByText("Account equity")).toBeNull();
   });
 });
 
@@ -763,7 +1159,10 @@ describe("hidden tokens", () => {
     openLeftOut();
     const popover = screen.getByRole("dialog");
     const counts = ["Unverified", "Suspected spam"].map((title) =>
-      within(popover).getByText(title).textContent!.replace(title, ""),
+      within(popover)
+        .getByText(title)
+        .closest("button")!
+        .textContent!.replace(title, ""),
     );
     expect(counts).toEqual(["56", "17"]);
     expect(screen.getByText("Hidden tokens")).toBeVisible();
@@ -833,7 +1232,7 @@ describe("a fresh read landing in stages", () => {
       expect(screen.queryByText("No wallets yet")).toBeNull();
       expect(screen.queryByTestId("portfolio-total")).toBeNull();
       expect(screen.queryByText("All wallets")).toBeNull();
-      expect(screen.queryByText("All chains")).toBeNull();
+      expect(screen.queryByText("All networks")).toBeNull();
       expect(screen.queryByRole("heading", { name: /^Tokens/ })).toBeNull();
     };
     expectSkeleton();
@@ -848,7 +1247,7 @@ describe("a fresh read landing in stages", () => {
       expect(screen.queryByLabelText("Reading your wallets")).toBeNull();
       expect(screen.getByTestId("portfolio-total")).toBeTruthy();
       expect(screen.getByText("All wallets")).toBeTruthy();
-      expect(screen.getByText("All chains")).toBeTruthy();
+      expect(screen.getByText("All networks")).toBeTruthy();
       expect(screen.getByRole("heading", { name: /^Tokens/ })).toBeTruthy();
       expect(screen.getByRole("heading", { name: /^Positions/ })).toBeTruthy();
     }

@@ -2,7 +2,6 @@
 
 import { cn } from "@/lib/cn";
 import {
-  Fragment,
   useContext,
   type FC,
   type RefObject,
@@ -38,18 +37,27 @@ import type { ThreadOrigin } from "@aomi-labs/client";
 
 import { useOptionalAomiRuntime } from "@aomi-labs/react";
 import { ScheduledContext } from "@/scheduled/frame";
-import { Button } from "@/ui/button";
+import { AomiButton } from "@/ui/aomi/button";
+import { fieldClass } from "@/ui/aomi/form-field";
+import { LiveRows } from "@/ui/aomi/live-rows";
+import { MenuDivider, MenuRow } from "@/ui/aomi/menu";
+import { LoadingLine, loadingIn } from "@/ui/aomi/loading-pane";
+import { FadeNext, MarkerGroup } from "@/ui/aomi/motion";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
 import { useOptionalSidebar } from "@/ui/sidebar";
 import { testIds } from "@/test-ids";
 import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
 import { useFrameNavigation, type AomiPage } from "@/frame/navigation";
 import { useAomiWalletKit } from "@/wallet/context";
+import { useAccountSnapshot } from "@/account/account-snapshot";
 import {
+  SidebarMarker,
   sidebarNewClass,
   sidebarGroupLabelClass,
   sidebarRowClass,
 } from "@/ui/aomi/sidebar-recipes";
+import { NewCount } from "@/ui/aomi/new-count";
+import { plural } from "@/lib/format";
 
 function useSidebarNavigation() {
   const sidebar = useOptionalSidebar();
@@ -63,11 +71,18 @@ function useSidebarNavigation() {
 
 export { sidebarRowClass };
 
+const sessionPending = (kit: ReturnType<typeof useAomiWalletKit>) =>
+  kit.isReady === false || kit.accountStatus === "loading";
+
 // New chat, Workflows and Portfolio stay put; only the threads scroll, with
 // the same edge fades as the To sign well. A guest sees only New chat.
 export const ThreadList: FC = () => {
   const walletKit = useAomiWalletKit();
-  const signedIn = Boolean(walletKit.accountUser) && !walletKit.accountGuest;
+  const [snapshot] = useAccountSnapshot();
+  // Until the session is known, the last account on this device decides.
+  const signedIn = sessionPending(walletKit)
+    ? Boolean(snapshot)
+    : Boolean(walletKit.accountUser) && !walletKit.accountGuest;
   const scroller = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ top: false, bottom: false });
   const measure = () => {
@@ -95,42 +110,44 @@ export const ThreadList: FC = () => {
   return (
     <ThreadListPrimitive.Root
       data-testid={testIds.threadList}
-      className="aui-root aui-thread-list-root flex min-h-0 w-full flex-1 list-none flex-col items-stretch"
+      className="aui-root aui-thread-list-root isolate flex min-h-0 w-full flex-1 list-none flex-col items-stretch"
     >
-      <div className="flex flex-col gap-0.5 px-2">
-        <ThreadListNew />
-        {signedIn && <ScheduledRow />}
-        {signedIn && <PortfolioRow />}
-      </div>
-      <div className="relative flex min-h-0 flex-1 flex-col">
-        <div
-          ref={scroller}
-          onScroll={measure}
-          className="aui-thread-list-scroll aomi-scroll-hidden min-h-0 flex-1 overflow-y-auto overscroll-contain"
-        >
-          <div className="flex flex-col gap-0.5 px-2 pb-2">
-            <ThreadListItems />
-          </div>
+      <MarkerGroup>
+        <div className="flex flex-col gap-0.5 px-2">
+          <ThreadListNew />
+          {signedIn && <ScheduledRow />}
+          {signedIn && <PortfolioRow />}
         </div>
-        <div
-          aria-hidden="true"
-          data-scroll-fade="top"
-          className={cn(
-            fade,
-            "top-0 h-6 bg-gradient-to-b",
-            edges.top ? "opacity-100" : "opacity-0",
-          )}
-        />
-        <div
-          aria-hidden="true"
-          data-scroll-fade="bottom"
-          className={cn(
-            fade,
-            "bottom-0 h-10 bg-gradient-to-t",
-            edges.bottom ? "opacity-100" : "opacity-0",
-          )}
-        />
-      </div>
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          <div
+            ref={scroller}
+            onScroll={measure}
+            className="aui-thread-list-scroll aomi-scroll-hidden min-h-0 flex-1 overflow-y-auto overscroll-contain"
+          >
+            <div className="px-2 pt-1 pb-2">
+              <ThreadListItems />
+            </div>
+          </div>
+          <div
+            aria-hidden="true"
+            data-scroll-fade="top"
+            className={cn(
+              fade,
+              "top-0 h-6 bg-gradient-to-b",
+              edges.top ? "opacity-100" : "opacity-0",
+            )}
+          />
+          <div
+            aria-hidden="true"
+            data-scroll-fade="bottom"
+            className={cn(
+              fade,
+              "bottom-0 h-10 bg-gradient-to-t",
+              edges.bottom ? "opacity-100" : "opacity-0",
+            )}
+          />
+        </div>
+      </MarkerGroup>
     </ThreadListPrimitive.Root>
   );
 };
@@ -168,14 +185,13 @@ const ScheduledRow: FC = () => {
       aria-current={page.name === "workflows" ? "page" : undefined}
       onClick={() => go({ name: "workflows" })}
     >
+      {page.name === "workflows" && <SidebarMarker />}
       <FlowArrowIcon className="size-4" /> Workflows
-      {scheduled.unread && (
-        <span
-          role="img"
-          aria-label="New report"
-          className="bg-aomi-fg ml-auto size-2 rounded-full"
-        />
-      )}
+      <NewCount
+        value={scheduled.unread}
+        label={plural(scheduled.unread, "new report")}
+        className="ml-auto"
+      />
     </button>
   );
 };
@@ -193,6 +209,7 @@ const PortfolioRow: FC = () => {
       onClick={() => go({ name: "portfolio" })}
       className={cn(sidebarNewClass, "max-md:type-body max-md:h-11")}
     >
+      {page.name === "portfolio" && <SidebarMarker />}
       <ChartPieSliceIcon className="size-4" />
       Portfolio
     </button>
@@ -224,6 +241,7 @@ const ThreadListItems: FC = () => {
   const threadIds = useThreadList((t) => t.threadIds);
   const runtime = useOptionalAomiRuntime();
   const metadata = runtime?.threadMetadata;
+  const pending = sessionPending(useAomiWalletKit());
 
   // Rows arrive newest first; a label starts each run of the same recency.
   const groups = useMemo(() => {
@@ -233,24 +251,42 @@ const ThreadListItems: FC = () => {
     );
   }, [threadIds, metadata]);
 
+  if (!threadIds.length && (pending || runtime?.threadListLoading))
+    return (
+      <div
+        role="status"
+        aria-label="Loading chats"
+        className={cn("flex flex-col gap-5 px-3 pt-6", loadingIn)}
+      >
+        {["w-4/5", "w-3/5", "w-2/3"].map((width) => (
+          <LoadingLine key={width} className={width} />
+        ))}
+        <FadeNext />
+      </div>
+    );
+
   // Bind subscribers to ids: archiving removes a regular-list index before
   // its old row can unmount, so an index-bound subscriber can look up undefined.
-  return threadIds.map((id, index) => (
-    <Fragment key={id}>
-      {groups[index] !== groups[index - 1] ? (
-        <span
-          className={cn(
-            sidebarGroupLabelClass,
-            "aui-thread-list-separator flex items-center gap-2.5 pr-2.5 text-left",
-            "pt-6",
-          )}
-        >
-          {groups[index]}
-        </span>
-      ) : null}
-      <ThreadListRow id={id} />
-    </Fragment>
-  ));
+  return (
+    <LiveRows>
+      {threadIds.flatMap((id, index) => [
+        groups[index] !== groups[index - 1] ? (
+          <div
+            key={groups[index]}
+            className={cn(
+              sidebarGroupLabelClass,
+              "aui-thread-list-separator pt-6 text-left",
+            )}
+          >
+            {groups[index]}
+          </div>
+        ) : null,
+        <div key={id} className="mb-0.5">
+          <ThreadListRow id={id} />
+        </div>,
+      ])}
+    </LiveRows>
+  );
 };
 
 const ThreadListRow: FC<{ id: string }> = ({ id }) => {
@@ -290,7 +326,7 @@ const ThreadListItem: FC = () => {
     wasEditing.current = editing;
   }, [editing]);
   const startRename = () => {
-    setTitle(thread.title ?? "New Chat");
+    setTitle(thread.title ?? "New chat");
     setError(null);
     setMenuOpen(false);
     setEditing(true);
@@ -353,6 +389,7 @@ const ThreadListItem: FC = () => {
       onPointerEnter={cancelClose}
       onPointerLeave={scheduleClose}
     >
+      {page.name === "chat" && thread.isMain && <SidebarMarker />}
       {editing ? (
         <form
           className="flex w-full min-w-0 items-center gap-1 py-1.5 pl-3"
@@ -376,48 +413,46 @@ const ThreadListItem: FC = () => {
                 setEditing(false);
               }
             }}
-            className="border-aomi-border bg-aomi-bg text-aomi-fg focus-visible:ring-aomi-ring rounded-control type-row min-w-0 flex-1 border px-2 py-1 font-normal outline-none focus-visible:ring-1"
+            className={cn(fieldClass, "flex-1 px-2 py-1")}
           />
-          <Button
+          <AomiButton
             type="submit"
             variant="ghost"
-            size="icon"
-            className="size-7 shrink-0"
+            size="icon-sm"
             aria-label={saving ? "Saving chat title" : "Save chat title"}
             aria-busy={saving}
             disabled={saving || !title.trim()}
           >
             <CheckIcon className="size-3.5" />
-          </Button>
-          <Button
+          </AomiButton>
+          <AomiButton
             type="button"
             variant="ghost"
-            size="icon"
-            className="size-7 shrink-0"
+            size="icon-sm"
             aria-label="Cancel rename"
             disabled={saving}
             onClick={() => setEditing(false)}
           >
             <XIcon className="size-3.5" />
-          </Button>
+          </AomiButton>
         </form>
       ) : (
         <>
           <ThreadListItemPrimitive.Trigger
             onClick={() => go({ name: "chat", thread: thread.id })}
-            className="aui-thread-list-item-trigger relative flex min-w-0 flex-1 items-center gap-2 md:h-8 pr-1 pl-9 text-start max-md:py-2.5"
+            className="aui-thread-list-item-trigger flex min-w-0 flex-1 items-center gap-2 pr-1 pl-3 text-start max-md:py-2.5 md:h-8"
           >
-            {/* The dot pulses while Aomi works and stays still for pending
-                signatures or approvals. Idle chats have no dot. It sits in the icon
-                column, so titles line up with New chat above. */}
+            <ThreadListItemTitle />
+            {/* At the row's end, so titles stand under their group's name:
+                ink while Aomi works, amber when the chat needs the reader.
+                An idle chat has none, and it takes no room. */}
             <span
               aria-hidden="true"
-              className="aui-thread-status absolute top-1/2 left-[17px] size-1.5 -translate-y-1/2 rounded-full opacity-0 group-data-active/thread:opacity-100"
+              className="aui-thread-status size-1.5 shrink-0 rounded-full"
             />
-            <span className="absolute left-3 grid size-4 place-items-center">
-              <ThreadOriginBadge origin={metadata?.origin} />
-            </span>
-            <ThreadListItemTitle />
+            {/* At the row's end, always visible; the ⋯ that opens on hover
+                pushes it left as it widens. */}
+            <ThreadOriginBadge origin={metadata?.origin} />
           </ThreadListItemPrimitive.Trigger>
           <ThreadListItemMenu
             open={menuOpen}
@@ -431,7 +466,7 @@ const ThreadListItem: FC = () => {
         </>
       )}
       {editing && error && (
-        <p role="alert" className="text-destructive type-meta w-full px-3 pb-2">
+        <p role="alert" className="text-aomi-danger type-meta w-full px-3 pb-2">
           {error}
         </p>
       )}
@@ -471,7 +506,7 @@ export const ThreadOriginBadge: FC<{ origin?: ThreadOrigin }> = ({
       aria-label={badge.label}
       data-origin={origin}
       className={cn(
-        "aui-thread-origin text-aomi-muted size-3.5 shrink-0 transition-colors",
+        "aui-thread-origin text-aomi-muted-soft group-hover/thread:text-aomi-muted size-3.5 shrink-0 transition-colors",
         badge.className,
       )}
     >
@@ -481,28 +516,32 @@ export const ThreadOriginBadge: FC<{ origin?: ThreadOrigin }> = ({
 };
 
 const ThreadListItemTitle: FC = () => {
-  const title = useRef<HTMLSpanElement>(null);
+  const box = useRef<HTMLSpanElement>(null);
+  const [cut, setCut] = useState(false);
   useEffect(() => {
-    const box = title.current;
-    if (!box || !box.firstElementChild) return;
-    // The menu changes the available width. A rename or font load changes
-    // the intrinsic width, even when the row itself stays the same size.
-    const observer = new ResizeObserver(() => {
-      box.style.maskImage = box.scrollWidth > box.clientWidth
-        ? "linear-gradient(to right, black calc(100% - 24px), transparent)"
-        : "";
-    });
-    observer.observe(box);
-    observer.observe(box.firstElementChild);
+    const el = box.current;
+    if (!el?.firstElementChild || typeof ResizeObserver === "undefined") return;
+    // The menu, a rename and a late font each change what fits.
+    const observer = new ResizeObserver(() =>
+      setCut(el.scrollWidth > el.clientWidth),
+    );
+    observer.observe(el);
+    observer.observe(el.firstElementChild);
     return () => observer.disconnect();
   }, []);
   return (
     <span
-      ref={title}
+      ref={box}
       data-testid={testIds.threadItemTitle}
-      className="aui-thread-list-item-title text-aomi-fg type-row max-md:type-body block min-w-0 flex-1 overflow-hidden whitespace-nowrap font-normal transition-colors group-data-active/thread:font-medium"
+      className={cn(
+        "aui-thread-list-item-title text-aomi-fg type-row max-md:type-body block min-w-0 flex-1 overflow-hidden font-normal whitespace-nowrap group-data-active/thread:font-medium",
+        cut &&
+          "[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)]",
+      )}
     >
-      <span className="inline-block"><ThreadListItemPrimitive.Title fallback="New Chat" /></span>
+      <span className="inline-block">
+        <ThreadListItemPrimitive.Title fallback="New chat" />
+      </span>
     </span>
   );
 };
@@ -526,7 +565,7 @@ const ThreadListItemMenu: FC<{
 }) => {
   // Collapsed to zero width by default so the title uses the full row; on row
   // hover / keyboard focus (scoped to *this* row via the named group) it
-  // expands and the title fades only if it overflows. Named group so an
+  // expands and the title fades sooner. Named group so an
   // ancestor `.group` in a host agent can't reveal every row at once. Pinned
   // open while the menu is showing, since the cursor leaves the row for the
   // portaled popover. Touch devices reveal the control without a hover gesture.
@@ -537,14 +576,14 @@ const ThreadListItemMenu: FC<{
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
-        <Button
+        <AomiButton
           ref={triggerRef}
           className={cn(
-            "aui-thread-list-item-menu-trigger text-aomi-muted hover:bg-aomi-surface rounded-full h-7 shrink-0 overflow-hidden transition-all max-md:h-9",
+            "aui-thread-list-item-menu-trigger text-aomi-muted hover:text-aomi-fg h-7 shrink-0 overflow-hidden transition-[opacity,color,background-color] max-md:h-9",
             revealClass,
           )}
           variant="ghost"
-          size="icon"
+          size="icon-sm"
           aria-label="Chat options"
           data-testid={testIds.threadItemMenu}
           onClick={(event) => {
@@ -554,47 +593,40 @@ const ThreadListItemMenu: FC<{
           }}
         >
           <DotsThreeIcon className="size-4" />
-        </Button>
+        </AomiButton>
       </PopoverTrigger>
       <PopoverContent
         align="start"
         side="bottom"
         sideOffset={6}
         alignOffset={0}
-        className="aui-thread-list-item-menu-content w-44 p-1.5"
+        className="aui-thread-list-item-menu-content w-[200px] p-1.5"
         onClick={(event) => event.stopPropagation()}
         onPointerEnter={onContentPointerEnter}
         onPointerLeave={onContentPointerLeave}
       >
         {onRename && (
-          <button
-            type="button"
+          <MenuRow
             disabled={!saved}
-            className="aui-thread-list-item-menu-item text-aomi-fg aomi-menu-row type-control flex w-full items-center gap-2.5 px-2.5 py-2 text-start font-medium transition-colors outline-none"
             data-testid={testIds.rename}
             onClick={onRename}
-          >
-            <PencilSimpleIcon className="text-aomi-muted size-4" />
-            Rename
-          </button>
+            label="Rename"
+            leading={<PencilSimpleIcon />}
+          />
         )}
-        {onRename ? (
-          <div role="separator" className="bg-aomi-border mx-1 my-1 h-px" />
-        ) : null}
+        {onRename ? <MenuDivider /> : null}
         <ThreadListItemPrimitive.Archive asChild>
-          <button
-            type="button"
+          <MenuRow
+            danger
             disabled={!saved}
             data-testid={testIds.archive}
-            className="aui-thread-list-item-menu-item text-aomi-danger aomi-menu-row type-control flex w-full items-center gap-2.5 px-2.5 py-2 text-start font-medium transition-colors outline-none"
             onClick={(event) => {
               event.stopPropagation();
               onOpenChange(false);
             }}
-          >
-            <ArchiveIcon className="text-aomi-danger size-4" />
-            Archive
-          </button>
+            label="Archive"
+            leading={<ArchiveIcon />}
+          />
         </ThreadListItemPrimitive.Archive>
       </PopoverContent>
     </Popover>

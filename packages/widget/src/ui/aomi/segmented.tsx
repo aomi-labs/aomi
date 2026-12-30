@@ -2,6 +2,7 @@
 
 import { cn } from "@/lib/cn";
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
+import { Marker, MarkerGroup } from "./motion";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/tooltip";
 
 export type SegmentedOption<T extends string> = {
@@ -85,50 +86,55 @@ export function Segmented<T extends string>({
       aria-label={label}
       aria-disabled={disabled || undefined}
       className={cn(
-        "rounded-control bg-aomi-surface-2 gap-0.5 p-[3px]",
+        "rounded-control bg-aomi-surface-2 isolate gap-0.5 p-[3px]",
         fullWidth ? "flex w-full" : "inline-flex",
         className,
       )}
     >
-      {options.map((option, index) => {
-        const checked = index === selectedIndex;
-        const button = (
-          <button
-            key={option.value}
-            ref={(node) => {
-              refs.current[index] = node;
-            }}
-            type="button"
-            role="radio"
-            aria-checked={checked}
-            aria-label={option.tooltip}
-            disabled={!enabled(index)}
-            tabIndex={index === tabStop ? 0 : -1}
-            onClick={() => select(index)}
-            onKeyDown={(event) => onKeyDown(event, index)}
-            className={cn(
-              "flex items-center justify-center whitespace-nowrap rounded-segment type-control px-[11px] font-medium leading-none transition-colors disabled:cursor-not-allowed disabled:opacity-40",
-              size === "sm" ? "h-[22px]" : "h-[26px]",
-              fullWidth && "flex-1",
-              checked
-                ? "bg-aomi-segment text-aomi-on-segment"
-                : "text-aomi-muted hover:bg-aomi-fill-hover hover:text-aomi-fg",
-            )}
-          >
-            {option.label}
-          </button>
-        );
-        return option.tooltip ? (
-          <Tooltip key={option.value}>
-            <TooltipTrigger asChild>{button}</TooltipTrigger>
-            <TooltipContent side="bottom" sideOffset={6}>
-              {option.tooltip}
-            </TooltipContent>
-          </Tooltip>
-        ) : (
-          button
-        );
-      })}
+      <MarkerGroup>
+        {options.map((option, index) => {
+          const checked = index === selectedIndex;
+          const button = (
+            <button
+              key={option.value}
+              ref={(node) => {
+                refs.current[index] = node;
+              }}
+              type="button"
+              role="radio"
+              aria-checked={checked}
+              aria-label={option.tooltip}
+              disabled={!enabled(index)}
+              tabIndex={index === tabStop ? 0 : -1}
+              onClick={() => select(index)}
+              onKeyDown={(event) => onKeyDown(event, index)}
+              className={cn(
+                "rounded-segment type-control relative flex items-center justify-center px-[11px] leading-none font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-40",
+                size === "sm" ? "h-[22px]" : "h-[26px]",
+                fullWidth && "flex-1",
+                checked
+                  ? "text-aomi-on-segment"
+                  : "text-aomi-muted hover:bg-aomi-fill-hover hover:text-aomi-fg",
+              )}
+            >
+              {checked ? (
+                <Marker className="bg-aomi-segment rounded-segment shadow-lift" />
+              ) : null}
+              {option.label}
+            </button>
+          );
+          return option.tooltip ? (
+            <Tooltip key={option.value}>
+              <TooltipTrigger asChild>{button}</TooltipTrigger>
+              <TooltipContent side="bottom" sideOffset={6}>
+                {option.tooltip}
+              </TooltipContent>
+            </Tooltip>
+          ) : (
+            button
+          );
+        })}
+      </MarkerGroup>
     </div>
   );
 }

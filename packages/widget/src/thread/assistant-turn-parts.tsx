@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { type FC, useContext, useRef } from "react";
+import { type FC, useContext, useEffect, useRef } from "react";
 import {
   useMessage,
   type TextMessagePart,
@@ -168,6 +168,51 @@ function traceWithRetries(
   return traceItems;
 }
 
+/** Once a callback has started, only a new admission can ask again. */
+function walletPrompt(
+  ids: readonly string[],
+  events: readonly Event[],
+  wallet?: TurnInput["wallet"],
+) {
+  for (const id of ids) {
+    if (
+      events.some(
+        (event) => event.turn_id === id && event.type === "turn_state_changed",
+      )
+    )
+      continue;
+    const views = wallet?.commits?.filter(
+      (commit) =>
+        id ===
+        `broadcast-terminal:${commit.batch?.batch_id ?? commit.commit_id}`,
+    );
+    if (!views?.length) {
+      // The admission and commit projection can travel in separate pages.
+      const admission = events.findLast(
+        (event) =>
+          event.type === "commit_admitted" &&
+          id === "broadcast-terminal:" + event.operation_id,
+      );
+      if (admission?.type !== "commit_admitted") return "signature";
+      if (admission.wait) return admission.wait;
+      continue;
+    }
+    for (const view of views) {
+      if (view.state === "awaiting_approval") return "approval";
+      if (
+        view.state === "needs_signature" &&
+        view.signing_mode !== "auto" &&
+        !view.approval &&
+        (!view.wallet_attempt ||
+          wallet?.commitController?.submissionPhase(view.commit_id) ===
+            "awaiting_wallet")
+      )
+        return "signature";
+    }
+  }
+  return undefined;
+}
+
 /**
  * One assistant message as a trace and an answer: whether its work is live,
  * how it ended, which parts are the trace and which one is the final answer.
@@ -220,10 +265,7 @@ export function turnParts({
     events,
     wallet,
   );
-  // A commit returns before wallet approval and the backend marks its model
-  // turn complete. Keep this trace live through the durable commit and its
-  // broadcast-terminal continuation. A later turn's processing state must not
-  // reanimate an unrelated completed trace.
+  // One logical turn can include several physical wallet callbacks.
   const live =
     !closed &&
     !ownStopped &&
@@ -232,19 +274,17 @@ export function turnParts({
         !ownTerminal &&
         (running ||
           ["processing", "awaiting_action"].includes(turnState ?? ""))));
-  // The model turn ended and its transaction needs the reader: nothing runs
-  // until a wallet callback starts.
-  const callbackRunning = continuationTurnIds.some((id) => {
-    const state = events.findLast(
-      (event) => event.type === "turn_state_changed" && event.turn_id === id,
-    );
-    return state?.type === "turn_state_changed" && state.state === "processing";
-  });
+  const prompt =
+    live && walletContinuation
+      ? walletPrompt(continuationTurnIds, events, wallet)
+      : undefined;
   const waiting =
     live &&
-    !callbackRunning &&
-    (ownStatus === "awaiting_action" ||
-      (walletContinuation && ownStatus === "complete"));
+    (Boolean(prompt) ||
+      ownStatus === "awaiting_action" ||
+      continuationTurnIds.some(
+        (id) => projectedContinuationStates?.[id] === "awaiting_action",
+      ));
   const outcome: WorkingTraceOutcome = live
     ? "running"
     : closed
@@ -345,14 +385,22 @@ export function turnParts({
     traceTurnId,
     continuationTurnIds,
     live,
-    walletContinuation,
+    prompt,
     waiting,
     outcome,
     pausedAtWorkLimit,
     delegations,
     traceItems,
     answerParts,
-    hasTrace: traceItems.length > 0 || live,
+    // A turn interrupted during preparation still needs its Stopped/Paused
+    // header even when there were no visible tool steps.
+    hasTrace:
+      traceItems.length > 0 ||
+      live ||
+      (outcome !== "complete" &&
+        traceParts.some(
+          (part) => part.type === "tool-call" && part.toolName === "run_code",
+        )),
   };
 }
 
@@ -426,7 +474,7 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
     traceTurnId,
     continuationTurnIds,
     live,
-    walletContinuation,
+    prompt,
     waiting,
     outcome,
     pausedAtWorkLimit,
@@ -455,6 +503,16 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
   // part only lands once its children have already finished.
   // The message slot is reused on rerun, including the live placeholder.
   const traceKey = traceTurnId ?? messageId;
+  // A sent message gets its turn's id once the backend accepts it: still the
+  // same row, so what it plays goes on.
+  const row = useRef({ id: traceKey, key: traceKey, sent: false });
+  if (row.current.key !== traceKey)
+    row.current = {
+      ...row.current,
+      id: row.current.sent && live ? row.current.id : traceKey,
+      key: traceKey,
+    };
+  row.current.sent = live && !traceTurnId;
   const anchor = useRef<{ key: string; at?: number }>({ key: traceKey });
   if (anchor.current.key !== traceKey) anchor.current = { key: traceKey };
   if (live) anchor.current.at ??= Date.now();
@@ -470,6 +528,12 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
     firstSeenLive !== undefined && earliestDelegation !== undefined
       ? Math.min(firstSeenLive, earliestDelegation)
       : (firstSeenLive ?? earliestDelegation);
+  // The words a live reply has shown so far. They start in the trace and the
+  // answer goes on from them, so its end never lands in one go.
+  const reply = useRef<string>(undefined);
+  useEffect(() => {
+    reply.current ??= "";
+  }, []);
   // A plain reply had only the Working row: close it instead of dropping it.
   const lastLive = useRef<string | undefined>(undefined);
   if (live) lastLive.current = messageId;
@@ -505,25 +569,21 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
       ) : (
         (hasTrace || waitingForInput || leaving) && (
           <WorkingTrace
-            key={traceKey}
+            key={row.current.id}
             viewKey={messageId}
             running={live}
             outcome={
-              pausedAtWorkLimit && outcome === "failed"
-                ? "interrupted"
-                : outcome
+              pausedAtWorkLimit && outcome === "failed" ? "interrupted" : outcome
             }
             paused={pausedAtWorkLimit}
             items={traceItems}
             collapseReady={!live}
-            waiting={
-              waiting && (Boolean(pending?.length) || walletContinuation)
-            }
-            waitingLabel={
-              waitingForInput ? "Waiting for your input" : undefined
-            }
+            waiting={waiting && (Boolean(pending?.length) || Boolean(prompt))}
+            asking={waitingForInput}
+            latest={isLast}
             sending={sending}
             leaving={leaving}
+            reply={reply}
             startedAtMs={startedAtMs}
             phaseEvents={events}
             phaseTurnIds={
@@ -580,7 +640,7 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
                   block={metadata?.aomiOnboarding}
                 />
               ) : (
-                <RenderedText text={part.text} />
+                <RenderedText text={part.text} shared={reply} />
               )}
             </ReplyPromptsEnabled.Provider>
           </div>

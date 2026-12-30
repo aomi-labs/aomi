@@ -10,8 +10,11 @@ import {
   contextPart,
   type ContextStep,
 } from "./context";
+import { foldRetries } from "./failures";
+import { parseRecord } from "./portfolio";
 import { isReadOutputTool, readOutputId } from "./read-output";
 import type {
+  Display,
   TracePart,
   TraceRun,
   TraceTextPart,
@@ -26,7 +29,14 @@ export type TraceItem<
   T extends TraceToolPart = TraceToolPart,
   R extends TraceRun = TraceRun,
 > =
-  | { kind: "tool"; tool: T; key: string; reads?: T[] }
+  | {
+      kind: "tool";
+      tool: T;
+      key: string;
+      reads?: T[];
+      /** How many tries it took, when more than one. */
+      tries?: number;
+    }
   | { kind: "note"; text: string; key: string }
   | { kind: "context"; step: ContextStep; key: string }
   | {
@@ -74,9 +84,45 @@ const taskResultAgentIds = (result: unknown): string[] => {
   ];
 };
 
+const DISCARDED = "program_drafts_discarded";
+
 /** A call the host answered: a result that is not a progress update. */
 export const isFinished = (part: TraceToolPart): boolean =>
   part.result !== undefined && part.running !== true;
+
+/**
+ * A script is how work gets done, never a step of its own: the tools it called
+ * are. Only prepared transactions it threw away are news.
+ */
+export function scriptDisplay(
+  result: unknown,
+  display?: Display,
+): Display | undefined {
+  const record = parseRecord(result);
+  const discarded =
+    record?.step_discarded != null ||
+    parseRecord(record?.error)?.code === DISCARDED ||
+    // A clipped result still has the host's status.
+    display?.chips.some(
+      (chip) => chip.kind === "status" && chip.label === "Drafts discarded",
+    );
+  if (!discarded) return undefined;
+  const title = "Prepared transactions were discarded";
+  return {
+    tier: 1,
+    icon: "glyph:prohibit",
+    title: { done: title, running: title, source: "host" },
+    chips: [],
+    result: {
+      kind: "problem",
+      chip: {
+        kind: "text",
+        icon: "glyph:prohibit",
+        label: "A step failed, so none of them were kept",
+      },
+    },
+  };
+}
 
 /**
  * Reconcile the ordered transcript with the live delegation sidecar.
@@ -132,15 +178,6 @@ export const buildTraceItems = <
   }
   if (pending) ordered.push(...(inline.get(pending) ?? []));
 
-  // A rejected program never ran. Once the agent makes progress, its
-  // compiler diagnostic is noise. Runtime checks and tool failures stay.
-  const lastSuccess = ordered.findLastIndex(
-    (part) =>
-      part.type === "tool-call" &&
-      part.toolName !== CONTEXT_STEP_TOOL &&
-      isFinished(part) &&
-      !isFailedStep(part.display, part.result),
-  );
   ordered.forEach((part, i) => {
     if (part.type === "tool-call") {
       if (part.toolName === CONTEXT_STEP_TOOL) {
@@ -154,23 +191,17 @@ export const buildTraceItems = <
         });
         return;
       }
-      if (
-        part.toolName === "run_code" &&
-        i < lastSuccess &&
-        (part.result as { error?: { code?: string } } | null)?.error?.code ===
-          "invalid_program"
-      )
+      if (part.toolName === "run_code") {
+        const display = scriptDisplay(part.result, part.display);
+        if (!display || !isFinished(part)) return;
+        // Neither the script nor its output belongs to what the row says.
+        const result = { error: { code: DISCARDED } };
+        items.push({
+          kind: "tool",
+          tool: { ...part, args: {}, argsText: undefined, result, display },
+          key: part.toolCallId ?? `tool-${i}`,
+        });
         return;
-      if (part.toolName === "run_code" && inline.has(part.toolCallId)) {
-        // The individual tools tell the story. Keep a separate diagnostic
-        // only if the program failed outside a tool (e.g. a later check).
-        if (
-          !isFailedStep(part.display, part.result) ||
-          inline
-            .get(part.toolCallId)
-            ?.some((step) => isFailedStep(step.display, step.result))
-        )
-          return;
       }
       if (part.toolName === "task" || part.toolName === "run_workflow") {
         const resultAgentIds = taskResultAgentIds(part.result);
@@ -280,7 +311,7 @@ export const buildTraceItems = <
     });
   }
 
-  return items;
+  return foldRetries(items);
 };
 
 export function isFailedStep(
@@ -441,6 +472,19 @@ export const tracePart = (
   return null;
 };
 
+/** The newest display, with the references an earlier delivery named: a wallet
+ * callback redraws its step without them, and the answer still says them. */
+const mergeDisplay = (
+  previous: TraceToolPart["display"],
+  display: TraceToolPart["display"],
+): TraceToolPart["display"] =>
+  display && previous?.references
+    ? {
+        ...display,
+        references: { ...previous.references, ...display.references },
+      }
+    : (display ?? previous);
+
 /** A re-delivered tool part keeps the arguments and display an earlier
  * delivery carried; whether it still runs is the newest delivery's word. */
 export const mergeTracePart = (
@@ -448,13 +492,15 @@ export const mergeTracePart = (
   part: TracePart,
 ): TracePart =>
   previous?.type === "tool-call" && part.type === "tool-call"
-    ? previous.codeCallId && isFinished(previous) && part.running
+    ? (previous.codeCallId || previous.toolName === "run_code") &&
+      isFinished(previous) &&
+      part.running
       ? previous
       : {
           ...previous,
           ...part,
           args: part.args ?? previous.args,
-          display: part.display ?? previous.display,
+          display: mergeDisplay(previous.display, part.display),
         }
     : part;
 

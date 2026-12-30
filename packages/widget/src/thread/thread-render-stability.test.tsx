@@ -76,7 +76,9 @@ vi.mock("@/composer/capability-composer/catalog", () => ({
 vi.mock("@/composer/capability-composer/input", () => ({
   CapabilityMentionInput: ({
     reply,
+    placeholder,
   }: {
+    placeholder?: string;
     reply?: import("@/composer/question/question-dock").QuestionReply;
   }) =>
     reply ? (
@@ -86,7 +88,7 @@ vi.mock("@/composer/capability-composer/input", () => ({
         onChange={(e) => reply.setText(e.target.value)}
       />
     ) : (
-      <ComposerPrimitive.Input />
+      <ComposerPrimitive.Input placeholder={placeholder} />
     ),
 }));
 vi.mock("./assistant-turn-parts", () => ({
@@ -136,11 +138,17 @@ function Fixture({
   messages = history,
   loading = false,
   sendDisabled = false,
+  welcome,
 }: {
   api: AomiRuntimeApi | null;
   messages?: ThreadMessageLike[];
   loading?: boolean;
   sendDisabled?: boolean;
+  welcome?: {
+    welcomeTitle?: string;
+    suggestions?: string[];
+    placeholder?: string;
+  };
 }) {
   const native = useExternalStoreRuntime({
     messages,
@@ -154,8 +162,8 @@ function Fixture({
     native.thread.composer.setText("Ready draft");
   }, [native]);
   const composer = useMemo(
-    () => <AomiFrame.Composer sendDisabled={sendDisabled} />,
-    [sendDisabled],
+    () => <AomiFrame.Composer sendDisabled={sendDisabled} {...welcome} />,
+    [sendDisabled, welcome],
   );
   return (
     <AomiRuntimeApiProvider value={api}>
@@ -385,6 +393,44 @@ describe("guest story selection", () => {
 });
 
 describe("thread rendering under live runtime updates", () => {
+  it("keeps the defaults and lets hosts replace or hide welcome prompts", () => {
+    const view = render(<Fixture api={null} messages={[]} />);
+    expect(view.getByText("What should happen on-chain?")).toBeVisible();
+    expect(
+      view.getByPlaceholderText("Ask Aomi to swap, bridge, send, or deploy…"),
+    ).toBeVisible();
+    expect(
+      view.getByRole("button", {
+        name: "Swap 0.5 ETH to USDC at the best rate",
+      }),
+    ).toBeVisible();
+    view.rerender(
+      <Fixture
+        api={null}
+        messages={[]}
+        welcome={{
+          welcomeTitle: "Need help?",
+          placeholder: "Ask us…",
+          suggestions: ["Show my activity"],
+        }}
+      />,
+    );
+    expect(view.getByText("Need help?")).toBeVisible();
+    expect(view.getByPlaceholderText("Ask us…")).toBeVisible();
+    expect(
+      view.getByRole("button", { name: "Show my activity" }),
+    ).toBeVisible();
+    expect(view.queryByText("Swap 0.5 ETH to USDC")).toBeNull();
+    view.rerender(
+      <Fixture api={null} messages={[]} welcome={{ suggestions: [] }} />,
+    );
+    expect(
+      view.container.querySelector(".aui-thread-welcome-suggestions"),
+    ).toBeNull();
+    view.rerender(<Fixture api={null} welcome={{ placeholder: "Ask us…" }} />);
+    expect(view.getByPlaceholderText("Ask us…")).toBeVisible();
+  });
+
   it("renders the first guest exchange while the native message store synchronizes", async () => {
     const onboarding = {
       suggestions: [],
@@ -416,7 +462,131 @@ describe("thread rendering under live runtime updates", () => {
     expect(onboarding.onAdvance).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps Stop available for unanswered questions even with a draft reply", () => {
+  it.each(["following", "reading", "wallet"] as const)(
+    "handles growth below the viewport after a question appears (%s)",
+    async (mode) => {
+      // Keep React and Motion on jsdom's real animation clock throughout.
+      // The suite's afterEach restores these browser globals.
+      vi.stubGlobal("scrollTo", () => {});
+      vi.stubGlobal("matchMedia", (query: string) => ({
+        matches: query.includes("prefers-reduced-motion"),
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }));
+      const frame = () =>
+        act(
+          () =>
+            new Promise<void>((done) => requestAnimationFrame(() => done())),
+        );
+      // Model only measured growth of the transcript, with no browser layout.
+      const resizes = new Map<() => void, Set<Element>>();
+      vi.stubGlobal(
+        "ResizeObserver",
+        class {
+          readonly nodes = new Set<Element>();
+          constructor(private callback: () => void) {
+            resizes.set(callback, this.nodes);
+          }
+          observe(node: Element) {
+            this.nodes.add(node);
+          }
+          unobserve(node: Element) {
+            this.nodes.delete(node);
+          }
+          disconnect() {
+            resizes.delete(this.callback);
+          }
+        },
+      );
+      const question = {
+        type: "action",
+        id: "question",
+        revision: 0,
+        state: "pending",
+        turn_id: "turn-1",
+        request: {
+          type: "user_input",
+          call_id: "name",
+          kind: "form",
+          title: "Which item?",
+          fields: [
+            { name: "item", label: "Item", field_type: "text", required: true },
+          ],
+        },
+      } as AomiRuntimeApi["pendingActions"][number];
+      const wallet = {
+        ...question,
+        id: "review",
+        request: { type: "sign" },
+      } as AomiRuntimeApi["pendingActions"][number];
+      const respondToAction = vi.fn();
+      const model = api({
+        isSubmitting: false,
+        isRunning: true,
+        turnState: "awaiting_action",
+        pendingActions: mode === "wallet" ? [question, wallet] : [question],
+        actionAttempts: new Map(),
+        respondToAction,
+      });
+      const display = (text: string) => (
+        <Fixture
+          api={model}
+          messages={[{ id: "turn:turn-1", role: "assistant", content: text }]}
+        />
+      );
+      const view = render(display("Checking the name"));
+      try {
+        const viewport = view.getByTestId(testIds.messageList);
+        let height = 1_000;
+        Object.defineProperties(viewport, {
+          scrollTop: { value: 700, writable: true },
+          scrollHeight: { get: () => height },
+          clientHeight: { value: 300 },
+        });
+        await frame();
+        await frame();
+        if (mode === "reading") {
+          fireEvent.wheel(viewport, { deltaY: -120 });
+          viewport.scrollTop = 580;
+          fireEvent.scroll(viewport);
+        }
+        const start = viewport.scrollTop;
+        const draft = view.getByLabelText("Reply");
+        fireEvent.change(draft, { target: { value: "draft" } });
+        const text = "The name alone is ambiguous.";
+        view.rerender(display(text));
+        const note = view.getByText(text);
+        // Only this fixture's light text stub needs the production note class.
+        note.classList.add("aui-working-note");
+        // Same assistant message grew. Its new note begins 40px below the fold.
+        height = 1_500;
+        const top = () => 1_040 - viewport.scrollTop;
+        note.getBoundingClientRect = () => ({ top: top() }) as DOMRect;
+        expect(top()).toBeGreaterThan(viewport.clientHeight);
+        // Wake only observers tracking the viewport and its child rows.
+        const observers = [...resizes].filter(
+          ([, nodes]) => nodes.has(viewport) && nodes.size > 1,
+        );
+        expect(observers.length).toBeGreaterThan(0);
+        act(() => {
+          for (const [wake] of observers) wake();
+        });
+        await frame();
+        await frame();
+        if (mode === "following") {
+          expect(top()).toBeGreaterThanOrEqual(0);
+          expect(top()).toBeLessThan(viewport.clientHeight);
+        } else expect(viewport.scrollTop).toBe(start);
+        expect(view.getByLabelText("Reply")).toHaveValue("draft");
+        expect(respondToAction).not.toHaveBeenCalled();
+      } finally {
+        view.unmount();
+        await frame();
+      }
+    },
+  );
+
+  it("turns Stop into Send while a typed answer is written", () => {
     const cancelGeneration = vi.fn();
     const respondToAction = vi.fn();
     const view = render(
@@ -456,10 +626,13 @@ describe("thread rendering under live runtime updates", () => {
     );
     const stop = () => view.getByRole("button", { name: "Stop generating" });
     expect(stop()).toBeEnabled();
-    fireEvent.change(view.getByLabelText("Reply"), {
-      target: { value: "Wait" },
-    });
+    const write = (value: string) =>
+      fireEvent.change(view.getByLabelText("Reply"), { target: { value } });
+    write("Wait");
     expect(view.getByRole("button", { name: "Submit answer" })).toBeEnabled();
+    expect(view.queryByRole("button", { name: "Stop generating" })).toBeNull();
+    write("");
+    expect(view.queryByRole("button", { name: "Submit answer" })).toBeNull();
     fireEvent.click(stop());
     expect(cancelGeneration).toHaveBeenCalledTimes(1);
     expect(respondToAction).not.toHaveBeenCalled();
@@ -658,6 +831,32 @@ describe("thread rendering under live runtime updates", () => {
     );
     expect(view.getByTestId(testIds.continueAfterPause)).toBeEnabled();
   });
+  it("keeps the receipt guidance when a follow-up expires", () => {
+    const detail =
+      "The follow-up timed out. Some steps may still be unfinished. Check the receipt before asking me to continue.";
+    const view = render(
+      <Fixture
+        api={api({ isSubmitting: false })}
+        messages={[
+          {
+            id: "aomi-notice-1",
+            role: "assistant",
+            content: [{ type: "text", text: detail }],
+            metadata: {
+              custom: {
+                aomiNoticeKind: "error",
+                aomiNoticeTitle: "Error",
+                aomiNoticeCode: "execution_deadline_expired",
+              },
+            },
+          },
+        ]}
+      />,
+    );
+    expect(view.getByText("Time limit reached")).toBeVisible();
+    expect(view.getByText(detail)).toBeVisible();
+    expect(view.queryByTestId(testIds.continueAfterPause)).toBeNull();
+  });
   it.each([
     ["execution_budget_exhausted", /spending limit/],
     ["execution_credits_held", /reserved/],
@@ -695,7 +894,7 @@ describe("thread rendering under live runtime updates", () => {
         messages={[]}
       />,
     );
-    expect(view.getByText("Couldn't load this conversation")).toBeVisible();
+    expect(view.getByText("Couldn't load this chat")).toBeVisible();
     expect(view.queryByTestId(testIds.composer)).toBeNull();
     fireEvent.click(view.getByTestId(testIds.threadLoadRetry));
     expect(retryThreadLoad).toHaveBeenCalledOnce();

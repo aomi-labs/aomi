@@ -192,6 +192,12 @@ export function AomiRuntimeCore({
     getActions: () => actionCapabilities,
     getCommits: () => commitCapabilities,
     onGuestExpired: forgetConversations,
+    onGuestRetryFailed: (threadId, draft) => {
+      if (threadContextRef.current.currentThreadId === threadId)
+        restoreComposerTextRef.current(draft);
+      else if (!chatView.get(threadId)?.draft)
+        chatView.patch(threadId, { draft });
+    },
     onTurnStart: clearWorking,
     onTurnEnded: (threadId) => {
       clearWorking(threadId);
@@ -471,8 +477,16 @@ export function AomiRuntimeCore({
   // re-rendering. Each chat gets a fresh sharer.
   const shareMessages = useMemo(createMessageSharer, [currentThreadId]);
   const {
-    events: ledger, stoppedTurnId, terminalTurns, turnId, turnState, isSubmitting,
-    pendingUserMessage, liveMessages, pendingReplacesMessageKey, pendingSteers,
+    events: ledger,
+    stoppedTurnId,
+    terminalTurns,
+    turnId,
+    turnState,
+    isSubmitting,
+    pendingUserMessage,
+    liveMessages,
+    pendingReplacesMessageKey,
+    pendingSteers,
   } = snapshot;
   // Token frames change the overlay, not the durable history or running state.
   const durable = useMemo(
@@ -480,19 +494,56 @@ export function AomiRuntimeCore({
     [ledger, stoppedTurnId, terminalTurns],
   );
   const messages = useMemo(
-    () => shareMessages(projectLiveRuntimeMessages(
-      durable, pendingUserMessage, liveMessages, pendingReplacesMessageKey, pendingSteers,
-    )),
-    [shareMessages, durable, pendingUserMessage, liveMessages, pendingReplacesMessageKey, pendingSteers],
+    () =>
+      shareMessages(
+        projectLiveRuntimeMessages(
+          durable,
+          pendingUserMessage,
+          liveMessages,
+          pendingReplacesMessageKey,
+          pendingSteers,
+        ),
+      ),
+    [
+      shareMessages,
+      durable,
+      pendingUserMessage,
+      liveMessages,
+      pendingReplacesMessageKey,
+      pendingSteers,
+    ],
   );
   const sending = isSending(snapshot);
   const stopped = isTurnStopped(snapshot);
   const isRunning = useMemo(
-    () => sending || (!stopped && !terminalTurns?.some(turn => turn.turnId === turnId) &&
-      logicalTurnRunning(events, durable.messages, turnState, isSubmitting, pendingUserMessage, {
-        commits, commitController: currentSession?.commits,
-      })),
-    [sending, stopped, terminalTurns, turnId, events, durable, turnState, isSubmitting, pendingUserMessage, commits, currentSession],
+    () =>
+      sending ||
+      (!stopped &&
+        !terminalTurns?.some((turn) => turn.turnId === turnId) &&
+        logicalTurnRunning(
+          events,
+          durable.messages,
+          turnState,
+          isSubmitting,
+          pendingUserMessage,
+          {
+            commits,
+            commitController: currentSession?.commits,
+          },
+        )),
+    [
+      sending,
+      stopped,
+      terminalTurns,
+      turnId,
+      events,
+      durable,
+      turnState,
+      isSubmitting,
+      pendingUserMessage,
+      commits,
+      currentSession,
+    ],
   );
 
   useEffect(() => {

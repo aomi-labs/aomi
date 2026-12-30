@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  startTransition,
   useCallback,
   useContext,
   useEffect,
@@ -61,7 +62,7 @@ const MERGE_ERRORS: Record<string, string> = {
   account_merge_commits_in_flight:
     "The other account has a trade in progress. Try again in a minute.",
   account_merge_in_progress:
-    "One of these accounts is being linked right now. Try again in a minute.",
+    "One of these accounts is being connected right now. Try again in a minute.",
   merge_switch_unavailable:
     "Switching isn’t available here. Merge, or sign in to that account directly.",
 };
@@ -304,8 +305,20 @@ export function useSheetFlow(
         return;
       }
       if (row.linked) {
-        if (row.state === "ready" && !row.operating && row.connectionId)
-          await kitRef.current.selectAccount(row.connectionId);
+        if (row.state === "ready" && !row.operating && row.connectionId) {
+          try {
+            await kitRef.current.selectAccount(row.connectionId);
+          } catch (cause) {
+            if (live())
+              dispatch({
+                type: "back",
+                ...(isExpectedWalletCancellation(cause)
+                  ? {}
+                  : { error: `Couldn’t select ${choice.label}. Try again.` }),
+              });
+            return;
+          }
+        }
         if (live()) close();
         return;
       }
@@ -315,30 +328,8 @@ export function useSheetFlow(
   );
 
   const pick = useCallback(
-    (choice: WalletChoice) => {
-      if (choice.families.length > 1) {
-        dispatch({
-          type: "pick",
-          wallet: choice.id,
-          brand: choice.label,
-          families: choice.families,
-        });
-        return;
-      }
-      void connectAndSign(choice, choice.families[0]!);
-    },
-    [connectAndSign, dispatch],
-  );
-
-  const pickChain = useCallback(
-    (family: WalletFamily) => {
-      const current = sheetRef.current;
-      if (current.step !== "chain") return;
-      const choice = buildWalletChoices(kitRef.current).find(
-        (candidate) => candidate.id === current.wallet,
-      );
-      if (choice) void connectAndSign(choice, family);
-    },
+    (choice: WalletChoice, family: WalletFamily) =>
+      void connectAndSign(choice, family),
     [connectAndSign],
   );
 
@@ -514,9 +505,8 @@ export function useSheetFlow(
         flowToken.current++;
         dispatch({ type: "back" });
       },
-      newAgentWallet: () => dispatch({ type: "agent" }),
+      newAgentWallet: () => startTransition(() => dispatch({ type: "agent" })),
       pick,
-      pickChain,
       pickSocial,
       sign,
       merge: () => runMerge("merge"),
@@ -535,7 +525,6 @@ export function useSheetFlow(
       handleRequest,
       open,
       pick,
-      pickChain,
       pickSocial,
       runMerge,
       sign,

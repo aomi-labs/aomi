@@ -1,7 +1,11 @@
 "use client";
+import { fieldClass } from "@/ui/aomi/form-field";
+import { Notice } from "@/ui/aomi/notice";
 import { ledgerTable } from "@/ui/aomi/ledger-table";
+import { PageBar, PageTools } from "@/ui/aomi/page-bar";
 import { SectionTabs } from "@/ui/aomi/section-tabs";
 
+import { ServiceMark, serviceName } from "@/icons/service-mark";
 import { MarkStack } from "@/icons/mark-stack";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { tokenChainLabel, shortAddress } from "@aomi-labs/client";
@@ -10,19 +14,16 @@ import { cn } from "@/lib/cn";
 import {
   ArrowClockwiseIcon,
   ArrowDownIcon,
-  CaretDownIcon,
-  CaretRightIcon,
   ChatCircleIcon,
-  CheckIcon,
   ChartPieSliceIcon,
   CoinsIcon,
+  CaretRightIcon,
   CurrencyCircleDollarIcon,
   EyeIcon,
   EyeSlashIcon,
   ShieldWarningIcon,
   SlidersHorizontalIcon,
   InfoIcon,
-  CircleNotchIcon,
   ListBulletsIcon,
   SquaresFourIcon,
   StackIcon,
@@ -32,17 +33,21 @@ import {
 } from "@/icons/ui-icons";
 import { useOptionalAomiRuntime } from "@aomi-labs/react";
 import { useFrameNavigation } from "@/frame/navigation";
-import { aomiButton, AomiButton } from "@/ui/aomi/button";
+import { AomiButton } from "@/ui/aomi/button";
 import { EmptyState } from "@/ui/aomi/empty-state";
-import { LoadingLine } from "@/ui/aomi/loading-pane";
+import { LoadingLine, loadingIn, SkeletonRow } from "@/ui/aomi/loading-pane";
 import { ListGroup } from "@/ui/aomi/list-group";
-import { EntityOptions } from "@/ui/aomi/entity-picker";
-import { PillDropdown, PillMenu } from "@/ui/aomi/pill-dropdown";
+import {
+  Menu,
+  MenuDivider,
+  MenuLabel,
+  MenuRow,
+  MenuRowBody,
+} from "@/ui/aomi/menu";
 import { SectionHeader } from "@/ui/aomi/section-header";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
 import { BrandMark } from "@/account/account-management/controls";
-import { traceIcon } from "@/thread/trace-icons";
 import {
   HoldingsFilter,
   allHoldings,
@@ -51,7 +56,6 @@ import {
 } from "./holdings-filter";
 import { usePortfolio } from "./portfolio-context";
 import {
-  ago,
   chainProgress,
   chainValues,
   coverageSummary,
@@ -59,9 +63,11 @@ import {
   FIRST_SHOWN,
   hasHoldings,
   kindLabel,
+  legSymbol,
   inventoryCounts,
-  formatAmount,
-  perpMarket,
+  perpSize,
+  serviceKey,
+  positionAmount,
   portfolioView,
   positionState,
   positionTitle,
@@ -81,6 +87,7 @@ import {
 } from "./model";
 import {
   formatUsd,
+  packageName,
   plural,
   walletTitle,
   type PortfolioWalletInfo,
@@ -88,6 +95,10 @@ import {
 import {
   ChainLabel,
   chainMark,
+  placeName,
+  placeMark,
+  WalletLabel,
+  GroupMark,
   Change,
   GroupChains,
   GroupWallets,
@@ -99,14 +110,17 @@ import {
   PositionTile,
   PortfolioSummary,
   ShowMoreButton,
-  SkeletonRow,
-  TokenMark,
   TokenTile,
-  toneText,
 } from "./parts";
 import { HiddenTokensSheet, type HiddenTab } from "./hidden-tokens-sheet";
 import { MarketSheet } from "./position-sheet";
 import { TokenSheet } from "./token-sheet";
+import { accountReference } from "./service-reference";
+import { ago, formatAmount, formatCount } from "@/lib/format";
+import { Disclosure } from "@/ui/aomi/fold";
+import { FadeNext } from "@/ui/aomi/motion";
+import { RollingNumber } from "@/ui/aomi/rolling-number";
+import { toneText } from "@/ui/aomi/status-pill";
 
 type Layout = "cards" | "ledger";
 type Section = "All" | "Tokens" | "Positions";
@@ -140,20 +154,71 @@ export function PortfolioPage() {
   return <PortfolioContents />;
 }
 
+/**
+ * One line per problem, naming its wallets. A stored response can age even if
+ * the next poll is unchanged.
+ */
+function useObservationWarnings(view: PortfolioView | null) {
+  const [, tick] = useState(0);
+  const now = Math.floor(Date.now() / 1000);
+  let next = Infinity;
+  const problems = new Map<string, Map<string, string>>();
+  const observations = view?.observations ?? [];
+  for (const { wallet, address, observation } of observations) {
+    const { state, fresh_until } = observation;
+    if (
+      (state === "fresh" || state === "confirmed_zero") &&
+      fresh_until != null &&
+      fresh_until >= now
+    ) {
+      next = Math.min(next, fresh_until + 1);
+      continue;
+    }
+    const problem =
+      state === "unsupported"
+        ? "Holdings unavailable"
+        : state === "partial"
+          ? "Partial data"
+          : "Stale data";
+    const { id, name } = wallet;
+    const shared = observations.some(
+      (other) => other.wallet.id !== id && other.wallet.name === name,
+    );
+    const names = problems.get(problem) ?? new Map<string, string>();
+    problems.set(
+      problem,
+      names.set(
+        id,
+        name && !shared
+          ? name
+          : `${name ?? ""} ${shortAddress(address)}`.trim(),
+      ),
+    );
+  }
+  useEffect(() => {
+    if (!Number.isFinite(next)) return;
+    const timer = setTimeout(
+      () => tick((n) => n + 1),
+      Math.max(0, next * 1000 - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [next]);
+  return [...problems].map(
+    ([problem, names]) => problem + " for " + [...names.values()].join(", "),
+  );
+}
+
 function PortfolioContents() {
   const portfolio = usePortfolio();
-  const { data, status, packageNames } = portfolio;
+  const { data, status, packageNames, all } = portfolio;
   const [filter, setFilter] = useState(allHoldings);
+  const [query, setQuery] = useState("");
   const [layout, setLayout] = useState<Layout>("cards");
   const [section, setSection] = useState<Section>("All");
   const [opened, setOpened] = useState<string | null>(null);
   const [openedToken, setOpenedToken] = useState<string | null>(null);
   const [hiddenTab, setHiddenTab] = useState<HiddenTab | null>(null);
   // Keep the list of choices stable while filters narrow the results.
-  const all = useMemo(
-    () => (data ? portfolioView(data, portfolio.wallets, allHoldings) : null),
-    [data, portfolio.wallets],
-  );
   const options = useMemo(
     () => holdingOptions(all, packageNames),
     [all, packageNames],
@@ -166,15 +231,25 @@ function PortfolioContents() {
         : all,
     [data, portfolio.wallets, wallet, chain, all],
   );
+  const warnings = useObservationWarnings(view);
   const chains = useMemo(() => {
     const values = portfolio.data
       ? chainValues(portfolio.data, portfolio.wallets, filter.wallet)
       : [];
-    // A chosen chain stays listed after the wallet filter moves off it.
+    // A selected location stays listed when switching to an empty wallet.
     return filter.chain === "all" ||
       values.some((chain) => chain.chain === filter.chain)
       ? values
-      : [...values, { chain: filter.chain, usd: 0 }];
+      : [
+          ...values,
+          {
+            chain: filter.chain,
+            usd: 0,
+            location: portfolio.data?.wallets
+              .flatMap((wallet) => wallet.services ?? [])
+              .find((s) => serviceKey(s.location) === filter.chain)?.location,
+          },
+        ];
   }, [filter.chain, filter.wallet, portfolio.data, portfolio.wallets]);
   const shownWallets = useMemo(
     () => (data ? responseWallets(data, portfolio.wallets) : portfolio.wallets),
@@ -203,7 +278,11 @@ function PortfolioContents() {
     setFilter(next);
     setSection("All");
   };
+  const words = query.trim().toLowerCase();
+  const says = (...texts: (string | null | undefined)[]) =>
+    texts.join(" ").toLowerCase().includes(words);
   const narrowed =
+    !!words ||
     filter.position !== "all" ||
     filter.token !== "all" ||
     filter.protocol !== "all";
@@ -211,18 +290,24 @@ function PortfolioContents() {
     filter.position !== "all" || filter.protocol !== "all"
       ? []
       : (view?.tokens ?? []).filter(
-          (group) => filter.token === "all" || group.group === filter.token,
+          (group) =>
+            (filter.token === "all" || group.group === filter.token) &&
+            says(group.symbol, group.name),
         );
   const matchingMarkets = markets.filter(({ wallets, legs, group }) => {
     if (filter.position !== "all" && filter.position !== group) return false;
     const p = wallets[0].position;
     return (
+      says(
+        positionTitle(p, packageNames),
+        packageName(p.package, packageNames),
+        ...legs.map(legSymbol),
+      ) &&
       (filter.protocol === "all" || p.package === filter.protocol) &&
       (filter.token === "all" ||
         legs.some(
           (leg) =>
-            activeLeg(leg) &&
-            options.tokenId(p.chain, leg.asset) === filter.token,
+            activeLeg(p, leg) && options.tokenId(p, leg) === filter.token,
         ))
     );
   });
@@ -230,6 +315,15 @@ function PortfolioContents() {
   const positions = section === "Tokens" ? [] : matchingMarkets;
   const subtotal = (items: Holding[], total: number | null) => {
     const usd = narrowed ? shownSplit(items, 0, holdingUsd).usd : total;
+    if (
+      usd === null &&
+      items.some((item) =>
+        "legs" in item
+          ? item.wallets[0].position.location
+          : item.serviceRows.length,
+      )
+    )
+      return null;
     return usd === null ? "Not priced" : formatUsd(usd);
   };
   const listKey = JSON.stringify(filter);
@@ -241,6 +335,7 @@ function PortfolioContents() {
     >
       <div className={PAGE_LAYOUT}>
         <PageHeader
+          warnings={warnings}
           view={view}
           hidden={counts}
           wallets={shownWallets}
@@ -250,6 +345,9 @@ function PortfolioContents() {
           onFilter={onFilter}
           onOpenHidden={setHiddenTab}
         />
+        {view && !narrowed && section === "All" && view.accounts.length > 0 && (
+          <AccountBalances view={view} manyWallets={manyWallets} />
+        )}
         {view &&
         (view.tokens.length ||
           view.positions.length ||
@@ -257,6 +355,16 @@ function PortfolioContents() {
           filter.chain !== "all" ||
           filter.wallet !== "all") ? (
           <ViewBar
+            query={query}
+            onQuery={setQuery}
+            onClear={
+              narrowed || filter.wallet !== "all" || filter.chain !== "all"
+                ? () => {
+                    setQuery("");
+                    onFilter(allHoldings);
+                  }
+                : undefined
+            }
             filters={
               <HoldingsFilter
                 options={options}
@@ -279,7 +387,7 @@ function PortfolioContents() {
           <EmptyState
             icon={<WarningCircleIcon />}
             title="Couldn't read your portfolio"
-            description="Nothing is stored for these wallets yet and the read failed. Try again in a moment."
+            description="Try again in a moment."
             action={
               <AomiButton
                 onClick={() => portfolio.refresh()}
@@ -290,7 +398,13 @@ function PortfolioContents() {
             }
           />
         ) : !view ? null : !view.tokens.length && !view.positions.length ? (
-          <EmptyPortfolio wallets={scopedWallets} view={view} />
+          view.accounts.length ? null : (
+            <EmptyPortfolio
+              incomplete={warnings.length > 0}
+              wallets={scopedWallets}
+              view={view}
+            />
+          )
         ) : !tokens.length && !positions.length ? (
           <p className="text-aomi-muted type-meta text-center">
             {section === "All"
@@ -308,20 +422,21 @@ function PortfolioContents() {
             onPosition={openPosition}
           />
         ) : (
+          // A tab shows or hides a list. Drawing the cards again is slow.
           <>
-            {tokens.length > 0 ? (
+            {matchingTokens.length > 0 ? (
               <section
                 data-testid="portfolio-tokens"
+                hidden={section === "Positions"}
                 className="flex flex-col gap-3"
               >
                 <SectionHeader
                   title="Tokens"
-                  size="page"
-                  count={tokens.length}
+                  count={matchingTokens.length}
                   action={
                     <span className="text-aomi-muted type-meta tabular-nums">
                       {subtotal(
-                        tokens,
+                        matchingTokens,
                         view.hasPricedToken ? view.tokensTotal : null,
                       )}
                     </span>
@@ -329,7 +444,7 @@ function PortfolioContents() {
                 />
                 <ShowAll
                   key={listKey}
-                  items={tokens}
+                  items={matchingTokens}
                   first={FIRST_SHOWN.cards.tokens}
                   usd={(group) => group.usd}
                   mark={holdingMark}
@@ -353,19 +468,19 @@ function PortfolioContents() {
                 </ShowAll>
               </section>
             ) : null}
-            {positions.length > 0 ? (
+            {matchingMarkets.length > 0 ? (
               <section
                 data-testid="portfolio-positions"
+                hidden={section === "Tokens"}
                 className="flex flex-col gap-3"
               >
                 <SectionHeader
                   title="Positions"
-                  size="page"
-                  count={positions.length}
+                  count={matchingMarkets.length}
                   action={
                     <span className="text-aomi-muted type-meta tabular-nums">
                       {subtotal(
-                        positions,
+                        matchingMarkets,
                         view.hasPricedPosition ? view.positionsTotal : null,
                       )}
                     </span>
@@ -373,7 +488,7 @@ function PortfolioContents() {
                 />
                 <ShowAll
                   key={listKey}
-                  items={positions}
+                  items={matchingMarkets}
                   first={FIRST_SHOWN.cards.positions}
                   usd={holdingUsd}
                   mark={holdingMark}
@@ -408,12 +523,13 @@ function PortfolioContents() {
           </>
         )}
         {showHidden && (
-          <AomiButton
+          <button
+            type="button"
             onClick={showHidden}
-            className="type-meta text-aomi-fg h-auto gap-2 self-start px-3 py-1 font-normal"
+            className="type-meta text-aomi-muted hover:text-aomi-fg inline-flex items-center gap-2 self-start py-1"
           >
             <EyeSlashIcon aria-hidden className="size-4" /> Hidden tokens
-          </AomiButton>
+          </button>
         )}
       </div>
       {openedGroup ? (
@@ -423,6 +539,13 @@ function PortfolioContents() {
           balancesAt={view?.updatedAt ?? null}
           history={portfolio.history}
           onClose={() => setOpenedToken(null)}
+          onAccount={
+            portfolio.inspectService &&
+            ((row) => {
+              setOpenedToken(null);
+              portfolio.inspectService?.(accountReference(row));
+            })
+          }
           onAsk={(group, text, walletId) => {
             setOpenedToken(null);
             void portfolio.ask(group, text, walletId ?? filter.wallet);
@@ -544,6 +667,7 @@ function ShowAll<T>({
 }
 
 const isEmpty = (view: PortfolioView) =>
+  view.accounts.length === 0 &&
   view.tokens.length === 0 &&
   view.positions.length === 0 &&
   view.dust === 0 &&
@@ -556,7 +680,64 @@ const isEmpty = (view: PortfolioView) =>
 
 const stillReading = (view: PortfolioView) => view.chains.some(chainReading);
 
+/** Account values are independent of their component tokens and exposures. */
+function AccountBalances({
+  view,
+  manyWallets,
+}: {
+  view: PortfolioView;
+  manyWallets: boolean;
+}) {
+  const { inspectService } = usePortfolio();
+  return (
+    <ul
+      aria-label="Account balances"
+      className="divide-aomi-border-soft divide-y"
+    >
+      {view.accounts.map(({ location, account, wallet, address, coverage }) => (
+        <li key={[serviceKey(location), address, account.id].join("/")}>
+          <button
+            type="button"
+            className="type-meta hover:bg-aomi-fill-hover rounded-control flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2"
+            onClick={() =>
+              inspectService?.(accountReference({ location, account, address }))
+            }
+          >
+            <span className="flex items-center gap-2">
+              <ServiceMark location={location} className="size-4" />
+              <span>{serviceName(location)}</span>
+              {account.label && (
+                <span className="text-aomi-muted">{account.label}</span>
+              )}
+              {manyWallets && <WalletLabel wallet={wallet} />}
+            </span>
+            <span className="text-aomi-muted flex flex-wrap gap-x-3 tabular-nums">
+              {coverage === "failed" && (
+                <span className="text-aomi-warning-ink">Last read</span>
+              )}
+              {account.equity_usd != null && (
+                <span>
+                  <span className="text-aomi-fg">
+                    {formatUsd(Number(account.equity_usd))}
+                  </span>{" "}
+                  {account.unpriced ? "known net" : "net"}
+                </span>
+              )}
+              {account.available_usd != null && (
+                <span>
+                  {formatUsd(Number(account.available_usd))} available
+                </span>
+              )}
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function PageHeader({
+  warnings,
   view,
   hidden,
   chains,
@@ -567,6 +748,7 @@ function PageHeader({
   onOpenHidden,
 }: {
   view: PortfolioView | null;
+  warnings: string[];
   hidden: InventoryCounts | null;
   chains: ChainValue[];
   wallets: PortfolioWalletInfo[];
@@ -582,13 +764,20 @@ function PageHeader({
     !!(view && !portfolio.refreshFailed && stillReading(view));
   const incomplete =
     view &&
-    (view.unpriced > 0 ||
+    (warnings.length > 0 ||
+      view.unpriced > 0 ||
+      view.failedServices.length > 0 ||
       view.chains.some((chain) => chain.coverage !== "full"));
+  const tests = view?.accounts.some(
+    ({ location }) => location.network !== "mainnet",
+  );
+  const places = chains.some((c) => c.location);
   const unknown =
     view &&
     !view.hasPricedToken &&
     !view.hasPricedPosition &&
-    (incomplete || portfolio.updating || portfolio.refreshFailed);
+    !view.accounts.some(({ account }) => account.usd !== null) &&
+    (tests || incomplete || portfolio.updating || portfolio.refreshFailed);
   const picked = chains.find((chain) => chain.chain === filter.chain);
   return (
     <header className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
@@ -596,7 +785,12 @@ function PageHeader({
         <div className="text-aomi-muted type-meta flex items-center gap-1">
           <span>{incomplete ? "Known net worth" : "Net worth"}</span>
           {view && hidden ? (
-            <BalanceDetails view={view} hidden={hidden} onOpen={onOpenHidden} />
+            <BalanceDetails
+              view={view}
+              warnings={warnings}
+              hidden={hidden}
+              onOpen={onOpenHidden}
+            />
           ) : null}
         </div>
         <div className="flex min-w-0 items-center gap-2">
@@ -605,17 +799,18 @@ function PageHeader({
               data-testid="portfolio-total"
               className="type-amount min-w-0 break-words tabular-nums"
             >
-              {formatUsd(view.net)}
+              <RollingNumber value={formatUsd(view.net)} />
             </span>
           ) : portfolio.status === "failed" || (unknown && !busy) ? (
             <span className="type-amount text-aomi-muted">–</span>
           ) : (
             <LoadingLine className="my-1.5 h-8 w-40" />
           )}
-          <button
-            type="button"
+          <AomiButton
+            variant="ghost"
+            size="icon-sm"
             aria-label="Refresh portfolio"
-            aria-busy={busy}
+            busy={busy}
             title={
               busy
                 ? "Refreshing balances"
@@ -625,19 +820,23 @@ function PageHeader({
             }
             disabled={!portfolio.canRefresh}
             onClick={() => portfolio.refresh()}
-            className={cn(
-              aomiButton({ variant: "ghost", size: "icon-sm" }),
-              "text-aomi-muted size-7 shrink-0 disabled:opacity-100",
-            )}
+            className="text-aomi-muted disabled:opacity-100"
           >
-            {busy ? (
-              <CircleNotchIcon className="size-4 animate-spin motion-reduce:animate-none" />
-            ) : (
-              <ArrowClockwiseIcon className="size-4" />
-            )}
-          </button>
+            <ArrowClockwiseIcon className="size-4" />
+          </AomiButton>
         </div>
         {view && <PortfolioSummary totals={view.breakdown} />}
+        {tests && (
+          <p className="type-meta text-aomi-muted">
+            Testnet balances are excluded from net worth.
+          </p>
+        )}
+        {view && view.failedServices.length > 0 && (
+          <p className="type-meta text-aomi-warning-ink">
+            Couldn’t refresh{" "}
+            {[...new Set(view.failedServices.map(serviceName))].join(", ")}.
+          </p>
+        )}
         {view && view.unpricedDebt > 0 ? (
           <p className="type-meta text-aomi-danger">
             {plural(view.unpricedDebt, "position")} with unpriced debt
@@ -657,47 +856,45 @@ function PageHeader({
           onChange={(wallet) => onFilter({ ...filter, wallet })}
         />
         {chains.length > 1 || picked ? (
-          <PillDropdown
-            label="Filter by chain"
-            searchLabel="chains"
+          <Menu
+            label={places ? "Filter by location" : "Filter by network"}
+            search={places ? "locations" : "chains"}
             align="end"
             value={filter.chain}
             onChange={(chain) => onFilter({ ...filter, chain })}
             trigger={
               picked ? (
                 <span className="flex min-w-0 items-center gap-1.5">
-                  {chainMark(picked.chain)}
-                  <span className="truncate">
-                    {tokenChainLabel(picked.chain)}
-                  </span>
+                  {placeMark(picked)}
+                  <span className="truncate">{placeName(picked)}</span>
                 </span>
               ) : (
                 <span className="flex min-w-0 items-center gap-1.5">
-                  <MarkStack
-                    marks={chains.map((chain) => chainMark(chain.chain))}
-                  />
-                  <span className="truncate max-sm:sr-only">All chains</span>
+                  <MarkStack marks={chains.map(placeMark)} />
+                  <span className="truncate max-sm:sr-only">
+                    {places ? "All locations" : "All networks"}
+                  </span>
                 </span>
               )
             }
             options={[
               {
                 id: "all",
-                label: "All chains",
+                label: places ? "All locations" : "All networks",
                 leading: <StackIcon aria-hidden className="size-4 shrink-0" />,
-                count: chainUsd(
+                trailing: chainUsd(
                   chains.reduce((sum, chain) => sum + chain.usd, 0),
                 ),
               },
-              ...chains.map(({ chain, usd }) => {
-                const Mark = traceIcon(`chain:${chain}`);
-                return {
-                  id: chain,
-                  label: tokenChainLabel(chain),
-                  leading: <Mark aria-hidden className="size-4 shrink-0" />,
-                  count: chainUsd(usd),
-                };
-              }),
+              ...chains.map((place) => ({
+                id: place.chain,
+                label: placeName(place),
+                leading: placeMark(place),
+                trailing:
+                  place.location && place.location.network !== "mainnet"
+                    ? undefined
+                    : chainUsd(place.usd),
+              })),
             ]}
           />
         ) : null}
@@ -711,10 +908,12 @@ const chainUsd = (usd: number) => formatUsd(usd, usd >= 100);
 
 function BalanceDetails({
   view,
+  warnings,
   hidden,
   onOpen,
 }: {
   view: PortfolioView;
+  warnings: string[];
   hidden: InventoryCounts;
   onOpen: (tab: HiddenTab) => void;
 }) {
@@ -771,67 +970,54 @@ function BalanceDetails({
           event.preventDefault();
           (event.currentTarget as HTMLElement).focus({ preventScroll: true });
         }}
-        collisionPadding={8}
         className="max-h-[min(70dvh,var(--radix-popover-content-available-height))] w-80 max-w-[calc(100vw-1rem)] overflow-y-auto p-1.5"
       >
         <div className="px-2.5 py-2">
           <div className="type-row mb-1">Balance details</div>
           <FreshnessLine view={view} />
+          {warnings.map((text) => (
+            <p key={text} className="type-meta text-aomi-warning-ink mt-1">
+              {text}
+            </p>
+          ))}
         </div>
         {rows.length > 0 && (
-          <ul className="border-aomi-border-soft mt-1 border-t pt-1">
-            {rows.map(({ icon: Icon, title, count, tab }, index) => {
-              const inner = (
-                <>
-                  <Icon
-                    aria-hidden
-                    className="text-aomi-muted size-4 shrink-0"
-                  />
-                  <span className="flex flex-1 items-center justify-between gap-2">
-                    {title}
-                    <span className="tabular-nums">
-                      {count.toLocaleString("en-US")}
-                    </span>
-                  </span>
-                  {tab ? (
-                    <CaretRightIcon
-                      aria-hidden
-                      className="text-aomi-muted size-3"
-                    />
-                  ) : (
-                    <span className="size-3" />
-                  )}
-                </>
-              );
-              const row =
-                "type-meta text-aomi-fg flex min-h-9 w-full items-center gap-2.5 px-2.5 text-left";
-              return (
-                <li key={title}>
-                  {(index === 0 || tab === "dust") && (
-                    <div className="type-label text-aomi-muted px-2.5 pt-1.5 pb-0.5">
-                      {tab === "dust"
-                        ? "Included in total"
-                        : "Excluded from total"}
-                    </div>
-                  )}
-                  {tab ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOpen(false);
-                        onOpen(tab);
-                      }}
-                      className={cn("aomi-menu-row", row)}
-                    >
-                      {inner}
-                    </button>
-                  ) : (
-                    <div className={row}>{inner}</div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+          <>
+            <MenuDivider />
+            <ul>
+              {rows.map(({ icon: Icon, title, count, tab }, index) => {
+                const row = {
+                  label: title,
+                  leading: <Icon aria-hidden />,
+                  trailing: formatCount(count),
+                };
+                return (
+                  <li key={title}>
+                    {(index === 0 || tab === "dust") && (
+                      <MenuLabel>
+                        {tab === "dust"
+                          ? "Included in total"
+                          : "Excluded from total"}
+                      </MenuLabel>
+                    )}
+                    {tab ? (
+                      <MenuRow
+                        {...row}
+                        onClick={() => {
+                          setOpen(false);
+                          onOpen(tab);
+                        }}
+                      />
+                    ) : (
+                      <div className="flex min-h-9 items-center gap-2.5 px-2.5 py-1.5">
+                        <MenuRowBody {...row} />
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </>
         )}
       </PopoverContent>
     </Popover>
@@ -840,7 +1026,7 @@ function BalanceDetails({
 
 function FreshnessLine({ view }: { view: PortfolioView }) {
   const { updating, refreshFailed } = usePortfolio();
-  const { updatedAt, quotedAt, chains } = view;
+  const { balancesAt, quotedAt, chains } = view;
   const coverage = coverageSummary(chains);
   const progress = chainProgress(chains);
   const reading = refreshFailed ? null : readingText(progress);
@@ -855,12 +1041,11 @@ function FreshnessLine({ view }: { view: PortfolioView }) {
   const checks =
     !refreshFailed && checking > 0 ? (
       <div data-testid="portfolio-checking" className="mt-1 tabular-nums">
-        Checking {checking.toLocaleString("en-US")} more{" "}
-        {checking === 1 ? "token" : "tokens"}…
+        Checking {plural(checking, "more token")}…
       </div>
     ) : null;
   const times = [
-    updatedAt && "Balances " + ago(updatedAt, now),
+    balancesAt && "Balances " + ago(balancesAt, now),
     quotedAt && "Oldest price " + ago(quotedAt, now),
   ].filter(Boolean);
   return (
@@ -869,23 +1054,25 @@ function FreshnessLine({ view }: { view: PortfolioView }) {
         <div className="type-label font-normal">{times.join(" · ")}</div>
       )}
       {status ? (
-        <details className="group mt-1">
-          <summary className="aomi-menu-row -mx-2.5 flex min-h-9 cursor-pointer list-none items-center gap-2 px-2.5 [&::-webkit-details-marker]:hidden">
-            {marks.length > 0 && <MarkStack marks={marks.map(chainMark)} />}
-            <span
-              data-testid="portfolio-freshness"
-              className={cn("flex-1", !reading && toneText[coverage.tone])}
-            >
-              {status}
-            </span>
-            <CaretDownIcon
-              aria-hidden
-              className="size-3 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none"
-            />
-          </summary>
-          {checks}
-          <CoverageDetails selected={chains} />
-        </details>
+        <div className="mt-1">
+          <Disclosure
+            className="aomi-menu-row -mx-2.5 min-h-9 w-auto self-stretch px-2.5"
+            title={
+              <>
+                {marks.length > 0 && <MarkStack marks={marks.map(chainMark)} />}
+                <span
+                  data-testid="portfolio-freshness"
+                  className={cn("flex-1", !reading && toneText[coverage.tone])}
+                >
+                  {status}
+                </span>
+              </>
+            }
+          >
+            {checks}
+            <CoverageDetails selected={chains} />
+          </Disclosure>
+        </div>
       ) : (
         checks
       )}
@@ -953,10 +1140,12 @@ function WalletSwitcher({
   const current = wallets.find((wallet) => wallet.id === value);
   const all = [...totals.values()].reduce((sum, total) => sum + total, 0);
   return (
-    <PillMenu
+    <Menu
       label="Choose wallet"
+      search="wallets"
       align="end"
-      contentClassName="max-h-[70dvh] w-80 max-w-[calc(100vw-1rem)]"
+      contentClassName="w-80"
+      value={value}
       onChange={onChange}
       trigger={
         current ? (
@@ -992,124 +1181,90 @@ function WalletSwitcher({
           </span>
         )
       }
-    >
-      {(select) => (
-        <>
-          <EntityOptions
-            label="wallets"
-            value={value}
-            onChange={select}
-            options={[
-              {
-                id: "all",
-                label: "All wallets",
-                detail: plural(wallets.length, "wallet"),
-                leading: <StackIcon size={16} />,
-                trailing: totals.size ? formatUsd(all, true) : "–",
-              },
-              ...wallets.map((wallet) => ({
-                id: wallet.id,
-                label: walletTitle(wallet),
-                leading: (
-                  <BrandMark
-                    brand={wallet.brand ?? "Wallet"}
-                    size={15}
-                    box={24}
-                  />
-                ),
-                detail: wallet.name
-                  ? (wallet.agent ? "Agent wallet · " : "") +
-                    wallet.addresses.map((a) => shortAddress(a)).join(" · ")
-                  : "Tracked address",
-                keywords: wallet.addresses.join(" "),
-                trailing: (
-                  <span className="type-meta tabular-nums">
-                    {totals.has(wallet.id)
-                      ? formatUsd(totals.get(wallet.id)!, true)
-                      : "–"}
-                  </span>
-                ),
-                action: wallet.id.startsWith("watch:") && (
-                  <AomiButton
-                    variant="ghost"
-                    size="icon-sm"
-                    title="Stop watching"
-                    aria-label={`Stop watching ${walletTitle(wallet)}`}
-                    onClick={() => {
-                      if (value === wallet.id) onChange("all");
-                      portfolio.unwatch(wallet.addresses[0]);
-                    }}
-                  >
-                    <EyeSlashIcon aria-hidden className="size-4" />
-                  </AomiButton>
-                ),
-              })),
-            ]}
+      options={[
+        {
+          id: "all",
+          label: "All wallets",
+          detail: plural(wallets.length, "wallet"),
+          leading: <StackIcon size={16} />,
+          trailing: totals.size ? formatUsd(all, true) : "–",
+        },
+        ...wallets.map((wallet) => ({
+          id: wallet.id,
+          label: walletTitle(wallet),
+          leading: (
+            <BrandMark brand={wallet.brand ?? "Wallet"} size={16} box={20} />
+          ),
+          detail: wallet.name
+            ? (wallet.agent ? "Agent wallet · " : "") +
+              wallet.addresses.map((a) => shortAddress(a)).join(" · ")
+            : "Tracked address",
+          keywords: wallet.addresses.join(" "),
+          trailing: totals.has(wallet.id)
+            ? formatUsd(totals.get(wallet.id)!, true)
+            : "–",
+          action: wallet.id.startsWith("watch:") && (
+            <AomiButton
+              variant="ghost"
+              size="icon-sm"
+              title="Stop watching"
+              aria-label={`Stop watching ${walletTitle(wallet)}`}
+              onClick={() => {
+                if (value === wallet.id) onChange("all");
+                portfolio.unwatch(wallet.addresses[0]);
+              }}
+            >
+              <EyeSlashIcon aria-hidden className="size-4" />
+            </AomiButton>
+          ),
+        })),
+      ]}
+      footer={() =>
+        watching ? (
+          <form
+            className="flex flex-wrap items-center gap-2 p-1"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const validation = portfolio.watch(address);
+              setError(validation);
+              if (validation) return;
+              setAddress("");
+              setWatching(false);
+            }}
+          >
+            <input
+              autoFocus
+              value={address}
+              onChange={(event) => {
+                setAddress(event.target.value);
+                setError(null);
+              }}
+              aria-label="Address to watch"
+              placeholder="EVM or SVM address"
+              className={cn(fieldClass, "flex-1")}
+            />
+            <AomiButton type="submit" size="lg" disabled={!address.trim()}>
+              Watch
+            </AomiButton>
+            {error && <Notice className="basis-full">{error}</Notice>}
+          </form>
+        ) : (
+          <MenuRow
+            label="Watch an address"
+            leading={<EyeIcon />}
+            onClick={() => setWatching(true)}
           />
-          <div className="border-aomi-border-soft mt-[5px] border-t pt-[5px]">
-            {watching ? (
-              <form
-                className="flex flex-wrap items-center gap-2 px-2 py-1.5"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  const validation = portfolio.watch(address);
-                  setError(validation);
-                  if (validation) return;
-                  setAddress("");
-                  setWatching(false);
-                }}
-              >
-                <input
-                  autoFocus
-                  value={address}
-                  onChange={(event) => {
-                    setAddress(event.target.value);
-                    setError(null);
-                  }}
-                  aria-label="Address to watch"
-                  placeholder="0x… or a Solana address"
-                  className="border-aomi-border bg-aomi-surface rounded-control type-address h-8 min-w-0 flex-1 border px-2 outline-none"
-                />
-                <AomiButton type="submit" size="sm" disabled={!address.trim()}>
-                  Watch
-                </AomiButton>
-                {error && (
-                  <span
-                    role="alert"
-                    className="text-aomi-danger type-meta basis-full"
-                  >
-                    {error}
-                  </span>
-                )}
-              </form>
-            ) : (
-              <button
-                type="button"
-                className="aomi-menu-row text-aomi-fg flex min-h-11 w-full items-center gap-2.5 px-2 py-1.5 text-left"
-                onClick={() => setWatching(true)}
-              >
-                <span className="text-aomi-muted flex size-[26px] shrink-0 items-center justify-center">
-                  <EyeIcon size={16} />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="type-meta block font-medium">
-                    Watch an address
-                  </span>
-                  <span className="text-aomi-muted type-label block font-normal">
-                    Track balances and positions
-                  </span>
-                </span>
-              </button>
-            )}
-          </div>
-        </>
-      )}
-    </PillMenu>
+        )
+      }
+    />
   );
 }
 
 function ViewBar({
   filters,
+  query,
+  onQuery,
+  onClear,
   tokenCount,
   positionCount,
   section,
@@ -1119,6 +1274,9 @@ function ViewBar({
   onHidden,
 }: {
   filters: ReactNode;
+  query: string;
+  onQuery: (query: string) => void;
+  onClear?: () => void;
   tokenCount: number;
   positionCount: number;
   section: Section;
@@ -1127,77 +1285,71 @@ function ViewBar({
   onLayout: (layout: Layout) => void;
   onHidden?: () => void;
 }) {
-  const [open, setOpen] = useState(false);
   const counts = {
     All: tokenCount + positionCount,
     Tokens: tokenCount,
     Positions: positionCount,
   };
-  const menuRow =
-    "aomi-menu-row type-row flex w-full items-center gap-2.5 px-3 py-2 font-normal";
   return (
-    <div className="border-aomi-border flex items-center justify-between gap-1 border-b">
-      <SectionTabs
-        label="Holdings"
-        items={["All", "Tokens", "Positions"]}
-        value={section}
-        counts={counts}
-        onChange={onSection}
-      />
-      {filters}
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger
-          aria-label="Portfolio settings"
-          title="Portfolio settings"
-          className="aomi-icon-trigger text-aomi-muted size-8 shrink-0"
-        >
-          <SlidersHorizontalIcon className="size-[18px]" />
-        </PopoverTrigger>
-        <PopoverContent
-          align="end"
-          aria-label="Portfolio settings"
-          className="grid w-48 gap-0.5 p-[5px]"
-        >
-          {(
-            [
-              ["cards", "Cards", SquaresFourIcon],
-              ["ledger", "Ledger", ListBulletsIcon],
-            ] as const
-          ).map(([id, label, Icon]) => (
-            <button
-              type="button"
-              key={id}
-              aria-pressed={layout === id}
-              className={menuRow}
-              onClick={() => {
-                onLayout(id);
-                setOpen(false);
-              }}
+    <PageBar
+      tabs={
+        <SectionTabs
+          label="Holdings"
+          items={["All", "Tokens", "Positions"]}
+          value={section}
+          counts={counts}
+          onChange={onSection}
+        />
+      }
+    >
+      <PageTools
+        search={{ label: "Search holdings", query, onChange: onQuery }}
+        onClear={onClear}
+        view={
+          <Menu
+            label="Portfolio settings"
+            align="end"
+            value={layout}
+            groups={[
+              {
+                options: [
+                  { id: "cards", label: "Cards", leading: <SquaresFourIcon /> },
+                  {
+                    id: "ledger",
+                    label: "Ledger",
+                    leading: <ListBulletsIcon />,
+                  },
+                ],
+              },
+              {
+                options: onHidden
+                  ? [
+                      {
+                        id: "hidden",
+                        label: "Hidden tokens",
+                        leading: <EyeSlashIcon />,
+                        onSelect: onHidden,
+                      },
+                    ]
+                  : [],
+              },
+            ]}
+            onChange={(id) => onLayout(id as Layout)}
+          >
+            <AomiButton
+              variant="ghost"
+              size="icon"
+              aria-label="Portfolio settings"
+              title="Portfolio settings"
             >
-              <Icon aria-hidden className="size-4" /> {label}{" "}
-              {layout === id && (
-                <CheckIcon aria-hidden className="ml-auto size-4" />
-              )}
-            </button>
-          ))}
-          {onHidden && (
-            <>
-              <div className="bg-aomi-border mx-2 my-1 h-px" />
-              <button
-                type="button"
-                className={menuRow}
-                onClick={() => {
-                  setOpen(false);
-                  onHidden();
-                }}
-              >
-                <EyeSlashIcon aria-hidden className="size-4" /> Hidden tokens
-              </button>
-            </>
-          )}
-        </PopoverContent>
-      </Popover>
-    </div>
+              <SlidersHorizontalIcon className="size-4" />
+            </AomiButton>
+          </Menu>
+        }
+      >
+        {filters}
+      </PageTools>
+    </PageBar>
   );
 }
 
@@ -1213,13 +1365,7 @@ const holdingMark = (item: Holding) =>
       }
     : {
         key: item.icon ?? "symbol:" + item.symbol,
-        node: (
-          <TokenMark
-            icon={item.icon}
-            symbol={item.symbol}
-            className="size-full"
-          />
-        ),
+        node: <GroupMark group={item} className="size-full" />,
       };
 
 function Ledger({
@@ -1253,7 +1399,7 @@ function Ledger({
     <section data-testid="portfolio-ledger" className="-mt-2">
       <div className={cn(columns, ledgerTable.head)}>
         <span>Asset</span>
-        <span>Chain</span>
+        <span>Held on</span>
         {manyWallets && <span className="hidden @[47rem]:block">Wallet</span>}
         <span className="text-right">
           {!positions.length
@@ -1265,13 +1411,16 @@ function Ledger({
         <button
           type="button"
           aria-label="Sort by value"
-          className="hover:text-aomi-fg flex items-center justify-end gap-1"
+          className="hover:text-aomi-fg flex items-center justify-end gap-1 pr-5.5"
           onClick={() => setAscending(!ascending)}
         >
           Value{" "}
           <ArrowDownIcon
             aria-hidden
-            className={cn("size-3", ascending && "rotate-180")}
+            className={cn(
+              "duration-base size-3 transition-[rotate] motion-reduce:transition-none",
+              ascending && "rotate-180",
+            )}
           />
         </button>
       </div>
@@ -1285,16 +1434,20 @@ function Ledger({
           shown.map((item) => {
             const isPosition = "legs" in item;
             const position = isPosition ? item.wallets[0].position : null;
-            const market = position?.perp && perpMarket(position);
+            const perp = position?.perp;
+            const size = perp && perpSize(perp);
+            const location = position?.location;
             const chains = isPosition
-              ? [item.wallets[0].position.chain]
+              ? position?.chain
+                ? [position.chain]
+                : []
               : item.chains.map(({ chain }) => chain);
             const state =
               position && item.wallets.length === 1
                 ? positionState(position)
                 : null;
-            const status = position?.perp ? (
-              <PerpPnl quote={position.perp} />
+            const status = perp ? (
+              <PerpPnl quote={perp} />
             ) : isPosition ? (
               state && (
                 <span className={toneText[state.tone]}>{state.text}</span>
@@ -1306,7 +1459,13 @@ function Ledger({
               ? positionTitle(item.wallets[0].position, names)
               : item.symbol;
             const value =
-              item.usd === null ? "Not priced" : formatUsd(item.usd);
+              location && position
+                ? positionAmount(position)
+                : !isPosition && item.serviceRows.length
+                  ? groupAmount(item)
+                  : item.usd === null
+                    ? "Not priced"
+                    : formatUsd(item.usd);
             return (
               <button
                 type="button"
@@ -1330,23 +1489,34 @@ function Ledger({
                       </span>
                       <span
                         className="shrink-0 @[36rem]:hidden"
-                        title={chains.map(tokenChainLabel).join(", ")}
+                        title={
+                          location
+                            ? serviceName(location)
+                            : chains.map(tokenChainLabel).join(", ")
+                        }
                       >
-                        {chains.length > 1 ? (
+                        {location ? (
+                          <ServiceMark location={location} className="size-3" />
+                        ) : !isPosition && item.serviceRows.length ? (
+                          <GroupChains group={item} />
+                        ) : chains.length > 1 ? (
                           <MarkStack marks={chains.map(chainMark)} />
                         ) : (
                           chains[0] && chainMark(chains[0])
                         )}
                       </span>
                     </span>
-                    {market && position?.perp ? (
+                    {perp ? (
                       <span className="flex flex-wrap gap-x-1 tabular-nums">
-                        {market.leg.amount != null && (
+                        {size && (
                           <span>
-                            {formatAmount(market.leg.amount)} {market.symbol} ·
+                            {size}
+                            {perp.size_usd !== null && " ·"}
                           </span>
                         )}
-                        <span>{formatUsd(position.perp.size_usd)} size</span>
+                        {perp.size_usd !== null && (
+                          <span>{formatUsd(perp.size_usd)} size</span>
+                        )}
                       </span>
                     ) : isPosition ? (
                       <span className="inline-flex items-center gap-1">
@@ -1356,14 +1526,18 @@ function Ledger({
                         />
                         {kindLabel(item.wallets[0].position.kind)}
                       </span>
-                    ) : (
+                    ) : item.serviceRows.length ? null : (
                       <span className="truncate">{groupAmount(item)}</span>
                     )}
                   </span>
                 </span>
                 <span className="hidden min-w-0 @[36rem]:flex">
                   {isPosition ? (
-                    <ChainLabel chain={item.wallets[0].position.chain} />
+                    location ? (
+                      <span>{serviceName(location)}</span>
+                    ) : (
+                      chains[0] && <ChainLabel chain={chains[0]} />
+                    )
                   ) : (
                     <GroupChains group={item} />
                   )}
@@ -1376,11 +1550,14 @@ function Ledger({
                 <span className="hidden text-right @[36rem]:block">
                   {status}
                 </span>
-                <span className="flex flex-col items-end gap-0.5 tabular-nums">
-                  <span className="text-aomi-fg type-row">{value}</span>
-                  <span className="max-w-32 text-right @[36rem]:hidden">
-                    {status}
+                <span className="flex items-center justify-end gap-2">
+                  <span className="flex flex-col items-end gap-0.5 tabular-nums">
+                    <span className="text-aomi-fg type-row">{value}</span>
+                    <span className="max-w-32 text-right @[36rem]:hidden">
+                      {status}
+                    </span>
                   </span>
+                  <CaretRightIcon size={14} aria-hidden className="shrink-0" />
                 </span>
               </button>
             );
@@ -1395,7 +1572,7 @@ function LoadingSections() {
   return (
     <div
       data-testid="portfolio-page"
-      className="min-h-0 flex-1 overflow-y-auto"
+      className={cn("min-h-0 flex-1 overflow-y-auto", loadingIn)}
       role="status"
       aria-label="Reading your wallets"
       aria-busy="true"
@@ -1427,31 +1604,29 @@ function LoadingSections() {
           <SkeletonRow />
         </ListGroup>
       </div>
+      <FadeNext />
     </div>
   );
 }
 
 function EmptyPortfolio({
+  incomplete,
   wallets,
   view,
 }: {
   wallets: PortfolioWalletInfo[];
   view: PortfolioView;
+  incomplete: boolean;
 }) {
   const runtime = useOptionalAomiRuntime();
   const { navigate } = useFrameNavigation();
   const portfolio = usePortfolio();
   const names = wallets.map(walletTitle);
   if (!isEmpty(view)) {
-    return (
-      <EmptyState
-        icon={<EyeSlashIcon />}
-        title="No listed holdings"
-        description="Open Hidden tokens below to review excluded holdings and small balances."
-      />
-    );
+    return <EmptyState icon={<EyeSlashIcon />} title="No listed holdings" />;
   }
   if (
+    incomplete ||
     portfolio.refreshFailed ||
     view.chains.some((chain) => chain.coverage !== "full")
   ) {
@@ -1469,7 +1644,7 @@ function EmptyPortfolio({
       title={wallets.length ? "Nothing here yet" : "No wallets yet"}
       description={
         wallets.length
-          ? `${names.join(" and ")} ${names.length === 1 ? "holds" : "hold"} no tokens or positions on the chains Aomi reads.`
+          ? `${names.join(" and ")} ${names.length === 1 ? "holds" : "hold"} no tokens or positions on the networks Aomi reads.`
           : "Sign in or watch an address to see what it holds."
       }
       action={

@@ -110,6 +110,7 @@ export function packagePickerItems(
   const byId = new Map(rows.map((row) => [row.id, row]));
   return packageMentions(rows).map(({ id, label, description, searchText }) => {
     const row = byId.get(id)!;
+    const iconUrl = packageIconUrl(row);
     return {
       key: `package:${id}`,
       kind: "package",
@@ -118,7 +119,8 @@ export function packagePickerItems(
       description,
       fullDescription: row.description,
       searchText,
-      Icon: packageIcon(packageIconUrl(row)),
+      Icon: packageIcon(iconUrl),
+      iconUrl,
     };
   });
 }
@@ -131,6 +133,16 @@ export function packagePickerItems(
 export function usePackagePickerItems({
   includeInactive = false,
 }: { includeInactive?: boolean } = {}): PickerItem[] {
+  return usePickerCatalog({ includeInactive }).items;
+}
+
+function usePickerCatalog({
+  includeInactive,
+  history = false,
+}: {
+  includeInactive: boolean;
+  history?: boolean;
+}) {
   const accountUserId = useAccountOverview()?.user.user_id;
   const shell = useShellAomi();
   const aomi = useAomi();
@@ -144,19 +156,21 @@ export function usePackagePickerItems({
     ...packageCatalogQuery(shell, accountUserId, threadId),
     enabled: accountUserId != null,
   });
+  const own = useMemo(
+    () =>
+      account.data?.packages.filter(
+        (row) => row.enabled || (includeInactive && row.available),
+      ),
+    [account.data, includeInactive],
+  );
+  // A transcript can outlive every package in the agent's list. Consult the
+  // public catalog for marks only. It never grants a picker entry.
+  const listed = accountUserId == null || (history && own?.length === 0);
   const publicRows = useDisplayQuery({
     ...publicPackageQuery(aomi),
-    enabled: accountUserId == null,
+    enabled: listed,
   });
-  const rows = useMemo(
-    () =>
-      accountUserId != null
-        ? account.data?.packages.filter(
-            (row) => row.enabled || (includeInactive && row.available),
-          )
-        : publicRows.data,
-    [accountUserId, account.data, publicRows.data, includeInactive],
-  );
+  const rows = accountUserId == null ? publicRows.data : own;
   // Sending a new chat's first message gives it a server id, so the account
   // read re-keys and reloads. Until it lands, keep this account's last rows:
   // otherwise the sent message loses its tag and mark for a moment.
@@ -169,7 +183,26 @@ export function usePackagePickerItems({
   const kept = last.current;
   const shown =
     rows ?? (kept?.account === accountUserId ? kept?.rows : undefined);
-  return useMemo(() => packagePickerItems(shown ?? []), [shown]);
+  const items = useMemo(() => packagePickerItems(shown ?? []), [shown]);
+  const loading = (listed ? publicRows : account).isLoading;
+  return { items, shown, loading, listed: publicRows.data };
+}
+
+/** The account's marks win over cached public rows, including a known absence. */
+export function useTracePackages() {
+  const { items, shown, listed, loading } = usePickerCatalog({
+    includeInactive: true,
+    history: true,
+  });
+  const urls = useMemo(() => {
+    if (loading && !shown?.length) return null;
+    const marks = new Map<string, string | null>();
+    for (const row of listed ?? []) marks.set(row.id, packageIconUrl(row));
+    if (shown !== listed)
+      for (const row of shown ?? []) marks.set(row.id, packageIconUrl(row));
+    return marks;
+  }, [shown, listed, loading]);
+  return { packages: items, urls };
 }
 
 const NO_SOLANA: readonly SvmNetworkOption[] = [];

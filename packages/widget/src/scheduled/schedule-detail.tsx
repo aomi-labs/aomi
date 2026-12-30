@@ -1,25 +1,25 @@
 "use client";
 
+import { Notice } from "@/ui/aomi/notice";
 import { useContext, useState } from "react";
 import type {
   ScheduledThreadView,
   Workflow,
   WorkflowRun,
 } from "@aomi-labs/client";
-import { packageName } from "@aomi-labs/client/trace";
 import { useAomiRuntime, useDisplayQuery } from "@aomi-labs/react";
 import {
-  ArrowUpRightIcon,
+  CaretRightIcon,
   ChatCircleIcon,
   PauseIcon,
   PlayIcon,
   WarningCircleIcon,
 } from "@/icons/ui-icons";
-import { useTraceAttribution } from "@/thread/trace-attribution";
 import { AomiButton } from "@/ui/aomi/button";
 import { Fact } from "@/ui/aomi/fact";
 import { workflowError, type Ask } from "./ask";
 import {
+  ClampedText,
   ConditionProgram,
   Dialog,
   Disclosure,
@@ -39,8 +39,10 @@ import {
   packageChanged,
   permissionLabel,
   requiresDecision,
+  runOf,
+  runTitle,
 } from "./model";
-import { PackageNames, repeats, TriggerIcon, whenCondition } from "./plan";
+import { repeats, TriggerIcon, whenCondition } from "./plan";
 import { Report, RunRow } from "./receipt";
 import { RemovalMenu } from "./removal-menu";
 import { RunFields } from "./run-details";
@@ -50,18 +52,11 @@ import { When } from "./when";
 const SHOWN = 5;
 
 /** The stored reason, or for a package release what to do about it. */
-function useStopReason(task: ScheduledThreadView) {
-  const { packages } = useTraceAttribution();
+function stopReason(task: ScheduledThreadView) {
   if (!task.last_error) return;
   if (!packageChanged(task)) return { text: task.last_error, review: false };
-  const ids = task.condition_packages ?? [];
-  const name =
-    ids.length === 1
-      ? (packages?.find((item) => item.id === ids[0])?.label ??
-        packageName(ids[0]!))
-      : "a package it uses";
   return {
-    text: `${task.paused ? "Paused" : "Stopped"} because ${name} was updated. Review and save it again.`,
+    text: `${task.paused ? "Paused" : "Stopped"} because a package it uses was updated. Review and save it again.`,
     review: true,
   };
 }
@@ -102,7 +97,8 @@ export function ScheduleDetail({
   const latest = history?.[0];
   const waiting = history?.find(requiresDecision);
   const preparing = latest?.status === "review" ? latest : undefined;
-  const reason = useStopReason(task);
+  const reason = stopReason(task);
+  const title = runTitle(task.intent, task.workflow_run, workflow);
   const condition = task.kind === "condition";
   const outdated =
     workflow &&
@@ -133,7 +129,7 @@ export function ScheduleDetail({
       variant="primary"
       onClick={() =>
         ask(
-          `Review my schedule “${task.intent}” after its package update and save it again with`,
+          `Review my schedule “${title}” after its package update and save it again with`,
         )
       }
     >
@@ -143,7 +139,7 @@ export function ScheduleDetail({
     preparing && (
       <AomiButton
         variant="primary"
-        disabled={busy}
+        busy={busy}
         onClick={() =>
           void act(async () => {
             await account.prepareWorkflowRun(preparing.thread_id);
@@ -151,12 +147,12 @@ export function ScheduleDetail({
           })
         }
       >
-        {busy ? "Starting…" : "Prepare"}
+        Prepare
       </AomiButton>
     )
   );
   const edit = !task.retired && task.action_kind && !reason?.review && (
-    <AomiButton onClick={() => ask(`Edit my schedule “${task.intent}” with`)}>
+    <AomiButton onClick={() => ask(`Edit my schedule “${title}” with`)}>
       <ChatCircleIcon size={16} /> Edit with Aomi
     </AomiButton>
   );
@@ -164,25 +160,24 @@ export function ScheduleDetail({
     latest &&
     latest.status !== "review" &&
     !requiresDecision(latest) &&
+    latest.summary &&
     latest.summary !== task.inline_text &&
     (runs.find((run) => run.thread_id === latest.thread_id) ?? latest);
   return (
     <Dialog
       depth={1}
-      title={task.intent || "Schedule"}
-      description={<State {...scheduleStatus(task)} />}
-      leading={
-        <Mark
-          workflow={workflow}
-          packages={task.workflow_id ? undefined : task.condition_packages}
-          kind={task.action_kind}
-        />
+      title={title || "Schedule"}
+      description={
+        <span className="flex flex-wrap items-center gap-x-2">
+          <State {...scheduleStatus(task)} />
+          {!condition && (cadence(task) ?? "Once")}
+        </span>
       }
+      leading={<Mark workflow={workflow} kind={task.action_kind} />}
       close={close}
       menu={
         <RemovalMenu
           subject="Schedule"
-          verb="Delete"
           items={
             task.retired
               ? []
@@ -222,28 +217,16 @@ export function ScheduleDetail({
         )
       }
     >
-      {reason && (
-        <p
-          role="alert"
-          className="bg-aomi-warning-tint text-aomi-warning-ink rounded-control flex items-start gap-2 px-3 py-2.5 [overflow-wrap:anywhere]"
-        >
-          <WarningCircleIcon className="mt-0.5 size-4 shrink-0" />
-          {reason.text}
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="text-aomi-danger">
-          {error}
-        </p>
-      )}
+      {reason && <Notice tone="warning">{reason.text}</Notice>}
+      {error && <Notice>{error}</Notice>}
       <Plan>
-        <PlanStep label="Starts" icon={<TriggerIcon kind={task.kind} />}>
-          <Statement detail={condition && repeats(task.condition_recurring)}>
-            {condition
-              ? whenCondition(task.condition_summary)
-              : (cadence(task) ?? "Once")}
-          </Statement>
-        </PlanStep>
+        {condition && (
+          <PlanStep label="Starts" icon={<TriggerIcon kind={task.kind} />}>
+            <Statement detail={repeats(task.condition_recurring)}>
+              {whenCondition(task.condition_summary)}
+            </Statement>
+          </PlanStep>
+        )}
         <PlanStep
           icon={<KindIcon kind={task.action_kind} size={16} />}
           label={
@@ -261,17 +244,15 @@ export function ScheduleDetail({
             }
           >
             {!task.workflow_id ? (
-              <p className="max-h-40 overflow-y-auto whitespace-pre-wrap">
-                {task.inline_text ?? task.intent}
-              </p>
+              <ClampedText>{task.inline_text ?? task.intent}</ClampedText>
             ) : workflow ? (
               <button
                 type="button"
                 className="hover:text-aomi-accent-strong text-left"
                 onClick={() => open("saved", workflow.id)}
               >
-                {workflow.name}{" "}
-                <ArrowUpRightIcon size={14} className="inline align-[-0.1em]" />
+                {runTitle(workflow.name, task.workflow_run, workflow)}{" "}
+                <CaretRightIcon size={14} className="inline align-[-0.1em]" />
               </button>
             ) : (
               task.intent
@@ -304,7 +285,10 @@ export function ScheduleDetail({
         {task.permission && task.permission !== "read" && (
           <Fact label="Signing">{permissionLabel(task.permission)}</Fact>
         )}
-        <RunFields fields={task.inputs ?? {}} inputs={pinned?.inputs} />
+        <RunFields
+          fields={task.inputs ?? {}}
+          inputs={runOf(pinned, task.workflow_run)?.inputs}
+        />
       </Facts>
       <Section label="History">
         {!history ? (
@@ -340,11 +324,6 @@ export function ScheduleDetail({
         <Folds>
           <Disclosure title="View code">
             <ConditionProgram program={task.condition_program} />
-            {!!task.condition_packages?.length && (
-              <Fact label="Packages">
-                <PackageNames ids={task.condition_packages} />
-              </Fact>
-            )}
           </Disclosure>
         </Folds>
       )}

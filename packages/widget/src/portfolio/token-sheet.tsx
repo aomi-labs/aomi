@@ -1,7 +1,14 @@
 "use client";
 import { SectionTabs } from "@/ui/aomi/section-tabs";
 
-import { formatChange } from "@/lib/format-change";
+import {
+  formatChange,
+  ago,
+  formatAmount,
+  formatDate,
+  formatDateTime,
+  formatPrice,
+} from "@/lib/format";
 import { useEffect, useMemo, useState } from "react";
 import {
   type PriceHistoryResponse,
@@ -12,23 +19,36 @@ import { useChartCursor } from "@/ui/aomi/use-chart-cursor";
 import { cn } from "@/lib/cn";
 import { ChainDistribution, WalletDistribution, WalletFact } from "./holdings";
 import { Fact } from "@/ui/aomi/fact";
-import { BackToHoldings, DetailSheet, DetailBody } from "./detail-sheet";
+import {
+  BackToHoldings,
+  DetailBody,
+  DetailSection,
+  DetailSheet,
+  useTwoColumns,
+} from "./detail-sheet";
 import { AomiButton } from "@/ui/aomi/button";
 import { Segmented } from "@/ui/aomi/segmented";
-import { CopyButton } from "@/account/account-management/controls";
 import {
   deploymentKey,
-  ago,
   isAccountHolding,
   oldest,
   changeTone,
-  formatAmount,
-  formatPrice,
   tokenGroups,
   type TokenGroup,
+  type ServiceRow,
 } from "./model";
 import { formatUsd, plural } from "@aomi-labs/client/trace";
-import { ChainLabel, groupAmount, TokenMark, toneText } from "./parts";
+import {
+  Change,
+  ChainLabel,
+  GroupMark,
+  GroupChains,
+  groupAmount,
+  tokenTitle,
+} from "./parts";
+import { CopyButton } from "@/ui/aomi/copy-button";
+import { LoadingLine, loadingIn } from "@/ui/aomi/loading-pane";
+import { toneText } from "@/ui/aomi/status-pill";
 
 const SPANS: { value: PriceHistorySpan; label: string; words: string }[] = [
   { value: "7d", label: "7d", words: "7 days" },
@@ -45,27 +65,17 @@ const sourceName = (source: string) =>
     ? "DefiLlama"
     : source.charAt(0).toUpperCase() + source.slice(1);
 
-const shortDate = (unix: number, year: boolean) =>
-  new Date(unix * 1000).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    ...(year ? { year: "numeric" } : {}),
-  });
-
-/** A hovered point's date: the hour on 7d, the year on 1y. */
+/** A hovered point's date, with the hour on 7d. */
 const pointDate = (unix: number, span: PriceHistorySpan) =>
-  span === "7d"
-    ? new Date(unix * 1000).toLocaleString("en-US", {
-        month: "short",
-        day: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false,
-      })
-    : shortDate(unix, span === "1y");
+  span === "7d" ? formatDateTime(unix) : formatDate(unix);
 
 const W = 360;
 const H = 88;
+
+/** The two-column plot fills what its column has left. Its own size is always
+ * the minimum, so it never makes the popup taller; the maximum keeps a long
+ * wallet list from stretching it. */
+const WIDE_PLOT = "min-h-[220px] max-h-[420px] flex-1";
 
 /**
  * The token's price, its 24h change, then the price over 7d, 30d or 1y from
@@ -79,11 +89,15 @@ const H = 88;
  */
 export function PriceBlock({
   compact = false,
+  wide = false,
   group,
   asset,
   load,
 }: {
   compact?: boolean;
+  /** The two-column sheet: a quieter price on the chart's own line, a taller
+   * chart, and the 24h change left to the details. */
+  wide?: boolean;
   group: Pick<TokenGroup, "price" | "symbol">;
   /** The priced deployment the history is read for; none, no chart. */
   asset: string | null;
@@ -146,8 +160,10 @@ export function PriceBlock({
         data-testid="token-price"
         className={
           compact
-            ? "type-title font-medium tabular-nums tracking-tight"
-            : "type-amount tabular-nums"
+            ? "type-title font-medium tracking-tight tabular-nums"
+            : wide
+              ? "type-body font-medium tabular-nums"
+              : "type-amount tabular-nums"
         }
       >
         {point
@@ -158,7 +174,9 @@ export function PriceBlock({
               ? formatPrice(last[1])
               : "Not priced"}
       </span>
-      {compact && current && chart ? null : point && first && first[1] > 0 ? (
+      {wide || (compact && current && chart) ? null : point &&
+        first &&
+        first[1] > 0 ? (
         <span className="type-meta flex items-center gap-2 tabular-nums">
           <ChangePill percent={(point[1] / first[1] - 1) * 100} />
           <span className="text-aomi-muted">
@@ -174,17 +192,19 @@ export function PriceBlock({
     </div>
   );
 
-  if (!asset) return compact && !price ? null : head;
+  if (!asset) return (compact || wide) && !price ? null : head;
   if (compact && !shown) return price ? head : null;
-  if (!shown && !failed.has(span))
+  const loading = !shown && !failed.has(span);
+  if (loading && !wide)
     return (
       <div className="flex flex-col gap-4">
         {head}
         <div
           role="status"
-          className="text-aomi-muted type-meta flex h-[148px] items-center justify-center"
+          aria-label="Loading price history"
+          className={loadingIn}
         >
-          Loading price history…
+          <LoadingLine className="rounded-control block h-[148px] w-full" />
         </div>
       </div>
     );
@@ -200,6 +220,37 @@ export function PriceBlock({
       options={SPANS}
     />
   );
+  // The same rows as the drawn chart, so nothing moves when one arrives.
+  if (wide && (!current || !chart))
+    return (
+      <div className="flex flex-1 flex-col gap-2">
+        <div className="flex items-center justify-between gap-3">
+          {head}
+          {tabs}
+        </div>
+        {loading ? (
+          <div
+            role="status"
+            aria-label="Loading price history"
+            className={cn("flex", WIDE_PLOT, loadingIn)}
+          >
+            <LoadingLine className="rounded-control block h-auto w-full" />
+          </div>
+        ) : (
+          <div
+            className={cn(
+              "bg-aomi-surface rounded-control text-aomi-muted type-meta flex items-center justify-center",
+              WIDE_PLOT,
+            )}
+          >
+            No price history for {words(span)}
+          </div>
+        )}
+        <div aria-hidden className="type-label">
+          &nbsp;
+        </div>
+      </div>
+    );
   if (!current || !chart)
     return (
       <div className="flex flex-col gap-4">
@@ -214,10 +265,17 @@ export function PriceBlock({
     );
   const { prices, high, low, y, line } = chart;
   const change =
-    ((compact && point ? point[1] : prices.at(-1)!) / prices[0]! - 1) * 100;
-  const year = current.span === "1y";
+    (((compact || wide) && point ? point[1] : prices.at(-1)!) / prices[0]! -
+      1) *
+    100;
   return (
-    <div className={compact ? "flex flex-col gap-2" : "flex flex-col gap-4"}>
+    <div
+      className={cn(
+        "flex flex-col",
+        compact ? "gap-2" : "gap-4",
+        wide && "flex-1",
+      )}
+    >
       {compact ? (
         <div className="flex items-center justify-between gap-1">
           <div className="flex flex-wrap items-baseline gap-x-1.5">
@@ -249,18 +307,29 @@ export function PriceBlock({
             ))}
           </div>
         </div>
-      ) : (
+      ) : wide ? null : (
         head
       )}
-      <div className="flex flex-col gap-2">
+      <div className={cn("flex flex-col gap-2", wide && "flex-1")}>
         {!compact && (
           <div className="flex items-center justify-between gap-3">
-            <span className="type-meta tabular-nums">
+            <div
+              className={cn(
+                "type-meta tabular-nums",
+                wide && "flex flex-wrap items-baseline gap-x-1.5",
+              )}
+            >
+              {wide && head}
               <span className={toneText[changeTone(change)]}>
-                {Number.isFinite(change) ? formatChange(change) : "—"}
+                {Number.isFinite(change) ? formatChange(change) : "–"}
               </span>
-              <span className="text-aomi-muted"> in {words(current.span)}</span>
-            </span>
+              <span className="text-aomi-muted">
+                {" "}
+                {wide && point
+                  ? pointDate(point[0], current.span)
+                  : "in " + words(current.span)}
+              </span>
+            </div>
             {tabs}
           </div>
         )}
@@ -274,22 +343,28 @@ export function PriceBlock({
             formatPrice(prices[dot]!)
           }
           className={cn(
-            "text-aomi-accent focus-visible:ring-aomi-ring relative cursor-default touch-none select-none outline-none focus-visible:ring-2",
-            compact ? "h-[44px] [@media(max-height:480px)]:h-9" : "h-[88px]",
+            "text-aomi-accent focus-visible:ring-aomi-ring relative cursor-default touch-none outline-none select-none focus-visible:ring-2",
+            compact
+              ? "h-[44px] [@media(max-height:480px)]:h-9"
+              : wide
+                ? WIDE_PLOT
+                : "h-[88px]",
           )}
         >
           <svg
             viewBox={`0 0 ${W} ${H}`}
             preserveAspectRatio="none"
             aria-hidden
-            className="pointer-events-none block size-full overflow-visible"
+            className="pointer-events-none absolute inset-0 block size-full overflow-visible"
           >
             <path
+              className="aui-draw-fill"
               d={`M0,${H} L${line.replaceAll(" ", " L")} L${W},${H} Z`}
               fill="currentColor"
               fillOpacity={0.06}
             />
             <polyline
+              className="aui-draw"
               points={line}
               fill="none"
               stroke="currentColor"
@@ -322,11 +397,11 @@ export function PriceBlock({
         </div>
         {!compact && (
           <div className="text-aomi-muted type-label flex flex-wrap justify-between gap-2 tabular-nums">
-            <span>{shortDate(points[0]![0], year)}</span>
+            <span>{formatDate(points[0]![0])}</span>
             <span>
               High {formatPrice(high)} · Low {formatPrice(low)}
             </span>
-            <span>{shortDate(points.at(-1)![0], year)}</span>
+            <span>{formatDate(points.at(-1)![0])}</span>
           </div>
         )}
       </div>
@@ -393,8 +468,10 @@ export function TokenSheet({
   history,
   onAsk,
   onClose,
+  onAccount,
 }: {
   group: TokenGroup;
+  onAccount?: (row: ServiceRow) => void;
   balancesAt: number | null;
   history: (
     asset: string,
@@ -403,11 +480,15 @@ export function TokenSheet({
   onAsk: (group: TokenGroup, text?: string, walletId?: string) => void;
   onClose: () => void;
 }) {
+  const wide = useTwoColumns();
   const [tab, setTab] = useState<"Holdings" | "Price" | "Details">("Holdings");
   const [returnTo, setReturnTo] = useState<string>();
   const [picked, setPicked] = useState<string>();
   const selected = picked
-    ? tokenGroups(all.rows.filter((row) => row.wallet.id === picked))[0]
+    ? tokenGroups(
+        all.rows.filter((row) => row.wallet.id === picked),
+        all.serviceRows.filter((row) => row.wallet.id === picked),
+      )[0]
     : undefined;
   const group = selected ?? all;
   const holder = group.wallets.length === 1 ? group.wallets[0] : undefined;
@@ -419,24 +500,98 @@ export function TokenSheet({
       }
     : undefined;
   const { symbol, price } = group;
+  const serviceBalance = group.serviceRows.length > 0;
   const observed =
-    oldest(group.rows.map(({ token }) => token.updated_at)) ?? balancesAt;
+    oldest(
+      [...group.rows, ...group.serviceRows].map(
+        ({ token }) => token.updated_at,
+      ),
+    ) ?? balancesAt;
   const linked = group.rows.filter(isAccountHolding);
-  const target =
-    linked.length === group.rows.length ? group : tokenGroups(linked)[0];
+  const target = tokenGroups(linked)[0];
   const priced = group.rows.find(({ token }) => token.price)?.token;
   const asset = priced ? `${priced.chain}/${priced.address}` : null;
+  const gone = picked && !selected && onBack && (
+    <BackToHoldings onBack={onBack}>
+      Holding unavailable. Back to holdings
+    </BackToHoldings>
+  );
+  const holdings = gone || (
+    <>
+      {holder ? (
+        <ChainDistribution
+          holder={holder}
+          onBack={onBack}
+          services={group.serviceRows}
+          onAccount={onAccount}
+          chains={group.chains.map((held) => ({
+            ...held,
+            subtitle:
+              held.amount === null
+                ? "Amount unknown"
+                : formatAmount(held.amount) + " " + symbol,
+          }))}
+        />
+      ) : (
+        <WalletDistribution
+          group={group}
+          onSelect={setPicked}
+          returnKey={returnTo}
+        />
+      )}
+      {group.dust > 0 && (
+        <p className="type-label text-aomi-muted mt-2">
+          {plural(group.dust, "holding")} under $0.01 not listed
+        </p>
+      )}
+    </>
+  );
+  const chart = (
+    <PriceBlock
+      key={asset}
+      wide={wide}
+      group={group}
+      asset={asset}
+      load={history}
+    />
+  );
+  const details = (
+    <div className="divide-aomi-border-soft divide-y">
+      {wide && price?.change_24h != null && (
+        <Fact label="24h change">
+          <Change percent={price.change_24h} />
+        </Fact>
+      )}
+      {!wide && group.rows.length > 0 && (
+        <Fact label="Price">
+          {price ? formatPrice(price.usd) : "Not priced"}
+        </Fact>
+      )}
+      {price && (
+        <>
+          <Fact label="Price source">{sourceName(price.source)}</Fact>
+          <Fact label="Price updated">{ago(price.observed_at)}</Fact>
+        </>
+      )}
+      {observed != null && (
+        <Fact label="Balances updated">{ago(observed)}</Fact>
+      )}
+      {serviceBalance ? (
+        <Fact label="Held on">
+          <GroupChains group={group} />
+        </Fact>
+      ) : (
+        <Fact label="Networks">{plural(group.chains.length, "chain")}</Fact>
+      )}
+      <Fact label="Wallets">{plural(group.wallets.length, "wallet")}</Fact>
+      <TokenContracts group={group} />
+    </div>
+  );
   return (
     <DetailSheet
       kind="token"
-      mark={
-        <TokenMark
-          icon={all.icon}
-          symbol={symbol}
-          className="size-7 shrink-0 self-center"
-        />
-      }
-      title={all.symbol}
+      mark={<GroupMark group={group} className="size-6 shrink-0" />}
+      title={tokenTitle(all)}
       description={all.name && all.name !== all.symbol ? all.name : "Token"}
       wallet={!!holder || !!picked}
       onClose={onClose}
@@ -458,85 +613,56 @@ export function TokenSheet({
     >
       <DetailBody
         label="Balance"
-        value={group.usd === null ? "Not priced" : formatUsd(group.usd)}
+        value={
+          serviceBalance
+            ? groupAmount(group)
+            : group.usd === null
+              ? "Not priced"
+              : formatUsd(group.usd)
+        }
         side={
-          <span className="type-meta text-aomi-muted break-words tabular-nums">
-            {groupAmount(group)}
-          </span>
+          !serviceBalance && (
+            <span className="type-meta text-aomi-muted break-words tabular-nums">
+              {groupAmount(group)}
+            </span>
+          )
+        }
+        aside={
+          wide && (
+            <>
+              <DetailSection title="Holdings">{holdings}</DetailSection>
+              <DetailSection title="Details">{details}</DetailSection>
+            </>
+          )
         }
       >
-        <div className="border-aomi-border border-b">
-          <SectionTabs
-            label="Token"
-            items={["Holdings", "Price", "Details"]}
-            value={tab}
-            onChange={setTab}
-          />
-        </div>
-        {picked && !selected && onBack ? (
-          <BackToHoldings onBack={onBack}>
-            Holding unavailable. Back to holdings
-          </BackToHoldings>
-        ) : tab === "Holdings" ? (
+        {wide ? (
+          group.rows.length > 0 && (
+            <div className="flex flex-1 flex-col pt-2">{chart}</div>
+          )
+        ) : (
           <>
-            {holder ? (
-              <ChainDistribution
-                holder={holder}
-                onBack={onBack}
-                chains={group.chains.map((held) => ({
-                  ...held,
-                  subtitle:
-                    held.amount === null
-                      ? "Amount unknown"
-                      : formatAmount(held.amount) + " " + symbol,
-                }))}
+            <div className="border-aomi-border border-b">
+              <SectionTabs
+                label="Token"
+                items={
+                  group.rows.length
+                    ? ["Holdings", "Price", "Details"]
+                    : ["Holdings", "Details"]
+                }
+                value={tab}
+                onChange={setTab}
               />
-            ) : (
-              <WalletDistribution
-                group={group}
-                onSelect={setPicked}
-                returnKey={returnTo}
-              />
-            )}
-            {group.dust > 0 && (
-              <p className="type-label text-aomi-muted mt-2">
-                {plural(group.dust, "holding")} under $0.01 not listed
-              </p>
-            )}
+            </div>
+            {tab === "Holdings"
+              ? holdings
+              : gone ||
+                (holder && onBack && (
+                  <WalletFact holder={holder} onBack={onBack} />
+                ))}
+            {tab === "Price" && <div className="pt-4">{chart}</div>}
+            {tab === "Details" && <div className="pt-2">{details}</div>}
           </>
-        ) : holder && onBack ? (
-          <WalletFact holder={holder} onBack={onBack} />
-        ) : null}
-        {tab === "Price" && (
-          <div className="pt-4">
-            <PriceBlock
-              key={asset}
-              group={group}
-              asset={asset}
-              load={history}
-            />
-          </div>
-        )}
-        {tab === "Details" && (
-          <div className="divide-aomi-border-soft divide-y pt-2">
-            <Fact label="Price">
-              {price ? formatPrice(price.usd) : "Not priced"}
-            </Fact>
-            {price && (
-              <>
-                <Fact label="Price source">{sourceName(price.source)}</Fact>
-                <Fact label="Price updated">{ago(price.observed_at)}</Fact>
-              </>
-            )}
-            {observed != null && (
-              <Fact label="Balances updated">{ago(observed)}</Fact>
-            )}
-            <Fact label="Networks">{plural(group.chains.length, "chain")}</Fact>
-            <Fact label="Wallets">
-              {plural(group.wallets.length, "wallet")}
-            </Fact>
-            <TokenContracts group={group} />
-          </div>
         )}
       </DetailBody>
     </DetailSheet>

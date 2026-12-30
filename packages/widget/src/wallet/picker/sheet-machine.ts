@@ -20,8 +20,6 @@ export type SheetState =
   | { step: "choose"; mode: SheetMode; error?: string }
   /** Name a new agent wallet (from "Add a wallet"). */
   | { step: "agent"; mode: SheetMode }
-  /** Wallets with both chains (Phantom) ask which one first. */
-  | { step: "chain"; mode: SheetMode; wallet: string; brand: string }
   | {
       step: "connecting";
       mode: SheetMode;
@@ -41,7 +39,6 @@ export type SheetState =
 export type SheetEvent =
   | { type: "open"; mode: SheetMode }
   | { type: "agent" }
-  | { type: "pick"; wallet: string; brand: string; families: WalletFamily[] }
   | { type: "connect"; brand: string; expected?: SheetTarget }
   | { type: "sign"; target: SheetTarget }
   | { type: "verify"; target: SheetTarget; error?: string }
@@ -63,16 +60,6 @@ export function sheetReducer(state: SheetState, event: SheetEvent): SheetState {
       return { step: "choose", mode: event.mode };
     case "agent":
       return { step: "agent", mode: modeOf(state) };
-    case "pick":
-      // Picking a one-chain wallet goes straight to connect.
-      return event.families.length > 1
-        ? {
-            step: "chain",
-            mode: modeOf(state),
-            wallet: event.wallet,
-            brand: event.brand,
-          }
-        : { step: "connecting", mode: modeOf(state), brand: event.brand };
     case "connect":
       return {
         step: "connecting",

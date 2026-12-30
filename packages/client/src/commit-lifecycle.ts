@@ -1,12 +1,33 @@
+import { serviceLocation } from "./service-location";
+import { UserState } from "./user-state";
 import type { ActionRequest } from "./agent/types";
 import type {
   CommitRecoveryRecord,
   CommitSubmissionPhase,
   CommitView,
   MessageCommitReview,
+  MessageActionReview,
   OnChainOutcome,
 } from "./commits";
 import type { TransactionSafetyAssessment } from "./transaction-safety";
+
+const WALLET_REFUSALS: Readonly<Record<string, string>> = {
+  commit_wallet_paused: "This wallet is paused. Nothing was signed.",
+  commit_wallet_archived: "This wallet is archived. Nothing was signed.",
+  commit_wallet_no_access:
+    "This connection can't use this wallet. Nothing was signed.",
+};
+
+/** Why Commit Service refused before anything was signed, when it is final.
+ * A service action's code names no single cause. */
+export function commitRefusal(code?: string | null): string | undefined {
+  if (!code || code === "commit_managed_service_unavailable") return undefined;
+  if (Object.hasOwn(WALLET_REFUSALS, code)) return WALLET_REFUSALS[code];
+  return code.startsWith("commit_managed_") ||
+    code === "commit_authority_revoked"
+    ? "Your account, its permission or the market changed · nothing was signed"
+    : undefined;
+}
 
 export type CommitPresentation = {
   phase:
@@ -43,6 +64,65 @@ export function isMessageReview(
   );
 }
 
+/**
+ * A service action is authoritative only with the host's completed check.
+ * `null` means a malformed or unverified action. `undefined` is a normal message.
+ */
+export function verifiedMessageAction(
+  request: ActionRequest | undefined,
+): MessageActionReview | null | undefined {
+  if (!isMessageReview(request)) return;
+  const rows = request.messageReview?.rows;
+  if (
+    rows !== undefined &&
+    (!Array.isArray(rows) ||
+      rows.some((row) => !row || typeof row.kind !== "string"))
+  )
+    return null;
+  const guard = request.transactionSafety?.assessment.checks?.find(
+    (check) => check.guardId === "managed_action",
+  );
+  if (!guard && !rows?.some((row) => row.kind === "action")) return;
+  if (guard?.state !== "complete" || rows?.length !== 1) return null;
+  const row = rows[0];
+  if (
+    row.kind !== "action" ||
+    !serviceLocation(row.location) ||
+    typeof row.action !== "string" ||
+    !row.action.trim() ||
+    (row.signer !== "owner" && row.signer !== "delegate") ||
+    typeof row.owner !== "string" ||
+    !row.owner.trim() ||
+    !request.signer ||
+    (row.signer === "owner" &&
+      !UserState.sameAddress(
+        { chain: request.chainFamily, address: row.owner },
+        { chain: request.chainFamily, address: request.signer },
+      )) ||
+    typeof row.title !== "string" ||
+    !row.title.trim() ||
+    typeof row.terms !== "string" ||
+    (row.account !== undefined && typeof row.account !== "string") ||
+    !Array.isArray(row.effects) ||
+    (!row.effects.length && !row.terms.trim()) ||
+    !row.effects.every(
+      (effect) =>
+        effect &&
+        ["position", "margin", "balance"].includes(effect.kind) &&
+        typeof effect.asset === "string" &&
+        typeof effect.symbol === "string" &&
+        effect.symbol.trim() &&
+        typeof effect.amount === "string" &&
+        /^[+-]?\d+(?:\.\d+)?$/.test(effect.amount) &&
+        typeof effect.label === "string" &&
+        effect.label.trim() &&
+        typeof effect.estimated === "boolean",
+    )
+  )
+    return null;
+  return row;
+}
+
 /** An off-chain message signature: nothing is sent, so a confirmed one has a
  * `signature` and no transaction. */
 export function isMessageCommit(view: CommitView): boolean {
@@ -67,6 +147,8 @@ export function reviewEligibility(
   | { state: "eligible" | "blocked" | "unresolved"; reason?: string }
   | undefined {
   if (!request || request.type === "user_input") return undefined;
+  if (verifiedMessageAction(request) === null)
+    return { state: "blocked", reason: "Couldn’t verify this action." };
   if (request.transactionSafety) {
     const { assessment, decision, authority } = request.transactionSafety;
     const eligibility =
@@ -241,7 +323,23 @@ export function projectCommitLifecycle(
   // Approved: Aomi signs with the agent wallet; nothing for the browser to do.
   if (view.approval?.state === "approved" && view.state === "needs_signature")
     return { phase: "signing", label: "Signing…" };
-  if (!view.action && view.batch?.predecessor_commit_id)
+  // The service only admits reviews carrying the guard scope (v3+).
+  // Older reviews cannot unlock after a predecessor confirms.
+  if (
+    !view.action &&
+    view.state === "needs_signature" &&
+    view.signing_mode !== "auto" &&
+    (!view.review || view.review.version < 3)
+  )
+    return { phase: "unavailable", label: "Review unavailable" };
+  if (
+    !view.action &&
+    view.state === "needs_signature" &&
+    view.signing_mode !== "auto" &&
+    !view.atomic &&
+    !view.transaction_id &&
+    view.batch?.predecessor_commit_id
+  )
     return {
       phase: "waiting_predecessor",
       label: "Waiting for previous transaction",
@@ -271,9 +369,11 @@ function projectMessageLifecycle(
     case "failed":
       return {
         phase: "failed",
-        label: view.failure_code
-          ? `Signature failed: ${view.failure_code}`
-          : "Signature failed",
+        label:
+          (!view.signature && commitRefusal(view.failure_code)) ||
+          (view.failure_code
+            ? `Signature failed: ${view.failure_code}`
+            : "Signature failed"),
       };
     case "expired":
       return { phase: "expired", label: "Expired · nothing was signed" };

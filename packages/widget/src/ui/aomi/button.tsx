@@ -1,4 +1,5 @@
 import { cn } from "@/lib/cn";
+import { CircleNotchIcon } from "@/icons/ui-icons";
 import type { ComponentProps } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 
@@ -12,7 +13,7 @@ import { cva, type VariantProps } from "class-variance-authority";
  */
 export const actionAppearance = {
   primary:
-    "bg-aomi-action-primary text-aomi-action-ink hover:bg-aomi-action-primary-hover disabled:bg-aomi-surface disabled:text-aomi-muted",
+    "active:brightness-[.82] dark:active:brightness-90 bg-aomi-action-primary text-aomi-action-ink hover:bg-aomi-action-primary-hover disabled:bg-aomi-surface disabled:text-aomi-muted",
   secondary:
     "disabled:opacity-50 bg-aomi-action-tonal text-aomi-action-tonal-ink hover:bg-aomi-action-tonal-hover active:bg-aomi-border",
   "on-band":
@@ -25,20 +26,18 @@ export const actionAppearance = {
     "bg-aomi-action-danger-bg text-aomi-action-danger-fg hover:bg-aomi-action-danger-hover disabled:bg-aomi-surface disabled:text-aomi-muted",
   /** Refusing beside a primary button: never a second filled button. */
   "danger-outline":
-    "border border-aomi-action-danger-line bg-white text-aomi-action-danger-ink hover:bg-aomi-reject-hover disabled:opacity-50",
+    "border-aomi-action-danger-line text-aomi-action-danger-ink hover:bg-aomi-danger-tint disabled:border-aomi-border disabled:text-aomi-muted",
   /** The committing destructive action, e.g. inside a confirm. */
   "danger-fill":
-    "aomi-action-fill [--action-bg:var(--aomi-danger-strong)] text-aomi-on-danger disabled:[--action-bg:var(--aomi-surface)] disabled:text-aomi-muted",
+    "active:brightness-[.82] dark:active:brightness-90 aomi-action-fill [--action-bg:var(--aomi-danger-strong)] text-aomi-on-danger disabled:[--action-bg:var(--aomi-surface)] disabled:text-aomi-muted",
 };
 
 /**
- * Aomi action buttons. `ui/button` keeps the shadcn vocabulary for registry
- * consumers; redesigned surfaces use this. Use `aomiButton({ variant, size })`
- * directly on links or Radix `asChild` triggers that must render something
- * other than a `<button>`.
+ * Every action button. Use `aomiButton({ variant, size })` directly on links or
+ * Radix `asChild` triggers that must render something other than a `<button>`.
  */
 export const aomiButton = cva(
-  "duration-fast inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap font-medium transition-colors disabled:pointer-events-none [&_svg:not([class*='size-'])]:size-3.5 [&_svg]:shrink-0",
+  "duration-fast inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap border border-transparent font-medium transition-[color,background-color,border-color,filter] motion-reduce:transition-none disabled:pointer-events-none [&_svg:not([class*='size-'])]:size-3.5 [&_svg]:shrink-0",
   {
     variants: {
       variant: actionAppearance,
@@ -46,6 +45,8 @@ export const aomiButton = cva(
       // see that `rounded-control` and a stock `rounded-*` (or `type-control` and a
       // `text-*` size) conflict, so a base default would never be replaced.
       size: {
+        // Heights: 28 inside rows, 32 in toolbars, 40 in forms and popups.
+        lg: "rounded-pill type-control h-10 px-5",
         md: "rounded-pill type-control h-8 px-3.5",
         sm: "rounded-pill type-control h-7 px-3",
         icon: "rounded-pill size-8",
@@ -57,20 +58,43 @@ export const aomiButton = cva(
 );
 
 export type AomiButtonProps = ComponentProps<"button"> &
-  VariantProps<typeof aomiButton>;
+  VariantProps<typeof aomiButton> & {
+    /** Work it started is running: disabled, with a spinner before the label. */
+    busy?: boolean;
+  };
 
 export function AomiButton({
   variant,
   size,
   className,
   type = "button",
+  busy = false,
+  disabled,
+  children,
   ...props
 }: AomiButtonProps) {
   return (
     <button
       type={type}
+      data-variant={variant ?? "secondary"}
       className={cn(aomiButton({ variant, size }), className)}
+      disabled={busy || disabled}
+      aria-busy={busy || undefined}
       {...props}
-    />
+    >
+      {busy ? (
+        // The width stays: the spinner takes the icon's place, or reaches into
+        // the side padding when there is none.
+        <span className="inline-flex items-center gap-1 not-has-[>svg+svg]:-mx-[9px] has-[>svg+svg]:gap-1.5 [&>svg+svg]:hidden">
+          <CircleNotchIcon
+            aria-hidden
+            className="animate-spin motion-reduce:animate-none"
+          />
+          {children}
+        </span>
+      ) : (
+        children
+      )}
+    </button>
   );
 }

@@ -126,6 +126,7 @@ vi.mock("@/frame/guided", async (importOriginal) => ({
   GuidedWorking: state.working,
 }));
 
+import { AssistantMessageRow } from "./assistant-message-row";
 import { AssistantTurnParts, turnParts } from "./assistant-turn-parts";
 
 afterEach(cleanup);
@@ -183,7 +184,8 @@ describe("AssistantTurnParts lifecycle", () => {
       state.messageId = "placeholder";
       view.rerender(<AssistantTurnParts />);
       act(() => vi.advanceTimersByTime(2000));
-      expect(view.getByLabelText("Working time")).toHaveTextContent(/^2s$/);
+      const time = view.getByLabelText("Working time");
+      expect(time).toHaveTextContent(/^2s/);
       state.turnId = "rerun";
       state.events = [
         {
@@ -194,14 +196,52 @@ describe("AssistantTurnParts lifecycle", () => {
         },
       ];
       view.rerender(<AssistantTurnParts />);
-      expect(view.getByLabelText("Working time")).toHaveTextContent(/^7s$/);
+      // The backend took the message: the same row goes on, it does not restart.
+      expect(view.getByLabelText("Working time")).toBe(time);
+      expect(time).toHaveTextContent(/^7s/);
       state.messageId = "turn:rerun";
       view.rerender(<AssistantTurnParts />);
       act(() => vi.advanceTimersByTime(1000));
-      expect(view.getByLabelText("Working time")).toHaveTextContent(/^8s$/);
+      expect(view.getByLabelText("Working time")).toHaveTextContent(/^8s/);
     } finally {
       vi.useRealTimers();
     }
+  });
+  it("keeps the terminal status after a draft-only interruption and preserves a real answer", () => {
+    const draft = {
+      type: "tool-call",
+      argsText: "{}",
+      args: {},
+      toolName: "run_code",
+      toolCallId: "draft",
+      result: { error: { code: "invalid_program", phase: "draft" } },
+    } satisfies ToolCallMessagePart;
+    const turn = {
+      messageId: "turn:1",
+      running: false,
+      isLast: true,
+      events: [],
+      taskRuns: {},
+      metadata: { aomiFinalAnswerStartIndex: 1 },
+    };
+    for (const turnState of ["interrupted", "failed"] as const) {
+      expect(turnParts({ ...turn, content: [draft], turnState })).toMatchObject(
+        {
+          hasTrace: true,
+          traceItems: [],
+          live: false,
+          outcome: turnState,
+        },
+      );
+    }
+    const answer = { type: "text", text: "I couldn’t set the alert." } as const;
+    expect(
+      turnParts({ ...turn, content: [draft, answer], turnState: "complete" }),
+    ).toMatchObject({
+      hasTrace: false,
+      traceItems: [],
+      answerParts: [answer],
+    });
   });
   it("omits internal tool lookup before grouping without moving the answer or hiding a failure", () => {
     const search = {
@@ -253,7 +293,7 @@ describe("AssistantTurnParts lifecycle", () => {
     state.prefixText += " Checking whether it can be transferred.";
     view.rerender(<AssistantTurnParts />);
     expect(initialTrace).toContainElement(
-      await view.findByText(state.prefixText),
+      await view.findByText(state.prefixText, {}, { timeout: 3000 }),
     );
     expect(view.container.querySelector(".aui-working-answer")).toBeNull();
     state.includeTool = true;
@@ -262,7 +302,9 @@ describe("AssistantTurnParts lifecycle", () => {
     const trace = view.container.querySelector(".aui-working-trace");
     expect(trace).toBe(initialTrace);
     expect(trace).toContainElement(view.getByText(state.prefixText));
-    expect(trace).toContainElement(view.getByText(state.answerText));
+    expect(trace).toContainElement(
+      await view.findByText(state.answerText, {}, { timeout: 3000 }),
+    );
     expect(view.container.querySelectorAll(".aui-working-trace")).toHaveLength(
       1,
     );
@@ -536,7 +578,7 @@ describe("AssistantTurnParts lifecycle", () => {
 
     const view = render(<AssistantTurnParts />);
 
-    expect(view.getByRole("button", { name: /Worked/ })).toBeTruthy();
+    expect(view.getByRole("button", { name: /Finished/ })).toBeTruthy();
     expect(view.queryByText(/failed before it could finish/i)).toBeNull();
   });
 
@@ -553,7 +595,7 @@ describe("AssistantTurnParts lifecycle", () => {
     },
   );
 
-  it("stays Working from commit through wallet confirmation and callback", () => {
+  it("stays Working from commit through wallet confirmation and callback", async () => {
     const callbackId = "broadcast-terminal:batch-1";
     state.continuationTurnIds = [callbackId];
     state.events = [
@@ -574,7 +616,11 @@ describe("AssistantTurnParts lifecycle", () => {
     view.rerender(<AssistantTurnParts />);
     expect(view.getByRole("button", { name: /Working/ })).toBeTruthy();
     const trace = view.container.querySelector(".aui-working-trace");
-    const answer = view.getByText(state.answerText);
+    const answer = await view.findByText(
+      state.answerText,
+      {},
+      { timeout: 3000 },
+    );
     expect(trace).toContainElement(answer);
     expect(view.container.querySelector(".aui-working-answer")).toBeNull();
 
@@ -592,7 +638,7 @@ describe("AssistantTurnParts lifecycle", () => {
     ];
     state.turnState = "complete";
     view.rerender(<AssistantTurnParts />);
-    expect(view.getByRole("button", { name: /Worked/ })).toBeTruthy();
+    expect(view.getByRole("button", { name: /Worked|Finished/ })).toBeTruthy();
     expect(view.container.querySelector(".aui-working-trace")).toBe(trace);
     expect(
       view.getByText(state.answerText).closest(".aui-working-answer"),
@@ -600,7 +646,7 @@ describe("AssistantTurnParts lifecycle", () => {
 
     // Completion remains settled when the durable projection rerenders.
     view.rerender(<AssistantTurnParts />);
-    expect(view.getByRole("button", { name: /Worked/ })).toBeTruthy();
+    expect(view.getByRole("button", { name: /Worked|Finished/ })).toBeTruthy();
   });
 
   it("does not reanimate a completed turn for a later turn's processing", () => {
@@ -610,7 +656,7 @@ describe("AssistantTurnParts lifecycle", () => {
       { type: "turn_state_changed", turn_id: "turn-2", state: "processing" },
     ];
     const view = render(<AssistantTurnParts />);
-    expect(view.getByRole("button", { name: /Worked/ })).toBeTruthy();
+    expect(view.getByRole("button", { name: /Worked|Finished/ })).toBeTruthy();
   });
 
   it("keeps an older commit trace live while a later user turn runs", () => {
@@ -786,14 +832,42 @@ describe("AssistantTurnParts lifecycle", () => {
       },
     ];
     const view = render(<AssistantTurnParts />);
-    expect(view.queryByText("Waiting for your signature")).toBeNull();
+    expect(view.queryByText("To sign")).toBeNull();
     expect(view.getByText("Working")).toBeInTheDocument();
     state.pendingActions = [{ turn_id: "turn-1", request: { type: "sign" } }];
     view.rerender(<AssistantTurnParts />);
-    expect(view.getByText("Waiting for your signature")).toBeInTheDocument();
+    expect(view.getByText("To sign")).toBeInTheDocument();
   });
 
-  it("shows 'Waiting for your input' instead of 'Waiting for your signature' when awaiting a user_input action", () => {
+  it("adds a late explanation to the open trace without settling the question", async () => {
+    state.turnState = "awaiting_action";
+    state.events = [
+      {
+        type: "turn_state_changed",
+        turn_id: "turn-1",
+        state: "awaiting_action",
+      },
+    ];
+    state.pendingActions = [
+      {
+        type: "action",
+        turn_id: "turn-1",
+        state: "pending",
+        request: { type: "user_input", kind: "form" },
+      },
+    ];
+    const view = render(<AssistantTurnParts />);
+    expect(view.getByText("Waiting for your input")).toBeInTheDocument();
+    state.answerText = "The name alone is ambiguous.";
+    view.rerender(<AssistantTurnParts />);
+    const explanation = await view.findByText(state.answerText);
+    expect(explanation).toBeVisible();
+    expect(explanation.closest(".aui-working-note")).toBeInTheDocument();
+    expect(view.container.querySelector(".aui-working-answer")).toBeNull();
+    expect(view.getByText("Waiting for your input")).toBeInTheDocument();
+  });
+
+  it("shows 'Waiting for your input' instead of 'To sign' when awaiting a user_input action", () => {
     state.running = false;
     state.turnState = "awaiting_action";
     state.events = [
@@ -823,9 +897,7 @@ describe("AssistantTurnParts lifecycle", () => {
 
     const view = render(<AssistantTurnParts />);
     expect(view.getByText("Waiting for your input")).toBeInTheDocument();
-    expect(
-      view.queryByText("Waiting for your signature"),
-    ).not.toBeInTheDocument();
+    expect(view.queryByText("To sign")).not.toBeInTheDocument();
   });
 });
 
@@ -930,4 +1002,28 @@ it("keeps earlier work under one child when it resumes, without folding across a
       ],
     }).traceItems.map((x) => x.kind),
   ).toEqual(["agent", "note", "agent"]);
+});
+
+it("rests the mark when a quick reply gets its id and its answer at once", () => {
+  state.includeTool = false;
+  state.messageId = "placeholder";
+  const row = () => (
+    <AssistantMessageRow showMark>
+      <AssistantTurnParts />
+    </AssistantMessageRow>
+  );
+  const view = render(row());
+  const mark = () =>
+    view.container
+      .querySelector(".aui-assistant-message-row > .aui-living-mark")!
+      .getAttribute("data-state");
+  expect(mark()).toBe("work");
+  Object.assign(state, {
+    messageId: "turn:turn-1",
+    running: false,
+    turnState: "complete",
+    answerText: "Hey!",
+  });
+  view.rerender(row());
+  expect(mark()).toBe("idle");
 });

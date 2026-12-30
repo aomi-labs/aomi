@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { Event } from "@aomi-labs/client";
+import type { Display, Event } from "@aomi-labs/client";
 import type { TaskRunState } from "@aomi-labs/react";
 import { buildTraceItems } from "@aomi-labs/client/trace";
+import { step } from "@/test/trace-fixtures";
 import type { DisplayToolPart } from "./trace-burst";
 import { traceSucceeded } from "./trace-outcome";
 
@@ -45,22 +46,23 @@ describe("traceSucceeded", () => {
       ).toBe(false);
   });
 
-  it("forgives a failed lookup only when a later lookup worked", () => {
-    const call = (toolName: string, icon: string, ok: boolean) => ({
+  it("keeps failed actions prominent after a later lookup", () => {
+    const call = (
+      toolName: string,
+      icon: Display["icon"],
+      ok: boolean,
+    ): DisplayToolPart => ({
       type: "tool-call" as const,
       toolCallId: `${toolName}-${ok}`,
       toolName,
       args: {},
       argsText: "{}",
-      display: { verb: "Read", object: "it", icon, tier: 3, chips: [] },
+      display: step("Read", toolName, { icon, quiet: toolName === "ask_user" }),
       result: ok ? { ok } : { error: "expired", status: "failed" },
     });
-    const done = (...parts: ReturnType<typeof call>[]) =>
+    const done = (...parts: DisplayToolPart[]) =>
       traceSucceeded({
-        items: buildTraceItems<DisplayToolPart, TaskRunState>(
-          parts as unknown as DisplayToolPart[],
-          [],
-        ),
+        items: buildTraceItems<DisplayToolPart, TaskRunState>(parts, []),
       });
     const failed = call("web_fetch", "glyph:globe", false);
     const read = call("price_history", "glyph:search", true);

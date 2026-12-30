@@ -3,16 +3,21 @@
 import { LazyMotion, domMax } from "motion/react";
 import type { CommitHandle, CommitReview, CommitView } from "@aomi-labs/client";
 import { isMessageReview, projectCommitLifecycle } from "@aomi-labs/client";
-import { faceOf, type ActivityTransaction } from "@/sidebar/activity/model";
+import {
+  faceOf,
+  messageCard,
+  type ActivityTransaction,
+} from "@/sidebar/activity/model";
 import { svmTransactionLabel } from "@/sidebar/activity/transaction-label";
 import {
   HistoryRow,
   ToSignWell,
   TransactionCard,
+  waitingForPrevious,
 } from "@/sidebar/activity/transactions";
 
 /** The commit's transactions as the sidebar's cards, in signing order. */
-function commitTransactions(
+export function commitTransactions(
   view: CommitView,
   review: CommitReview,
 ): ActivityTransaction[] {
@@ -46,11 +51,7 @@ function commitTransactions(
               ...base,
               id: `commit:${view.commit_id}`,
               family: view.chain_family,
-              label: review.description || "Sign message",
-              kind: "message",
-              ...(view.chain_family === "svm"
-                ? { cluster: view.chain_ref }
-                : { chainId: Number(view.chain_ref) }),
+              ...messageCard(review, view),
             },
           ]
         : [];
@@ -96,25 +97,31 @@ export function CommitTransactions({
     <LazyMotion features={domMax}>
       <section aria-label="Transactions" className="w-full">
         <ToSignWell>
-          {transactions.map(({ tx, member }) => (
-            <TransactionCard
-              key={tx.id}
-              transaction={tx}
-              reviewing
-              current
-              executing={[
-                "preparing",
-                "switching_chain",
-                "awaiting_wallet",
-              ].includes(
-                projectCommitLifecycle(
-                  member.view,
-                  member.submissionPhase,
-                  member.recoveryRecord,
-                ).phase,
-              )}
-            />
-          ))}
+          {transactions.map(({ tx, member }) => {
+            const lifecycle = projectCommitLifecycle(
+              member.groupView,
+              member.submissionPhase,
+              member.recoveryRecord,
+            );
+            return (
+              <TransactionCard
+                key={tx.id}
+                transaction={tx}
+                reviewing
+                current
+                waitingFor={waitingForPrevious(
+                  member.groupView,
+                  lifecycle,
+                  member.groupPlan,
+                )}
+                executing={[
+                  "preparing",
+                  "switching_chain",
+                  "awaiting_wallet",
+                ].includes(lifecycle.phase)}
+              />
+            );
+          })}
         </ToSignWell>
       </section>
     </LazyMotion>

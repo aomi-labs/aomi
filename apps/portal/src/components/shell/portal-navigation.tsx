@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo } from "react";
 import { useMatches, useParams, useRouter } from "@tanstack/react-router";
-import {
-  AomiButton,
-  type AomiPage,
-  type WorkflowsTab,
+import type {
+  AomiPage,
+  WorkflowsTab,
 } from "@aomi-labs/widget/host-composition";
 import { useAomiRuntime } from "@aomi-labs/react";
+import { TopNotice } from "@/components/shell/top-notice";
 
 /** The page the URL names. The route tree is the only list of pages. */
 export function usePortalPage(): AomiPage {
@@ -19,16 +19,27 @@ export function usePortalPage(): AomiPage {
   }, [route, thread, tab, id]);
 }
 
-/** Goes to a page and keeps the query, such as `?agent=`. */
+/** Whether the URL is `/start`, New chat with guest onboarding. */
+export function useOnStart() {
+  return useMatches({
+    select: (matches) => matches.at(-1)?.routeId === "/_app/start",
+  });
+}
+
+/**
+ * Goes to a page and keeps the query, such as `?agent=`. Only a chat started
+ * in onboarding is `guided`; every other move leaves onboarding.
+ */
 export function useGoToPage() {
   const router = useRouter();
   return useCallback(
-    (page: AomiPage, replace = false, onboarding?: "0" | "1") => {
+    (page: AomiPage, replace = false, guided = false) => {
       const options = {
-        search:
-          onboarding === undefined
-            ? true
-            : (last: object) => ({ ...last, onboarding }),
+        search: (last: object) => ({
+          ...last,
+          onboarding: guided ? "1" : undefined,
+          show: undefined,
+        }),
         replace,
       } as const;
       if (page.name === "portfolio")
@@ -67,7 +78,7 @@ export function useSetSearch() {
 
 /** The chat a path names, `null` for New chat, `undefined` for another page. */
 function chatIn(path: string) {
-  if (path === "/") return null;
+  if (path === "/" || path === "/start") return null;
   const id = /^\/chat\/([^/]+)\/?$/.exec(path)?.[1];
   return id && decodeURIComponent(id);
 }
@@ -166,7 +177,7 @@ export function ChatUrl({
       if (listLoading || threadListError) return;
       showNotification({
         type: "error",
-        title: "Conversation unavailable",
+        title: "Chat unavailable",
         message:
           "This chat may have been archived or belongs to another account. Start a new chat or choose one from Recent.",
       });
@@ -179,7 +190,8 @@ export function ChatUrl({
     const saved =
       metadata &&
       metadata.status !== "archived" &&
-      (isRemoteThread?.(currentThreadId) ?? metadata.title !== "New Chat")
+      (isRemoteThread?.(currentThreadId) ??
+        metadata.title.toLowerCase() !== "new chat")
         ? currentThreadId
         : null;
     if (saved === thread) return;
@@ -187,7 +199,7 @@ export function ChatUrl({
     go(
       { name: "chat", thread: saved ?? undefined },
       true,
-      saved && guided ? "1" : undefined,
+      Boolean(saved && guided),
     );
   }, [
     ready,
@@ -211,10 +223,9 @@ export function ChatUrl({
   ]);
   if (adopting && threadListError && !listLoading)
     return (
-      <div role="alert">
-        Could not verify this conversation.{" "}
-        <AomiButton onClick={refreshAccountData}>Retry</AomiButton>
-      </div>
+      <TopNotice onRetry={refreshAccountData}>
+        Couldn’t check this chat.
+      </TopNotice>
     );
   return null;
 }

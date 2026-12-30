@@ -14,17 +14,16 @@ export type WalletConnectOption = {
   connect: () => Promise<void>;
 };
 
-/** One wallet app in the sheet; Phantom is one choice with both chains. */
+/** One wallet app in the sheet; Phantom is one choice with both families. */
 export type WalletChoice = {
   /** Canonical brand key, e.g. "rabby". */
   id: string;
   label: string;
   iconUrl?: string;
-  families: WalletFamily[];
   options: Partial<Record<WalletFamily, WalletConnectOption>>;
-  /** Installed in this browser, or reached another way (QR, SDK). */
-  section: "detected" | "more";
-  description: string;
+  /** Installed in this browser; the rest are reached by a QR code or an app. */
+  detected: boolean;
+  description?: string;
 };
 
 const GENERIC_BROWSER_WALLET = "browserwallet";
@@ -51,15 +50,7 @@ function brandOf(option: { id: string; label: string }): string {
   return label === "injected" ? GENERIC_BROWSER_WALLET : label;
 }
 
-function familiesText(families: readonly WalletFamily[]): string {
-  return families.length > 1
-    ? "EVM and SVM"
-    : families[0] === "svm"
-      ? "SVM"
-      : "EVM";
-}
-
-/** Every wallet app the kit can connect, one choice per app. */
+/** Every wallet app the kit can connect, one choice per app, installed first. */
 export function buildWalletChoices(kit: AomiWalletKit): WalletChoice[] {
   const options: WalletConnectOption[] = [
     ...(kit.evmWallets ?? [])
@@ -98,10 +89,7 @@ export function buildWalletChoices(kit: AomiWalletKit): WalletChoice[] {
     const id = brandOf(option);
     const choice = choices.get(id);
     if (choice) {
-      if (choice.options[option.family]) continue;
-      choice.options[option.family] = option;
-      choice.families.push(option.family);
-      choice.description = familiesText(choice.families);
+      choice.options[option.family] ??= option;
       continue;
     }
     const more =
@@ -113,21 +101,26 @@ export function buildWalletChoices(kit: AomiWalletKit): WalletChoice[] {
       id,
       label: id === GENERIC_BROWSER_WALLET ? "Browser wallet" : option.label,
       iconUrl: option.iconUrl,
-      families: [option.family],
       options: { [option.family]: option },
-      section: more ? "more" : "detected",
+      detected: !more,
       description:
         option.kind === "walletconnect"
           ? "Scan with a phone wallet"
-          : familiesText([option.family]),
+          : more
+            ? undefined
+            : "Installed",
     });
   }
   const detectedEvm = [...choices.values()].some(
-    (choice) => choice.section === "detected" && choice.options.evm,
+    (choice) => choice.detected && choice.options.evm,
   );
   return [...choices.values()]
     .filter((choice) => !(choice.id === GENERIC_BROWSER_WALLET && detectedEvm))
-    .sort((left, right) => rank(left.id) - rank(right.id));
+    .sort(
+      (left, right) =>
+        Number(right.detected) - Number(left.detected) ||
+        rank(left.id) - rank(right.id),
+    );
 }
 
 function rank(id: string): number {

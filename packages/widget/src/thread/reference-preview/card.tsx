@@ -99,7 +99,6 @@ export function Preview({
         ref={panel}
         side={side ?? "top"}
         sideOffset={8}
-        collisionPadding={8}
         hideWhenDetached
         aria-label="Reference details"
         onOpenAutoFocus={(e) => e.preventDefault()}

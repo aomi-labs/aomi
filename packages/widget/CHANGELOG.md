@@ -1,5 +1,48 @@
 # @aomi-labs/widget
 
+## 6.0.66
+
+- Make the star on a finished answer's logo smaller, so it sits closer to the size of the small ring it grows from.
+
+## 6.0.65
+
+- Give popups three sizes. Token and position details use two columns on a computer, with a taller price chart and nothing behind tabs. On a phone they keep their tabs. Workflows and Hidden tokens are wider and fill a phone's screen.
+- Show a schedule's timing beside its status and its prompt once, cut to three lines with Show all. Scripts open in full, and the instructions box starts taller and grows as you type.
+- Cut long popup titles to two lines. Wider popups put their buttons at the right.
+
+## 6.0.64
+
+- Open the Library in another chat at once: the packages already loaded for the account show while that chat's own list refreshes. The extra package read at startup is gone, since the open chat already makes its own.
+- Give the Library a loading state in the shape of the loaded page, with the networks and the details panel in place, so nothing moves when the packages arrive.
+
+## 6.0.63
+
+- Show token logos in the "$" list again. They had lost their size there and stayed invisible.
+- Show logos sooner when tagging with "$" or "@". Common tokens load when the composer is focused and package logos when "@" opens. A logo still on its way shows a faint disc instead of an empty space, and a bare "$" lists its tokens without a pause.
+
+## 6.0.62
+
+- Show a vault position's deposit once. The rows that repeated it as vault shares and a share price are gone; for a vault token we have no name for, they showed a raw address.
+
+## 6.0.60
+
+- Answer a typed question straight from the composer: the cursor is already in it, Stop turns into Send as you write, and Skip sits beside the title. The Skip and Continue row between the question and the input is gone. Questions with choices, amounts or splits keep their buttons.
+
+## 6.0.59
+
+- List sign-in wallets by network: EVM networks, then Solana, each under its networks' logos. A wallet with both, such as Phantom, is in both lists and connects straight from there; the screen that asked for a network is gone.
+- Sway the small ring of the Aomi mark at one calm pace while Aomi works, instead of a lap for each step.
+- Change the closed line of a group of steps at most once a second. Failures and the opened list show at once.
+
+## 6.0.58
+
+- Use one set of controls, menus, popups, tables and motion across Chat, Portfolio, Workflows, Library and Settings.
+- Say each title once: page titles are 24px and no heading repeats them. Workflows has its title over its content and, before anything is saved, only the templates.
+- Show how a turn is going in the Aomi mark alone, in one colour: a lap for each step, half full to sign, a question mark, a star when the work succeeded and a broken ring when it failed. It replaces the small eclipse and star beside the words.
+- Give the sidebar of Chat and Build warm, evenly spaced rows with the title at the left and icons at the right.
+- Show work as short steps grouped by helper, with "Finished" at the end, and lead with failed signatures, failed saves and sent transactions that failed.
+- Open signing on the transaction, name the network of each transaction and leave a limited approval to its own row instead of a warning box.
+
 ## 6.0.57
 
 - Match the Design Atlas registry. Every button uses one round, borderless shape and hover only changes the fill. Pills lose their borders. Page and panel titles are larger and tighter, and text no longer uses `antialiased`.

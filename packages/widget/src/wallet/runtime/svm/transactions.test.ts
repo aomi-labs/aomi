@@ -342,7 +342,7 @@ describe("sendSolana", () => {
     await expect(
       sendSolana(onDevnet, { unsignedTx: "dHg=", cluster: "solana:mainnet" }),
     ).rejects.toThrow(
-      "This transaction is for solana:mainnet, and your Solana wallet here is on solana:devnet. Nothing was sent.",
+      "This transaction is for solana:mainnet, and your SVM wallet here is on solana:devnet. Nothing was sent.",
     );
     // A cluster it cannot read is not the wallet's.
     await expect(

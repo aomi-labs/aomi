@@ -18,7 +18,7 @@ export type { WidgetAuthConfig };
 
 export class WalletSignInRequiredError extends Error {
   constructor() {
-    super("Link your wallet to sign in to Aomi");
+    super("Connect your wallet to sign in to Aomi");
     this.name = "WalletSignInRequiredError";
   }
 }

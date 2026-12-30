@@ -34,8 +34,6 @@ vi.mock("@aomi-labs/react", async (importOriginal) => ({
 import { testIds } from "@/test-ids";
 import { linkedReceipt } from "./reference-preview/movement";
 import { AssistantTurnParts } from "./assistant-turn-parts";
-import { buildTraceItems } from "@aomi-labs/client/trace";
-import { WorkingTrace } from "./working-trace";
 
 function AssistantMessage() {
   return (
@@ -82,39 +80,94 @@ afterEach(() => {
   transport.commits = undefined;
 });
 
-it.each([
-  [{ pending_tx_id: 1, chain_id: 8453 }, "svm", true],
-  [{ pending_tx_id: 1, chain_id: 8453 }, "evm", false],
-  [{ pending_tx_id: 1, cluster: "mainnet-beta" }, "evm", true],
-  [{ pending_tx_id: 1, cluster: "mainnet-beta" }, "svm", false],
-])("matches a staged step to commits of its own chain family (%o, %s)", (result, family, found) => {
-  transport.commits = [
-    {
-      commit_id: "commit-1",
-      stage_id: `${family}:1`,
-      chain_family: family,
-      state: "expired",
-    },
-  ];
-  const items = buildTraceItems(
-    [
+it("keeps both Lighter signatures and the order in one waiting trace", () => {
+  transport.events = [];
+  let view: ReturnType<typeof render> | undefined;
+  function add(turn_id: string, event: object) {
+    const sequence = transport.events.length + 1;
+    transport.events = [
+      ...transport.events,
       {
-        type: "tool-call" as const,
-        toolCallId: "stage",
-        toolName: "stage_tx",
-        args: {},
-        argsText: "{}",
-        result,
+        turn_id,
+        sequence,
+        event_id: String(sequence),
+        occurred_at: sequence,
+        ...event,
+      } as Event,
+    ];
+  }
+  add("root", { type: "message", sender: "user", content: "Open an ETH long" });
+  let commits: { commit_id: string; state: string }[] = [];
+  let turn = "root";
+  for (const [id, tool] of [
+    ["restrict", "lighter_connect"],
+    ["register", "lighter_connect"],
+    ["trade", "lighter_order"],
+  ]) {
+    const trade = id === "trade";
+    const commit = {
+      commit_id: id,
+      stage_id: `evm-message:${id}`,
+      state: trade ? "awaiting_approval" : "needs_signature",
+      review: { request: { type: "sign", executionKind: "evm_message" } },
+    };
+    commits = [...commits, commit];
+    transport.commits = commits;
+    add(turn, {
+      type: "message",
+      sender: "agent",
+      content: "",
+      message_key: id,
+      tool_name: tool,
+      display: {
+        tier: 1,
+        icon: "glyph:sign",
+        title: { source: "model", running: "Preparing", done: "Prepared" },
+        chips: [],
       },
-    ],
-    [],
-  );
-  const { container } = render(
-    <WorkingTrace running={false} items={items as never} />,
-  );
-  const header = container.querySelector(".aui-working-trace-header")!;
-  expect(!!header.querySelector('[data-motif="orbit"]')).toBe(found);
-  expect(header.textContent?.includes("Worked it out")).toBe(found);
+      tool_result: [
+        "Sign",
+        JSON.stringify({ status: "pending_approval", commits: [commit] }),
+      ],
+    });
+    add(turn, {
+      type: "commit_admitted",
+      operation_id: id,
+      commit_id: id,
+      wait: trade ? "approval" : "signature",
+    });
+    add(turn, { type: "turn_state_changed", state: "awaiting_action" });
+    transport.turnState = "awaiting_action";
+    if (!view) view = render(<Fixture />);
+    else view.rerender(<Fixture />);
+    expect(screen.getAllByTestId("assistant-row")).toHaveLength(1);
+    expect(screen.getByText("To sign")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Copy" })).toBeNull();
+    commits = commits.map((c) => ({
+      ...c,
+      state: trade ? "expired" : "confirmed",
+    }));
+    transport.commits = commits;
+    view.rerender(<Fixture />);
+    expect(screen.getByText("Working")).toBeTruthy();
+    add(turn, { type: "turn_state_changed", state: "complete" });
+    turn = "broadcast-terminal:" + id;
+    add(turn, { type: "turn_state_changed", state: "processing" });
+    transport.turnState = "processing";
+    view.rerender(<Fixture />);
+    expect(screen.getByText("Working")).toBeTruthy();
+  }
+  add(turn, {
+    type: "message",
+    sender: "agent",
+    content: "Order expired.",
+    message_key: turn + ":response",
+  });
+  add(turn, { type: "turn_state_changed", state: "complete" });
+  transport.turnState = "complete";
+  view!.rerender(<Fixture />);
+  expect(screen.getAllByTestId("assistant-row")).toHaveLength(1);
+  expect(screen.queryByText("Waiting for your signature")).toBeNull();
 });
 
 it("keeps Copy hidden and one trace active through receipts and a second-chain commit, then settles", async () => {
@@ -179,27 +232,25 @@ it("keeps Copy hidden and one trace active through receipts and a second-chain c
   const view = render(<Fixture />);
   // One open trace throughout: it waits for the reader's signature while
   // paused and says Working while a wallet callback is processing.
-  const expectOpen = (header: "Waiting for your signature" | "Working") => {
+  const expectOpen = (header: "To sign" | "Working") => {
     view.rerender(<Fixture />);
     expect(screen.getAllByTestId("assistant-row")).toHaveLength(1);
     expect(screen.getAllByTestId(testIds.trace)).toHaveLength(1);
     expect(screen.queryByRole("button", { name: "Copy" })).toBeNull();
     expect(screen.getByText(header)).toBeTruthy();
     expect(
-      screen.queryByText(
-        header === "Working" ? "Waiting for your signature" : "Working",
-      ),
+      screen.queryByText(header === "Working" ? "To sign" : "Working"),
     ).toBeNull();
   };
-  expectOpen("Waiting for your signature");
+  expectOpen("To sign");
   receipt("turn-1", "batch-1", 1);
-  expectOpen("Waiting for your signature");
+  expectOpen("To sign");
   receipt("turn-1", "batch-1", 2);
   state("broadcast-terminal:batch-1", "processing");
   expectOpen("Working");
   admission("broadcast-terminal:batch-1", "batch-2", 8453);
   state("broadcast-terminal:batch-1", "complete");
-  expectOpen("Waiting for your signature");
+  expectOpen("To sign");
   receipt("broadcast-terminal:batch-1", "batch-2", 1);
   receipt("broadcast-terminal:batch-1", "batch-2", 2);
   state("broadcast-terminal:batch-2", "processing");
@@ -217,7 +268,9 @@ it("keeps Copy hidden and one trace active through receipts and a second-chain c
   await waitFor(() =>
     expect(screen.getByRole("button", { name: "Copy" })).toBeTruthy(),
   );
-  expect(screen.queryByText("Working")).toBeNull();
+  expect(
+    screen.queryByText("Working", { selector: ".aui-working-shimmer" }),
+  ).toBeNull();
   expect(screen.getByText(/Worked/)).toBeTruthy();
   expect(screen.getByText("All steps completed.")).toBeTruthy();
 });
@@ -256,7 +309,9 @@ it("renders acknowledged Stop from projected status before the terminal page arr
   transport.stoppedTurnId = "turn-stop";
   render(<Fixture />);
   await waitFor(() => expect(screen.getByText(/^Stopped/)).toBeInTheDocument());
-  expect(screen.queryByText("Working")).not.toBeInTheDocument();
+  expect(
+    screen.queryByText("Working", { selector: ".aui-working-shimmer" }),
+  ).not.toBeInTheDocument();
   expect(transport.events.at(-1)?.type).toBe("message");
 });
 
@@ -316,7 +371,10 @@ it.each([
       expect(
         screen.getByText("This run failed before it could finish."),
       ).toBeInTheDocument();
-    expect(screen.getByText("Working")).toBeInTheDocument();
+    // The running step moves; the word above it holds still.
+    expect(
+      screen.getByText("Working", { selector: ".text-aomi-muted" }),
+    ).toBeInTheDocument();
     expect(screen.getAllByTestId("assistant-row")).toHaveLength(2);
 
     transport.events = [

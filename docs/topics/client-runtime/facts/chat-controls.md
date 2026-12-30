@@ -16,6 +16,9 @@ sources_of_truth:
   - packages/widget/src/thread/reference-preview/movement.ts
   - packages/widget/src/thread/reference-preview/labels.tsx
   - packages/client/src/session/index.ts
+  - packages/client/src/session/ledger.ts
+  - packages/react/src/runtime/message-projection.ts
+  - packages/widget/src/thread/assistant-turn-parts.tsx
   - packages/client/src/session/conversation.ts
   - packages/react/src/runtime/message-actions.ts
   - tests/e2e/journeys/edit-rerun-stop.spec.ts
@@ -46,6 +49,15 @@ then records a durable `branch` event listing the removed message keys and turns
 followed by the new user message and the new answer. `SessionSnapshot.events`
 keeps the full ledger for receipts and audit; `SessionSnapshot.messages` and
 `projectConversationEvents` give the active conversation, also after reload.
+
+The host records `commit_admitted` with its turn, operation, commit and
+initial prompt. A wallet signature or in-app approval parks the turn in
+`awaiting_action`. The open trace shows the same yellow marker as user input
+and excludes time waiting on the user. Commit views supply the current prompt.
+The receipt resumes the original trace, including when a callback requests
+another signature. A tool topic labels the card. Only the host review
+describes the action being signed.
+
 A rerun also hides wallet callbacks owned by the removed turns, including
 callbacks that arrive later. The raw ledger still holds the receipts.
 Branch events from the first release kept the user message with replaced text;
@@ -63,7 +75,16 @@ Reopening a turn waiting for user input resumes its stream so that expiry
 and answers from other tabs reach the composer. The session displays only
 the latest action revision and remembers every observed event ID. Replaying
 earlier revisions during Stop or cursor recovery cannot reopen the question.
-Unknown events still have to arrive in sequence.
+
+Start, history, poll, stream and Stop pages share one ordered session ledger.
+The session checks a whole page before it updates the cursor or the view.
+Messages from before the ledger have their own ordering; session copies give
+them stable negative positions so their database IDs cannot collide with
+ledger sequences. A cursor moves only with the latest accepted page. Gaps
+trigger reads from the last contiguous cursor and a changed `stream_epoch`
+triggers a cursorless replay. A response to an action updates its display
+immediately while the cursor waits for the ordered page, and an invalid reply
+leaves the action retryable. These repairs never submit a message or an action.
 
 An interrupted outcome freezes partial text and restores the composer. If
 completion or failure wins the race with Stop, its answer and terminal status
@@ -101,8 +122,9 @@ or flow. The composer owns questions and the commit flow owns approval.
 
 The latest completed answer can end with up to two optional follow-ups.
 After a blank line, use one plain `{{prompt:Compare USDC yields}}` or
-`{{prompt:Compare yields|Compare USDC yields on Base}}` per line.
-The button shows the exact message it sends. Clicking appends that text as
+`{{prompt:Compare yields|Compare USDC yields on Base}}` per line. The full
+message shows under the label when it brings an amount or the label uses other
+words; otherwise it is in the tooltip. Clicking appends the full message as
 a new user message in the current thread. Suggestions stay out of Working,
 earlier answers and pending reviews. They have no wallet privileges.
 
@@ -194,10 +216,18 @@ Signed-in viewers open Workflows and Portfolio below New chat. Guests see
 neither entry. Workflows has Saved, Scheduled and Runs tabs. Signed-in viewers
 can write private instructions or ask Aomi in a new chat to create instructions
 or a script. The account transport uses `/api/account/workflows` for saved
-definitions and run receipts. A report runs with read-only tools. A transaction
-run prepares a wallet review. Older definitions without a purpose ask the
-viewer to choose before launching. Script tests simulate in isolation and
-discard drafts. Retrying a launch reuses its request ID.
+definitions and run receipts. Script tests simulate in isolation and discard
+drafts. Retrying a launch reuses its request ID.
+
+A workflow is a flat folder of files with one version. A `.ts` file is a
+script and a `.md` file holds instructions. Its `runs` name what can be
+started, each with its own inputs and whether it can trade. Files that no run
+names hold shared code. A run that cannot trade has read-only tools and shows
+no signing choice. One that can prepares a wallet review. The `main` run is
+the default, and its name shows only beside other runs. A workflow with several
+runs lists them on its page, each with Run and Schedule, and its schedules,
+receipts and trace rows name the run. The editor changes one instructions run
+and saves the workflow's other files and runs as they were.
 
 Amounts may name a token directly or reference a token input. A balance limit
 also names a wallet input. Only a verified balance for that exact wallet and
@@ -239,7 +269,8 @@ Schedules pin the reviewed binding and run at a time or when a read-only
 condition first evaluates to true. A recurring condition re-arms after a false
 observation. Aomi composes the condition in chat. The schedule shows a
 plain summary, the last observed value and the program behind View code. It can
-be reused with a new binding for the same workflow version.
+be reused for the same run and workflow version while the inputs its program
+reads keep their values.
 A review-each-run script runs when the schedule fires and leaves a simulated
 transaction to sign. Review-each-run instructions wait until the viewer starts
 the run. Only eligible agent wallets can opt into automatic runs.

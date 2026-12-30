@@ -1,6 +1,5 @@
 "use client";
 
-import type { ReactNode } from "react";
 import type { ScheduledThreadView, Workflow } from "@aomi-labs/client";
 import { tokenMark } from "@/composer/capability-composer/tokens";
 import {
@@ -9,9 +8,9 @@ import {
   FileTextIcon,
   FlowArrowIcon,
 } from "@/icons/ui-icons";
-import { cn } from "@/lib/cn";
 import { useTraceAttribution } from "@/thread/trace-attribution";
 import { traceIcon } from "@/thread/trace-icons";
+import { mainRun, runKind } from "./model";
 import { RegistryAsset } from "./quantity";
 
 const kinds = {
@@ -31,45 +30,24 @@ export function KindIcon({
   return <Kind size={size} />;
 }
 
-export function MarkTile({
-  children,
-  className = "bg-aomi-surface-2 text-aomi-fg",
-}: {
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        "rounded-control grid size-9 shrink-0 place-items-center",
-        className,
-      )}
-    >
-      {children}
-    </span>
-  );
-}
-
 /** The first package's logo, else the workflow's own token, else its kind. */
 export function Mark({
   workflow,
-  packages = workflow?.packages,
-  kind = workflow?.kind,
+  kind = workflow && runKind(mainRun(workflow)),
 }: {
-  workflow?: Pick<Workflow, "kind" | "packages" | "inputs">;
-  packages?: string[];
+  workflow?: Workflow;
   kind?: ScheduledThreadView["action_kind"];
 }) {
   const { packages: catalog } = useTraceAttribution();
-  const id = packages?.[0];
+  const id = workflow?.runs.flatMap((run) => run.packages)[0];
   const known = !catalog?.length || catalog.some((item) => item.id === id);
-  const asset = workflow?.inputs.find((i) => typeof i.asset === "string")
-    ?.asset as string | undefined;
+  const asset = workflow?.runs
+    .flatMap((run) => run.inputs)
+    .find((i) => typeof i.asset === "string")?.asset as string | undefined;
   const Package = id && known && traceIcon("package:" + id, catalog);
-  const glyph = <KindIcon kind={kind} size={19} />;
+  const glyph = <KindIcon kind={kind} size={20} />;
   return (
-    <MarkTile>
+    <span aria-hidden className="grid size-8 shrink-0 place-items-center">
       {Package ? (
         <Package className="size-5" />
       ) : asset ? (
@@ -83,6 +61,6 @@ export function Mark({
       ) : (
         glyph
       )}
-    </MarkTile>
+    </span>
   );
 }

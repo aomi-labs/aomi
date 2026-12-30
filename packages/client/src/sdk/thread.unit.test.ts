@@ -344,11 +344,23 @@ describe("aomi.agent threads and turns", () => {
         },
         {
           ...meta(6),
+          type: "task_activity",
+          kind: "code",
+          parent_tool: "run_code",
+          tool_name: "evm_call",
+          call_id: "script",
+          agent_id: "code:script",
+          step_index: 0,
+          child_seq: 0,
+          ok: true,
+        },
+        {
+          ...meta(7),
           type: "message",
           sender: "agent",
           content: "Swapped.",
         },
-        { ...meta(7), type: "turn_state_changed", state: "complete" },
+        { ...meta(8), type: "turn_state_changed", state: "complete" },
       ],
       commits: [],
     } as EventPage);
@@ -363,6 +375,8 @@ describe("aomi.agent threads and turns", () => {
         args: { chain_id: 8453 },
       },
       { id: "call-2", name: "get_receipt", result: {} },
+      // Called by a script.
+      { id: "code:script:0", name: "evm_call", result: null },
     ]);
   });
 });

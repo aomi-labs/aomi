@@ -1,3 +1,4 @@
+import { mainNetworks } from "@/controls/network-metadata";
 import { tagIcon } from "@/icons/tag-icons";
 import type {
   AomiPackage,
@@ -75,7 +76,7 @@ export const NAV_ITEMS: {
   { id: "on", label: "Enabled", icon: ToggleRightIcon },
   { id: "verified", label: "Verified", icon: SealCheckIcon },
   { id: "not_verified", label: "Not verified", icon: CubeIcon },
-  { id: "connect", label: "Needs a key", icon: KeyIcon },
+  { id: "connect", label: "Needs setup", icon: KeyIcon },
 ];
 
 export const GROUP_TITLES: Record<LibraryGroup, (agent: string) => string> = {
@@ -83,7 +84,7 @@ export const GROUP_TITLES: Record<LibraryGroup, (agent: string) => string> = {
   private: () => "Added with a code",
   verified: () => "Verified",
   other: () => "Not verified",
-  connect: () => "Needs a key",
+  connect: () => "Needs setup",
 };
 
 /** The views a guest has: nothing that depends on an account. */
@@ -277,12 +278,15 @@ function ordered(ids: Iterable<string>, order: Record<string, unknown>) {
   );
 }
 
-/** The network filter: the chains this host serves, as the rows name them
- * (the host keeps only served ones). A wildcard row adds no row of its own:
- * it counts under each served chain of its family. */
+/** The network filter: the main networks this host serves, as the rows name
+ * them (the host keeps only served ones). A wildcard row adds no row of its
+ * own: it counts under each served chain of its family. */
 export function networkItems(rows: readonly AomiPublicPackage[]): FilterItem[] {
-  const named = rows.flatMap((row) =>
-    row.chains.filter((name) => !wildcardFamily(name)).map(packageChainKey),
+  const named = mainNetworks(
+    rows.flatMap((row) =>
+      row.chains.filter((name) => !wildcardFamily(name)).map(packageChainKey),
+    ),
+    (name) => name,
   );
   // A Solana wildcard alone still offers Solana (mainnet) to filter by.
   const solana =
@@ -294,7 +298,12 @@ export function networkItems(rows: readonly AomiPublicPackage[]): FilterItem[] {
     (name) => {
       const chain = chainItem(name);
       // Keep the full network name in the details panel.
-      const label = name === "avalanche" ? "Avalanche" : name === "bsc" ? "BNB Chain" : chain.label;
+      const label =
+        name === "avalanche"
+          ? "Avalanche"
+          : name === "bsc"
+            ? "BNB Chain"
+            : chain.label;
       return { ...chain, label, icon: chain.icon ?? GlobeIcon };
     },
   );
@@ -407,12 +416,6 @@ export function walletLines(
   ];
 }
 
-/** `sha256:7c21…9a` → `7c21…9a`. */
-export function shortDigest(digest: string): string {
-  const hex = digest.slice(digest.indexOf(":") + 1);
-  return hex.length > 8 ? `${hex.slice(0, 4)}…${hex.slice(-2)}` : hex;
-}
-
 /** The HTTP status an account call failed with; 0 when there is none. */
 function statusOf(cause: unknown): number {
   return cause && typeof cause === "object" && "status" in cause
@@ -465,7 +468,7 @@ export function explainMutationError(cause: unknown, agent: string): string {
   if (isAomiError(cause, "consent_required"))
     return "Review what it may do, then turn it on again.";
   if (isAomiError(cause, "capabilities_unreadable"))
-    return "Can't read everything this release may do, so it can't be turned on.";
+    return "Can’t check this release, so it stays off.";
   if (isAomiError(cause, "agent_listed"))
     return `${agent} uses this package, so it stays on.`;
   if (status === 401) return "Sign in to change your packages.";

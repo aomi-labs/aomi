@@ -245,7 +245,7 @@ it("retries guest adoption after the authenticated list recovers", async () => {
   await start("/chat/guest?onboarding=1");
   expect(runtime.select).not.toHaveBeenCalled();
   expect(runtime.notify).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(runtime.retry).toHaveBeenCalledOnce();
   expect(runtime.select).not.toHaveBeenCalled();
   runtime.failed = false;

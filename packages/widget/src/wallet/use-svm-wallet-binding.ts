@@ -17,8 +17,7 @@ export type SvmBindingState =
   | { status: "bound"; signingMode: string }
   | { status: "error"; message: string };
 
-const DESCRIPTION =
-  "Bind this Solana wallet to your Aomi account so it can sign transactions.";
+const DESCRIPTION = "Link this Solana wallet to sign with it.";
 
 export function useSvmWalletBinding() {
   const adapter = useAomiWalletKit();
@@ -80,7 +79,10 @@ export function useSvmWalletBinding() {
     } catch (error) {
       setState({
         status: "error",
-        message: error instanceof Error ? error.message : "Bind failed",
+        message:
+          error instanceof Error
+            ? error.message
+            : "Couldn’t connect the wallet",
       });
       return false;
     } finally {

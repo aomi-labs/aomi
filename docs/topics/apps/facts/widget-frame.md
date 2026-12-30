@@ -57,7 +57,10 @@ React chat widget and for first-party host composition.
   Both keep the chat mounted so a draft survives navigation. Workflows
   stays visible while the account loads and when signed out. Only signed-in
   users fetch schedules, run history, and reports. Guests can sign in from the page.
-- The bell in the Workflows header turns on browser notifications for
+- Workflows has its title over its content, with the bell and New workflow
+  beside it. The top bar names only Portfolio and chats. Before anything is
+  saved, scheduled or run, the page is one line and the templates, without tabs.
+- The bell beside the Workflows title turns on browser notifications for
   scheduled runs, per viewer and browser (`scheduled/notifications.tsx`). They
   come from the schedule list the frame already polls, which then also polls
   while the tab is hidden. A tab must stay open. Only the latest run per
@@ -69,29 +72,32 @@ React chat widget and for first-party host composition.
 - Saved workflows, schedules and runs use Portfolio’s tab and Ledger row
   styles. Workflow details, editing, launch and review keep one backdrop.
   Wallet connection and app connection steps use the same transitions.
-- Workflows keeps its tabs visible while scrolling. Needs you shows up to
+- Workflows keeps its tabs visible while scrolling. To sign shows up to
   three recent runs waiting for a signature, approval or review on Saved
   and Scheduled. Runs lists waiting items first, then groups the rest by
-  day. Scheduled groups active, paused and finished schedules. Sorting by
+  day. Scheduled groups active, paused and done schedules. Sorting by
   status removes the grouping. Saved shows the latest non-test result in
-  the recent run history. The row shortcut opens the usual launch form.
+  the recent run history. The row shortcut opens the usual launch form. A
+  workflow with several runs has no shortcut; its page lists them.
 - Portfolio filters can search individual positions, protocols, wallets,
   tokens and chains. Workflow token inputs group catalog results by asset
   and require a specific deployment. Changing the network clears the token.
 - Rows and popups carry the logo of the workflow's first package, else of its
-  main token, else an icon per kind. Templates follow saved workflows
-  or appear first when the list is empty. New workflow offers chat or writing by hand.
+  main token, else an icon per kind. Templates follow saved workflows. New workflow offers chat or writing by hand.
 - Workflow popups share one layout (`scheduled/dialog.tsx`): everything sits
   on the same left and right edge, facts are one ruled table, and long or
   technical text (instructions, scripts, code, steps) is in closed rows at the
-  end. A workflow popup leads with its description, never its instructions.
+  end. A workflow popup leads with its description, never its instructions. A
+  menu switches between the files of a workflow that has several.
 - A wallet's logo keeps its brand colour when it stands alone in a row and
   takes the text colour inside a sentence. Token, chain and package marks
   always take the text colour.
 - A confirm opened from a popup slides up inside that popup's card
   (`SheetCardContext`). Elsewhere it is its own dialog.
-- A schedule popup states when it starts (the cadence, or the condition's
-  plain summary) and what it does, then its last and next check. An older
+- A schedule popup is titled with the schedule's name. The cadence sits beside
+  the status; a condition states its plain summary first. Then it says what the
+  schedule does, a prompt cut to three lines with Show all, and its last and
+  next check. An older
   condition without a summary reads “When its saved condition is met”.
   Condition code sits behind View code. A failed refresh keeps the data on
   screen.
@@ -105,7 +111,7 @@ React chat widget and for first-party host composition.
   wallet names.
 - Each workflow wallet input has its own picker. Read-only and Ask first
   runs can also work without wallet inputs. Automatic script schedules
-  require a separate signing wallet with Instant access for Portal.
+  name an `automatic_signer`, a wallet with Instant access for Portal.
 - Chat runs show the workflow icon from the first progress event. Activity
   groups them under Workflows, with a separate Subagents group for ordinary
   tasks. Both groups keep their own count and running status. Inline programs
@@ -135,17 +141,28 @@ React chat widget and for first-party host composition.
   known holdings until the replacement arrives. Manual refresh has a 30-second
   cooldown. A confirmed transaction triggers a fresh read even during cooldown.
   Signed-in users keep watched addresses in account-scoped widget storage.
-- The wallet and chain filters apply to the total, sections and hidden tokens.
-  Known net worth includes priced balances and fully priced positions, including
-  dust. The summary shows categories over $1, up to three per row. Vaults
+- When the API supplies a wallet observation, Balance details names the stale,
+  partial and unsupported wallets, one line per problem. Retained positions
+  stay visible. Fresh balances and confirmed zeros age after `fresh_until`
+  (Unix seconds), even when the poll revision stays unchanged. An incomplete
+  empty read cannot establish that the wallet holds nothing.
+- Lending cards round the health factor to two decimals. Health details
+  show up to four decimals. When only a debt-to-supply ratio is available,
+  the card labels it separately.
+- The wallet and location filters apply to the total and sections. Hidden
+  tokens are scoped to blockchain deployments. Known net worth includes
+  priced balances, fully priced positions and the reported net value of
+  each live service account once, including dust. The summary shows categories over $1, up to three per row. Vaults
   and lending supplies count as deposits. LP principal excludes claimable
   fees. Rewards and ready claims join fees. Hovering over a partial subtotal
   explains that it includes only priced amounts. These can come from
   positions excluded from net worth.
   Balance details groups excluded holdings separately from included
-  dust and shows the oldest balance and price observations in view. Expand
-  the status row to see each network once, with affected wallet counts
-  and distinct errors. Balances only means inventory completed without
+  dust and shows the oldest successful balance read and oldest price
+  separately. Position timestamps and failed or unread inventory never
+  supply the balance time. Expand the status row to see each network once,
+  affected wallet counts and coverage messages without raw reader errors.
+  Balances only means inventory completed without
   position readers. Those balances use the normal freshness window. Unpriced debt and
   failed refreshes stay visible beside the total. Both Portfolio settings and the footer open
   Hidden tokens. Only counts travel with the initial response.
@@ -156,11 +173,19 @@ React chat widget and for first-party host composition.
   it a value. The dust tab uses the priced rows already loaded.
 - Portfolio also labels networks from the package catalog, including Gnosis
   and Unichain. A portfolio network does not imply wallet signing support.
-- Token and position sheets default to Holdings except for ranges and
-  quoted perpetual trades. For multiple wallets, the
+- From 768px token and position sheets show two columns and no tabs, except
+  Overview and What if on a perpetual. The price chart fills its column, and
+  a position's technical facts sit behind More details. Below that they use tabs and default to
+  Holdings except for ranges and quoted perpetual trades. For multiple wallets, the
   first view shows each wallet's share. A selected or sole wallet shows
-  the split by chain. Shares use listed dollar values and are omitted for
-  missing prices, negative balances or a zero total.
+  the split under Held on. Shares use listed dollar values and are omitted
+  for missing prices, negative balances or a zero total.
+- Service holdings appear in Tokens with their own location and network.
+  Only verified live assets join the same asset held on a blockchain.
+  Testnet balances remain separate and do not count toward net worth.
+  Swap, Send and Bridge only target linked on-chain balances. Positions
+  shows open exposures. Margin, P&L and size do not contribute a second
+  value to the account.
 - Tokens join by the API's asset group across wallets and chains. A wallet
   selection includes all its networks in the current filters. Chain rows
   show balances and shares. Details lists sources, counts and copyable
@@ -185,12 +210,21 @@ React chat widget and for first-party host composition.
   even when one side has a zero balance. A tick gives an approximate price.
 - Vault Holdings shows shares and the amount per share for a single
   underlying asset. Only the underlying contributes to the total.
-- A quoted perpetual trade opens on Overview. The direction badge shows
-  size divided by collateral. The API sets the position value to the quoted
-  equity and excludes the individual legs from net worth. Net
+- A perpetual trade's market, side and size come from the API, not from its
+  legs. One with a dollar size or collateral opens on Overview. A missing
+  price or amount shows a dash, and nothing is derived from it. The direction
+  badge shows size divided by collateral. The API sets the position value to
+  the quoted equity and excludes the individual legs from net worth. Net
   P&L is equity less posted collateral, with the percentage relative to
   collateral. Liquidation distance is measured from the mark price.
-  The underlying token symbol remains in Details.
+  The underlying token symbol remains in Details alongside the read source,
+  block and chain coverage when available.
+- What if estimates a single perpetual trade’s linear P&L change from its
+  signed underlying quantity times the change in mark price. Quantity already
+  reflects leverage. The slider changes no holdings, equity or drafts. It
+  excludes fees, funding and liquidation. Estimates require a priced position,
+  full chain coverage, no reported reader failure, a valid quantity and mark,
+  and a position update within the portfolio’s one-minute freshness window.
 - All, Tokens and Positions filter both layouts. Filter holdings combines
   token, protocol, wallet and chain choices. Wallet and chain mirror the header.
   Token and protocol narrow the lists and their subtotals. Matching positions
@@ -230,7 +264,10 @@ React chat widget and for first-party host composition.
   token address match the saved token. Unknown tokens show initials.
   Sent and restored position tags show the logo of the saved package.
   Older tags without a package keep the generic position glyph.
-- Composer questions keep the action buttons visible as choices scroll.
+- A question answered by typing has no buttons of its own: the composer takes
+  the cursor (not on touch), and Stop turns into Send once there is something
+  to send.
+- Other composer questions keep the action buttons visible as choices scroll.
   Fades show which edges have more content. Token options and slider units
   use registry marks. A symbol alone must have one exact match. Chain,
   package, wallet and position options use the same IDs as composer tags.
@@ -259,9 +296,19 @@ React chat widget and for first-party host composition.
 
 ## Layout Behavior
 
+`AomiSheet` has three sizes: small (422px, the default), medium (600px, every
+Workflows popup and Hidden tokens) and large (800px, Token and Position).
+Height follows the content up to a cap. Medium and large fill a phone's screen.
+Popup titles stop at two lines and show the rest on hover.
+
 `AomiSheet` blurs the page on the first frame. The dimming color and card
 animate separately so the shared container stays opaque. Reduced motion
 disables both transitions.
+
+Motion has three lengths, 90, 120 and 150 ms, in `design-tokens.css`.
+`DURATION` in `ui/aomi/motion.tsx` repeats them for animations started from
+script. The marker of a tab, segment or nav list travels by transform alone.
+The card tabs of the portfolio keep both lists mounted and hide one.
 
 When the reader scrolls up, automatic trace folds leave the thread scroll position under the reader’s control.
 
@@ -298,12 +345,23 @@ The Portal's `/sign/:ref` page reads the commit and loads the review sheet's cod
 
 ## Guest conversation layout
 
-Visitors and confirmed guests see the guided layout at Portal home. New chat
-uses `?onboarding=0`. A saved guided conversation carries `?onboarding=1` on
-its thread link. Unmarked threads, agent links and signed-in accounts use
-the ordinary vertical transcript. The flag selects presentation only.
+Portal home (`/`) is the ordinary home for everyone. The guided layout opens
+only at `/start`, for visitors and guests. A conversation started there carries
+`?onboarding=1` on its thread link. New chat, sign-in and sign-out go to `/`.
+Unmarked threads, agent links and signed-in accounts use the ordinary vertical
+transcript. The flag selects presentation only.
 
-Portal shows two stationary rows of prompts on the signed-in welcome screen. Embeds can opt into scrolling with `aui-suggestions-marquee`.
+The Edge (`apps/edge/src/portal/start.ts`) decides who reaches `/start`. A
+browser it knows gets a 302 to `/` with the query kept. It knows a browser by
+any Better Auth session cookie, whether or not the session is still valid, or
+by `aomi-seen` (`__Host-` prefixed on HTTPS, `HttpOnly`, value `1`, 400 days,
+renewed on every page load). The Edge sets `aomi-seen` when a response starts a
+session, which covers sign-in and a guest's first message, and when the page
+posts to `/start` because someone left onboarding. Opening `/` does not
+set it for a new browser. It survives sign-out. `/start?show=1` skips the check
+and opens the guided page for a signed-in account too.
+
+Portal slides two rows of prompts across the signed-in welcome screen with `aui-suggestions-marquee`, which embeds can use too. They pause under the pointer and wrap in place for keyboard focus and reduced motion.
 
 Tabs announce session changes without credentials and re-read their cookie
 on activation. A confirmed sign-out replaces the URL with home. Guest and

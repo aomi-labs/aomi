@@ -25,7 +25,6 @@ describe("CommandPalette", () => {
   });
 
   afterEach(() => {
-    document.body.innerHTML = "";
     window.localStorage.clear();
   });
 

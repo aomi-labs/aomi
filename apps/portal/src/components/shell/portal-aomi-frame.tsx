@@ -10,9 +10,9 @@ import {
 import { useHydrated } from "@tanstack/react-router";
 import type { AomiRoutingConfig } from "@aomi-labs/widget";
 import { AomiFrame } from "@aomi-labs/widget/frame";
+import { TopNotice } from "@/components/shell/top-notice";
 import { usePortalOnboarding } from "./use-onboarding";
 import {
-  AomiButton,
   DEFAULT_SIDEBAR_PRODUCTS,
   getBackendUrl,
   HeaderControls,
@@ -26,6 +26,7 @@ import {
   type AomiPage,
   type SettingsTab,
   type WalletAccountMenuOptions,
+  AomiButton,
 } from "@aomi-labs/widget/host-composition";
 import { identifyAccount } from "@aomi-labs/app-kit/analytics";
 import { useAomiRuntime } from "@aomi-labs/react";
@@ -33,6 +34,7 @@ import { OverlayPortal } from "@/components/shell/overlay-portal";
 import {
   ChatUrl,
   useGoToPage,
+  useOnStart,
   usePortalPage,
   useSetSearch,
   type OpenedChat,
@@ -128,17 +130,6 @@ function PortalHeaderControls({
 type Identity =
   | NonNullable<ReturnType<typeof useRuntimeAccount>>
   | { kind: "resolving" | "error" | "visitor" };
-type Entry = "home" | "new" | "guided-thread" | "thread" | "other";
-
-function entryFor(
-  page: AomiPage,
-  agent: ReturnType<typeof useRequestedAgentConfig>,
-  flag: string | null,
-): Entry {
-  if (page.name !== "chat" || agent.agent || agent.locked) return "other";
-  if (page.thread) return flag === "1" ? "guided-thread" : "thread";
-  return flag === "0" ? "new" : "home";
-}
 
 // Tabs exchange invalidations only. Each reads its own same-origin session.
 function usePortalSession(identity: Identity) {
@@ -258,14 +249,19 @@ export function PortalAomiFrame() {
         ? { kind: "resolving" }
         : (account ?? { kind: "visitor" });
   usePortalSession(identity);
-  const flag = params.get("onboarding");
-  const entry = entryFor(page, requestedAgent, flag);
+  // Onboarding opens only at `/start` and stays with the chat started there.
+  // `/` is the ordinary home for everyone.
+  const start = useOnStart();
+  const forced = start && params.get("show") === "1";
   const eligible = identity.kind === "visitor" || identity.kind === "guest";
   const guided =
-    (entry === "home" || entry === "guided-thread") &&
-    (eligible || (flag === "1" && identity.kind === "resolving"));
+    page.name === "chat" &&
+    !requestedAgent.agent &&
+    !requestedAgent.locked &&
+    (start || (!!page.thread && params.get("onboarding") === "1")) &&
+    (eligible || identity.kind === "resolving" || forced);
   const onboarding = usePortalOnboarding(
-    guided && eligible,
+    guided && identity.kind !== "resolving",
     identity.kind === "user",
   );
   const lockedAgent = requestedAgent.locked ? requestedAgent.agent : null;
@@ -405,6 +401,12 @@ export function PortalAomiFrame() {
     [],
   );
   const { revision, clearThreadUrl } = accountFrameScope;
+  // Signing in at `/start` ends onboarding there, `show=1` or not.
+  const signedInAtStart =
+    start && identity.kind === "user" && (!forced || revision > 0);
+  useEffect(() => {
+    if (signedInAtStart) go({ name: "chat" }, true);
+  }, [signedInAtStart, go]);
   const leaveLinkedChat = useEffectEvent(() => {
     if (eligible) void router.replace("/");
     else if (page.name === "chat" && page.thread) go({ name: "chat" }, true);
@@ -432,26 +434,27 @@ export function PortalAomiFrame() {
       className="bg-background relative h-full w-full overflow-hidden"
     >
       {identity.kind === "error" && (
-        <div role="alert">
-          Could not verify your session.{" "}
-          <AomiButton onClick={() => void refreshAccount?.()}>Retry</AomiButton>
-        </div>
+        <TopNotice onRetry={() => void refreshAccount?.()}>
+          Couldn’t check your session.
+        </TopNotice>
       )}
       {handoffMismatch && (
-        <div
-          role="alert"
-          className="bg-background border-border z-toast rounded-card shadow-popover absolute inset-x-4 top-4 border p-4"
+        <TopNotice
+          tone="warning"
+          action={
+            <AomiButton
+              variant="ghost"
+              size="sm"
+              className="-my-1.5 -mr-1.5 text-current"
+              onClick={() => setHandoffMismatch(false)}
+            >
+              Dismiss
+            </AomiButton>
+          }
         >
           Your Aomi account changed while opening this page. Return to the
           Fuzzer and choose an account again before adding credits.
-          <AomiButton
-            size="sm"
-            className="ml-3 h-auto py-1"
-            onClick={() => setHandoffMismatch(false)}
-          >
-            Dismiss
-          </AomiButton>
-        </div>
+        </TopNotice>
       )}
       <div data-testid="portal-frame-content" className="h-full w-full">
         <AomiFrame.Root
@@ -459,15 +462,14 @@ export function PortalAomiFrame() {
           products={DEFAULT_SIDEBAR_PRODUCTS}
           portfolio="api"
           page={page}
-          onPageChange={(next) =>
-            go(
-              next,
-              false,
-              next.name === "chat" && !next.thread && eligible
-                ? "0"
-                : undefined,
-            )
-          }
+          onPageChange={(next) => {
+            if (guided)
+              void fetch("/start", {
+                method: "POST",
+                keepalive: true,
+              }).catch(() => {});
+            go(next);
+          }}
           apiKeyPersistence="session"
           width="100%"
           height="100%"
@@ -483,7 +485,7 @@ export function PortalAomiFrame() {
           walletFamilies={["evm", "solana"]}
           walletConnectLabel="Sign in"
           walletAccountMenu={walletAccountMenu}
-          className="portal-aomi-frame aui-suggestions-grid rounded-none border-0 shadow-none"
+          className="portal-aomi-frame aui-suggestions-marquee rounded-none border-0 shadow-none"
           clientOptions={clientOptions}
         >
           <PortalFrameContents

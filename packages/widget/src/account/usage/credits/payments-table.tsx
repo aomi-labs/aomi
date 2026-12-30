@@ -10,7 +10,8 @@ import {
 import { cn } from "@/lib/cn";
 import { dataTable } from "@/ui/aomi/data-table";
 import { StatusPill } from "@/ui/aomi/status-pill";
-import { formatDollars } from "./format";
+import { formatDate, formatUsd } from "@/lib/format";
+
 
 const NETWORKS: Record<string, { name: string; explorer: string }> = {
   "eip155:1": { name: "Ethereum", explorer: "https://etherscan.io" },
@@ -112,7 +113,7 @@ function PaymentRow({ entry }: { entry: CreditLedgerEntry }) {
         )}
       >
         {added ? "" : "−"}
-        {formatDollars(Math.abs(entry.amount_microusd) / 1_000_000)}
+        {formatUsd(Math.abs(entry.amount_microusd) / 1_000_000)}
       </span>
       <span className="text-aomi-muted type-meta @[560px]:contents @[560px]:type-meta flex min-w-0 items-center gap-1.5">
         <span
@@ -120,11 +121,7 @@ function PaymentRow({ entry }: { entry: CreditLedgerEntry }) {
           aria-colindex={1}
           className="@[560px]:order-1 shrink-0 tabular-nums"
         >
-          {new Date(entry.created_at * 1000).toLocaleDateString("en-US", {
-            month: "short",
-            day: "numeric",
-            timeZone: "UTC",
-          })}
+          {formatDate(entry.created_at)}
         </span>
         <span aria-hidden className="@[560px]:hidden">
           ·

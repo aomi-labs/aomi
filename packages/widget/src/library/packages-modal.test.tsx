@@ -8,10 +8,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import {
-  unreadableScope,
-  type AomiPackage,
-} from "@aomi-labs/client";
+import { unreadableScope, type AomiPackage } from "@aomi-labs/client";
 import { useAomiDisplayCache } from "@aomi-labs/react";
 import { usePackagePickerItems } from "@/composer/capability-composer/catalog";
 import { onCapabilityMentionRequest } from "@/composer/capability-composer/model";
@@ -78,6 +75,7 @@ function installBackend(
   let account = "acct-1";
   const calls: Call[] = [];
   const listQueries: string[] = [];
+  let listGate = Promise.resolve();
   const choiceQueries: string[] = [];
   const update = (id: number, change: Partial<AomiPackage>) => {
     rows = rows.map((row) =>
@@ -114,6 +112,7 @@ function installBackend(
         return Response.json({ error: "account_changed" }, { status: 409 });
       if (url.pathname === "/api/account/packages") {
         listQueries.push(url.search);
+        await listGate;
         return Response.json(catalog(rows));
       }
       if (url.pathname === "/api/account/packages/activate") {
@@ -181,6 +180,12 @@ function installBackend(
     writes: () => calls.filter((call) => call.method !== "GET"),
     reads: () =>
       calls.filter((call) => call.path === "/api/account/packages").length,
+    /** Holds the next list answers until the returned function is called. */
+    holdList: () => {
+      let release = () => {};
+      listGate = new Promise((resolve) => (release = resolve));
+      return release;
+    },
     setRows: (next: AomiPackage[]) => {
       rows = next;
     },
@@ -253,7 +258,9 @@ describe("packages modal", () => {
     const headings = within(screen.getByRole("main"))
       .getAllByRole("heading", { level: 2 })
       .map((heading) => heading.textContent);
-    expect(headings.join("|")).toMatch(/Used by Aomi.*More packages.*Not verified/);
+    expect(headings.join("|")).toMatch(
+      /Used by Aomi.*More packages.*Not verified/,
+    );
     expect(screen.queryAllByRole("switch")).toEqual([]);
     // The first package listed is open and locked on.
     const aave = within(details("Aave"));
@@ -358,7 +365,7 @@ describe("packages modal", () => {
     expect(confirm.getByText("Remove Secret Tool?")).toBeTruthy();
     expect(
       confirm.getByText(
-        "It leaves your Library and your saved secrets for it are permanently deleted. To add it again you need a valid code from the publisher.",
+        "Its secrets are deleted. You’ll need a code to add it again.",
       ),
     ).toBeTruthy();
     fireEvent.click(confirm.getByRole("button", { name: "Cancel" }));
@@ -461,7 +468,9 @@ describe("packages modal", () => {
     expect(notice.getByText("Base")).toBeTruthy();
     expect(notice.queryByText("Prepares EVM transactions")).toBeNull();
     expect(
-      notice.getByText('Asks you to sign "Order" for any name on Base at "0xabc" (any version)'),
+      notice.getByText(
+        'Asks you to sign "Order" for any name on Base at "0xabc" (any version)',
+      ),
     ).toBeTruthy();
     expect(notice.getByText("api.gmgn.ai")).toBeTruthy();
     fireEvent.click(notice.getByRole("button", { name: "Cancel" }));
@@ -562,7 +571,9 @@ describe("packages modal", () => {
     ]);
     await renderModal();
     expect(
-      rowOf("Hoodit trade").getByRole("button", { name: "Turn on Hoodit trade" }),
+      rowOf("Hoodit trade").getByRole("button", {
+        name: "Turn on Hoodit trade",
+      }),
     ).toBeTruthy();
     expect(
       rowOf("Hoodit trade").queryByRole("button", {
@@ -831,7 +842,7 @@ describe("packages modal", () => {
     expect(keys.getByText("Not added")).toBeTruthy();
     expect(keys.queryByText("POLY_BUILDER")).toBeNull();
     expect(keys.getByRole("button", { name: "Add secrets" })).toBeTruthy();
-    expect(keys.queryByRole("button", { name: "Remove secrets" })).toBeNull();
+    expect(keys.queryByRole("button", { name: "Delete secrets" })).toBeNull();
     actOn("Polymarket", "Connect");
     const sheet = await screen.findByRole("dialog", {
       name: "Connect Polymarket",
@@ -856,10 +867,10 @@ describe("packages modal", () => {
     ]);
     expect(within(details("Polymarket")).getByText("Added")).toBeTruthy();
 
-    // Remove secrets clears the saved person key; Connect comes back.
+    // Delete secrets clears the saved person key; Connect comes back.
     fireEvent.click(
       within(details("Polymarket")).getByRole("button", {
-        name: "Remove secrets",
+        name: "Delete secrets",
       }),
     );
     await footerAction("Polymarket", "Connect");
@@ -870,7 +881,7 @@ describe("packages modal", () => {
     });
     expect(
       within(details("Polymarket")).queryByRole("button", {
-        name: "Remove secrets",
+        name: "Delete secrets",
       }),
     ).toBeNull();
   });
@@ -899,12 +910,12 @@ describe("packages modal", () => {
   it("lists the packages to connect as one group", async () => {
     installBackend([NEEDS_KEY, VERIFIED]);
     await renderModal();
-    fireEvent.click(screen.getByRole("button", { name: /^Needs a key/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Needs setup/ }));
     expect(
       within(screen.getByRole("main"))
         .getAllByRole("heading", { level: 2 })
         .map((h) => h.textContent),
-    ).toEqual(["Needs a key"]);
+    ).toEqual(["Needs setup"]);
     expect(screen.getAllByRole("article")).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(screen.getAllByRole("article")).toHaveLength(2);
@@ -1024,7 +1035,13 @@ describe("packages modal", () => {
     const panel = within(details("Jupiter"));
     expect(
       panel.getAllByRole("heading", { level: 3 }).map((h) => h.textContent),
-    ).toEqual(["Networks in Aomi", "Wallet", "Instructions", "Tools", "Connects to"]);
+    ).toEqual([
+      "Networks in Aomi",
+      "Wallet",
+      "Instructions",
+      "Tools",
+      "Connects to",
+    ]);
     // The tally sits beside the heading, not inside it.
     expect(
       panel.getByRole("heading", { name: "Tools" }).nextElementSibling,
@@ -1038,7 +1055,7 @@ describe("packages modal", () => {
     expect(panel.getByText("api.jup.ag")).toBeTruthy();
     expect(panel.getByText("The publisher provides the secret.")).toBeTruthy();
     expect(panel.getByText(/Release 4/)).toHaveTextContent(
-      "Release 4 · 7c21…9a",
+      "Release 4 · 7c21dea",
     );
     // Tools read by plain name; each opens to its one-sentence summary.
     expect(panel.getByRole("button", { name: "Quote" })).toBeTruthy();
@@ -1301,6 +1318,69 @@ describe("packages modal", () => {
     expect(backend.choiceQueries).toEqual([
       "?thread_id=saved-chat&account=acct-1",
     ]);
+  });
+
+  describe("opened in a second chat, before that chat's own rows arrive", () => {
+    const inChat = (id: string) => {
+      host.runtime = { currentThreadId: id, isRemoteThread: () => true };
+    };
+    const library = (open: boolean) =>
+      open ? <PackagesModal onClose={() => undefined} /> : null;
+    const skeleton = () =>
+      screen.queryByRole("status", { name: "Loading library" });
+
+    /** Reads the Library in chat "one", then opens it in chat "two". */
+    async function openSecond(backend: ReturnType<typeof installBackend>) {
+      inChat("one");
+      const view = render(library(true), { wrapper: AccountOverviewFixture });
+      await screen.findByLabelText("Open Jupiter details");
+      view.rerender(library(false));
+      const release = backend.holdList();
+      inChat("two");
+      view.rerender(library(true));
+      return { view, release };
+    }
+
+    it("shows the rows already read, then its own", async () => {
+      const backend = installBackend([VERIFIED]);
+      const { release } = await openSecond(backend);
+      expect(skeleton()).toBeNull();
+      expect(screen.getByLabelText("Open Jupiter details")).toBeTruthy();
+      expect(backend.listQueries).toEqual(["?thread_id=one", "?thread_id=two"]);
+
+      backend.setRows([PRIVATE_ON]);
+      await act(async () => release());
+      expect(
+        await screen.findByLabelText("Open Secret Tool details"),
+      ).toBeTruthy();
+      expect(screen.queryByLabelText("Open Jupiter details")).toBeNull();
+    });
+
+    it("sends a change made meanwhile to that chat", async () => {
+      const backend = installBackend([VERIFIED]);
+      const { release } = await openSecond(backend);
+      actOn("Jupiter", "Turn off");
+      await waitFor(() =>
+        expect(backend.choiceQueries).toEqual([
+          "?thread_id=two&account=acct-1",
+        ]),
+      );
+      await act(async () => release());
+      await footerAction("Jupiter", "Turn on");
+    });
+
+    it("never shows them to another account", async () => {
+      const backend = installBackend([VERIFIED]);
+      const { view, release } = await openSecond(backend);
+      backend.signIn("acct-2");
+      await act(async () =>
+        seedAccountOverview({ user: { user_id: "acct-2" } }),
+      );
+      view.rerender(library(true));
+      expect(skeleton()).toBeTruthy();
+      expect(screen.queryByLabelText("Open Jupiter details")).toBeNull();
+      await act(async () => release());
+    });
   });
 
   it("offers a guest Retry when the public read fails", async () => {

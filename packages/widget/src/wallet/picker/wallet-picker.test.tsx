@@ -8,6 +8,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { ExtUserProvider } from "@aomi-labs/react";
 import type { AomiWalletKit } from "@/wallet/types";
@@ -141,19 +142,50 @@ function Harness({
 }
 
 describe("wallet sheet", () => {
-  it("lists social sign-in, detected wallets and more wallets, with Phantom once", () => {
+  it("lists every way in at once, each network's wallets together", () => {
     render(<Harness initial={baseKit()} />);
     expect(screen.getByText("Sign in to Aomi")).toBeInTheDocument();
-    expect(screen.getByText("Social sign-in")).toBeInTheDocument();
-    expect(screen.getByText("More wallets")).toBeInTheDocument();
-    expect(screen.getAllByText("Phantom")).toHaveLength(1);
-    expect(screen.getByText("EVM and SVM")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByText("Phantom"));
+    const rows = (group: string) =>
+      within(screen.getByRole("region", { name: group }))
+        .getAllByRole("button")
+        .map((row) => row.textContent);
     expect(
-      screen.getByText("Which network do you want to use?"),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Solana")).toBeInTheDocument();
+      screen.getByRole("button", { name: /Privy/ }).closest("section"),
+    ).toBeNull();
+    expect(rows("EVM networks")).toEqual([
+      "RabbyInstalled",
+      "PhantomInstalled",
+      "WalletConnectScan with a phone wallet",
+    ]);
+    expect(rows("Solana")).toEqual(["PhantomInstalled"]);
+  });
+
+  it.each([
+    ["EVM networks", "connectEvmWallet"],
+    ["Solana", "connectSolanaWallet"],
+  ] as const)(
+    "connects Phantom on %s straight from its list",
+    (group, call) => {
+      const connect = {
+        connectEvmWallet: vi.fn(async () => {}),
+        connectSolanaWallet: vi.fn(async () => {}),
+      };
+      render(<Harness initial={baseKit(connect)} />);
+      fireEvent.click(
+        within(screen.getByRole("region", { name: group })).getByText(
+          "Phantom",
+        ),
+      );
+      expect(screen.getByText("Check Phantom")).toBeInTheDocument();
+      for (const [name, spy] of Object.entries(connect))
+        expect(spy).toHaveBeenCalledTimes(name === call ? 1 : 0);
+    },
+  );
+
+  it("has no Solana list without a Solana wallet", () => {
+    render(<Harness initial={baseKit({ solanaWallets: [] })} />);
+    expect(screen.getByRole("region", { name: "EVM networks" })).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Solana" })).toBeNull();
   });
 
   it("adds a New agent wallet row on top when adding, which names and creates one", async () => {
@@ -172,9 +204,6 @@ describe("wallet sheet", () => {
       }),
     );
     render(<Harness initial={baseKit({ accountUser: { id: "acct-1" } })} />);
-    expect(
-      screen.getByText("Create one Aomi hosts, or connect one you own"),
-    ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /New agent wallet/ }));
     // The step loads on demand.
     const name = await screen.findByRole(
@@ -403,6 +432,29 @@ describe("wallet sheet", () => {
     expect(linkWallet).not.toHaveBeenCalled();
   });
 
+  it("allows retry after linked wallet selection fails without relinking", async () => {
+    const linkWallet = vi.fn();
+    const selectAccount = vi.fn().mockRejectedValueOnce(new Error("offline"));
+    render(
+      <Harness
+        initial={baseKit({
+          accountUser: { id: "acct-1" },
+          wallets: [rabbyRow(MAIN, { state: "ready", linked: true })],
+          selectAccount,
+          linkWallet,
+        })}
+      />,
+    );
+    fireEvent.click(screen.getByText("Rabby"));
+    await screen.findByText("Couldn’t select Rabby. Try again.");
+    fireEvent.click(screen.getByText("Rabby"));
+    await waitFor(() =>
+      expect(screen.queryByText("Add a wallet")).not.toBeInTheDocument(),
+    );
+    expect(selectAccount).toHaveBeenCalledTimes(2);
+    expect(linkWallet).not.toHaveBeenCalled();
+  });
+
   it("reconnects an embedded address through its own provider", () => {
     const connectSocial = vi.fn(async () => undefined);
     const key = `evm:${MAIN}`;
@@ -447,7 +499,7 @@ describe("wallet sheet", () => {
             error: "account_merge_available",
             ticket: "t1",
             other: {
-              name: "0xdA65…3CF0",
+              name: "0xDA65…3CF0",
               created_at: "2026-09-12T00:00:00Z",
               chats: 12,
               wallets: 2,
@@ -527,7 +579,7 @@ describe("wallet sheet", () => {
     ],
     [
       "account_merge_in_progress",
-      "One of these accounts is being linked right now. Try again in a minute.",
+      "One of these accounts is being connected right now. Try again in a minute.",
     ],
   ])("explains why a merge remains blocked: %s", async (code, copy) => {
     const mergeAccount = vi
@@ -658,7 +710,7 @@ describe("wallet app switching accounts", () => {
     );
     expect(await screen.findByText("New address in Rabby")).toBeInTheDocument();
     expect(
-      screen.getByText(/Until you verify, Aomi keeps using 0xda65…3cf0/),
+      screen.getByText(/Until you verify, Aomi keeps using 0xDA65…3CF0/),
     ).toBeInTheDocument();
     fireEvent.click(
       screen.getByRole("button", { name: "Verify and add to account" }),

@@ -1,6 +1,7 @@
 "use client";
 
-import { formatChange } from "@/lib/format-change";
+import { formatChange, formatAmount, formatSmallUsd } from "@/lib/format";
+import { ServiceMark, serviceName, networkName } from "@/icons/service-mark";
 import { MarkStack } from "@/icons/mark-stack";
 import type { KeyboardEvent, ReactNode } from "react";
 import {
@@ -16,8 +17,6 @@ import {
   ArrowUpIcon,
   ArrowDownIcon,
   BankIcon,
-  CaretDownIcon,
-  CaretUpIcon,
   ChartLineUpIcon,
   ChatCircleIcon,
   HandCoinsIcon,
@@ -34,20 +33,23 @@ import {
 } from "@/icons/ui-icons";
 import { traceIcon } from "@/thread/trace-icons";
 import { BrandMark } from "@/account/account-management/controls";
-import { AomiButton, aomiButton } from "@/ui/aomi/button";
-import { LoadingLine } from "@/ui/aomi/loading-pane";
+import { aomiButton } from "@/ui/aomi/button";
 import { positionMark } from "@/composer/capability-composer/positions";
 import {
   changeTone,
-  formatAmount,
+  detailAmount,
   kindLabel,
   activeLeg,
   legLabel,
   legSymbol,
-  perpMarket,
+  perpLeverage,
+  perpSize,
+  serviceKey,
+  type ChainValue,
   positionState,
   positionTitle,
   positionTotals,
+  usdOrDash,
   type PositionBreakdown,
   type PositionGroup,
   type PositionRow,
@@ -61,6 +63,8 @@ import {
   plural,
   type PortfolioWalletInfo,
 } from "@aomi-labs/client/trace";
+import { FoldCaret } from "@/ui/aomi/fold";
+import { toneText } from "@/ui/aomi/status-pill";
 
 /** One Phosphor icon per kind. */
 const KIND_ICONS: Record<string, IconComponent> = {
@@ -85,13 +89,6 @@ export function KindIcon({
   const Icon = KIND_ICONS[kind] ?? StackIcon;
   return <Icon aria-hidden className={className} />;
 }
-
-export const toneText: Record<Tone, string> = {
-  neutral: "text-aomi-muted",
-  success: "text-aomi-success",
-  warning: "text-aomi-warning-ink",
-  danger: "text-aomi-danger",
-};
 
 /** A token's mark: its icon key, else the generic disc with its symbol. */
 export function TokenMark({
@@ -129,10 +126,10 @@ export function PositionMarkIcon({
   row: PositionRow;
   className?: string;
 }) {
+  const { location, perp, icon } = row.position;
+  if (perp && !location)
+    return <TokenMark icon={icon} symbol={perp.market} className={className} />;
   const Mark = positionMark(row.position);
-  const market = perpMarket(row.position);
-  if (market && row.position.perp)
-    return <LegMark leg={market.leg} className={className} />;
   return <Mark aria-hidden className={className} />;
 }
 
@@ -140,13 +137,14 @@ export function PositionHeading({
   position,
   names,
 }: Pick<PositionRow, "position"> & { names: ReadonlyMap<string, string> }) {
-  const market = perpMarket(position);
-  if (!market || !position.perp) return positionTitle(position, names);
-  const long = market.leg.role === "long";
+  const { perp } = position;
+  if (!perp) return positionTitle(position, names);
+  const long = perp.side === "long";
+  const leverage = perpLeverage(perp);
   const Arrow = long ? ArrowUpIcon : ArrowDownIcon;
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      {market.symbol}
+      {perp.market ?? positionTitle(position, names)}
       <span
         className={cn(
           "type-label inline-flex shrink-0 items-center gap-1 rounded-full py-0.5 pr-2 pl-1.5 font-medium",
@@ -157,7 +155,7 @@ export function PositionHeading({
       >
         <Arrow aria-hidden className="size-3.5" />
         {long ? "Long" : "Short"}
-        {market.leverage != null && <span>{market.leverage}×</span>}
+        {leverage !== null && <span>{leverage}×</span>}
       </span>
     </span>
   );
@@ -170,7 +168,11 @@ export function PerpPnl({
   quote: PortfolioPerp;
   detailed?: boolean;
 }) {
-  const pnl = quote.equity_usd - quote.collateral_usd;
+  const { collateral_usd: collateral, equity_usd: equity } = quote;
+  const pnl =
+    quote.unrealized_pnl_usd ??
+    (equity != null && collateral !== null ? equity - collateral : null);
+  if (pnl === null) return detailed ? "–" : null;
   return (
     <span
       className={cn(
@@ -182,16 +184,32 @@ export function PerpPnl({
         {pnl >= 0.005 && "+"}
         {formatUsd(pnl)}
       </span>
-      {detailed && quote.collateral_usd > 0 && (
-        <span>({formatChange((100 * pnl) / quote.collateral_usd)})</span>
+      {detailed && collateral !== null && collateral > 0 && (
+        <span>({formatChange((100 * pnl) / collateral)})</span>
       )}
       {!detailed && <span>P&amp;L</span>}
     </span>
   );
 }
 
+export const placeMark = ({
+  location,
+  chain,
+}: Pick<ChainValue, "location" | "chain">) =>
+  location ? (
+    <ServiceMark location={location} className="size-4" />
+  ) : (
+    chainMark(chain)
+  );
+
+export const placeName = ({
+  location,
+  chain,
+}: Pick<ChainValue, "location" | "chain">) =>
+  location ? serviceName(location) : tokenChainLabel(chain);
+
 export function ChainLabel({ chain }: { chain: string }) {
-  const Mark = traceIcon(`chain:${chain}`);
+  const Mark = traceIcon("chain:" + chain);
   return (
     <span className="inline-flex min-w-0 items-center gap-1">
       <Mark aria-hidden className="size-3 shrink-0" />
@@ -237,18 +255,73 @@ export function WalletLabel({
 }
 
 export const chainMark = (chain: string) => {
-  const Mark = traceIcon(`chain:${chain}`);
+  const Mark = traceIcon("chain:" + chain);
   return <Mark aria-hidden className="size-3" />;
 };
 
+export function GroupMark({
+  group,
+  className,
+}: {
+  group: TokenGroup;
+  className: string;
+}) {
+  const { serviceRows, rows, icon, symbol } = group;
+  const location = serviceRows[0]?.location;
+  if (
+    location &&
+    !rows.length &&
+    serviceRows.every((row) => row.location.package === location.package)
+  )
+    return (
+      <ServiceMark
+        location={location}
+        icon={icon}
+        symbol={symbol}
+        className={className}
+      />
+    );
+  return <TokenMark icon={icon} symbol={symbol} className={className} />;
+}
+
+// Balances on other networks are grouped separately from live tokens.
+// Keep the network visible even when the group spans several services.
+function groupNetwork(group: TokenGroup) {
+  const network = group.serviceRows[0]?.location.network;
+  return network && network !== "mainnet" ? networkName(network) : undefined;
+}
+
+export function tokenTitle(group: TokenGroup) {
+  const network = groupNetwork(group);
+  return network ? group.symbol + " · " + network : group.symbol;
+}
+
 export function GroupChains({ group }: { group: TokenGroup }) {
+  const network = groupNetwork(group);
+  const services = new Map(
+    group.serviceRows.map(({ location }) => [serviceKey(location), location]),
+  );
   const [only] = group.chains;
-  if (group.chains.length === 1 && only)
-    return <ChainLabel chain={only.chain} />;
+  const count = group.chains.length + services.size;
+  if (count === 1 && only) return <ChainLabel chain={only.chain} />;
+  if (count === 1 && group.serviceRows[0])
+    return (
+      <span className="truncate">
+        {serviceName(group.serviceRows[0].location)}
+      </span>
+    );
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-      <MarkStack marks={group.chains.map((held) => chainMark(held.chain))} />
-      {plural(group.chains.length, "chain")}
+      <MarkStack
+        marks={[
+          ...group.chains.map((held) => chainMark(held.chain)),
+          ...[...services].map(([key, location]) => (
+            <ServiceMark key={key} location={location} className="size-3" />
+          )),
+        ]}
+      />
+      {plural(count, services.size ? "place" : "chain")}
+      {network && " · " + network}
     </span>
   );
 }
@@ -293,16 +366,15 @@ export function ShowMoreButton({
 }) {
   return (
     <div className="flex justify-center">
-      <AomiButton
-        variant="ghost"
+      <button
+        type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className="text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg rounded-control type-meta flex px-2.5 font-normal"
+        className="text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg rounded-control type-meta flex h-8 items-center gap-1.5 px-2.5 whitespace-nowrap transition-colors"
       >
         {open ? (
           <>
             <span className="text-aomi-fg font-medium">Show fewer</span>
-            <CaretUpIcon aria-hidden className="size-3 shrink-0" />
           </>
         ) : (
           <>
@@ -325,10 +397,10 @@ export function ShowMoreButton({
                 <span className="tabular-nums">{formatUsd(usd)}</span>
               </>
             )}
-            <CaretDownIcon aria-hidden className="size-3 shrink-0" />
           </>
         )}
-      </AomiButton>
+        <FoldCaret open={open} className="size-3 text-current" />
+      </button>
     </div>
   );
 }
@@ -347,7 +419,7 @@ export function Change({ percent }: { percent?: number | null }) {
 export const groupAmount = (group: TokenGroup) =>
   group.amount === null
     ? "Amount unknown"
-    : `${formatAmount(group.amount)} ${group.symbol}`;
+    : `${group.serviceRows.length ? detailAmount(group.amount) : formatAmount(group.amount)} ${group.symbol}`;
 
 /** Muted marks in one line, separated by a middle dot. */
 export function MetaLine({
@@ -404,7 +476,7 @@ export function AskButton({
 }
 
 const tileClass =
-  "border-aomi-border bg-aomi-raised hover:bg-aomi-hover focus-visible:ring-aomi-ring rounded-card min-w-0 cursor-pointer border text-left outline-none transition-colors focus-visible:ring-2";
+  "border-aomi-border bg-aomi-raised hover:border-aomi-muted-soft focus-visible:ring-aomi-ring rounded-card min-w-0 cursor-pointer border text-left outline-none transition-colors focus-visible:ring-2";
 
 const summaryIcons = {
   "in pools": WavesIcon,
@@ -477,11 +549,7 @@ export function PositionSummary({ rows }: { rows: PositionRow[] }) {
           >
             <Icon aria-hidden className="text-aomi-muted size-3.5 shrink-0" />
             <span className="text-aomi-fg col-span-2 row-start-1 tabular-nums">
-              {usd === null
-                ? "Not priced"
-                : usd > 0 && usd < 0.01
-                  ? "<$0.01"
-                  : formatUsd(usd)}
+              {usd === null ? "Not priced" : formatSmallUsd(usd)}
             </span>
             <span className="text-aomi-muted">{role}</span>
           </span>
@@ -493,22 +561,22 @@ export function PositionSummary({ rows }: { rows: PositionRow[] }) {
 
 function PositionBalances({ group }: { group: PositionGroup }) {
   const { position } = group.wallets[0];
-  const market = perpMarket(position);
-  if (market && position.perp) {
+  const { perp } = position;
+  if (perp) {
     return (
       <div className="border-aomi-border-soft type-meta col-span-2 flex min-w-0 items-center justify-between gap-1 border-t pt-3 tabular-nums @[40rem]:col-span-1 @[40rem]:col-start-2 @[40rem]:row-start-1 @[40rem]:flex-col @[40rem]:items-start @[40rem]:border-0 @[40rem]:pt-0">
         <span className="type-row truncate">
-          {market.leg.amount == null
-            ? "Size unavailable"
-            : `${formatAmount(market.leg.amount)} ${market.symbol}`}
+          {perpSize(perp) ?? "Size unavailable"}
         </span>
-        <span className="text-aomi-muted">
-          {formatUsd(position.perp.size_usd)} size
-        </span>
+        {perp.size_usd !== null && (
+          <span className="text-aomi-muted">
+            {formatUsd(perp.size_usd)} size
+          </span>
+        )}
       </div>
     );
   }
-  const active = group.legs.filter(activeLeg);
+  const active = group.legs.filter((leg) => activeLeg(position, leg));
   const fees = active.filter((leg) => leg.role === "fees");
   const legs = active.filter((leg) => leg.role !== "fees");
   if (position.kind === "lending") legs.sort((a, b) => b.sign - a.sign);
@@ -563,12 +631,13 @@ export function PositionDescription({
   names,
 }: Pick<PositionRow, "position"> & { names: ReadonlyMap<string, string> }) {
   const protocol = packageName(position.package, names);
+  if (position.location) return <span>{serviceName(position.location)}</span>;
   return (
     <span className="flex flex-wrap items-center gap-x-1 gap-y-0.5">
       {!positionTitle(position, names).startsWith(protocol) && (
         <span>{protocol} ·</span>
       )}
-      <ChainLabel chain={position.chain} />
+      {position.chain && <ChainLabel chain={position.chain} />}
       {position.kind !== "perp" && (
         <span className="inline-flex items-center gap-1">
           · <KindIcon kind={position.kind} className="size-3.5 shrink-0" />
@@ -595,6 +664,7 @@ export function PositionTile({
   const row = group.wallets[0];
   const { position } = row;
   const title = positionTitle(position, names);
+  const exposure = position.location ? position.perp : null;
   const state =
     group.wallets.length > 1 ||
     (position.usd !== null &&
@@ -627,10 +697,16 @@ export function PositionTile({
       </div>
       <div className="col-end-[-1] row-start-1 flex flex-col items-end gap-0.5 text-right">
         {position.perp && (
-          <span className="text-aomi-muted type-label">Equity</span>
+          <span className="text-aomi-muted type-label">
+            {exposure ? "Margin used" : "Equity"}
+          </span>
         )}
         <span className="type-section tabular-nums">
-          {group.usd === null ? "Not priced" : formatUsd(group.usd)}
+          {exposure
+            ? usdOrDash(exposure.collateral_usd)
+            : group.usd === null
+              ? "Not priced"
+              : formatUsd(group.usd)}
         </span>
         {position.perp ? (
           <span className="type-meta">
@@ -673,7 +749,7 @@ export function TokenTile({
   return (
     <button
       type="button"
-      aria-label={"Open " + group.symbol}
+      aria-label={"Open " + tokenTitle(group)}
       onClick={onOpen}
       className={cn(
         tileClass,
@@ -681,11 +757,7 @@ export function TokenTile({
       )}
     >
       <div className="flex min-w-0 items-center gap-3">
-        <TokenMark
-          icon={group.icon}
-          symbol={group.symbol}
-          className="size-7 shrink-0"
-        />
+        <GroupMark group={group} className="size-7 shrink-0" />
         <div className="min-w-0 flex-1">
           <div className="type-row truncate">{group.symbol}</div>
           <div className="text-aomi-muted type-meta truncate tabular-nums">
@@ -694,7 +766,11 @@ export function TokenTile({
         </div>
         <div className="flex shrink-0 flex-col items-end">
           <span className="type-row tabular-nums">
-            {group.usd === null ? "Not priced" : formatUsd(group.usd)}
+            {group.serviceRows.length
+              ? null
+              : group.usd === null
+                ? "Not priced"
+                : formatUsd(group.usd)}
           </span>
           <span className="type-meta">
             {group.usd === null ? null : (
@@ -773,24 +849,4 @@ export function tokenAmount(token: PortfolioToken): string {
   const symbol = token.symbol ? ` ${token.symbol}` : "";
   if (token.amount !== null) return `${formatAmount(token.amount)}${symbol}`;
   return "Amount unknown";
-}
-
-/** A skeleton row while a chain is read. */
-export function SkeletonRow() {
-  return (
-    <div
-      aria-hidden
-      className="flex items-center gap-3 [padding:var(--aomi-row-padding)]"
-    >
-      <span className="bg-aomi-surface-2 size-7 shrink-0 animate-pulse rounded-full" />
-      <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <LoadingLine className="w-40" />
-        <LoadingLine className="w-24" />
-      </span>
-      <span className="flex flex-col items-end gap-1.5">
-        <LoadingLine className="w-16" />
-        <LoadingLine className="w-10" />
-      </span>
-    </div>
-  );
 }

@@ -98,6 +98,15 @@ export function describeSendFailure(
         title: "Guest allowance used up",
       },
     };
+  if (isAomiError(error, "guest_chat_denied"))
+    return {
+      notice: {
+        type: "error",
+        title: "Sign in to chat with this agent",
+        message: "Your message was not sent. Sign in, then send it again.",
+        duration: Infinity,
+      },
+    };
   // Too many guest sign-ins from this network; the message was never sent.
   if (isAomiError(error, "guest_rate_limited")) {
     const seconds = (error as { retryAfterSeconds?: number }).retryAfterSeconds;
@@ -211,7 +220,7 @@ export function describeSendFailure(
       forgetThread: true,
       notice: {
         type: "error",
-        title: "Conversation unavailable",
+        title: "Chat not found",
         message:
           "This conversation is no longer accessible. Start a new chat and send your message again.",
       },

@@ -45,7 +45,7 @@ export default function DevIndexPage() {
             <Link
               key={harness.href}
               href={harness.href}
-              className="border-aomi-border bg-aomi-raised hover:bg-aomi-hover rounded-control border px-5 py-4 transition-colors"
+              className="border-aomi-border bg-aomi-raised hover:border-aomi-muted-soft rounded-control border px-5 py-4 transition-colors"
             >
               <div className="text-aomi-fg type-row font-normal">
                 {harness.name}

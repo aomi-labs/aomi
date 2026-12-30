@@ -13,14 +13,13 @@ import {
   type SVGProps,
 } from "react";
 import type { Chain } from "viem";
-import { CaretDownIcon, GlobeIcon } from "@/icons/ui-icons";
-import { Button } from "@/ui/button";
+import { GlobeIcon } from "@/icons/ui-icons";
+import { MenuCaret, menuTriggerClass } from "@/ui/aomi/menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
 import { getChainIcon } from "@/icons/chain-map";
 import { SolanaIcon } from "@/icons/chain-icons";
 import { useAomiWalletKit } from "@/wallet/context";
-import { controlSelectTriggerClass } from "./control-menu";
-import { evmNetworkDescription } from "./network-metadata";
+import { evmNetworkDescription, mainNetworks } from "./network-metadata";
 
 export type NetworkSelectProps = {
   className?: string;
@@ -38,7 +37,6 @@ type Network = {
   Icon?: GlyphIcon;
   /** One-letter mark when no brand icon exists. */
   fallback: string;
-  isTestnet: boolean;
 };
 
 /** Logos shown in the closed pill; the rest live in the popover. */
@@ -80,7 +78,6 @@ export const NetworkSelect: FC<NetworkSelectProps> = ({
         Icon: getChainIcon(chain.id),
         // One letter: two do not fit the 16–18 px circle at the label size.
         fallback: (chain.nativeCurrency?.symbol ?? chain.name).slice(0, 1),
-        isTestnet: chain.testnet === true,
       })),
       ...solanaNetworks.map((network) => ({
         key: `solana:${network.id}`,
@@ -88,13 +85,11 @@ export const NetworkSelect: FC<NetworkSelectProps> = ({
         description: "L1 · SOL",
         Icon: SolanaIcon,
         fallback: "S",
-        isTestnet: network.cluster !== "solana:mainnet",
       })),
     ],
     [evmChains, solanaNetworks],
   );
-  const mainnets = networks.filter((network) => !network.isTestnet);
-  const shown = mainnets.length > 0 ? mainnets : networks;
+  const shown = mainNetworks(networks, (network) => network.name);
   // The pill always ends on Solana, when supported, so both families show.
   const solana = shown.find((network) => network.key.startsWith("solana:"));
   const stack = solana
@@ -105,7 +100,6 @@ export const NetworkSelect: FC<NetworkSelectProps> = ({
         solana,
       ]
     : shown.slice(0, STACK_SIZE);
-  const testnetCount = networks.length - mainnets.length;
   const marks = stack.map((network) => (
     <span
       key={network.key}
@@ -149,17 +143,13 @@ export const NetworkSelect: FC<NetworkSelectProps> = ({
   return (
     <Popover open={open} onOpenChange={changeOpen}>
       <PopoverTrigger asChild onClick={keepHoverOpen}>
-        <Button
-          variant="ghost"
+        <button
+          type="button"
           aria-label="Supported networks"
           data-aomi-network-select-trigger
           onPointerEnter={hoverOpen}
           onPointerLeave={hoverClose}
-          className={cn(
-            controlSelectTriggerClass,
-            "group/networks w-auto justify-start",
-            className,
-          )}
+          className={cn(menuTriggerClass("ghost"), "group/networks", className)}
         >
           <span
             className={cn("flex items-center", flat && "gap-0.5")}
@@ -172,11 +162,8 @@ export const NetworkSelect: FC<NetworkSelectProps> = ({
             )}
           </span>
           <span className="truncate">All networks</span>
-          <CaretDownIcon
-            aria-hidden="true"
-            className="size-3 shrink-0 opacity-60"
-          />
-        </Button>
+          <MenuCaret />
+        </button>
       </PopoverTrigger>
       <PopoverContent
         align="start"
@@ -188,14 +175,10 @@ export const NetworkSelect: FC<NetworkSelectProps> = ({
         onCloseAutoFocus={(event) => event.preventDefault()}
         className="w-[280px] overflow-hidden p-0"
       >
-        <div className="px-4 pb-3 pt-4">
-          <p className="text-aomi-fg flex items-center gap-1.5 type-meta font-medium">
+        <div className="px-4 pt-4 pb-3">
+          <p className="text-aomi-fg type-meta flex items-center gap-1.5 font-medium">
             <GlobeIcon className="text-aomi-fg size-3.5" />
-            Every network, no switching
-          </p>
-          <p className="text-aomi-muted mt-1 type-label">
-            Just say where. Aomi runs each step on the right chain and bridges
-            between them when it needs to.
+            No need to switch networks.
           </p>
         </div>
         <ul
@@ -206,7 +189,7 @@ export const NetworkSelect: FC<NetworkSelectProps> = ({
             <li
               key={network.key}
               style={{ animationDelay: `${Math.min(index, 12) * 22}ms` }}
-              className="bg-aomi-surface animate-in fade-in-0 zoom-in-95 fill-mode-both flex items-center gap-1.5 rounded-full py-0.5 pl-1 pr-2.5 transition-colors duration-slow motion-reduce:animate-none motion-reduce:transition-none"
+              className="bg-aomi-surface animate-in fade-in-0 zoom-in-95 fill-mode-both duration-slow flex items-center gap-1.5 rounded-full py-0.5 pr-2.5 pl-1 transition-colors motion-reduce:animate-none motion-reduce:transition-none"
             >
               <span className="text-aomi-muted type-label flex size-5 shrink-0 items-center justify-center font-semibold uppercase">
                 {network.Icon ? (
@@ -215,19 +198,13 @@ export const NetworkSelect: FC<NetworkSelectProps> = ({
                   network.fallback
                 )}
               </span>
-              <span className="text-aomi-fg whitespace-nowrap type-label">
+              <span className="text-aomi-fg type-label whitespace-nowrap">
                 {network.name}
                 <span className="sr-only"> · {network.description}</span>
               </span>
             </li>
           ))}
         </ul>
-        {testnetCount > 0 && mainnets.length > 0 && (
-          <p className="border-aomi-border-soft text-aomi-muted border-t px-4 py-2 type-label">
-            Plus {testnetCount} {testnetCount === 1 ? "testnet" : "testnets"}{" "}
-            for trying things out.
-          </p>
-        )}
       </PopoverContent>
     </Popover>
   );

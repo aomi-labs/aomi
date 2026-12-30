@@ -12,6 +12,7 @@ export default defineConfig({
   clean: true,
   treeshake: true,
   minifySyntax: true,
+  minifyWhitespace: true,
   banner: { js: '"use client";' },
   tsconfig: "tsconfig.json",
 });

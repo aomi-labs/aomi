@@ -32,15 +32,15 @@ export function DetailRow({
   return (
     <div
       className={cn(
-        "flex flex-col items-start gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5",
+        "flex flex-col items-start gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4",
         className,
       )}
     >
       <div className="min-w-0 flex-1">
-        <span className="type-row font-normal leading-none">{label}</span>
+        <span className="type-row leading-none font-normal">{label}</span>
         {hint && (
           <span
-            className={`text-aomi-muted mt-1 block type-meta leading-snug [overflow-wrap:anywhere] ${
+            className={`text-aomi-muted type-meta mt-1 block leading-snug [overflow-wrap:anywhere] ${
               hintMono ? "font-mono" : ""
             }`}
           >

@@ -293,9 +293,9 @@ describe("ThreadOriginBadge", () => {
     ["sdk", "Started from the SDK"],
   ] as const)("marks %s as %s", (origin, label) => {
     render(<ThreadOriginBadge origin={origin} />);
-    // Only the row fill changes on hover.
+    // Origin marks stay quieter than the title and darken with their row.
     expect(screen.getByRole("img", { name: label })).toHaveClass(
-      "text-aomi-muted",
+      "text-aomi-muted-soft",
     );
   });
 
