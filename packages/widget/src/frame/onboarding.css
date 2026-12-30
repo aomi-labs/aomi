@@ -233,10 +233,6 @@
     animation: none;
   }
 }
-/* This page has its own sky. */
-.aomi-guided-page:has(.aui-ideas) .aomi-ambient {
-  visibility: hidden;
-}
 
 /* Paged onboarding: the thread so far sits above, the newest exchange stays
    centred, and only the newest exchange moves. */
@@ -272,16 +268,6 @@
 .aui-paged-spacer {
   flex: 1 1 0;
 }
-/* Nothing scrolls under the trace header here, so it needs no mask over the dots. */
-.aui-chat-column:has(.aomi-ambient) .aui-working-trace-header {
-  background: transparent;
-  box-shadow: none;
-}
-/* The step list fades into the page, and the page here is --aomi-g0, not --aomi-bg. */
-.aui-chat-column:has(.aomi-ambient) .aui-working-trace-edge-fade-top,
-.aui-chat-column:has(.aomi-ambient) .aui-working-trace-edge-fade-bottom {
-  --aomi-bg: var(--aomi-g0);
-}
 
 /* The guided surface always uses dark ink on the pale part of the sky.
    Scope the colours so the ordinary chat and wallet sheets keep their theme. */
@@ -299,19 +285,6 @@
   --aomi-action-tonal: #fffcf6;
   --aomi-action-tonal-ink: #18181b;
   --aomi-action-ghost-hover: rgb(255 252 246 / 0.4);
-}
-.aomi-guided-page .aomi-ambient {
-  background: transparent;
-}
-/* Lines are always white on the sky, and the dot grid belongs to the old one. */
-.aomi-guided-page .aomi-horizon {
-  color: #fffcf6;
-}
-.aomi-guided-page .aomi-dots {
-  display: none;
-}
-.aomi-guided-page:has(.aomi-guided) .aomi-ambient {
-  visibility: hidden;
 }
 .aomi-guided-page .aui-paged:has(.aomi-guided) {
   width: min(100%, 76rem);

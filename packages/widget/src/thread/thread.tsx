@@ -154,7 +154,6 @@ const ThreadBody = memo(function ThreadBody({
 }) {
   const loading = useThread((thread) => thread.isLoading);
   const onboarding = useOnboarding();
-  const started = useThread((state) => state.messages.length > 0);
   const [questionSlot, setQuestionSlot] = useState<HTMLDivElement | null>(null);
   const { restoring, viewportProps } = useChatScroll(
     loading,
@@ -194,7 +193,6 @@ const ThreadBody = memo(function ThreadBody({
               >
                 <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden @[900px]:flex-row">
                   <div
-                    data-light={onboarding ? (started ? "1" : "0") : undefined}
                     className={cn(
                       onboarding && "aomi-guided-page",
                       "aui-chat-column flex min-h-0 max-w-full min-w-0 flex-1 flex-col @[900px]:ml-auto @[900px]:max-w-[var(--activity-chat-max-width,100%)]",

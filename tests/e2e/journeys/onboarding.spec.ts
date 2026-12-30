@@ -244,7 +244,9 @@ Example prices.`,
   const slider = widget.replies.getByRole("slider");
   await expect(slider).toBeVisible();
   await hold(page);
-  await expect(page.locator(".aomi-curves")).toHaveCSS("opacity", "0.22");
+  await expect(
+    page.locator('[data-scene="result"] figure[data-reply-chart="line"]'),
+  ).toBeInViewport();
   await slider.press("Home");
   await expect(slider).toHaveAttribute("aria-valuetext", /2,810/);
   await at(page, 1);
