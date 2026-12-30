@@ -711,18 +711,16 @@ function GuestAnswer({
       </>
     );
   return (
-    <div data-guided-result={result.status}>
-      <GuidedOutcome
-        status={result.status}
-        headline={result.headline}
-        facts={result.facts}
-        visual={block ? guidedVisual(block) : undefined}
-      >
-        {block && <GuidedEvidence block={block} />}
-        {result.details && <RenderedText text={result.details} foldDetails />}
-        {block?.result && <GuidedNext block={block} />}
-        {exit}
-      </GuidedOutcome>
-    </div>
+    <GuidedOutcome
+      status={result.status}
+      headline={result.headline}
+      facts={result.facts}
+      visual={block ? guidedVisual(block) : undefined}
+    >
+      {block && <GuidedEvidence block={block} />}
+      {result.details && <RenderedText text={result.details} foldDetails />}
+      {block?.result && <GuidedNext block={block} />}
+      {exit}
+    </GuidedOutcome>
   );
 }

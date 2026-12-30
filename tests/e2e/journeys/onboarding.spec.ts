@@ -1116,7 +1116,15 @@ for (const example of [
         await expect(button(page, "Sign in to continue")).toBeInViewport();
         await expect
           .poll(() =>
-            result.evaluate((node) => node.scrollWidth - node.clientWidth),
+            result.evaluate((node) => {
+              // The result spans the stage beyond the inset chat column.
+              const { left, right } = node.getBoundingClientRect();
+              return Math.max(
+                node.scrollWidth - node.clientWidth,
+                -left,
+                right - document.documentElement.clientWidth,
+              );
+            }),
           )
           .toBeLessThanOrEqual(1);
         if (process.env.ONBOARDING_CAPTURE === "1")

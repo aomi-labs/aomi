@@ -55,7 +55,7 @@ export function GuidedOutcome({
       className="aomi-guided"
       data-layout="split"
       data-kind="outcome"
-      data-status={status}
+      data-guided-result={status}
       aria-labelledby={id}
     >
       <div className="aomi-guided-split">
