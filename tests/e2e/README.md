@@ -96,7 +96,7 @@ a real account benefit. An answer can be complete without a trade, an amount
 or a sign-in invitation. For trades, verify the guest's direction and exact
 amount against the venue read, including network, fees and limits.
 Use each case's `expectation` or `rubric` as a review guide. The guided
-journeys `guided-usdc` and `guided-xrp` check the widget's summary format.
+journeys `guided-usdc` and `guided-xrp` require a structured decision.
 The runner never signs in or answers an approval.
 A question the case has no words for ends the case, and the runner interrupts
 that turn. It stops when a turn stays open or a guest limit is reached.
@@ -110,14 +110,22 @@ whole fixture. The `business` group includes both of these groups.
 | `supplemental` | `business-holdings`, `business-nvdax`, `business-pepe` |
 
 Business cases submit only the visitor's prompt and scripted clarifications.
-The ledger's `assessment` separates tool evidence, the answer and the next step.
-For completed cases, the runner checks the summary format and requires a
-trailing follow-up prompt. Review each axis independently. A failed lookup
-can support a useful explanation of what is missing. Count neither a tool
-record nor a reported outcome as proof. Verify the prompt is read-only and
-click it separately in the browser to check fulfillment. The HTTP run leaves
-clicks untested and semantic judgments open. The dated XRP case checks a
-known contract. Score market discovery separately.
+For completed business cases, inspect the final `onboarding` object and
+`questions[].onboarding` for the actual action, readings, units and sources.
+The ledger keeps earlier replies and their corresponding blocks in order.
+`timing` records client receipt of the first question, first structured
+evidence and final decision in milliseconds from submission. It includes
+polling latency. Mark the first **useful** insight separately during review.
+
+Judge the guest experience and underlying capability separately. In
+`assessment`, review the answer and next step against the guest's choices.
+A verified limit with a useful explanation and a safe alternative can satisfy
+the guest even if the venue is unavailable. Record that integration gap in
+the business report. Neither a reported outcome nor a tool record proves
+support. A structured primary action needs no trailing prompt. Check the
+click separately in the browser. HTTP leaves clicks and semantic judgments
+open. The dated XRP case checks a known contract. Score market discovery
+separately.
 
 ```bash
 ONBOARDING_PORTAL_URL=<origin> ONBOARDING_JOURNEYS_FILE=<absolute path> \

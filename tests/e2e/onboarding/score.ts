@@ -1,3 +1,10 @@
+import { agentSchemas } from "../../../packages/client/src/generated/agent-v1/schemas";
+import { validatePipelineArguments } from "../../../packages/client/src/pipeline/schema";
+import {
+  guidedFacts,
+  guidedVisual,
+  type GuidedBlock,
+} from "../../../packages/widget/src/frame/guided-evidence";
 import { guidedResult } from "../../../packages/widget/src/frame/guided-result";
 import { replyFacts } from "../../../packages/client/src/references";
 import { parseChart } from "../../../packages/client/src/trace/chart";
@@ -106,7 +113,7 @@ function closingActions(text: string) {
       .at(-1)!
       .split(/\r?\n/)
       .map((s) => s.trim());
-    const offer =
+    const offer: boolean =
       !lines.length &&
       !offeredSignIn &&
       /^\{\{offer_sign_in(?::[^{}|<>]{1,40})?\}\}$/.test(group.at(-1)!);
@@ -125,10 +132,104 @@ function closingActions(text: string) {
   return { body: paragraphs.join("\n\n"), offeredSignIn, prompts };
 }
 
+/** A valid block still needs a reviewer to check the original goal, source
+ * and next step. A missing optional visual is fine. A broken supplied
+ * relationship must not earn credit for the widget's fallback. */
+export function blockProblem(
+  block: GuidedBlock,
+  owner: "question" | "reply",
+  evidence: readonly Evidence[] = [],
+) {
+  try {
+    validatePipelineArguments(block, agentSchemas.Onboarding);
+  } catch (error) {
+    return String(error);
+  }
+  const { result, visual } = block;
+  if (!guidedFacts(block)) return "invalid facts or unresolved reference";
+  if (visual) {
+    const drawn = guidedVisual(block);
+    if (!drawn || drawn.relation !== visual.relation)
+      return "unresolved visual";
+    if (visual.event === "odds") {
+      const [yes, no] = drawn.rows.map(({ value }) => value);
+      if (
+        !yes ||
+        !no ||
+        yes.subject !== no.subject ||
+        yes.source !== no.source ||
+        yes.asOf !== no.asOf ||
+        yes.unit !== no.unit ||
+        yes.metric !== "yes_price" ||
+        no.metric !== "no_price"
+      )
+        return "mismatched market readings";
+    }
+  }
+  if (owner === "question")
+    return result ? "decision in a question" : undefined;
+  if (!result || !result.headline.trim() || [...result.headline].length > 100)
+    return "missing or invalid decision";
+  const { kind, label, target, gate, amountRef, triggerRef } = result.action;
+  if (
+    !label.trim() ||
+    !target.trim() ||
+    (gate === "sign_in") !== (kind === "inspect")
+  )
+    return "invalid primary action";
+  if (
+    kind !== "explore" &&
+    (result.status === "blocked" ||
+      result.status === "failed" ||
+      visual?.event === "odds")
+  )
+    return "unsupported next step";
+  if (
+    kind === "inspect" &&
+    !["balances", "positions", "loans"].includes(target)
+  )
+    return "unsupported account read";
+  if (
+    kind === "repay" ||
+    (amountRef && block.evidence?.[amountRef]?.basis !== "user")
+  )
+    return "unsupported repayment or inferred amount";
+  if (
+    kind === "watch" &&
+    (!triggerRef || block.evidence?.[triggerRef]?.subject !== target)
+  )
+    return "unverified threshold";
+  if (
+    kind === "lend" &&
+    !Object.values(block.evidence ?? {}).some(
+      (e) =>
+        e?.subject === target && e.metric === "net_apy" && e.basis === "read",
+    )
+  )
+    return "missing lending target";
+  if (
+    kind === "swap" &&
+    !evidence.some(
+      (e) =>
+        e.tool === "swap_quote" &&
+        !e.task &&
+        e.result &&
+        typeof e.result === "object" &&
+        !("error" in e.result) &&
+        "estimate" in e.result,
+    )
+  )
+    return "missing swap quote";
+}
+
 /** Keep source lines intact. A number match alone cannot establish the asset,
  * sign, venue, time or unit. Review these alongside the actual answers and
  * tool results, including the original display for unresolved references. */
-export function reviewReply(reply: string, evidence: readonly Evidence[]) {
+export function reviewReply(
+  reply: string,
+  evidence: readonly Evidence[],
+  block?: GuidedBlock,
+) {
   const calls = new Map<unknown, unknown>();
   for (const row of evidence)
     if (row.display) calls.set(row.call ?? row, row.display);
@@ -137,13 +238,18 @@ export function reviewReply(reply: string, evidence: readonly Evidence[]) {
   );
   const actions = closingActions(reply);
   const body = plainReplyLabels(actions.body, facts);
+  const action = block?.result?.action;
+  const offeredSignIn = block
+    ? action?.gate === "sign_in"
+    : actions.offeredSignIn;
   // Preserve the actual copy, even when it fails to name a benefit.
   return {
-    guidedStatus: guidedResult(reply)?.status,
+    guidedStatus: block ? block.result?.status : guidedResult(reply)?.status,
+    action,
     hasAnswer: !!body.trim(),
     prompts: actions.prompts,
-    offeredSignIn: actions.offeredSignIn,
-    invitationContext: actions.offeredSignIn
+    offeredSignIn,
+    invitationContext: offeredSignIn
       ? body
           .trim()
           .split(/\n\s*\n/)
@@ -181,11 +287,12 @@ export function assess(
     },
     nextStep: {
       criterion: rubric.nextStep,
+      action: review.action,
       prompts: review.prompts,
       click: "not run",
       verdict: !complete
         ? "not run"
-        : review.prompts.length
+        : review.action || review.prompts.length
           ? "unjudged"
           : "fail",
     },

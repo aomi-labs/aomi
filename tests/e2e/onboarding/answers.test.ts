@@ -45,7 +45,7 @@ test("business visitors only supply missing facts once, in either order", () => 
     [size, item.size],
     [
       {
-        name: "notional_usd",
+        name: "exposure",
         label: "What exposure in USD?",
         field_type: "number",
       },

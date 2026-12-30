@@ -78,7 +78,10 @@ export function answer(
       /\b(token|contract|address|chain|network|link|post)\b/i.test(question)
     )
       reply = visitor.identity;
-    else if (asksSize(field) || /\bnotional\b/i.test(question))
+    else if (
+      asksSize(field) ||
+      /\b(notional|exposure in USD)\b/i.test(question)
+    )
       reply = visitor.size;
     else if (
       /\b(view|direction|outlook|bullish|bearish|rise|fall|long or short|up or down)\b/i.test(

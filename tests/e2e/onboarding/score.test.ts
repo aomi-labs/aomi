@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   assess,
+  blockProblem,
   brokenCharts,
   reviewReply,
   taskEvidence,
@@ -181,4 +182,82 @@ test("reports the status only when the widget can draw the result", () => {
     reviewReply(result.replace("No match", "{{out:t1/r0}}"), []).guidedStatus,
     undefined,
   );
+});
+
+test("typed exits count separately from venue support and verified clicks", () => {
+  const action = {
+    kind: "explore",
+    target: "conversation",
+    label: "Explore alternatives",
+    gate: "guest",
+  } as const;
+  const result = {
+    status: "blocked",
+    headline: "No matching market",
+    action,
+  } as const;
+  const block = { facts: [], result };
+  const review = reviewReply("No match.", [], block);
+  assert.equal(blockProblem(block, "reply"), undefined);
+  assert.equal(review.guidedStatus, "blocked");
+  assert.equal(assess(rubric, [], review, true).nextStep.verdict, "unjudged");
+  assert.equal(assess(rubric, [], review, true).nextStep.click, "not run");
+  assert(blockProblem(block, "question"));
+  const inspect = {
+    ...result,
+    action: { ...action, kind: "inspect", gate: "sign_in", target: "balances" },
+  } as const;
+  assert(blockProblem({ ...block, result: inspect }, "reply"));
+  const useful = {
+    facts: [{ text: "Market is open." }, { text: "Check costs." }],
+    result: { ...inspect, status: "partial" as const },
+  };
+  assert.equal(
+    reviewReply("Check your balance.", [], useful).offeredSignIn,
+    true,
+  );
+  assert.equal(blockProblem(useful, "reply"), undefined);
+  for (const kind of ["repay", "swap", "lend", "watch", "inspect"] as const)
+    assert(
+      blockProblem(
+        {
+          ...useful,
+          result: { ...useful.result, action: { ...action, kind } },
+        },
+        "reply",
+      ),
+    );
+});
+
+test("questions and replies resolve local references and independent sides of one market", () => {
+  const yes = {
+    subject: "contract-A",
+    metric: "yes_price",
+    value: "46",
+    unit: "cents",
+    source: "venue",
+    basis: "read" as const,
+    asOf: "2026-01-03T00:00:00Z",
+  };
+  const no = { ...yes, metric: "no_price", value: "57" };
+  const question = {
+    facts: [{ text: "Current prices", refs: ["yes"] }],
+    evidence: { yes, no },
+    visual: {
+      relation: "comparison",
+      event: "odds",
+      refs: { yes: "yes", no: "no" },
+    } as const,
+  };
+  assert.equal(blockProblem(question, "question"), undefined);
+  assert(blockProblem({ ...question, evidence: { yes } }, "question"));
+  assert(blockProblem({ ...question, evidence: { no } }, "question"));
+  assert(
+    blockProblem(
+      { ...question, evidence: { yes, no: { ...no, subject: "contract-B" } } },
+      "question",
+    ),
+  );
+  assert(blockProblem({ ...question, evidence: { yes, no: yes } }, "question"));
+  assert(blockProblem(question, "reply"));
 });

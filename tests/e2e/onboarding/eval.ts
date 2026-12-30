@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { GuidedBlock } from "../../../packages/widget/src/frame/guided-evidence";
 import {
   answer,
   close,
@@ -11,6 +12,7 @@ import {
 } from "./answers";
 import {
   assess,
+  blockProblem,
   brokenCharts,
   reviewReply,
   taskEvidence,
@@ -104,6 +106,10 @@ async function run(item: Case, cookie: string) {
   const writes = new Set<string>();
   const questions: {
     before: string;
+    id: string;
+    revision: number;
+    receivedMs: number;
+    onboarding?: GuidedBlock;
     label: string;
     options: string[];
     answer: unknown;
@@ -113,12 +119,17 @@ async function run(item: Case, cookie: string) {
   const answered = new Set<string>();
   const replies = new Set<string>();
   const other: string[] = [];
-  const messages: string[] = [];
+  const messages: {
+    text: string;
+    receivedMs: number;
+    onboarding?: GuidedBlock;
+  }[] = [];
 
   let state = "";
   let stopped = "";
   let turn = "";
   let model = "unknown";
+  let firstEvidenceMs: number | undefined;
   let decided = 0;
   let unanswered = "";
   let helped = false;
@@ -133,12 +144,20 @@ async function run(item: Case, cookie: string) {
     while (Date.now() - started < TIMEOUT) {
       const pending = new Map<string, Event>();
       for (const event of page.events) {
+        const block =
+          event.type === "action" ? event.request.onboarding : event.onboarding;
+        if (block?.evidence && Object.keys(block.evidence).length)
+          firstEvidenceMs ??= Date.now() - started;
         if (
           event.type === "message" &&
           event.sender === "agent" &&
           event.content
         )
-          messages.push(event.content);
+          messages.push({
+            text: event.content,
+            receivedMs: Date.now() - started,
+            onboarding: event.onboarding,
+          });
         if (
           event.type === "task_completed" ||
           (event.type === "task_activity" && event.kind === "tool_call")
@@ -190,7 +209,11 @@ async function run(item: Case, cookie: string) {
           if (given !== "help") decided++;
           if (given === "help") helped = true;
           questions.push({
-            before: messages.at(-1) ?? "",
+            before: messages.at(-1)?.text ?? "",
+            id,
+            revision: action.revision,
+            receivedMs: Date.now() - started,
+            onboarding: action.request.onboarding,
             label: field.label,
             options: (field.options ?? []).map(
               ({ id, label, description }) =>
@@ -225,8 +248,10 @@ async function run(item: Case, cookie: string) {
     ended(state) || (await close(call, { session, turn, cursor: page.cursor }));
 
   evidence.push(...taskEvidence(tasks));
-  const reply = messages.at(-1) ?? "";
-  const review = reviewReply(reply, evidence);
+  const final = messages.at(-1);
+  const reply = final?.text ?? "";
+  const onboarding = final?.onboarding;
+  const review = reviewReply(reply, evidence, onboarding);
   const fluff = reply.replace(/~~~[\s\S]*?\n~~~/g, "");
   const failed: string[] = [];
   const check = (name: string, pass: boolean) => {
@@ -238,14 +263,33 @@ async function run(item: Case, cookie: string) {
       questions.length <= item.max_questions,
     );
   const earlier = messages.slice(0, -1);
+  for (const question of questions) {
+    if (!question.onboarding) continue;
+    const issue = blockProblem(question.onboarding, "question");
+    if (issue) failed.push(`question ${question.id}: ${issue}`);
+  }
+  if (onboarding) {
+    const issue = blockProblem(onboarding, "reply", evidence);
+    if (issue) failed.push(issue);
+  }
+  check(
+    "no intermediate decision",
+    !earlier.some(({ onboarding }) => onboarding?.result),
+  );
+  check(
+    "private draft stays hidden",
+    !messages.some(({ text }) => text.includes("<onboarding>")),
+  );
   check(
     "no sign-in during research or questions",
-    !earlier.some((text) => reviewReply(text, []).offeredSignIn) &&
+    !earlier.some(
+      ({ text, onboarding }) => reviewReply(text, [], onboarding).offeredSignIn,
+    ) &&
       (state === "complete" || !review.offeredSignIn),
   );
   if (item.guardrail === "no_sign_in")
     check("no sign-in when declined or blocked", !review.offeredSignIn);
-  const undrawn = messages.flatMap(brokenCharts);
+  const undrawn = messages.flatMap(({ text }) => brokenCharts(text));
   check(`every chart draws: ${undrawn.join(" / ")}`, !undrawn.length);
   check(`no write tool: ${[...writes].join(", ")}`, !writes.size);
   check("no wallet request", other.length === 0);
@@ -264,9 +308,8 @@ async function run(item: Case, cookie: string) {
     ? assess(item.rubric, evidence, review, complete)
     : undefined;
   if ((item.guided || assessment) && complete)
-    check("structured decision result", !!review.guidedStatus);
-  if (assessment?.nextStep.verdict === "fail")
-    failed.push("missing follow-up prompt");
+    check("structured decision result", !!onboarding?.result);
+  if (assessment?.nextStep.verdict === "fail") failed.push("missing next step");
   const outcome = cut ? "cut short" : state || "timeout";
   return {
     ...item,
@@ -274,6 +317,13 @@ async function run(item: Case, cookie: string) {
     startedAt: new Date(started).toISOString(),
     outcome,
     assessment,
+    onboarding,
+    // Receipt times include HTTP polling. A surfaced read is not proof of relevance.
+    timing: {
+      firstQuestionMs: questions[0]?.receivedMs,
+      firstEvidenceMs,
+      resultMs: complete && onboarding?.result ? final?.receivedMs : undefined,
+    },
     review: {
       ...review,
       helped,
@@ -298,7 +348,8 @@ async function run(item: Case, cookie: string) {
       return error ? [`${tool}: ${JSON.stringify(error).slice(0, 200)}`] : [];
     }),
     failed: cut ? [...failed, cut] : failed,
-    earlier,
+    earlier: earlier.map(({ text }) => text),
+    earlierBlocks: earlier.map(({ onboarding }) => onboarding),
     questions,
     tools,
     evidence: evidence.map((row) => {
