@@ -40,6 +40,8 @@ export type Layer = {
   kind: "home" | "wait" | "picture";
   /** Where the large pearl belongs. A radius of 0 hides it. */
   rest: (view: View, room: Box) => Pearl;
+  /** How far the lines round the pearl go, in radii of the pearl. */
+  reach?: number;
   /** shown runs from 0 to 1 as the picture arrives, and back as it leaves. */
   draw: (view: View, room: Box, shown: number) => void;
 };
@@ -53,16 +55,18 @@ type Entry = {
   floor: number;
 };
 
-/** How far the ring or thread close round the large pearl reaches. */
-const REACH = 1.35;
-const isClear = ({ y, r }: Pearl, floor: number) => y + r * REACH <= floor;
 /** Between the top of its room and the message box the pearl gets smaller, so
  * it never goes under the box. Where only a dot would fit, there is none. */
-function keepClear(pearl: Pearl, top: number, floor: number): Pearl {
-  if (isClear(pearl, floor)) return pearl;
-  const fits = Math.min(pearl.r, (floor - top) / 2 / REACH);
+function keepClear(
+  pearl: Pearl,
+  top: number,
+  floor: number,
+  reach: number,
+): Pearl {
+  if (pearl.y + pearl.r * reach <= floor) return pearl;
+  const fits = Math.min(pearl.r, (floor - top) / 2 / reach);
   const r = fits < 14 ? 0 : fits;
-  return { ...pearl, r, y: Math.min(pearl.y, floor - r * REACH) };
+  return { ...pearl, r, y: Math.min(pearl.y, floor - r * reach) };
 }
 
 /** The newest picture that is at least half in view, or else the one that
@@ -225,18 +229,20 @@ export function createGuidedCanvas({ sky: wantsSky }: { sky: boolean }) {
         }
         const floor =
           active && layer?.kind !== "home" ? active.floor : Infinity;
+        const reach = layer?.reach ?? 1.35;
         // The pearl stays on its room when words above it open or close. The
         // planet under the stories glides to its new height instead.
         if (place && layer?.kind !== "home") {
-          const clear = isClear(pearl, floor);
+          const clear = pearl.y + pearl.r * reach <= floor;
           pearl.x += room.x - place.x;
           pearl.y += room.y - place.y;
-          if (clear) Object.assign(pearl, keepClear(pearl, room.y, floor));
+          if (clear)
+            Object.assign(pearl, keepClear(pearl, room.y, floor, reach));
         }
         place = active && room;
         // Without a picture it fades where it is, and later grows in place.
         const rest = layer
-          ? keepClear(layer.rest(view, room), room.y, floor)
+          ? keepClear(layer.rest(view, room), room.y, floor, reach)
           : { ...pearl, r: 0 };
         if (pearl.r < 1) {
           pearl.x = rest.x;

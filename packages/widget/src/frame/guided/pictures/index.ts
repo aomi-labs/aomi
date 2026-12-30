@@ -32,6 +32,7 @@ export function drawPicture(visual: GuidedVisual): Drawing | undefined {
 const restingPearl: Layer = {
   kind: "picture",
   rest: pearlRest,
+  reach: 2.12,
   draw({ context, pearl, time, lean, rem }, _, shown) {
     for (let i = 0; i < 6; i++) {
       const out = (i + ((time * 0.1) % 1)) / 6;
