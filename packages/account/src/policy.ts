@@ -452,7 +452,7 @@ export type Route = {
   paid?: true;
   /** MCP: the scopes a refused client must re-authorize with. */
   challengeScopes?: readonly string[];
-  /** Approving lets Aomi sign with an agent wallet: never a guest or an embedded widget. */
+  /** Approving and Pipeline POSTs can lead Aomi to sign: never a guest or an embedded widget. */
   approve?: true;
   /**
    * The session, cookie or bearer, must have signed in within
@@ -531,6 +531,7 @@ const workflowAct = { ...settings, oauthScope: "aomi:act" } as const;
 const ID = "[0-9a-f-]+";
 const REF = "[A-Za-z0-9_-]+";
 const AGENT = /^\/v1\/agent(\/.*)?$/;
+const PIPELINE = /^\/v1\/pipeline(\/.*)?$/;
 const FUNDING = "\\/v1\\/account\\/credits\\/funding-events";
 /**
  * The account's wallets, its agent wallets (create, rename, pause, archive,
@@ -602,12 +603,23 @@ export const ROUTES: readonly Route[] = [
     },
   },
   {
-    path: /^\/v1\/pipeline(\/.*)?$/,
+    path: PIPELINE,
     operation: "pipeline.request",
     to: "agent",
     on: "pipelineRest",
     paid: true,
-    methods: { GET: "aomi:read", POST: "aomi:act" },
+    methods: { GET: "aomi:read" },
+  },
+  // The backend requires execute on every Pipeline POST. Sessions hold it, so
+  // `approve` keeps guests and embedded widgets out.
+  {
+    path: PIPELINE,
+    operation: "pipeline.request",
+    to: "agent",
+    on: "pipelineRest",
+    paid: true,
+    methods: { POST: "aomi:execute" },
+    approve: true,
   },
   payment(/^\/v1\/account\/credits(?:\/(?:methods|ledger))?$/, {
     GET: "account:credits:read",
