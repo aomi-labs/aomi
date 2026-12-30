@@ -6,6 +6,8 @@ export const ROUTE_SCOPES: readonly {
   resource: string;
   /** A signed payment also needs `payments:submit`. */
   paid: boolean;
+  /** Reading also works without a login. */
+  open?: true;
   methods: Readonly<Partial<Record<string, string>>>;
 }[] = [
   { path: /^\/v1\/agent(\/.*)?$/, resource: "/v1/agent", paid: false, methods: { GET: "aomi:read" } },
@@ -23,6 +25,13 @@ export const ROUTE_SCOPES: readonly {
   { path: /^\/v1\/account\/transaction-safety(?:\/threads\/[^/]+)?$/, resource: "/v1/account", paid: false, methods: { GET: "account:transaction-safety:read", PUT: "account:transaction-safety:write" } },
   { path: /^\/v1\/account\/keys$/, resource: "/v1/account", paid: false, methods: { GET: "account:credentials:read", POST: "account:credentials:write", DELETE: "account:credentials:write" } },
   { path: /^\/v1\/account\/keys\/[^/]+$/, resource: "/v1/account", paid: false, methods: { DELETE: "account:credentials:write" } },
+  { path: /^\/v1\/account\/workflows$/, resource: "/v1/agent", paid: false, methods: { GET: "aomi:read", POST: "aomi:act" } },
+  { path: /^\/v1\/account\/workflows\/(?:balance|runs\/[^/]+(?:\/activity)?)$/, resource: "/v1/agent", paid: false, methods: { GET: "aomi:read" } },
+  { path: /^\/v1\/account\/workflows\/[^/]+$/, resource: "/v1/agent", paid: false, methods: { DELETE: "aomi:act" } },
+  { path: /^\/v1\/account\/workflows\/(?:runs\/[^/]+\/prepare|[^/]+\/(?:run|schedule))$/, resource: "/v1/agent", paid: false, methods: { POST: "aomi:act" } },
+  { path: /^\/v1\/account\/schedules(?:\/[^/]+\/runs)?$/, resource: "/v1/agent", paid: false, methods: { GET: "aomi:read" } },
+  { path: /^\/v1\/account\/schedules\/[^/]+$/, resource: "/v1/agent", paid: false, methods: { GET: "aomi:read", DELETE: "aomi:act" } },
+  { path: /^\/v1\/account\/schedules\/[^/]+\/pause$/, resource: "/v1/agent", paid: false, methods: { POST: "aomi:act" } },
   { path: /^\/v1\/account\/wallets$/, resource: "/v1/agent", paid: false, methods: { GET: "aomi:read" } },
   { path: /^\/v1\/account\/agent-wallets$/, resource: "/v1/agent", paid: false, methods: { GET: "aomi:read", POST: "aomi:act" } },
   { path: /^\/v1\/account\/agent-wallets\/[^/]+$/, resource: "/v1/agent", paid: false, methods: { PATCH: "aomi:act" } },
@@ -39,6 +48,8 @@ export const ROUTE_SCOPES: readonly {
   { path: /^\/api\/commits\/[0-9a-f-]+$/i, resource: "/v1/agent", paid: false, methods: { GET: "aomi:read" } },
   { path: /^\/api\/commits\/[0-9a-f-]+\/(manual|wallet-attempts|wallet-attempts\/[0-9a-f-]+\/report)$/i, resource: "/v1/agent", paid: false, methods: { POST: "aomi:act" } },
   { path: /^\/api\/thread\/wallet$/, resource: "/v1/agent", paid: false, methods: { PUT: "aomi:act" } },
+  { path: /^\/v1\/(?:portfolio(?:\/(?:position|tokens))?|prices\/history)$/, resource: "/v1/agent", paid: false, open: true, methods: { GET: "aomi:read" } },
+  { path: /^\/v1\/portfolio\/token-choice$/, resource: "/v1/agent", paid: false, methods: { POST: "aomi:act" } },
   { path: /^\/api\/thread\/model$/, resource: "/v1/agent", paid: false, methods: { POST: "aomi:act" } },
   { path: /^\/api\/thread\/sim\/world$/, resource: "/v1/agent", paid: false, methods: { POST: "aomi:act" } },
 ];

@@ -1,8 +1,19 @@
 # @aomi-labs/widget
 
+## 6.0.69
+
+- Show what an agent wallet's Swig vault holds in Policies and Manage. Its owner withdraws it and removes the agent's permissions with their own wallet.
+
+## 6.0.68
+
+- Give wallet buttons stable test IDs by network family and provider so changing a label or badge keeps sign-in journeys working.
+
 ## 6.0.67
 
-- Show what an agent wallet's Swig vault holds in Policies and Manage. Its owner withdraws it and removes the agent's permissions with their own wallet, for archived wallets too.
+- List every wallet in Settings › Account the same way, on one line: its name, what it is, whether it is connected or signed in, and its address on EVM and SVM. A green dot marks the address Aomi uses, a grey one the rest. Clicking a wallet opens Manage, which now holds connecting, signing out and removing it; the "…" menu is gone.
+- Pick the wallet Aomi uses from the strip at the top. Its list lines up, shows each address and the step a wallet needs first, and gains a search past six wallets.
+- Make Receive smaller, with network logos instead of names, and keep its size when switching between EVM and SVM. In dark mode its QR code sits on white, which more scanners can read.
+- Show the account's real connections under "Who can use it" for an exchange's trading key. Old sign-ins showed there by their raw id.
 
 ## 6.0.66
 

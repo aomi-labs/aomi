@@ -129,12 +129,8 @@ The backend's move to Privy archives every earlier agent wallet and sets
   account graph lists it nowhere, refuses to unlink it and keeps it when the
   account is deactivated.
 - The agent wallet API returns such a wallet archived, with no addresses. The
-  widget shows it only when it lists `vaults`, and never offers Restore. An
-  archived wallet that still has an address keeps Restore and Send.
-- `vaults` are the Swig wallets it traded from. Policies and the Manage sheet
-  show what each holds, Withdraw and Remove permission
-  (`swig-vault-rows.tsx`). The wallet that owns the vault signs each step, and
-  a withdrawal goes only to it. No agent key takes part.
+  widget does not show it, so it cannot be restored. An archived wallet that
+  still has an address keeps Restore and Send.
 
 ## Operational Notes
 

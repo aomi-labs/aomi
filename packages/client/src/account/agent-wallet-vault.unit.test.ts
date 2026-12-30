@@ -11,7 +11,6 @@ const action = {
   unsigned_base64: "AQAB",
 };
 const max = { vault, assets: [{ token: "native", amount: "max" }] };
-const exact = [{ token: "native", amount: "1.5" }];
 const fast = { retryDelayMs: 0 };
 const owner = () => ({
   solanaAddress: vault.owner,
@@ -28,10 +27,10 @@ const unsettled = () =>
   new AomiApiError(409, "chain_not_settled", "Not there yet");
 
 describe("a vault, by its owner", () => {
-  it("withdraws: prepare, the owner's wallet sends, confirm with the exact amounts, again until the chain shows it", async () => {
+  it("withdraws: prepare, the owner's wallet sends, confirm the signature, again until the chain shows it", async () => {
     const signer = owner();
     let left = 2;
-    const step = backend({ action, assets: exact }, async () => {
+    const step = backend({ action }, async () => {
       if (left-- > 0) throw unsettled();
       return { confirmed: true };
     });
@@ -45,7 +44,6 @@ describe("a vault, by its owner", () => {
     });
     const confirmed = {
       vault: "SwigV1",
-      assets: exact,
       signature: "5ig",
     };
     expect(step.mock.calls).toEqual([
@@ -58,7 +56,7 @@ describe("a vault, by its owner", () => {
 
   it("asks nothing of the backend or the wallet when another wallet is connected", async () => {
     const signer = { ...owner(), solanaAddress: "Someone" };
-    const step = backend({ action, assets: exact });
+    const step = backend({ action });
     await expect(withdrawFromVault(step, max, signer, fast)).rejects.toThrow(
       "Sign this with the wallet that owns the vault.",
     );
@@ -73,7 +71,6 @@ describe("a vault, by its owner", () => {
     const signer = owner();
     const step = backend({
       action: { ...action, network: "solana:devnet" },
-      assets: exact,
     });
     await expect(withdrawFromVault(step, max, signer, fast)).rejects.toThrow(
       "Nothing was signed.",
@@ -82,7 +79,7 @@ describe("a vault, by its owner", () => {
   });
 
   it("names the transaction when what comes after it fails", async () => {
-    const step = backend({ action, assets: exact }, async () => {
+    const step = backend({ action }, async () => {
       throw unsettled();
     });
     const failure = await withdrawFromVault(step, max, owner(), fast).catch(
@@ -109,11 +106,11 @@ describe("a vault, by its owner", () => {
     expect(signer.sendSolanaTransaction).toHaveBeenCalledTimes(1);
   });
 
-  it("reads vaults on a wallet without a key, and an unknown state as unverified", () => {
+  it("reads vaults, and an unknown state as unverified", () => {
     const [wallet] = parseAgentWallets({
-      wallets: [{ id: "g", name: "Old", archived_at: 1, vaults: [vault] }],
+      wallets: [{ id: "g", name: "Trading", vaults: [vault] }],
     }).wallets;
-    expect(wallet).toMatchObject({ addresses: [], vaults: [vault] });
+    expect(wallet).toMatchObject({ vaults: [vault] });
     expect(
       parseAgentWalletBalances({
         networks: [],

@@ -36,7 +36,9 @@ import { AomiWallets } from "./wallets";
 import type { TransactionSafetyTransport } from "../transaction-safety";
 import { AomiAccount } from "./account";
 import { createPaymentClient, type PaymentTerms } from "../payment";
-import { AccountCreditsTransport } from "../account/credits";
+import { AomiBuilder } from "./builder";
+import { AomiPortfolio } from "./portfolio";
+import { AomiWorkflows } from "./workflows";
 
 /** `baseUrl` defaults to https://aomi.chat. */
 type AomiConnectionOptions = Omit<AomiClientOptions, "baseUrl"> & {
@@ -137,8 +139,9 @@ export class Aomi {
   /** The account's wallets and their balances (not this process's signer). */
   readonly wallets: AomiWallets;
   readonly account: AomiAccount;
-  /** An Aomi Build builder's own credits (Build's GitHub session). */
-  readonly builder: { credits: AccountCreditsTransport };
+  readonly workflows: AomiWorkflows;
+  readonly portfolio: AomiPortfolio;
+  readonly builder: AomiBuilder;
   readonly transactionSafety: TransactionSafetyTransport;
   readonly auth: AomiAuthController;
   readonly wallet?: Wallets;
@@ -260,9 +263,14 @@ export class Aomi {
       request,
       oauthPackages ? "/v1/account/packages" : "/api/account/packages",
     );
-    this.builder = {
-      credits: new AccountCreditsTransport(request, "/v1/builder/credits"),
-    };
+    this.workflows = new AomiWorkflows(request);
+    this.portfolio = new AomiPortfolio(request);
+    this.builder = new AomiBuilder(request, (path, init) =>
+      paidClientOptions.fetch!(
+        clientOptions.baseUrl.replace(/\/+$/, "") + path,
+        init,
+      ),
+    );
     this.transactionSafety = this.raw.transactionSafety;
     this.#code = new CodeMode(
       this.commits,

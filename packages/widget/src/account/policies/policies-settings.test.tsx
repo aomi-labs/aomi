@@ -1897,7 +1897,7 @@ describe("Settings › Policies › vault", () => {
 
 describe("Settings › Policies › Swig vault", () => {
   const SWIG = "7YttLkHDoNj9wyDur5pM1ejNaAvT9X4eqaYcHQqtj2G5";
-  const OLD = "/v1/account/agent-wallets/g-old";
+  const TRADING = `/v1/account/agent-wallets/${WALLET.id}`;
   const swig = { family: "svm", address: SWIG, owner: OWNER };
   const network = (amount: string) => ({
     chain_id: "solana",
@@ -1910,34 +1910,40 @@ describe("Settings › Policies › Swig vault", () => {
   });
   let held: { state: string; networks: object[]; roles: object[] };
   let steps: Record<string, () => Response>;
-  const renderOld = async (extra: object = {}) => {
-    wallets = [
-      { ...agentWallet("g-old", "Old", 1), vaults: [swig], ...extra },
-    ] as typeof wallets;
+  const renderVault = async () => {
+    wallets = wallets.map((wallet) => ({ ...wallet, vaults: [swig] }));
     await mount();
-    return screen.findByRole("region", { name: "Old vault" });
+    return waitFor(() => {
+      // The archived wallet's own is not shown.
+      const [row, ...others] =
+        document.querySelectorAll<HTMLElement>("[data-swig-vault]");
+      expect(row).toBeInTheDocument();
+      expect(others).toEqual([]);
+      return row!;
+    });
   };
   beforeEach(() => {
     held = {
       state: "ready",
       networks: [network("1.5")],
-      roles: [{ role_id: 1, rule: SOL_RULE }],
+      roles: [
+        { role_id: 1, rule: null },
+        { role_id: 2, rule: SOL_RULE },
+      ],
     };
     steps = {};
     respond = (_method, path) =>
-      path === `${OLD}/balances`
+      path === `${TRADING}/balances`
         ? Response.json({ networks: [], vaults: [{ ...swig, ...held }] })
-        : steps[path.replace(`${OLD}/vault/`, "")]?.();
+        : steps[path.replace(`${TRADING}/vault/`, "")]?.();
   });
 
-  it("withdraws from an archived wallet's vault with the owner's own wallet", async () => {
+  it("withdraws from the vault with the owner's own wallet", async () => {
     kit.identity.svmAddress = OWNER;
-    const card = await renderOld();
+    const card = await renderVault();
     await see("SOL 1.50", card);
-    lacks(document.body, "No agent wallets yet");
     const assets = [{ token: "native", amount: "0.5" }];
-    steps["withdraw/prepare"] = () =>
-      Response.json({ action: transaction, assets });
+    steps["withdraw/prepare"] = () => Response.json({ action: transaction });
     steps["withdraw/confirm"] = () => {
       held.networks = [network("1")];
       return Response.json({ confirmed: true });
@@ -1954,21 +1960,23 @@ describe("Settings › Policies › Swig vault", () => {
     expect(writes()).toEqual([
       {
         method: "POST",
-        path: `${OLD}/vault/withdraw/prepare`,
+        path: `${TRADING}/vault/withdraw/prepare`,
         body: { vault: SWIG, assets },
       },
       {
         method: "POST",
-        path: `${OLD}/vault/withdraw/confirm`,
-        body: { vault: SWIG, assets, signature: "5ig" },
+        path: `${TRADING}/vault/withdraw/confirm`,
+        body: { vault: SWIG, signature: "5ig" },
       },
     ]);
   });
 
   it("removes the agent's permission, and the line goes", async () => {
     kit.identity.svmAddress = OWNER;
-    const card = await renderOld();
+    const card = await renderVault();
     await see("Agent permission 1, still on chain", card);
+    // A policy's permission is taken off chain on the policy's own row.
+    lacks(card, "Agent permission 2");
     steps["remove-role/prepare"] = () => Response.json({ action: transaction });
     steps["remove-role/confirm"] = () => Response.json({ confirmed: true });
     await click("Remove permission", card);
@@ -1981,7 +1989,7 @@ describe("Settings › Policies › Swig vault", () => {
 
   it("signs only with the owner's wallet, and says when another wallet controls the vault", async () => {
     kit.identity.svmAddress = SWIG;
-    const card = await renderOld();
+    const card = await renderVault();
     await see("SOL 1.50", card);
     has(card, "Connect 4Nd1");
     for (const name of ["Withdraw", "Remove permission"])
@@ -1990,7 +1998,7 @@ describe("Settings › Policies › Swig vault", () => {
 
     kit.identity.svmAddress = OWNER;
     held = { ...held, state: "root_mismatch", roles: [] };
-    const taken = await renderOld();
+    const taken = await renderVault();
     await see("Another wallet controls this vault now.", taken);
     expect(
       within(taken).getByRole("button", { name: "Withdraw" }),
@@ -2001,25 +2009,23 @@ describe("Settings › Policies › Swig vault", () => {
   it("never shows an unread vault as empty", async () => {
     kit.identity.svmAddress = OWNER;
     held = { state: "unverified", networks: [], roles: [] };
-    const card = await renderOld();
+    const card = await renderVault();
     has(card, "Couldn’t read the balance.");
     lacks(card, "Nothing in the vault.");
   });
 
   it("says nothing was withdrawn when the owner declines, and names a transaction that is out", async () => {
     kit.identity.svmAddress = OWNER;
-    const card = await renderOld();
+    const card = await renderVault();
     await see("SOL 1.50", card);
-    const assets = [{ token: "native", amount: "1.5" }];
-    steps["withdraw/prepare"] = () =>
-      Response.json({ action: transaction, assets });
+    steps["withdraw/prepare"] = () => Response.json({ action: transaction });
     kit.signAndSendSolanaTransaction.mockRejectedValueOnce(declined());
     await click("Withdraw", card);
     await click("Max", card);
     await click("Sign and send", card);
     await see("Declined in your wallet. Nothing was withdrawn.", card);
 
-    steps["withdraw/confirm"] = () => refused("transaction_mismatch", 422);
+    steps["withdraw/confirm"] = () => refused("transaction_failed", 409);
     await click("Sign and send", card);
     await see(/Your transaction 5ig was sent/, card);
   });

@@ -215,7 +215,7 @@ does not activate a package. The model can load it when needed.
 Signed-in viewers open Workflows and Portfolio below New chat. Guests see
 neither entry. Workflows has Saved, Scheduled and Runs tabs. Signed-in viewers
 can write private instructions or ask Aomi in a new chat to create instructions
-or a script. The account transport uses `/api/account/workflows` for saved
+or a script. `aomi.workflows` uses `/v1/account/workflows` for saved
 definitions and run receipts. Script tests simulate in isolation and discard
 drafts. Retrying a launch reuses its request ID.
 
@@ -275,8 +275,8 @@ A review-each-run script runs when the schedule fires and leaves a simulated
 transaction to sign. Review-each-run instructions wait until the viewer starts
 the run. Only eligible agent wallets can opt into automatic runs.
 
-The account transport reads schedules from
-`/api/account/scheduled-intents` and each schedule's `/runs` history. Run history opens
+`aomi.workflows.schedules` reads schedules from
+`/v1/account/schedules` and each schedule's `/runs` history. Run history opens
 without switching the active conversation. The
 widget stores the latest seen completion time per viewer. A durable
 `spawned_thread_completed` event adds a report to the originating chat.

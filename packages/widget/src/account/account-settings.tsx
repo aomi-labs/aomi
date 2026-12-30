@@ -206,11 +206,7 @@ export function AccountSettings({ onClose }: { onClose?: () => void } = {}) {
         }
         agentWallets={
           signedIn ? (
-            <AgentWalletsSection
-              rows={adapter.wallets}
-              pending={pending}
-              onActivate={pickWallet}
-            />
+            <AgentWalletsSection rows={adapter.wallets} pending={pending} />
           ) : undefined
         }
         onSignOut={() => {

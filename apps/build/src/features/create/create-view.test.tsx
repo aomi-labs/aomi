@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
+import { AomiPackageDrafts } from "@aomi-labs/client";
 import { CreateView, DraftReview } from "./create-view";
 vi.mock("./thread-observer", () => ({
   builder: { agent: "aomi/builder" },
@@ -79,14 +80,13 @@ it("allows a signed-in Aomi account to compose", () => {
 });
 it("saves only a verified conversation while viewing all drafts", async () => {
   state.user = { id: "history-author" };
-  const api = await import("./drafts");
   let verify!: () => void;
   const pending = new Promise<void>((resolve) => {
     verify = resolve;
   });
   const list = vi
-    .spyOn(api, "listDrafts")
-    .mockImplementation(async (thread) => {
+    .spyOn(AomiPackageDrafts.prototype, "list")
+    .mockImplementation(async ({ thread } = {}) => {
       if (thread) await pending;
       return [];
     });
@@ -96,11 +96,11 @@ it("saves only a verified conversation while viewing all drafts", async () => {
   fireEvent.click(screen.getByText("All my drafts"));
   fireEvent.click(screen.getByText("Materialize"));
   await waitFor(() =>
-    expect(list).toHaveBeenCalledWith(
-      "remote-1",
-      expect.anything(),
-      "history-author",
-    ),
+    expect(list).toHaveBeenCalledWith({
+      thread: "remote-1",
+      signal: expect.anything(),
+      account: "history-author",
+    }),
   );
   expect(readHistory("history-author").threads).toEqual([]);
   verify();
@@ -123,10 +123,10 @@ it("names the actual Manager publisher and publishes there instead of the draft 
   vi.mocked(publishBundle).mockResolvedValue({
     release: { number: 7, digest: "sha256:checked" },
   });
-  vi.spyOn(await import("./drafts"), "checkedBundle").mockResolvedValue(
+  vi.spyOn(AomiPackageDrafts.prototype, "bundle").mockResolvedValue(
     new Blob(["checked"]),
   );
-  vi.spyOn(await import("./drafts"), "listDrafts").mockResolvedValue([
+  vi.spyOn(AomiPackageDrafts.prototype, "list").mockResolvedValue([
     {
       id: "draft-1",
       revision: 2,
@@ -186,10 +186,11 @@ it("labels an unchecked revision accurately and prevents publication", () => {
 });
 
 it("does not submit a revision superseded while downloading its bundle", async () => {
-  const api = await import("./drafts");
   const { publishBundle } = await import("@/features/packages/client");
   vi.mocked(publishBundle).mockClear();
-  vi.spyOn(api, "checkedBundle").mockResolvedValue(new Blob(["checked"]));
+  vi.spyOn(AomiPackageDrafts.prototype, "bundle").mockResolvedValue(
+    new Blob(["checked"]),
+  );
   const draft = {
     id: "d",
     thread_id: "t",
@@ -197,7 +198,9 @@ it("does not submit a revision superseded while downloading its bundle", async (
     draft: { name: "lookup" },
     check_result: { status: "passed" as const, digest: "sha256:checked" },
   };
-  vi.spyOn(api, "listDrafts").mockResolvedValue([{ ...draft, revision: 3 }]);
+  vi.spyOn(AomiPackageDrafts.prototype, "list").mockResolvedValue([
+    { ...draft, revision: 3 },
+  ]);
   render(
     <DraftReview
       owner="account-1"
@@ -214,14 +217,13 @@ it("does not submit a revision superseded while downloading its bundle", async (
 });
 
 it("cancels a pending publish when the reviewing account leaves", async () => {
-  const api = await import("./drafts");
   const { publishBundle } = await import("@/features/packages/client");
   vi.mocked(publishBundle).mockClear();
   let finish!: (blob: Blob) => void;
   const download = new Promise<Blob>((resolve) => {
     finish = resolve;
   });
-  vi.spyOn(api, "checkedBundle").mockReturnValue(download);
+  vi.spyOn(AomiPackageDrafts.prototype, "bundle").mockReturnValue(download);
   const draft = {
     id: "d",
     revision: 2,

@@ -81,13 +81,13 @@ function holdingsOf(vault: AomiAgentWalletVaultBalance) {
 /**
  * An agent wallet's Swig wallets: what each holds, Withdraw to the owner's
  * wallet, and the agent's permissions still on chain. The owner's wallet signs
- * every step, so an archived wallet's vault works the same.
+ * every step.
  */
 export function SwigVaultRows({
   wallet,
   retryDelayMs,
 }: {
-  wallet: Pick<AomiAgentWallet, "id" | "vaults" | "archived_at">;
+  wallet: Pick<AomiAgentWallet, "id" | "vaults">;
   retryDelayMs?: number;
 }) {
   return (
@@ -96,7 +96,6 @@ export function SwigVaultRows({
         <SwigVaultRow
           key={`${vault.address}:${vault.owner}`}
           walletId={wallet.id}
-          archived={wallet.archived_at !== null}
           vault={vault}
           retryDelayMs={retryDelayMs}
         />
@@ -107,12 +106,10 @@ export function SwigVaultRows({
 
 function SwigVaultRow({
   walletId,
-  archived,
   vault,
   retryDelayMs,
 }: {
   walletId: string;
-  archived: boolean;
   vault: AomiAgentWalletVault;
   retryDelayMs?: number;
 }) {
@@ -145,9 +142,9 @@ function SwigVaultRow({
               canSign: false,
               hint: "This wallet can’t sign Solana transactions here.",
             };
-  // A live wallet's rules are taken off chain on their own rows.
+  // A policy's role is taken off chain on its own row.
   const roles = (read?.roles ?? []).filter(
-    (role) => (archived || !role.rule) && !removed.includes(role.role_id),
+    (role) => !role.rule && !removed.includes(role.role_id),
   );
 
   const remove = async (roleId: number) => {

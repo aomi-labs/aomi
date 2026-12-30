@@ -454,6 +454,25 @@ export type { AomiServiceLocation } from "./service-location";
 export * from "./commits";
 export * from "./mentions";
 export type * from "./portfolio";
+export {
+  AomiPortfolio,
+  portfolioFresh,
+  portfolioSettled,
+} from "./sdk/portfolio";
+export {
+  AomiWorkflowRuns,
+  AomiWorkflows,
+  AomiWorkflowSchedules,
+  runActive,
+  runNeedsDecision,
+} from "./sdk/workflows";
+export { AomiBuilder, AomiPackageDrafts, AomiProjects } from "./sdk/builder";
+export type {
+  AomiProject,
+  AomiProjectKey,
+  CookieFetch,
+  PackageDraft,
+} from "./sdk/builder";
 export * from "./commit-lifecycle";
 
 export {

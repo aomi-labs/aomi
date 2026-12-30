@@ -114,7 +114,7 @@ test("recovers a checked draft without local history and remembers publication b
   await page.route("**/v1/agent/sessions**", (route) =>
     route.fulfill({ json: { sessions: [] } }),
   );
-  await page.route("**/api/account/scheduled-intents", (route) =>
+  await page.route("**/v1/account/schedules", (route) =>
     route.fulfill({ status: 404, json: {} }),
   );
   await page.route("**/v1/account", (route) =>

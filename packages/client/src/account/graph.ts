@@ -1,7 +1,7 @@
 import { AomiApiError, apiErrorFields } from "../api-error";
 import type { AomiHttpMethod, AomiRequestOptions } from "../types";
 
-type RequestResponse = (
+export type RequestResponse = (
   method: AomiHttpMethod,
   path: string,
   options?: AomiRequestOptions,
@@ -109,9 +109,43 @@ export type ResolvedAccountLink =
   | { kind: "identity"; id: string; link: AccountGraphLinkedAccount }
   | { kind: "wallet"; id: string; link: AccountGraphWallet };
 
+/** One JSON call: CSRF intent on writes, a typed error with the server's code. */
+export async function accountRequest<T>(
+  transport: RequestResponse,
+  path: string,
+  init: RequestInit,
+): Promise<T> {
+  const method = (init.method ?? "GET") as AomiHttpMethod;
+  const headers = new Headers(init.headers);
+  if (!["GET", "HEAD", "OPTIONS"].includes(method))
+    headers.set("X-Aomi-CSRF", "1");
+  const response = await transport(method, path, {
+    headers: Object.fromEntries(headers.entries()),
+    body: typeof init.body === "string" ? JSON.parse(init.body) : undefined,
+    signal: init.signal ?? undefined,
+  });
+  const text = await response.text();
+  let body: unknown;
+  try {
+    body = text ? JSON.parse(text) : undefined;
+  } catch {
+    body = undefined;
+  }
+  if (!response.ok) {
+    const retryAfter = Number(response.headers.get("retry-after"));
+    throw new AccountGraphApiError(
+      response.status,
+      body,
+      text,
+      Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined,
+    );
+  }
+  return body as T;
+}
+
 /** Account graph operations use the same authenticated transport as chat. */
 export class AccountGraphTransport {
-  constructor(protected readonly transport: RequestResponse) {}
+  constructor(private readonly transport: RequestResponse) {}
   getAccount(): Promise<AccountGraphResponse> {
     return this.request<AccountGraphResponse>("/v1/account", {
       method: "GET",
@@ -273,33 +307,8 @@ export class AccountGraphTransport {
     });
   }
 
-  protected async request<T>(path: string, init: RequestInit): Promise<T> {
-    const method = (init.method ?? "GET") as AomiHttpMethod;
-    const headers = new Headers(init.headers);
-    if (!["GET", "HEAD", "OPTIONS"].includes(method))
-      headers.set("X-Aomi-CSRF", "1");
-    const response = await this.transport(method, path, {
-      headers: Object.fromEntries(headers.entries()),
-      body: typeof init.body === "string" ? JSON.parse(init.body) : undefined,
-      signal: init.signal ?? undefined,
-    });
-    const text = await response.text();
-    let body: unknown;
-    try {
-      body = text ? JSON.parse(text) : undefined;
-    } catch {
-      body = undefined;
-    }
-    if (!response.ok) {
-      const retryAfter = Number(response.headers.get("retry-after"));
-      throw new AccountGraphApiError(
-        response.status,
-        body,
-        text,
-        Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined,
-      );
-    }
-    return body as T;
+  protected request<T>(path: string, init: RequestInit): Promise<T> {
+    return accountRequest<T>(this.transport, path, init);
   }
 }
 

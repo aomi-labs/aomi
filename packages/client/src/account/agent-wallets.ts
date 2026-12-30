@@ -82,7 +82,7 @@ export type AomiAgentWallet = {
   /** Unix seconds. */
   created_at: number;
   addresses: AomiAgentWalletAddress[];
-  /** Left out when it has none. An archived wallet without a key keeps its. */
+  /** Left out when it has none. */
   vaults?: AomiAgentWalletVault[];
   connections: AomiAgentWalletConnection[];
 };

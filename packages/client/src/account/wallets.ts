@@ -228,8 +228,8 @@ export class AccountWalletsTransport {
   }
 
   /**
-   * Take funds out of a vault to the wallet that owns it, archived or not.
-   * That wallet signs and pays the network fee; answers the transaction.
+   * Take funds out of a vault to the wallet that owns it. That wallet signs
+   * and pays the network fee; answers the transaction.
    */
   async withdrawVault(
     id: string,

@@ -180,6 +180,27 @@ describe("wallet sheet", () => {
     },
   );
 
+  // Pin the external journey selectors even when both wallets show the same copy.
+  it.each([
+    ["aomi-sign-in-choice-evm-metamask", "connectEvmWallet", "metamask-uid"],
+    ["aomi-sign-in-choice-svm-phantom", "connectSolanaWallet", "Phantom"],
+  ] as const)("routes %s by provider and family", (id, method, wallet) => {
+    const kit = baseKit({
+      connectEvmWallet: vi.fn(),
+      connectSolanaWallet: vi.fn(),
+    });
+    kit.evmWallets = ["metamask-uid", "phantom-uid"].map((id) => ({
+      id,
+      label: "Connect wallet",
+      family: "evm",
+      kind: "evm",
+      status: "available",
+    }));
+    render(<Harness initial={kit} />);
+    fireEvent.click(screen.getByTestId(id));
+    expect(kit[method]).toHaveBeenCalledWith(wallet);
+  });
+
   it("has no Solana list without a Solana wallet", () => {
     render(<Harness initial={baseKit({ solanaWallets: [] })} />);
     expect(screen.getByRole("region", { name: "EVM networks" })).toBeVisible();

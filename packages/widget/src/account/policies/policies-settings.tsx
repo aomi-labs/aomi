@@ -291,14 +291,6 @@ export function PoliciesSettings({
       ),
     [agents.data],
   );
-  // Archived wallets have no policies here, but their funds stay the owner's.
-  const archived = useMemo(
-    () =>
-      (agents.data?.wallets ?? []).filter(
-        (wallet) => wallet.archived_at !== null && wallet.vaults?.length,
-      ),
-    [agents.data],
-  );
   const held = useWalletPolicies(
     aomi,
     useMemo(() => wallets.map((wallet) => wallet.id), [wallets]),
@@ -390,9 +382,7 @@ export function PoliciesSettings({
     >
       {wallets.length === 0 ? (
         <p className="type-meta text-aomi-muted px-0.5">
-          {archived.length
-            ? "No agent wallet in use. Policies appear here once you have one."
-            : "No agent wallets yet. Policies appear here once you have one."}
+          No agent wallets yet. Policies appear here once you have one.
         </p>
       ) : null}
       {wallets.map((wallet) => {
@@ -449,22 +439,6 @@ export function PoliciesSettings({
           </section>
         );
       })}
-      {archived.map((wallet) => (
-        <section
-          key={wallet.id}
-          aria-label={`${wallet.name} vault`}
-          data-archived-vault={wallet.id}
-        >
-          <ListGroup>
-            <h3 className="type-row flex min-w-0 items-center gap-2 px-3.5 py-3">
-              <BrandMark brand={AGENT_WALLET} box={20} size={16} />
-              <span className="truncate">{wallet.name}</span>
-              <span className="type-meta text-aomi-muted">Archived</span>
-            </h3>
-            <SwigVaultRows wallet={wallet} />
-          </ListGroup>
-        </section>
-      ))}
     </PoliciesView>
   );
 }

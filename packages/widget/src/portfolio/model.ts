@@ -31,8 +31,10 @@ import { formatAmount, shortAddress } from "@/lib/format";
  * the page's wallet and chain pickers, totalled the way the API totals.
  */
 
+type PortfolioRead = Pick<PortfolioResponse, "wallets">;
+
 /** A balance or position can be shown before every chain has answered. */
-export function hasHoldings(data: PortfolioResponse): boolean {
+export function hasHoldings(data: PortfolioRead): boolean {
   return data.wallets.some(
     (wallet) =>
       wallet.tokens.valued.length > 0 ||
@@ -76,7 +78,7 @@ export function detailAmount(value: number): string {
   });
 }
 
-/** Freshness window for stored portfolio reads and position scenarios. */
+/** How old the reads behind a position scenario may be. */
 export const FRESH_ENOUGH_MS = 60_000;
 
 export const changeTone = (percent: number): Tone =>
@@ -379,17 +381,14 @@ export function addPosition(
       assets: Math.max(equity, 0),
       debt: Math.max(-equity, 0),
       dust: false,
-      quotedAt: position.updated_at,
     };
   }
   // Exclude deposit receipts from the total to avoid counting the same assets twice.
   let assets = 0,
     debt = 0;
   let dust = position.usd !== null;
-  let quotedAt: number | null = null;
   for (const leg of position.legs) {
     if (!leg.sign) continue;
-    quotedAt = oldest([quotedAt, leg.price?.observed_at]);
     if (leg.usd !== null) {
       if (Math.abs(leg.usd) >= DUST_USD) dust = false;
       if (leg.sign < 0) debt += leg.usd;
@@ -402,7 +401,7 @@ export function addPosition(
     else total.usd += leg.usd;
     totals.set(label, total);
   }
-  return { assets, debt, dust, quotedAt };
+  return { assets, debt, dust };
 }
 
 /** The value a position shows: its net, or the priced part when a leg has
@@ -709,11 +708,8 @@ export const groupDeployments = (group: TokenGroup) => [
 ];
 
 export type PortfolioView = {
-  observations: {
-    address: string;
-    wallet: PortfolioWalletInfo;
-    observation: NonNullable<PortfolioWallet["observation"]>;
-  }[];
+  /** A wallet Aomi reads no network for: what it holds is unknown. */
+  unsupported: boolean;
   /** Valued tokens, one group per asset. */
   tokens: TokenGroup[];
   positions: PositionRow[];
@@ -730,7 +726,6 @@ export type PortfolioView = {
   positionsTotal: number;
   unpriced: number;
   unpricedDebt: number;
-  quotedAt: number | null;
   /** Token groups and positions worth under a cent: counted, not listed. */
   dust: number;
   /** The dust itself, for the Hidden tokens sheet. */
@@ -747,12 +742,12 @@ export type PortfolioView = {
 const byValue = (a: number, b: number) => b - a;
 
 export function portfolioView(
-  response: PortfolioResponse,
+  response: PortfolioRead,
   wallets: readonly PortfolioWalletInfo[],
   filter: PortfolioFilter,
 ): PortfolioView {
   const view: PortfolioView = {
-    observations: [],
+    unsupported: false,
     tokens: [],
     positions: [],
     assets: 0,
@@ -765,7 +760,6 @@ export function portfolioView(
     positionsTotal: 0,
     unpriced: 0,
     unpricedDebt: 0,
-    quotedAt: null,
     dust: 0,
     dustTokens: [],
     dustPositions: [],
@@ -781,15 +775,13 @@ export function portfolioView(
     const wallet = walletOf(read.wallet, wallets);
     if (filter.wallet !== "all" && wallet.id !== filter.wallet) continue;
     const row = { wallet, address: read.wallet };
-    if (read.observation)
-      view.observations.push({ ...row, observation: read.observation });
+    if (read.observation?.state === "unsupported") view.unsupported = true;
     const readBalances = new Set<string>();
     for (const chain of read.chains) {
       if (!inChain(chain.chain)) continue;
       if (
         chain.updated_at > 0 &&
-        (chain.coverage === "full" ||
-          (chain.coverage === "partial" && chain.balances_only))
+        (chain.coverage === "full" || chainSettled(chain))
       ) {
         readBalances.add(chain.chain);
         view.balancesAt = oldest([view.balancesAt, chain.updated_at]);
@@ -807,7 +799,6 @@ export function portfolioView(
         view.testnet = true;
         continue;
       }
-      view.quotedAt = oldest([view.quotedAt, token.price?.observed_at]);
       if (token.usd !== null) {
         view.hasPricedToken = true;
         view.tokensTotal += token.usd;
@@ -834,7 +825,6 @@ export function portfolioView(
           view.testnet = true;
           continue;
         }
-        view.quotedAt = oldest([view.quotedAt, summary.quotedAt]);
         if (position.usd === null) {
           view.unpriced += 1;
           if (missingDebtPrice(position)) view.unpricedDebt += 1;
@@ -909,7 +899,7 @@ export type ChainValue = { chain: string; usd: number };
 /** The chain filter's rows: each chain holding value in the wallet filter
  * (priced tokens and positions, a cent or more), largest first. */
 export function chainValues(
-  response: PortfolioResponse,
+  response: PortfolioRead,
   wallets: readonly PortfolioWalletInfo[],
   wallet: string,
 ): ChainValue[] {
@@ -943,7 +933,7 @@ export function chainValues(
 
 /** Each wallet's value for the switcher, as the API totals it. */
 export function walletTotals(
-  response: PortfolioResponse,
+  response: PortfolioRead,
   wallets: readonly PortfolioWalletInfo[],
 ): Map<string, number> {
   const totals = new Map<string, number>();
@@ -967,7 +957,7 @@ export function walletTotals(
 /** The wallets a response covers, in the account's order, then any address
  * read that no wallet lists. */
 export function responseWallets(
-  response: PortfolioResponse,
+  response: PortfolioRead,
   wallets: readonly PortfolioWalletInfo[],
 ): PortfolioWalletInfo[] {
   const seen = new Map<string, PortfolioWalletInfo>();
@@ -1015,7 +1005,7 @@ function onChains(wallet: PortfolioWallet, chains: ReadonlySet<string>) {
  * header still counts it as reading. Nothing known blanks while it is read.
  */
 export function keepKnown(
-  last: PortfolioResponse,
+  last: PortfolioRead,
   next: PortfolioResponse,
 ): PortfolioResponse {
   const before = new Map(
@@ -1075,26 +1065,6 @@ export function keepKnown(
   };
 }
 
-/** The packages whose reader failed on a chain ("Morpho"), by name. */
-export function failedPackages(chain: PortfolioChain): string[] {
-  return (chain.packages ?? [])
-    .filter((pkg) => pkg.coverage === "failed")
-    .map((pkg) => pkg.name ?? packageName(pkg.package));
-}
-
-/** Where the read stands per chain, each chain once in API order: a chain
- * any wallet still reads is reading; else one any wallet failed is failed;
- * else one read in part is partial. */
-export type ChainProgress = {
-  chains: string[];
-  reading: string[];
-  failed: string[];
-  partial: string[];
-  balancesOnly: string[];
-  /** Chains read in full or in part. */
-  read: number;
-};
-
 /** Whether a chain is still being read: never read, or its fresh read's
  * first two stages (known balances, the first page) have not landed. The
  * background stage does not count: its rows are already shown. */
@@ -1103,170 +1073,53 @@ export const chainReading = (chain: PortfolioChain) =>
   chain.stage === "known" ||
   chain.stage === "first_page";
 
-export function chainProgress(
-  chains: readonly PortfolioChain[],
-): ChainProgress {
-  const seen = new Map<string, Set<PortfolioChain["coverage"] | "balances">>();
-  const reads = new Set<string>();
-  for (const chain of chains) {
-    seen.set(
-      chain.chain,
-      (seen.get(chain.chain) ?? new Set()).add(
-        chain.coverage === "partial" && chain.balances_only
-          ? "balances"
-          : chain.coverage,
-      ),
-    );
-    if (chainReading(chain)) reads.add(chain.chain);
-  }
-  const ids = [...seen.keys()];
-  const reading = ids.filter((id) => reads.has(id));
-  const settled = [...seen].filter(([id]) => !reads.has(id));
-  const failed = settled.flatMap(([id, coverage]) =>
-    coverage.has("failed") || coverage.has("unread") ? [id] : [],
+/** How many chains are read, each once however many wallets share it. */
+export function readProgress(chains: readonly PortfolioChain[]) {
+  const all = new Set(chains.map(({ chain }) => chain));
+  const reading = new Set(
+    chains.filter(chainReading).map(({ chain }) => chain),
   );
-  const partial = settled.flatMap(([id, coverage]) =>
-    !failed.includes(id) && coverage.has("partial") ? [id] : [],
-  );
-  const balancesOnly = settled.flatMap(([id, coverage]) =>
-    !failed.includes(id) && !partial.includes(id) && coverage.has("balances")
-      ? [id]
-      : [],
-  );
-  return {
-    balancesOnly,
-    chains: ids,
-    reading,
-    failed,
-    partial,
-    read: ids.length - reading.length - failed.length,
-  };
+  return { read: all.size - reading.size, total: all.size };
 }
 
-/** Group the same observations as the summary, keeping each distinct
- * provider or protocol problem once even when many wallets share it. */
-export function coverageDetails(chains: readonly ChainCoverage[]) {
-  const progress = chainProgress(chains);
-  return progress.chains.flatMap((id) => {
-    const rows = chains.filter((row) => row.chain === id);
-    const notes = new Set<string>();
-    const affected = new Set<string>();
-    const wallets = new Set<string>();
-    let packageFailure = false;
-    for (const row of rows) {
-      wallets.add(row.wallet.id);
-      if (chainReading(row) || row.coverage !== "full")
-        affected.add(row.wallet.id);
-      for (const pkg of row.packages ?? []) {
-        if (pkg.coverage !== "failed") continue;
-        affected.add(row.wallet.id);
-        packageFailure = true;
-        notes.add(
-          `${pkg.name ?? packageName(pkg.package)} · Position read failed`,
-        );
-      }
-      // Reader notes may contain raw RPC payloads or decoder errors.
-      if (row.coverage === "failed") notes.add("Balances unavailable");
-      else if (row.coverage === "unread") notes.add("Balances not read");
-      else if (row.balances_only) notes.add("Not supported here");
-      else if (row.coverage === "partial")
-        notes.add("Some holdings may be missing");
-    }
-    if (!affected.size) return [];
-    const label = progress.reading.includes(id)
-      ? "Reading"
-      : progress.failed.includes(id)
-        ? "Failed"
-        : progress.partial.includes(id)
-          ? "Partial"
-          : progress.balancesOnly.includes(id)
-            ? "Balances only"
-            : "Position read failed";
-    return [
-      {
-        id,
-        label,
-        danger: label === "Failed" || packageFailure,
-        affected: affected.size,
-        total: wallets.size,
-        notes: [...notes],
-      },
-    ];
-  });
-}
+/** Whether a finished read got everything it can get on this chain. */
+export const chainSettled = (chain: PortfolioChain) =>
+  (chain.coverage === "full" ||
+    (chain.coverage === "partial" &&
+      Boolean(chain.balances_only || chain.unindexed))) &&
+  !chain.packages?.some((pkg) => pkg.coverage === "failed");
 
-/** Held tokens still waiting for a check in a background stage. */
-export const tokensChecking = (chains: readonly PortfolioChain[]) =>
-  chains.reduce(
-    (sum, chain) => sum + (chain.stage === "rest" ? (chain.checking ?? 0) : 0),
-    0,
-  );
-
-/** "5 of 8 chains read" while chains are read ("Reading 8 chains" before
- * the first one is done); null once none is left. */
-export function readingText(progress: ChainProgress): string | null {
-  if (progress.reading.length === 0) return null;
-  const all = plural(progress.chains.length, "chain");
-  return progress.read === 0 && progress.failed.length === 0
-    ? `Reading ${all}`
-    : `${progress.read} of ${all} read`;
-}
-
-/** One chain by name, more as a count: chains are never joined. */
-const chainsPhrase = (ids: readonly string[], what: string) =>
-  ids.length === 1
-    ? `${tokenChainLabel(ids[0]!)} ${what}`
-    : `${ids.length} networks ${what}`;
-
-export type CoverageSummary = {
-  /** "Ethereum partly read", "3 networks failed", "Morpho on Base failed",
-   * or null when every chain and package read was full. */
-  text: string | null;
-  tone: Tone;
-  /** The chains the text is about, for their marks. */
-  chains: string[];
+export type ReadProblem = {
+  chain: string;
+  text: string;
+  /** When what is shown was read; null when nothing was. */
+  since: number | null;
 };
 
-/** The coverage line after the freshness: what was not read in full. */
-export function coverageSummary(
-  chains: readonly ChainCoverage[],
-): CoverageSummary {
-  const { failed, partial, balancesOnly } = chainProgress(chains);
-  const packages = [
-    ...new Set(
-      chains.flatMap((chain) =>
-        failedPackages(chain).map(
-          (name) => `${name} on ${tokenChainLabel(chain.chain)}`,
-        ),
-      ),
-    ),
-  ];
-  const parts = [
-    ...(failed.length ? [chainsPhrase(failed, "failed")] : []),
-    ...(partial.length ? [chainsPhrase(partial, "partly read")] : []),
-    ...(balancesOnly.length
-      ? [
-          balancesOnly.length === 1
-            ? `Balances only on ${tokenChainLabel(balancesOnly[0]!)}`
-            : `Balances only on ${balancesOnly.length} networks`,
-        ]
-      : []),
-    ...(packages.length === 1
-      ? [`${packages[0]} failed`]
-      : packages.length > 1
-        ? [`${packages.length} packages failed`]
-        : []),
-  ];
-  return {
-    text: parts.length ? parts.join(" · ") : null,
-    tone:
-      failed.length || packages.length
-        ? "danger"
-        : partial.length || balancesOnly.length
-          ? "warning"
-          : "neutral",
-    chains: [...failed, ...partial, ...balancesOnly],
-  };
+/** The chains a finished read could not read in full, each once with its
+ * worst problem. Reader notes may hold raw RPC errors, so none is shown. */
+export function readProblems(chains: readonly PortfolioChain[]): ReadProblem[] {
+  const found = new Map<string, ReadProblem & { rank: number }>();
+  for (const row of chains) {
+    if (chainSettled(row) || (row.stage && row.stage !== "done")) continue;
+    const failed = row.coverage === "failed" || row.coverage === "unread";
+    const pkg = row.packages?.find((pkg) => pkg.coverage === "failed");
+    const next = {
+      chain: row.chain,
+      since: failed && row.updated_at > 0 ? row.updated_at : null,
+      text: failed
+        ? "Couldn’t be read"
+        : pkg
+          ? `Couldn’t read ${pkg.name ?? packageName(pkg.package)}`
+          : "Some tokens may be missing",
+      rank: failed ? 2 : pkg ? 1 : 0,
+    };
+    const last = found.get(row.chain);
+    if (!last || next.rank > last.rank) found.set(row.chain, next);
+    else if (next.rank === last.rank && last.since)
+      last.since = next.since && Math.min(last.since, next.since);
+  }
+  return [...found.values()].map(({ rank: _, ...problem }) => problem);
 }
 
 /** The positions the "$" picker offers: with nothing typed the four largest;

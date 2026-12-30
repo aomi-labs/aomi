@@ -18,10 +18,12 @@ import { guard } from "./commands/guard";
 import * as pipeline from "./commands/pipeline";
 import * as release from "./commands/release";
 import * as policy from "./commands/policy";
+import { portfolio } from "./commands/portfolio";
 import * as settings from "./commands/settings";
 import * as threads from "./commands/threads";
 import * as tx from "./commands/tx";
 import * as wallets from "./commands/wallets";
+import * as workflows from "./commands/workflows";
 import {
   exitCodeOf,
   messageOf,
@@ -177,6 +179,18 @@ const inThread = {
   thread: text("The thread whose agent it is for", { placeholder: "id" }),
 };
 
+/** Which run of a workflow starts, and with what. */
+const starting = {
+  run: text("Which of its runs (default: main)", { placeholder: "name" }),
+  input: many("One of the run's inputs (repeatable)", "key=value"),
+};
+const following = {
+  follow: yes("Follow it until it ends or needs you (--no-follow skips)", {
+    default: true,
+    optional: undefined,
+  }),
+};
+
 /** One command. Errors print as one line and set the exit code. */
 function command(
   brief: string,
@@ -236,6 +250,8 @@ const BRIEFS = {
   whoami: "Who you're signed in as",
   account: "Profile, connections, credits",
   wallets: "Agent wallets, local signer",
+  portfolio: "What your wallets hold",
+  workflows: "Saved workflows, runs and schedules",
   policy: "What the agent may sign",
   tx: "Review, approve, sign, export",
   guard: "Spending limits for signing",
@@ -433,6 +449,33 @@ const commands = {
         [arg("Wallet id", "id")],
         wallets.use,
       ),
+      create: command(
+        "Create an agent wallet",
+        {
+          ...json,
+          ...conn,
+          family: {
+            kind: "enum",
+            values: ["evm", "svm"],
+            brief: "Only an EVM or a Solana key (default: both)",
+            optional: true,
+          },
+        },
+        [arg("Name", "name")],
+        wallets.create,
+      ),
+      rename: command(
+        "Rename an agent wallet",
+        { ...json, ...conn },
+        [arg("Wallet id", "id"), arg("New name", "name")],
+        wallets.rename,
+      ),
+      archive: command(
+        "Archive an agent wallet; its funds stay in it",
+        { ...json, ...conn, yes: yes("Skip the confirmation") },
+        [arg("Wallet id", "id")],
+        wallets.archive,
+      ),
       signer: routes(
         "This machine's signing keys",
         {
@@ -441,6 +484,131 @@ const commands = {
           clear: command("Forget the local keys", {}, [], wallets.clearSigner),
         },
         { default: "show" },
+      ),
+    },
+    { default: "list" },
+  ),
+  portfolio: command(
+    BRIEFS.portfolio,
+    {
+      ...json,
+      ...conn,
+      refresh: yes("Read the chains now instead of what is stored"),
+      wallet: many("Only this wallet id or address (repeatable)", "id"),
+    },
+    [],
+    portfolio,
+  ),
+  workflows: routes(
+    BRIEFS.workflows,
+    {
+      list: command(
+        "Saved workflows, then recent runs",
+        { ...json, ...conn },
+        [],
+        workflows.list,
+      ),
+      show: command(
+        "A workflow's description, runs with their inputs, and files",
+        { ...json, ...conn },
+        [arg("Workflow id", "id")],
+        workflows.show,
+      ),
+      pull: command(
+        "Write a workflow's files and workflow.json to a folder",
+        { ...json, ...conn, yes: yes("Replace changed files without asking") },
+        [
+          arg("Workflow id", "id"),
+          arg("Folder (default: the workflow's name)", "dir", true),
+        ],
+        workflows.pull,
+      ),
+      save: command(
+        "Save a folder as a new workflow or its next version",
+        { ...json, ...conn },
+        [arg("Folder with workflow.json (default .)", "dir", true)],
+        workflows.save,
+      ),
+      run: command(
+        "Start a workflow and follow it",
+        {
+          ...json,
+          ...conn,
+          ...starting,
+          ...following,
+          test: yes("Simulate only; nothing is left to sign"),
+        },
+        [arg("Workflow id", "id")],
+        workflows.run,
+      ),
+      runs: command(
+        "Recent runs, or follow one",
+        { ...json, ...conn, ...following, limit: int("How many") },
+        [arg("Run id", "id", true)],
+        workflows.runs,
+      ),
+      prepare: command(
+        "Prepare a run that waits for you, and follow it",
+        { ...json, ...conn, ...following },
+        [arg("Run id, as runs shows it", "thread-id")],
+        workflows.prepare,
+      ),
+      schedule: command(
+        "Run a workflow at a time or when something happens",
+        {
+          ...json,
+          ...conn,
+          ...starting,
+          at: text('08:00, "2026-12-30 08:00" or an ISO time', {
+            placeholder: "time",
+          }),
+          every: text("Repeat --at every 30m, 6h, 1d or 1w", {
+            parse: workflows.parseEvery,
+            placeholder: "duration",
+          }),
+          tz: text("Time zone of --at (default: this machine's)", {
+            placeholder: "zone",
+          }),
+          when: text("TypeScript condition to wait for", {
+            placeholder: "file.ts",
+          }),
+          summary: text("What --when waits for, in one sentence", {
+            placeholder: "text",
+          }),
+          recurring: yes("Run every time --when becomes true, not once"),
+        },
+        [arg("Workflow id", "id")],
+        workflows.schedule,
+      ),
+      schedules: command(
+        "Your schedules",
+        { ...json, ...conn },
+        [],
+        workflows.schedules,
+      ),
+      pause: command(
+        "Pause a schedule",
+        { ...json, ...conn },
+        [arg("Schedule id", "schedule-id")],
+        workflows.change("pause"),
+      ),
+      resume: command(
+        "Resume a schedule",
+        { ...json, ...conn },
+        [arg("Schedule id", "schedule-id")],
+        workflows.change("resume"),
+      ),
+      unschedule: command(
+        "Cancel a schedule",
+        { ...json, ...conn },
+        [arg("Schedule id", "schedule-id")],
+        workflows.change("remove"),
+      ),
+      remove: command(
+        "Remove a workflow and its schedules",
+        { ...json, ...conn, yes: yes("Skip the confirmation") },
+        [arg("Workflow id", "id")],
+        workflows.remove,
       ),
     },
     { default: "list" },
@@ -1121,8 +1289,8 @@ export const app = buildApplication(root, {
 const GROUPS: [string, (keyof typeof BRIEFS)[]][] = [
   ["CHAT", ["chat", "threads"]],
   ["ACCOUNT", ["login", "logout", "whoami", "account"]],
-  ["WALLETS & TRADES", ["wallets", "policy", "tx", "guard"]],
-  ["AGENTS", ["library", "pipeline"]],
+  ["WALLETS & TRADES", ["wallets", "portfolio", "policy", "tx", "guard"]],
+  ["AGENTS", ["library", "workflows", "pipeline"]],
   ["BUILD", ["build"]],
 ];
 const SETTINGS: (keyof typeof BRIEFS)[] = [

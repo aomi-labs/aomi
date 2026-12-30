@@ -1,8 +1,8 @@
 /**
  * The owner's way into a vault: prepare, sign in the owner's own wallet,
- * confirm. No agent key takes part, so archived wallets work the same.
+ * confirm. No agent key takes part.
  */
-import { asRecord, responseReader } from "../internal/record";
+import { asRecord } from "../internal/record";
 import { normalizeSolanaCluster } from "../wallet-utils";
 import type { agentWalletPaths, AomiAgentWalletVault } from "./agent-wallets";
 import { parseAction } from "./policy";
@@ -30,8 +30,6 @@ export type VaultStep = (
   step: Path[2],
   body: Record<string, unknown>,
 ) => Promise<unknown>;
-
-const { invalid, list, text } = responseReader("vault");
 
 /** Checked before anything is prepared, so nothing is asked of a wrong wallet. */
 function ownerSends(vault: AomiAgentWalletVault, signer: AomiVaultSigner) {
@@ -76,22 +74,12 @@ export async function withdrawFromVault(
   const prepared = asRecord(
     await step("withdraw", "prepare", { vault: vault.address, assets }),
   );
-  // What `max` came to: the confirm names the exact amounts.
-  const exact = list(prepared?.assets, "assets").map((entry) => {
-    const asset = asRecord(entry);
-    return {
-      token: text(asset?.token, "asset.token"),
-      amount: text(asset?.amount, "asset.amount"),
-    };
-  });
-  if (!exact.length) throw invalid("a withdrawal must name its assets");
   const transaction = await send(prepared?.action, "Withdraw from your vault");
   await confirmed(
     transaction,
     () =>
       step("withdraw", "confirm", {
         vault: vault.address,
-        assets: exact,
         signature: transaction,
       }),
     retryDelayMs,
