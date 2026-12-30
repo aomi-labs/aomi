@@ -500,7 +500,9 @@ While Aomi works, a guest sees the ordinary `WorkingTrace` in the words column
 of `GuidedWorking` (`frame/guided/working.tsx`), beside a track with one pearl per
 finished step. Beside few words the pearl stands close and level with them, and
 settles in the middle of its room as the trace grows. A long trace scrolls under
-its first line. The same trace folds to that line when a guest is asked
+its first line. In one column the pearl gets smaller to stay above the message
+box, and leaves when there is no room (`keepClear` in `frame/guided/canvas.ts`).
+The same trace folds to that line when a guest is asked
 something, and for the answer even while the guest reads a step. Focus inside
 moves to the line, which opens the trace again. For a guest a step opens
 only to fields the host decoded, never to raw arguments or results.
