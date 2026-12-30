@@ -261,6 +261,7 @@ export function GuestComposer({ children }: { children: ReactNode }) {
     <div
       ref={root}
       className="aui-guest-composer"
+      data-open={open || undefined}
       onClick={(event) => isInput(event.target) && setOpen(true)}
       onFocus={(event) =>
         tabbed.current && isInput(event.target) && setOpen(true)

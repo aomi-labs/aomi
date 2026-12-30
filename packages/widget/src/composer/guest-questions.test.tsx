@@ -598,6 +598,16 @@ it("leaves the ordinary composer alone", async () => {
   expect(document.querySelector(".aui-guest-composer")).toBeNull();
 });
 
+it("marks the box while the list is open, so the page can make room", () => {
+  open();
+  const box = document.querySelector(".aui-guest-composer");
+  expect(box).not.toHaveAttribute("data-open");
+  fireEvent.click(input());
+  expect(box).toHaveAttribute("data-open");
+  fireEvent.keyDown(input(), { key: "Escape" });
+  expect(box).not.toHaveAttribute("data-open");
+});
+
 describe("the line under the box", () => {
   afterEach(() => vi.useRealTimers());
 

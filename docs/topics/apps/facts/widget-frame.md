@@ -450,6 +450,29 @@ A later choice replaces the dock’s Help request. A typed answer replaces
 the agent’s Help option and preserves any ordinary choice as context.
 The marker grants no permissions. The service owns the guest allowance. There is no page-count gate.
 
+The guest composer (`composer/guest-questions.tsx`) is one pill with an arrow and
+no placeholder, except where a pending question has its own. A click or Tab into
+it opens a panel of other questions above it: the loaded stories, then the
+starters. It leaves out the story on the page and questions already asked, and
+“More questions” comes last. Focus moved by the page does not open it. A choice,
+sending, Escape or focus elsewhere closes it. Where the open panel would cut the
+stories beside the headline, they fade until it closes.
+
+A picked question only fills the composer. It stays a new question, edited or
+not, until it is sent or dropped. It never answers a pending question or joins
+running research. Sending it stops an open turn, waits for that turn to end, then
+starts a turn of its own in the same chat. If Stop fails, nothing is sent. The
+person’s earlier words are set aside and the X brings them back. Typed text still
+answers the pending question or follows up on the running turn.
+
+The line under the pill is the copyright notice. Its year comes from the
+visitor’s clock, so server HTML leaves the text out. It is dark on the first
+page’s pearl and white on the blue pages, and hides on screens under 34rem high.
+
+An arrow named “Back” sits above the words, on their left edge, on every page
+after the first and on an opened story. It goes one page back and sends nothing.
+“Latest” beside it returns to the newest page.
+
 Guest mode hides the sidebar, regular toolbar and activity panel. The logo,
 sign-in button and composer stay in place as the visitor moves through the
 thread. A horizontal swipe or the left and right arrow keys step through

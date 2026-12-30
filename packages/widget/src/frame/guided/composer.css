@@ -126,6 +126,9 @@
   .aui-guest-questions {
     animation: none;
   }
+  .aomi-guided-dial {
+    transition: none;
+  }
 }
 @media (forced-colors: active) {
   .aui-guest-questions,
@@ -134,7 +137,23 @@
   }
 }
 
-/* The small line under the box, on sky of its own where the pearl is behind. */
+/* Where the open list reaches the stories beside the headline, they step back.
+   The dial sits in a container of its own, so the page's width comes down to
+   it as a property. */
+@container (max-width: 1160px) {
+  .aomi-guided-page:has(.aui-guest-composer[data-open]) .aomi-guided-stage {
+    --guest-aside: 0;
+    --guest-aside-press: none;
+  }
+}
+.aomi-guided-dial {
+  opacity: var(--guest-aside, 1);
+  pointer-events: var(--guest-aside-press, auto);
+  transition: opacity 0.2s;
+}
+
+/* The small line under the box: dark on the first page's pearl, white on the
+   blue after it. */
 .aomi-guided-page .aui-composer-wrapper {
   gap: 0.5rem;
   padding-bottom: max(0.625rem, env(safe-area-inset-bottom));
@@ -143,26 +162,13 @@
   min-height: var(--aomi-text-meta-lh);
   margin: 0;
   font-family: var(--font-geist-mono, monospace);
+  letter-spacing: -0.02em;
   text-align: center;
   color: var(--guided-white);
   user-select: none;
 }
-.aui-guest-rights::before {
-  content: "";
-  position: absolute;
-  inset: auto auto 0 50%;
-  z-index: -1;
-  width: 100cqw;
-  height: 5rem;
-  translate: -50%;
-  background: linear-gradient(
-    to top,
-    var(--guided-sky) 1.75rem,
-    color-mix(in srgb, var(--guided-sky) 72%, transparent) 2.5rem,
-    color-mix(in srgb, var(--guided-sky) 24%, transparent) 3.75rem,
-    transparent
-  );
-  pointer-events: none;
+.aomi-guided-stage[data-scene="home"] .aui-guest-rights {
+  color: var(--guided-text);
 }
 /* An open keyboard leaves no room for it. */
 @media (max-height: 34rem) {
