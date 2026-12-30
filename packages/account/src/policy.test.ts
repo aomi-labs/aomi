@@ -1,7 +1,6 @@
-import { readFileSync } from "node:fs";
-
 import { describe, expect, it } from "vitest";
 
+import publicApi from "../../../apps/portal/openapi/aomi-agent-v1.json";
 import { authorize, mcpGrantBudget, MCP_TOOL_SCOPES, resourcePolicies, resourcesFor, ROUTES, withScopeLadder } from "./policy";
 
 const resources = resourcesFor("https://aomi.chat", "mcp.aomi.dev");
@@ -45,10 +44,7 @@ describe("portfolio inventory", () => {
 
 describe("the Pipeline scopes", () => {
   // The api-server's committed contract: the rung each route needs behind Edge.
-  const api = JSON.parse(
-    readFileSync(new URL("../../../apps/portal/openapi/aomi-agent-v1.json", import.meta.url), "utf8"),
-  );
-  const routes = Object.entries<Record<string, { security?: { aomiOAuth: string[] }[] }>>(api.paths).flatMap(
+  const routes = Object.entries<Record<string, { security?: { aomiOAuth: string[] }[] }>>(publicApi.paths as never).flatMap(
     ([path, methods]) =>
       Object.entries(methods).flatMap(([method, { security }]) =>
         path.startsWith("/v1/pipeline/") && security ? [[method.toUpperCase(), path, security[0].aomiOAuth] as const] : [],
