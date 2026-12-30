@@ -93,7 +93,7 @@ export function usePortalOnboarding(enabled: boolean, signedIn: boolean) {
       enabled
         ? {
             headline: opening?.headline,
-            suggestions: opening?.suggestions.slice(0, 3) ?? empty,
+            suggestions: opening?.suggestions ?? empty,
             loading: !opening && !resting,
             refresh: () => {
               trackOnboarding("refresh");

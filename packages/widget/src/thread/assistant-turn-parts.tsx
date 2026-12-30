@@ -15,14 +15,25 @@ import {
   type TaskRunState,
 } from "@aomi-labs/react";
 import type { Event, MessageEvent, TurnState } from "@aomi-labs/client";
-import { buildTraceItems, showToolStep } from "@aomi-labs/client/trace";
-import { transcriptAgent, type AgentRun } from "./working-agent";
+import {
+  buildTraceItems,
+  isFinished,
+  showToolStep,
+  type TraceToolPart,
+} from "@aomi-labs/client/trace";
+import {
+  transcriptAgent,
+  visibleAgentSteps,
+  type AgentRun,
+} from "./working-agent";
+import { activityItems, stepView } from "./trace-display";
 import type { DisplayToolPart } from "./trace-burst";
 import { ExploreIdeas, useOnboarding } from "@/frame/onboarding";
-import { GuidedOutcome, GuidedWorking } from "@/frame/guided";
+import { GuidedOutcome, GuidedWorking, type GuidedStep } from "@/frame/guided";
 import {
   GuidedEvidence,
   guidedFacts,
+  guidedVisual,
   type GuidedBlock,
 } from "@/frame/guided-evidence";
 import { GuidedNext, validNext } from "@/frame/guided-next";
@@ -345,6 +356,56 @@ export function turnParts({
   };
 }
 
+// Use the same calls, retry grouping and child visibility as WorkingTrace.
+// Prose, model reasoning and raw tool outputs never become progress labels.
+function guidedSteps(items: ReturnType<typeof traceWithRetries>) {
+  const steps: GuidedStep[] = [];
+  function add(id: string, tool: TraceToolPart) {
+    const view = stepView(
+      tool.toolName,
+      tool.display,
+      isFinished(tool),
+      tool.result,
+    );
+    if (view.quiet) return;
+    steps.push({
+      id,
+      label: view.title,
+      state:
+        view.outcome === "failed"
+          ? "failed"
+          : view.done && view.outcome !== "waiting"
+            ? "done"
+            : "running",
+    });
+  }
+  for (const item of items) {
+    if (item.kind === "tool") add(item.key, item.tool);
+    if (item.kind !== "agent") continue;
+    const run = item.run ?? transcriptAgent(item.agentId, item.tool);
+    for (const attempt of [...(item.run?.earlier ?? []), run]) {
+      const prefix = JSON.stringify([attempt.callId, attempt.agentId]);
+      const before = steps.length;
+      for (const child of activityItems(visibleAgentSteps(attempt))) {
+        if (child.kind === "tool") add(prefix + child.key, child.tool);
+      }
+      if (before === steps.length && attempt.label) {
+        steps.push({
+          id: prefix,
+          label: attempt.label,
+          state:
+            attempt.status === "completed"
+              ? "done"
+              : attempt.status === "running"
+                ? "running"
+                : "failed",
+        });
+      }
+    }
+  }
+  return steps;
+}
+
 /** Keep working notes with their tools; only the final answer sits outside. */
 export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
   sending = false,
@@ -430,32 +491,50 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
   );
   return (
     <>
-      {guided && live && isLast && !waiting && <GuidedWorking />}
-      {(hasTrace || waitingForInput || leaving) && (
-        <WorkingTrace
+      {guided && live && isLast && !waiting ? (
+        <GuidedWorking
           key={traceKey}
-          viewKey={messageId}
-          running={live}
-          outcome={
-            pausedAtWorkLimit && outcome === "failed" ? "interrupted" : outcome
+          steps={guidedSteps(traceItems)}
+          startedAt={startedAtMs}
+          onStop={
+            runtime && !runtime.isStopping
+              ? () => runtime.cancelGeneration()
+              : undefined
           }
-          paused={pausedAtWorkLimit}
-          items={traceItems}
-          collapseReady={!live}
-          waiting={waiting && (Boolean(pending?.length) || walletContinuation)}
-          waitingLabel={waitingForInput ? "Waiting for your input" : undefined}
-          sending={sending}
-          leaving={leaving}
-          startedAtMs={startedAtMs}
-          phaseEvents={events}
-          phaseTurnIds={
-            traceTurnId ? [traceTurnId, ...continuationTurnIds] : []
-          }
-          phaseBounds={{
-            start: metadata?.aomiTraceStartedAt,
-            end: metadata?.aomiTraceClosedAt,
-          }}
         />
+      ) : (
+        (hasTrace || waitingForInput || leaving) && (
+          <WorkingTrace
+            key={traceKey}
+            viewKey={messageId}
+            running={live}
+            outcome={
+              pausedAtWorkLimit && outcome === "failed"
+                ? "interrupted"
+                : outcome
+            }
+            paused={pausedAtWorkLimit}
+            items={traceItems}
+            collapseReady={!live}
+            waiting={
+              waiting && (Boolean(pending?.length) || walletContinuation)
+            }
+            waitingLabel={
+              waitingForInput ? "Waiting for your input" : undefined
+            }
+            sending={sending}
+            leaving={leaving}
+            startedAtMs={startedAtMs}
+            phaseEvents={events}
+            phaseTurnIds={
+              traceTurnId ? [traceTurnId, ...continuationTurnIds] : []
+            }
+            phaseBounds={{
+              start: metadata?.aomiTraceStartedAt,
+              end: metadata?.aomiTraceClosedAt,
+            }}
+          />
+        )
       )}
       {isLast && activity.reviewing && !activity.open && (
         <AomiButton size="sm" onClick={() => activity.setOpen(true)}>
@@ -577,6 +656,7 @@ function GuestAnswer({
         status={result.status}
         headline={result.headline}
         facts={result.facts}
+        visual={block ? guidedVisual(block) : undefined}
       >
         {block && <GuidedEvidence block={block} />}
         {result.details && <RenderedText text={result.details} foldDetails />}

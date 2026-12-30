@@ -22,7 +22,7 @@ import {
   fieldsFor,
   initialAnswer,
 } from "@aomi-labs/client/viem";
-import { QuestionContext } from "@/frame/guided-evidence";
+import { QuestionContext, guidedVisual } from "@/frame/guided-evidence";
 import { guidedRates } from "@/frame/guided-rates";
 import { GuidedChoice, GuidedAmount } from "@/frame/guided";
 import { GuidedQuestionSlot, useOnboarding } from "@/frame/onboarding";
@@ -216,9 +216,12 @@ function Question({
     simple && q && q.max && Number(q.max) > Number(q.min ?? 0) ? q : undefined;
   if (slot && present && (choose || amount)) {
     const value = typeof current === "string" ? current : "";
+    const context = action.request.onboarding;
+    const visual =
+      context && !context.result ? guidedVisual(context) : undefined;
     const rates =
       choose &&
-      !action.request.onboarding &&
+      !context &&
       guidedRates(choices, runtime.events ?? [], action.turn_id, Date.now());
     const pick = (id: string) => {
       update(id);
@@ -234,6 +237,7 @@ function Question({
             {amount ? (
               <>
                 <GuidedAmount
+                  visual={visual}
                   question={field.label}
                   value={value}
                   unit={amount.token}
@@ -255,6 +259,7 @@ function Question({
               </>
             ) : (
               <GuidedChoice
+                visual={visual}
                 question={field.label}
                 choices={choices.flatMap(({ id, label, description }) =>
                   rates && id === "help"
@@ -273,7 +278,7 @@ function Question({
                 onPick={pick}
               />
             )}
-            <QuestionContext block={action.request.onboarding} />
+            <QuestionContext block={context} />
             {problem && <p role="alert">{problem}</p>}
             {field.description && <p>{field.description}</p>}
             {error && <p role="alert">{error}</p>}
@@ -428,7 +433,9 @@ function Question({
                       {field.description}
                     </p>
                   )}
-                  {step === 0 && <QuestionContext block={action.request.onboarding} />}
+                  {step === 0 && (
+                    <QuestionContext block={action.request.onboarding} />
+                  )}
                   <QuestionField
                     field={field}
                     choices={choices}

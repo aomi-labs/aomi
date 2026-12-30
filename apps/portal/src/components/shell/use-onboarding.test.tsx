@@ -11,7 +11,7 @@ afterEach(() => {
 
 it("only requests public ideas for opted-in guests and clears them after login", async () => {
   history.replaceState({}, "", "/?onboarding=1");
-  const suggestions = Array.from({ length: 6 }, (_, i) => ({
+  const suggestions = Array.from({ length: 23 }, (_, i) => ({
     label: String(i),
     prompt: String(i),
   }));
@@ -29,14 +29,17 @@ it("only requests public ideas for opted-in guests and clears them after login",
   expect(fetch).not.toHaveBeenCalled();
   hook.rerender({ guest: true, signedIn: false });
   await waitFor(() =>
-    expect(hook.result.current?.suggestions).toEqual(suggestions.slice(0, 3)),
+    expect(hook.result.current?.suggestions).toEqual(suggestions),
   );
   expect(fetch).toHaveBeenCalledWith(
     location.origin + "/api/onboarding",
     expect.objectContaining({ credentials: "omit" }),
   );
   act(() => hook.result.current?.refresh());
-  expect(hook.result.current?.suggestions).toEqual(suggestions.slice(3));
+  expect(hook.result.current?.suggestions).toEqual([
+    ...suggestions.slice(3),
+    ...suggestions.slice(0, 3),
+  ]);
   expect(fetch).toHaveBeenCalledTimes(1);
   hook.rerender({ guest: false, signedIn: true });
   expect(hook.result.current).toBeUndefined();

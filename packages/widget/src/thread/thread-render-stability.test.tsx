@@ -182,6 +182,7 @@ const originalScrollTo = Object.getOwnPropertyDescriptor(
   "scrollTo",
 );
 beforeEach(() => {
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   onNew.mockClear();
   work.catalog.mockClear();
   work.row.mockClear();
@@ -211,10 +212,6 @@ const pendingResponse = (): ThreadMessageLike[] => [
 ];
 
 describe("guest story selection", () => {
-  beforeEach(() => {
-    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
-  });
-
   const question = "How will ETH respond to the buyback?";
   const story = {
     label: "Whale buys back ETH",
@@ -228,6 +225,8 @@ describe("guest story selection", () => {
       { intent: "uncertain", action: "observe" },
     ],
   };
+
+  const card = `${story.label}. ${question}`;
 
   function open(suggestion = story) {
     const onboarding = {
@@ -244,8 +243,15 @@ describe("guest story selection", () => {
     );
     const click = (name: string) =>
       fireEvent.click(view.getByRole("button", { name }));
-    click(story.label);
-    return { ...view, click, onboarding };
+    const openStory = view.getByRole("button", { name: card });
+    expect(openStory.closest("[data-scene]")).toHaveAttribute(
+      "data-scene",
+      "home",
+    );
+    expect(openStory).toHaveTextContent(question);
+    expect(openStory).not.toHaveTextContent("Ask my view first");
+    fireEvent.click(openStory);
+    return { ...view, click, onboarding, openStory };
   }
 
   it.each([
@@ -264,6 +270,10 @@ describe("guest story selection", () => {
       expect(other).toBeEnabled();
       expect(view.queryByText(/Ask my view first/)).toBeNull();
       expect(onNew).not.toHaveBeenCalled();
+      expect(other.closest("[data-scene]")).toHaveAttribute(
+        "data-scene",
+        "result",
+      );
       expect(view.onboarding.onSuggestion).not.toHaveBeenCalled();
       view.click(choice);
       fireEvent.click(other);
@@ -292,6 +302,47 @@ describe("guest story selection", () => {
     },
   );
 
+  it("keeps the active story across an exchange, and sends only its context", async () => {
+    const suggestions = Array.from({ length: 5 }, (_, i) => ({
+      label: `Market ${i}`,
+      prompt: `What changed in ${i}?`,
+      url: `https://news.example/${i}`,
+      context: `Price ${i}`,
+      source: "Public source",
+    }));
+    const onboarding = {
+      suggestions,
+      refresh: vi.fn(),
+      onAdvance: vi.fn(),
+      onInvite: vi.fn(),
+    };
+    const page = (messages: ThreadMessageLike[]) => (
+      <OnboardingContext.Provider value={onboarding}>
+        <Fixture api={api({ isSubmitting: false })} messages={messages} />
+      </OnboardingContext.Provider>
+    );
+    const view = render(page([]));
+    fireEvent.keyDown(
+      view.getByRole("button", { name: "Market 0. What changed in 0?" }),
+      { key: "ArrowLeft" },
+    );
+    const name = "Market 4. What changed in 4?";
+    const text =
+      "What changed in 4?\n\nStory: “Market 4” https://news.example/4\n\nFigure: Price 4 · Public source";
+    fireEvent.click(view.getByRole("button", { name }));
+    await waitFor(() =>
+      expect(onNew).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ content: [{ type: "text", text }] }),
+      ),
+    );
+    view.rerender(
+      page([{ id: "question", role: "user", content: text }, ...history]),
+    );
+    fireEvent.click(await view.findByRole("button", { name: "Back" }));
+    expect(await view.findByRole("button", { name })).toBeVisible();
+    expect(onNew).toHaveBeenCalledOnce();
+  });
+
   it("offers editable topics without starting a turn or changing the news", async () => {
     const view = open();
     view.click("Back");
@@ -306,7 +357,7 @@ describe("guest story selection", () => {
       await waitFor(() => expect(view.getByRole("textbox")).toHaveValue(text));
     }
     view.click("Back to stories");
-    expect(view.getByRole("button", { name: story.label })).toBeVisible();
+    expect(view.getByRole("button", { name: card })).toBeVisible();
     expect(view.getByRole("textbox")).toHaveValue("Get a spot quote");
     expect(onNew).not.toHaveBeenCalled();
   });
@@ -315,7 +366,7 @@ describe("guest story selection", () => {
     const view = open();
     view.click("Back");
     expect(onNew).not.toHaveBeenCalled();
-    view.click(story.label);
+    view.click(card);
     const draft = "Ask my view first, then help me decide.";
     fireEvent.change(view.getByRole("textbox"), { target: { value: draft } });
     fireEvent.submit(view.getByTestId(testIds.composer));
@@ -328,7 +379,11 @@ describe("guest story selection", () => {
   });
 
   it("sends a one-sided story unchanged instead of suggesting a view", async () => {
-    open({ ...story, candidateActions: story.candidateActions.slice(1) });
+    const view = open({
+      ...story,
+      candidateActions: story.candidateActions.slice(1),
+    });
+    fireEvent.click(view.openStory);
     await waitFor(() =>
       expect(onNew).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import {
   useComposerRuntime,
   useThread,
@@ -7,8 +7,7 @@ import {
 import { useCapabilityComposer } from "@/composer/capability-composer/provider";
 import { useThreadSafety } from "@/controls/safety-select";
 import { useComposerControl } from "@/frame/aomi-frame";
-import { GuidedChoice } from "@/frame/guided";
-import { Stories } from "@/frame/guided/scene";
+import { GuidedChoice, GuidedStories } from "@/frame/guided";
 import { ideaMessage, type Onboarding } from "@/frame/onboarding";
 import { ArrowsClockwiseIcon } from "@/icons/ui-icons";
 import { AomiButton } from "@/ui/aomi/button";
@@ -24,18 +23,36 @@ const STARTERS: readonly string[] = [
 
 type Story = Onboarding["suggestions"][number];
 
-// Only replace the invitation added by Edge to a generated news question.
-// A pair of event outcomes, for example, says nothing about price direction.
-function viewQuestion({ prompt, url, candidateActions }: Story) {
+// Keep the generated instruction in direct sends. Drop it when a view has
+// already been supplied locally, and never put it in the white question box.
+function questionText({ prompt, url, candidateActions }: Story) {
   const invitation = " Ask my view first, then help me decide.";
-  if (!url || !prompt.endsWith(invitation) || !Array.isArray(candidateActions))
-    return;
-  const intents = candidateActions.map((pair) => pair?.intent);
-  if (intents.includes("bullish") && intents.includes("bearish"))
-    return prompt.slice(0, -invitation.length);
+  return url && prompt.endsWith(invitation) && Array.isArray(candidateActions)
+    ? prompt.slice(0, -invitation.length)
+    : prompt;
 }
 
-export function OpeningStories({ onboarding }: { onboarding: Onboarding }) {
+function viewQuestion(story: Story) {
+  const question = questionText(story);
+  if (question === story.prompt) return;
+  const intents = story.candidateActions?.map((pair) => pair?.intent);
+  if (intents?.includes("bullish") && intents.includes("bearish"))
+    return question;
+}
+
+export function OpeningStories({
+  onboarding,
+  index,
+  onIndex,
+  selected,
+  select,
+}: {
+  onboarding: Onboarding;
+  index: number;
+  onIndex: (index: number) => void;
+  selected?: Story;
+  select: (story?: Story) => void;
+}) {
   const composerRuntime = useComposerRuntime();
   const thread = useThreadRuntime();
   const { hostError } = useCapabilityComposer();
@@ -45,20 +62,17 @@ export function OpeningStories({ onboarding }: { onboarding: Onboarding }) {
     (thread) => thread.isDisabled || thread.isLoading || thread.isRunning,
   );
   const first = useThread((state) => state.messages.length === 0);
-  const sky = useRef<HTMLDivElement>(null);
-  const [active, setActive] = useState(-1);
-  const [selected, select] = useState<Story>();
   const [showTopics, setShowTopics] = useState(false);
   const [sent, setSent] = useState(false);
   const disabled = Boolean(
-    busy || sendDisabled || safety?.busy || hostError || (sent && first),
+    busy || sendDisabled || safety?.busy || hostError || sent,
   );
   const stories = onboarding.suggestions.length;
   const topics = showTopics || !stories;
 
   async function send(story: Story, answer?: string) {
     if (disabled) return;
-    if (answer) setSent(true);
+    setSent(true);
     if (safety?.hasHeld() && !(await safety.commitHeld())) {
       setSent(false);
       return;
@@ -74,12 +88,7 @@ export function OpeningStories({ onboarding }: { onboarding: Onboarding }) {
     });
   }
 
-  // A new batch may have replaced this story while the visitor was reading.
-  const question =
-    first &&
-    selected &&
-    onboarding.suggestions.includes(selected) &&
-    viewQuestion(selected);
+  const question = selected && viewQuestion(selected);
   if (selected && question) {
     const story = { ...selected, prompt: question };
     return (
@@ -145,85 +154,38 @@ export function OpeningStories({ onboarding }: { onboarding: Onboarding }) {
   }
   return (
     <section className="aui-ideas" aria-labelledby="aui-ideas-title">
-      <h1 id="aui-ideas-title" className="aui-ideas-title">
+      <h1
+        id="aui-ideas-title"
+        className={topics ? "aui-ideas-title" : "sr-only"}
+      >
         {onboarding.headline ?? "What’s on your mind this week?"}
       </h1>
-      <p className="aui-ideas-note">
-        {topics
-          ? "Pick a question to edit, or ask your own."
-          : "Pick a story. Aomi helps you decide what to do about it."}
-      </p>
+      {topics && (
+        <p className="aui-ideas-note">
+          Pick a question to edit, or ask your own.
+        </p>
+      )}
       <div className="aui-ideas-deck">
-        {/* Each story is one bundle of lines and one pearl. They are there from
-            the first moment, whether or not today's stories have arrived. */}
-        <Stories
-          anchor={sky}
-          active={active < stories ? active : -1}
-          count={Math.max(3, stories)}
-        />
-        <div ref={sky} className="aui-ideas-sky" aria-hidden="true" />
         {!topics && (
-          <div
-            key={onboarding.suggestions[0]!.prompt}
-            className="aui-ideas-cards"
-          >
-            {onboarding.suggestions.map((story, index) => {
-              const { label, topic, context, source, url } = story;
-              const localQuestion = first && viewQuestion(story);
-              const prompt = localQuestion || story.prompt;
-              return (
-                <div
-                  key={story.prompt}
-                  className="aui-idea"
-                  onPointerEnter={() => setActive(index)}
-                  onPointerLeave={() => setActive(-1)}
-                  onFocus={() => setActive(index)}
-                  onBlur={() => setActive(-1)}
-                >
-                  <button
-                    type="button"
-                    className="aui-idea-open"
-                    aria-label={label}
-                    disabled={disabled}
-                    onClick={() => {
-                      if (localQuestion) {
-                        setActive(-1);
-                        select(story);
-                      } else void send(story);
-                    }}
-                  >
-                    <span className="aui-idea-text">
-                      <span className="aui-idea-title">{label}</span>
-                      {prompt !== label && (
-                        <span className="aui-idea-prompt">{prompt}</span>
-                      )}
-                    </span>
-                    {(context || topic) && (
-                      <span className="aui-idea-figure">
-                        {context ?? topic}
-                      </span>
-                    )}
-                  </button>
-                  {(source || url) && (
-                    <p className="aui-idea-source">
-                      {source}
-                      {source && url && " · "}
-                      {url && (
-                        <a
-                          href={url}
-                          target="_blank"
-                          rel="noopener noreferrer nofollow"
-                          aria-label={`Read the story: ${label}`}
-                        >
-                          {new URL(url).hostname.replace(/^www\./, "")}
-                        </a>
-                      )}
-                    </p>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+          <GuidedStories
+            stories={onboarding.suggestions.map((story) => ({
+              label: story.label,
+              prompt: questionText(story),
+              context: story.context ?? story.topic,
+              source: story.source,
+              url: story.url,
+            }))}
+            index={index}
+            onIndex={onIndex}
+            disabled={disabled}
+            onPick={(at) => {
+              const story = onboarding.suggestions[at];
+              if (!story || disabled) return;
+              onIndex(at);
+              if (first && viewQuestion(story)) select(story);
+              else void send(story);
+            }}
+          />
         )}
         {topics && (
           <div className="aui-ideas-wait">

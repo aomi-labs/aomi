@@ -2,10 +2,13 @@ import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { selectTaskRuns } from "@aomi-labs/react";
 import type { ToolCallMessagePart } from "@assistant-ui/react";
+import { OnboardingContext } from "@/frame/onboarding";
 
 const state = vi.hoisted(() => ({
   reviewing: false,
   setOpen: vi.fn(),
+  cancelGeneration: vi.fn(),
+  working: vi.fn(),
   pendingActions: [] as unknown[],
   running: true,
   turnState: "processing",
@@ -93,6 +96,7 @@ vi.mock("@aomi-labs/react", async (importOriginal) => ({
     turnId: state.turnId,
     events: state.events,
     pendingActions: state.pendingActions,
+    cancelGeneration: state.cancelGeneration,
   }),
   useThreadTaskRuns: () => ({}),
 }));
@@ -115,6 +119,11 @@ vi.mock("./markdown-text", async () => {
 vi.mock("./working-trace-rows", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./working-trace-rows")>()),
   prefersReducedMotion: () => true,
+}));
+
+vi.mock("@/frame/guided", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/frame/guided")>()),
+  GuidedWorking: state.working,
 }));
 
 import { AssistantTurnParts, turnParts } from "./assistant-turn-parts";
@@ -140,6 +149,31 @@ beforeEach(() => {
 });
 
 describe("AssistantTurnParts lifecycle", () => {
+  it("uses only actual tool steps on the guided wait and stops the running turn", () => {
+    const onboarding = {
+      suggestions: [],
+      refresh: vi.fn(),
+      onAdvance: vi.fn(),
+      onInvite: vi.fn(),
+    };
+    const page = () => (
+      <OnboardingContext.Provider value={onboarding}>
+        <AssistantTurnParts />
+      </OnboardingContext.Provider>
+    );
+    state.prefixText = "Interim note";
+    state.includeTool = false;
+    const view = render(page());
+    expect(state.working.mock.lastCall?.[0].steps).toEqual([]);
+    state.includeTool = true;
+    view.rerender(page());
+    view.rerender(page());
+    const { steps, onStop } = state.working.mock.lastCall?.[0];
+    expect(steps).toEqual([{ id: "call-1", label: "commit", state: "done" }]);
+    onStop();
+    expect(state.cancelGeneration).toHaveBeenCalledOnce();
+  });
+
   it("resets the reused message slot and times a rerun from its own processing event", () => {
     vi.useFakeTimers();
     try {

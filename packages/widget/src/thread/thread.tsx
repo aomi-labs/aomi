@@ -104,9 +104,8 @@ import { useChatScroll } from "./use-chat-scroll";
 import { AomiLogo } from "@/ui/aomi-logo";
 import { requestWalletPickerOpen } from "@/wallet/picker/wallet-picker-context";
 import { useFrameNavigation } from "@/frame/navigation";
-import { OnboardingAmbient } from "@/frame/onboarding-ambient";
+import { GuidedStage } from "@/frame/guided";
 import { QuestionContext } from "@/frame/guided-evidence";
-import { sceneOf } from "@/frame/onboarding-scene";
 import { OpeningStories } from "./opening-stories";
 import {
   GuidedQuestionSlot,
@@ -156,6 +155,16 @@ const ThreadBody = memo(function ThreadBody({
   );
   const composerControl = useComposerControl();
   const controlBarProps = composerControl.controlBarProps ?? {};
+  const footer = (
+    <>
+      <ThreadGate />
+      <GuidedQuestionSlot.Provider value={questionSlot}>
+        <DockedComposer
+          includeWelcome={canWelcome && !loading && !composerControl.opening}
+        />
+      </GuidedQuestionSlot.Provider>
+    </>
+  );
 
   return (
     <CapabilityComposerProvider
@@ -188,24 +197,21 @@ const ThreadBody = memo(function ThreadBody({
                         viewportProps={viewportProps}
                         onboarding={onboarding}
                         questionRef={setQuestionSlot}
-                      />
-                    ) : (
-                      <ThreadPrimitive.Viewport
-                        {...viewportProps}
-                        data-testid={testIds.messageList}
-                        className="aui-thread-viewport relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-4 pt-2 md:px-6"
                       >
-                        <Transcript />
-                      </ThreadPrimitive.Viewport>
+                        {footer}
+                      </PagedTranscript>
+                    ) : (
+                      <>
+                        <ThreadPrimitive.Viewport
+                          {...viewportProps}
+                          data-testid={testIds.messageList}
+                          className="aui-thread-viewport relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-4 pt-2 md:px-6"
+                        >
+                          <Transcript />
+                        </ThreadPrimitive.Viewport>
+                        {footer}
+                      </>
                     )}
-                    <ThreadGate />
-                    <GuidedQuestionSlot.Provider value={questionSlot}>
-                      <DockedComposer
-                        includeWelcome={
-                          canWelcome && !loading && !composerControl.opening
-                        }
-                      />
-                    </GuidedQuestionSlot.Provider>
                   </div>
                   {hasRuntime && !onboarding && <ThreadActivity />}
                 </div>
@@ -243,7 +249,9 @@ function PagedTranscript({
   viewportProps,
   onboarding,
   questionRef,
+  children,
 }: {
+  children: React.ReactNode;
   viewportProps: ReturnType<typeof useChatScroll>["viewportProps"];
   onboarding: Onboarding;
   questionRef: (node: HTMLDivElement | null) => void;
@@ -257,6 +265,13 @@ function PagedTranscript({
     () => conversationPages(messages, runtime?.events ?? []),
     [messages, runtime?.events],
   );
+  // Keep the dial position when Back remounts it. New ideas rotates
+  // the batch underneath that position.
+  const [story, setStory] = useState(0);
+  const [preview, setPreview] = useState<Onboarding["suggestions"][number]>();
+  // A new batch may have replaced this story while the visitor was reading.
+  if (preview && (messages.length || !onboarding.suggestions.includes(preview)))
+    setPreview(undefined);
   const latest = pages.length - 1;
   const [history, navigate] = useState<{ index: number; latest: number }>();
   if (history && history.latest !== latest) navigate(undefined);
@@ -323,10 +338,9 @@ function PagedTranscript({
 
   const answer = page.answer && questionReceipt(page.answer);
   const request = page.question?.request;
-  // Addresses Aomi read for this visitor. Watching them gives the forms and
-  // the background the same public balances. Watching proves no ownership.
+  // Public balances can enrich the options in a form, never prove ownership.
   const portfolio = useOptionalPortfolio();
-  const { wallets, watch, load, tokens } = portfolio ?? {};
+  const { wallets, watch } = portfolio ?? {};
   const unwatched = useMemo(() => {
     const watched = new Set(
       wallets?.flatMap((wallet) => wallet.addresses.map(addressKey)),
@@ -338,38 +352,14 @@ function PagedTranscript({
   useEffect(() => {
     if (unwatched) watch?.(unwatched);
   }, [unwatched, watch]);
-  const reads = Boolean(wallets?.length);
-  useEffect(() => {
-    if (reads) load?.();
-  }, [reads, load]);
-
-  const scene = useMemo(() => {
-    if (
-      index === 0 ||
-      request?.onboarding ||
-      page.messages.some((i) => messages[i]?.metadata?.custom?.aomiOnboarding)
-    )
-      return undefined;
-    const text = (at: number) =>
-      messages[at]!.content.map((part) =>
-        part.type === "text" ? part.text : "",
-      ).join("\n");
-    const shown = pages.slice(0, index + 1);
-    return sceneOf({
-      said: shown.flatMap(({ answer, messages: rows }) => [
-        ...(answer ? [answerText(questionReceipt(answer))] : []),
-        ...rows.filter((at) => messages[at]!.role === "user").map(text),
-      ]),
-      reply: page.messages
-        .filter((at) => messages[at]!.role === "assistant")
-        .map(text)
-        .join("\n"),
-      held: (symbol) => tokens?.find((token) => token.symbol === symbol)?.usd,
-    });
-  }, [index, messages, page, pages, tokens, request]);
+  const waiting =
+    index === latest &&
+    !request &&
+    !runtime?.pendingActions.length &&
+    runtime?.turnState === "processing";
+  const scene = index === 0 && !preview ? "home" : waiting ? "wait" : "result";
   return (
-    <>
-      <OnboardingAmbient index={index} scene={scene} />
+    <GuidedStage scene={scene}>
       <header className="relative flex shrink-0 items-center gap-1 px-5 py-3 md:px-9 md:py-5">
         <div className="mr-auto flex items-center gap-2">
           <AomiLogo className="type-title md:type-title-page" />
@@ -443,7 +433,18 @@ function PagedTranscript({
             select(index + (dx > 0 ? -1 : 1));
         }}
       >
-        {index === 0 && <ThreadWelcome />}
+        {index === 0 && (
+          <ThreadWelcome>
+            <OpeningStories
+              key={runtime?.currentThreadId}
+              onboarding={onboarding}
+              index={story < onboarding.suggestions.length ? story : 0}
+              onIndex={setStory}
+              selected={preview}
+              select={setPreview}
+            />
+          </ThreadWelcome>
+        )}
         {index > 0 && (
           <div className="aui-paged">
             <div className="aui-history">
@@ -508,7 +509,8 @@ function PagedTranscript({
           </div>
         )}
       </ThreadPrimitive.Viewport>
-    </>
+      {children}
+    </GuidedStage>
   );
 }
 
@@ -528,9 +530,6 @@ function readAddresses(messages: readonly ThreadMessage[]) {
     }),
   );
 }
-
-const answerText = (answer: ReturnType<typeof questionReceipt>) =>
-  answer.details?.map(({ value }) => value).join("\n") ?? answer.title.done;
 
 // Aomi's question, then the user's answer drawn like a typed user message.
 function AnswerBubble({
@@ -611,8 +610,7 @@ const ThreadScrollToBottom: FC = () => {
   );
 };
 
-const ThreadWelcome: FC = () => {
-  const onboarding = useOnboarding();
+const ThreadWelcome: FC<{ children?: React.ReactNode }> = ({ children }) => {
   const isLoading = useThread((t) => t.isLoading);
   const runtime = useOptionalAomiRuntime();
   const { welcomeTitle = "What should happen on-chain?", opening } =
@@ -624,10 +622,7 @@ const ThreadWelcome: FC = () => {
   if (runtime?.threadLoadError)
     return <ThreadLoadError onRetry={runtime.retryThreadLoad} />;
 
-  if (onboarding)
-    return (
-      <OpeningStories key={runtime?.currentThreadId} onboarding={onboarding} />
-    );
+  if (children) return children;
 
   return (
     <div className="aui-thread-welcome-root mx-auto my-auto flex w-full max-w-[var(--thread-max-width)] flex-col items-center justify-center gap-6 px-4">
