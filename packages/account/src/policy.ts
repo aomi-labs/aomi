@@ -594,7 +594,8 @@ export const ROUTES: readonly Route[] = [
     to: "agent",
     on: "pipelineRest",
     paid: true,
-    methods: { GET: "aomi:read", POST: "aomi:act" },
+    // The backend requires execute on every Pipeline POST.
+    methods: { GET: "aomi:read", POST: "aomi:execute" },
   },
   payment(/^\/v1\/account\/credits(?:\/(?:methods|ledger))?$/, {
     GET: "account:credits:read",

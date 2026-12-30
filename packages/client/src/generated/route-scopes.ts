@@ -10,7 +10,7 @@ export const ROUTE_SCOPES: readonly {
 }[] = [
   { path: /^\/v1\/agent(\/.*)?$/, resource: "/v1/agent", paid: false, methods: { GET: "aomi:read" } },
   { path: /^\/v1\/agent(\/.*)?$/, resource: "/v1/agent", paid: true, methods: { POST: "aomi:act", PATCH: "aomi:act", DELETE: "aomi:act" } },
-  { path: /^\/v1\/pipeline(\/.*)?$/, resource: "/v1/pipeline", paid: true, methods: { GET: "aomi:read", POST: "aomi:act" } },
+  { path: /^\/v1\/pipeline(\/.*)?$/, resource: "/v1/pipeline", paid: true, methods: { GET: "aomi:read", POST: "aomi:execute" } },
   { path: /^\/v1\/account\/credits(?:\/(?:methods|ledger))?$/, resource: "/v1/account", paid: false, methods: { GET: "account:credits:read" } },
   { path: /^\/v1\/account\/credits\/funding-events(?:\/(?:current|[0-9a-f-]{36}))?$/, resource: "/v1/account", paid: false, methods: { GET: "account:credits:read" } },
   { path: /^\/v1\/account\/credits\/funding-events(?:\/[0-9a-f-]{36}\/cancel)?$/, resource: "/v1/account", paid: true, methods: { POST: "account:credits:fund" } },
