@@ -139,11 +139,8 @@
   text-decoration-color: currentColor;
 }
 :is(.aomi-guided-act, .aomi-guided-link, .aomi-guided-meta a):focus-visible {
-  outline: 2px solid currentColor;
+  outline: 2px solid var(--guided-ink, currentColor);
   outline-offset: 3px;
-}
-.aomi-guided-act:focus-visible {
-  outline-color: var(--guided-ink, currentColor);
 }
 .aomi-guided-link:focus-visible {
   border-radius: 0.5rem;
@@ -226,88 +223,84 @@
   flex: 1 0 calc(var(--guided-rem) * 14.38);
   width: 100%;
 }
-/* The empty <i> is where the canvas draws the story's pearl. */
+/* A story beside the headline: only its words, outside the rings. The empty
+   <i> lies on the pearl that the canvas draws, so that can be pressed too. */
 .aomi-guided-card {
   appearance: none;
   position: absolute;
   inset: 0 auto auto 0;
-  display: flex;
-  align-items: flex-end;
-  gap: calc(var(--guided-rem) * 1.5);
   width: max-content;
   padding: 0;
   border: 0;
   background: none;
-  color: var(--guided-text);
+  color: inherit;
   text-align: left;
   cursor: pointer;
   opacity: 0;
   visibility: hidden;
 }
 .aomi-guided-card[data-side="left"] {
-  flex-direction: row-reverse;
+  text-align: right;
 }
 .aomi-guided-card:disabled {
   pointer-events: none;
 }
-.aomi-guided-card:focus-visible {
-  outline: 2px solid var(--guided-ink);
-  outline-offset: 0.5rem;
-  border-radius: 1.25rem;
-}
 .aomi-guided-card i {
-  flex: none;
-  width: calc(var(--guided-rem) * 2.5);
-  height: calc(var(--guided-rem) * 2.5);
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: calc(var(--guided-rem) * 3.25);
+  height: calc(var(--guided-rem) * 3.25);
+  border: 1.5px solid transparent;
+  border-radius: 50%;
+  transition: border-color 0.2s;
+}
+.aomi-guided-card:is(:hover, :focus-visible) i {
+  border-color: currentColor;
+}
+.aomi-guided-card:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 0.375rem;
+  border-radius: 0.5rem;
 }
 .aomi-guided-card span {
-  margin-bottom: calc(var(--guided-rem) * 1.25);
-  padding: calc(var(--guided-rem) * 0.9375) calc(var(--guided-rem) * 1.25)
-    var(--guided-rem);
-  border-radius: calc(var(--guided-rem) * 1.25);
-  background: var(--guided-white);
-  box-shadow: 0 0.75rem 2.25rem
-    color-mix(in srgb, var(--guided-shade) 18%, transparent);
-  transition: background 0.2s;
-}
-.aomi-guided-card:hover span {
-  background: var(--aomi-white);
+  display: block;
 }
 .aomi-guided-card :is(em, b) {
   display: block;
-  max-width: clamp(
-    var(--guided-rem) * 9.75,
-    var(--guided-w) * 0.12,
-    var(--guided-rem) * 14
+  max-width: min(
+    var(--guided-w) / 2 - var(--guided-rem) * 2,
+    clamp(
+      var(--guided-rem) * 10.5,
+      var(--guided-w) * 0.18,
+      var(--guided-rem) * 18
+    )
   );
   overflow-wrap: break-word;
 }
 .aomi-guided-card em {
-  font: 400 calc(var(--guided-rem) * 1.5) / 1.14 var(--guided-serif);
+  font: 400 calc(var(--guided-rem) * 1.5) / 1.16 var(--guided-serif);
   letter-spacing: -0.02em;
+  text-decoration: underline transparent 1px;
+  text-underline-offset: 0.2em;
   text-wrap: balance;
+  transition: text-decoration-color 0.2s;
+}
+.aomi-guided-card:hover em {
+  text-decoration-color: currentColor;
 }
 .aomi-guided-card em[data-length] {
   font-size: calc(var(--guided-rem) * 1.25);
-  line-height: 1.18;
+  line-height: 1.2;
 }
 .aomi-guided-card b {
-  margin-top: calc(var(--guided-rem) * 0.5);
-  color: var(--guided-text-warm);
+  margin-top: calc(var(--guided-rem) * 0.375);
+  text-wrap: balance;
   font: 500 var(--guided-small) / 1.4 var(--font-geist-mono, monospace);
   letter-spacing: -0.02em;
 }
 .aomi-guided-card b[data-length] {
   font-family: var(--font-geist-sans, sans-serif);
-  font-weight: 400;
   letter-spacing: normal;
-}
-.aomi-guided-card :is(em, b)[data-length="longer"] {
-  max-width: clamp(
-    var(--guided-rem) * 9.75,
-    var(--guided-w) * 0.145,
-    var(--guided-rem) * 16
-  );
 }
 /* The wait and the answer: every word on one left edge, the picture on the
    right. One under the other when there is no room for two. */
@@ -606,7 +599,7 @@
   .aomi-guided-steps [data-state="running"] i::after {
     animation: none !important;
   }
-  .aomi-guided-card span,
+  .aomi-guided-card :is(i, em),
   .aomi-guided-act {
     transition: none;
   }

@@ -36,6 +36,7 @@ export function GuidedStories({
 }: GuidedStoriesProps) {
   const id = useId();
   const room = useRef<HTMLDivElement>(null);
+  const words = useRef<HTMLDivElement>(null);
   const ask = useRef<HTMLButtonElement>(null);
   const focus = useRef(false);
   const count = stories.length;
@@ -44,13 +45,16 @@ export function GuidedStories({
   const dial = useRef({
     turned: at,
     spin: at,
+    words: null as Element | null,
     cards: [] as ArrayLike<Element>,
+    tallest: 0,
     fitted: "",
   });
   useLayoutEffect(() => {
     const before = seen.current;
     seen.current = { at, count };
     const wheel = dial.current;
+    wheel.words = words.current;
     if (room.current) wheel.cards = room.current.children;
     if (before.count !== count) wheel.turned = wheel.spin = at;
     else if (before.at !== at)
@@ -90,7 +94,7 @@ export function GuidedStories({
       aria-labelledby={id}
       onKeyDown={onKeyDown}
     >
-      <div className="aomi-guided-story" aria-live="polite">
+      <div ref={words} className="aomi-guided-story" aria-live="polite">
         <div key={at} className="aomi-guided-in">
           <h2
             id={id}
