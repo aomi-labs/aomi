@@ -28,6 +28,7 @@ import {
 } from "@/controls/routing";
 import {
   onCapabilityMentionRequest,
+  requestCapabilityMention,
   type AgentTagRequest,
   type CapabilityMention,
   type CapabilityMentionRequest,
@@ -131,9 +132,9 @@ export function CapabilityComposerProvider({
   }, [view, mentions]);
 
   // Offer the host's agent tag once, after the mount-time mention reset above.
-  const [tagRequest, setTagRequest] = useState<
-    (CapabilityMentionRequest & { scope?: string }) | null
-  >(null);
+  const [tagRequest, setTagRequest] = useState<CapabilityMentionRequest | null>(
+    null,
+  );
   const agentTagKey = initialAgentTag ? initialAgentTag.agent : "";
   const offeredAgentTag = useRef("");
   useEffect(() => {
@@ -149,18 +150,33 @@ export function CapabilityComposerProvider({
   if (tagRequest?.scope !== undefined && tagRequest.scope !== scope)
     setTagRequest(null);
   const threadId = threadContext.currentThreadId;
+  const untagged = useRef<CapabilityMentionRequest | null>(null);
   useEffect(
     () =>
       frame &&
       onCapabilityMentionRequest(frame, (request) => {
         // A request for a new chat waits until that chat's composer is here.
         if (request.thread && request.thread !== threadId) return false;
-        setTagRequest({ ...request, scope });
+        if (request.scope && request.scope !== scope) return false;
+        untagged.current = { ...request, scope };
+        setTagRequest(untagged.current);
         return true;
       }),
     [frame, scope, threadId],
   );
-  const consumeTagRequest = useCallback(() => setTagRequest(null), []);
+  // A starting chat can replace its composer before the catalog is there: what
+  // was asked of that chat goes back to wait for the next one.
+  useEffect(
+    () => () => {
+      if (untagged.current?.thread)
+        requestCapabilityMention(untagged.current, frame);
+    },
+    [frame],
+  );
+  const consumeTagRequest = useCallback(() => {
+    untagged.current = null;
+    setTagRequest(null);
+  }, []);
 
   useEffect(() => {
     if (normalizedRouting.error || agent === threadAgent) return;

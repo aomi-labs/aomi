@@ -6,7 +6,7 @@ import {
   type PortfolioWallet,
 } from "@aomi-labs/client";
 import { addressKey, parseTokenSearch } from "@aomi-labs/client/trace";
-import { ownerOf, placeOf, portfolioText, usd } from "../commands/portfolio";
+import { ownerOf, portfolioText, usd } from "../commands/portfolio";
 import { plain } from "../trace";
 
 type Choice = CapabilitySelection & { label: string; description: string };
@@ -99,7 +99,7 @@ export class Assets {
       if (!owner || (wallets.length && !wallets.includes(owner.id))) continue;
       for (const pkg of w.packages)
         for (const p of pkg.positions) {
-          if (chains.length && !chains.includes(p.chain ?? "")) continue;
+          if (!allowed(p.chain)) continue;
           choices.push({
             kind: "position",
             label: plain(p.name || pkg.name || p.kind),
@@ -108,7 +108,7 @@ export class Assets {
             description: [
               "Position",
               pkg.name,
-              placeOf(p),
+              tokenChainLabel(p.chain),
               owner.label,
               usd(p.usd),
             ]

@@ -24,9 +24,6 @@ export type PortfolioLeg = Backend["LegView"];
 export type PortfolioHealth = Backend["Health"];
 /** The bounds of a concentrated position. */
 export type PortfolioRange = Backend["Range"];
-export type PortfolioServiceHolding = Backend["ServiceHolding"];
-export type PortfolioServiceAccount = Backend["ServiceAccount"];
-export type PortfolioService = Backend["ServiceView"];
 /** What is known of a trade. */
 export type PortfolioPerp = Backend["Perp"];
 /** One position. An unknown `kind` is shown generically. */

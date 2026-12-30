@@ -895,6 +895,12 @@ const commands = {
     { default: "ops" },
   ),
   build: routes(BRIEFS.build, {
+    guide: command(
+      "Print the guide an AI agent follows to build a package",
+      {},
+      [],
+      build.guide,
+    ),
     init: command(
       "Start a project and its first package",
       {
@@ -1005,7 +1011,35 @@ const commands = {
       [],
       build.test,
     ),
-    pack: command(
+    record: command(
+        "Write a test case from one live tool call",
+        {
+          ...json,
+          root: rootFlag,
+          package: packageFlag,
+          tool: text("The tool to call", {
+            optional: false,
+            placeholder: "name",
+          }),
+          args: text("The tool's arguments, as JSON (default {})", {
+            placeholder: "json",
+          }),
+          rpc: many("Where to read a chain (repeatable)", "chain=url"),
+          secret: many(
+            "A secret's value, from an environment variable (repeatable)",
+            "slot=variable",
+          ),
+          evmWallet: text("The EVM wallet the call sees", {
+            placeholder: "address",
+          }),
+          svmWallet: text("The Solana wallet the call sees", {
+            placeholder: "address",
+          }),
+        },
+        [arg("Case name: the file is fixtures/<case>.json", "case")],
+        build.record,
+      ),
+      pack: command(
       "Write each package's checked bundle",
       {
         ...json,
@@ -1044,6 +1078,24 @@ const commands = {
       builder,
       [arg("Package name", "package")],
       (flags, name) => release.setListing(flags, name, false),
+    ),
+    archive: command(
+      "Stop a package or agent; its name and releases stay yours",
+      builder,
+      [arg("package or agent", "kind"), arg("Name", "name")],
+      (flags, kind, name) => release.setArchived(flags, kind, name, true),
+    ),
+    restore: command(
+      "Bring back an archived package or agent",
+      builder,
+      [arg("package or agent", "kind"), arg("Name", "name")],
+      (flags, kind, name) => release.setArchived(flags, kind, name, false),
+    ),
+    sites: command(
+      "Show or replace the extra sites that may embed an agent",
+      { ...builder, clear: yes("Remove every extra site") },
+      { rest: arg("Agent name, then the sites' origins", "agent|site") },
+      release.sites,
     ),
     promote: command(
       "Promote a package version or release, or an agent config",

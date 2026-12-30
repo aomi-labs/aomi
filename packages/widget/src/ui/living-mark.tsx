@@ -43,7 +43,7 @@ const SHAPES: Record<MarkState, Shape> = {
   work: RING,
   wait: { ...RING, radius: 100, hole: 62, fill: 0.56 },
   ask: { ...RING, ask: 1 },
-  done: { ...RING, star: 1, radius: 134, hole: 0 },
+  done: { ...RING, star: 1, radius: 108, hole: 0 },
   fail: { ...RING, gap: 97, turn: 24 },
 };
 

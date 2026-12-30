@@ -12,6 +12,7 @@ import {
   onCapabilityMentionRequest,
   type CapabilityMentionRequest,
 } from "@/composer/capability-composer/model";
+import { tokenGroups } from "./model";
 import {
   FrameNavigationProvider,
   useFrameNavigation,
@@ -58,7 +59,6 @@ let runtime: {
   commits: [],
 };
 
-vi.mock("./service-detail", () => ({ default: () => null }));
 /** The SDK's own `refresh` over requests the test answers. */
 class TestPortfolio extends AomiPortfolio {
   constructor() {
@@ -104,7 +104,9 @@ vi.mock("@/composer/capability-composer/catalog", async (original) => ({
   ...(await original<
     typeof import("@/composer/capability-composer/catalog")
   >()),
-  usePackagePickerItems: () => [],
+  usePackagePickerItems: () => [
+    { kind: "package", id: "aomi/hyperliquid", label: "Hyperliquid" },
+  ],
 }));
 vi.mock("@aomi-labs/react", () => ({
   getChainInfo: () => undefined,
@@ -139,11 +141,9 @@ const answer = (
 
 let ctx: PortfolioContextValue;
 let go: (name: "portfolio" | "chat") => void;
-let page: string;
 function Probe() {
   ctx = usePortfolio();
-  const { navigate, page: current } = useFrameNavigation();
-  page = current.name;
+  const { navigate } = useFrameNavigation();
   go = (name) => navigate({ name });
   return null;
 }
@@ -274,6 +274,24 @@ describe("portfolio reads across wallet changes", () => {
       expect(requests[2]!.tags).toMatchObject([{ kind: "token" }]);
       await act(() => ctx.ask([row], "Repay on", "all"));
       expect(requests[3]!.tags).toMatchObject([{ kind: "position" }]);
+      const [held] = eth.rows;
+      const exchange = tokenGroups([
+        {
+          ...held!,
+          token: { ...held!.token, chain: "service:aomi:hyperliquid:mainnet" },
+        },
+      ])[0]!;
+      await act(() => ctx.ask(exchange));
+      expect(requests[4]!.text).toBe("Check my ETH balance on");
+      expect(requests[4]!.tags).toMatchObject([
+        { kind: "package", id: "aomi/hyperliquid" },
+      ]);
+      const shared = tokenGroups([held!, exchange.rows[0]!])[0]!;
+      await act(() => ctx.ask(shared));
+      expect(requests[5]!.tags).toMatchObject([
+        { kind: "token" },
+        { kind: "package", id: "aomi/hyperliquid" },
+      ]);
     } finally {
       stop();
     }
@@ -769,30 +787,6 @@ describe("a fresh read landing in stages", () => {
     await settle(calls[3], at([A], "done", "DONE"));
     expect(ctx.data?.wallets[0]!.tokens.valued[0]!.symbol).toBe("DONE");
     expect(ctx.updating).toBe(false);
-  });
-
-  it("finishes a staged read opened from a chat trace without opening Portfolio", async () => {
-    mount();
-    act(() => ctx.watch(A));
-    act(() =>
-      ctx.inspectService?.({
-        kind: "account",
-        package: "example/service",
-        network: "testnet",
-        owner: A,
-        label: "Example",
-      }),
-    );
-    expect(page).toBe("chat");
-    await settle(calls[0], answer([A], "partial", 120));
-    await settle(calls[1], at([A], "first_page", "PARTIAL"));
-    expect(ctx.updating).toBe(true);
-    await tick();
-    expect(calls[2]).toMatchObject({ stored: true, addresses: [A] });
-    await settle(calls[2], at([A], "done", "DONE"));
-    expect(ctx.updating).toBe(false);
-    await tick();
-    expect(calls).toHaveLength(3);
   });
 
   it("re-reads stored while stages land and stops once the read is done", async () => {

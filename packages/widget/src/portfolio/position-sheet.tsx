@@ -36,7 +36,6 @@ import {
   legLabel,
   positionSource,
   positionState,
-  positionPlace,
   positionAmount,
   isAccountHolding,
   oldest,
@@ -341,7 +340,6 @@ function PositionBody({
 }) {
   const { position } = row;
   const { kind, health, range, perp } = position;
-  const location = position.location;
   const wide = useTwoColumns();
   const [tab, setTab] = useState<PositionTab>(
     range && kind === "concentrated" ? "Range" : "Holdings",
@@ -394,26 +392,16 @@ function PositionBody({
           </>
         )
       }
-      summary={
-        !wide && !overview && !location && <PositionSummary rows={[row]} />
-      }
+      summary={!wide && !overview && <PositionSummary rows={[row]} />}
       label={
         kind === "vault"
           ? "Deposited value"
-          : location
-            ? "Position size"
-            : perp
-              ? "Position equity"
-              : "Net position"
+          : perp
+            ? "Position equity"
+            : "Net position"
       }
-      value={
-        overview && location
-          ? usdOrDash(overview.size_usd)
-          : positionAmount(position)
-      }
-      sideLabel={
-        overview ? (location ? "Unrealized P&L" : "Net P&L") : undefined
-      }
+      value={positionAmount(position)}
+      sideLabel={overview ? "Net P&L" : undefined}
       side={
         overview ? (
           <div className="type-meta ml-auto text-right">
@@ -453,7 +441,7 @@ function PositionBody({
         )
       }
     >
-      {!location && position.usd === null && (
+      {position.usd === null && (
         <p className="text-aomi-muted type-meta mb-2">
           Excluded from net worth.{" "}
           {collateralOnly
@@ -505,7 +493,7 @@ function PositionSection({
 }) {
   const wide = useTwoColumns();
   const { position } = row;
-  const { kind, health, range, perp, location } = position;
+  const { kind, health, range, perp } = position;
   // A venue may give a trade no leg, or track its market with a bridged token.
   const underlying = position.legs.find(
     (leg) => leg.role === "long" || leg.role === "short",
@@ -541,7 +529,7 @@ function PositionSection({
     <>
       {active === "Holdings" && (
         <>
-          {!wide && position.chain && (
+          {!wide && (
             <ChainDistribution
               holder={row}
               onBack={onBack}
@@ -561,7 +549,7 @@ function PositionSection({
         <PoolRange range={range} legs={position.legs} />
       )}
       {active === "Overview" && perp && (
-        <PerpOverview quote={perp} service={!!location} />
+        <PerpOverview quote={perp} />
       )}
       {active === "What if" && <PerpScenario row={row} />}
       {active === "Details" && (
@@ -569,18 +557,10 @@ function PositionSection({
           className={cn("divide-aomi-border-soft divide-y", !wide && "pt-1")}
         >
           <WalletFact holder={row} onBack={onBack} />
-          {location ? (
-            <Fact label="Network">{positionPlace(position)}</Fact>
-          ) : (
-            position.chain && (
-              <Fact label="Network">
-                <ChainLabel chain={position.chain} />
-              </Fact>
-            )
-          )}
-          <Fact label="Protocol">
-            {location?.name ?? packageName(position.package, names)}
+          <Fact label="Network">
+            <ChainLabel chain={position.chain} />
           </Fact>
+          <Fact label="Protocol">{packageName(position.package, names)}</Fact>
           {underlying && (
             <Fact label="Underlying token">
               {underlying.symbol ?? shortAddress(underlying.asset)}
@@ -590,21 +570,17 @@ function PositionSection({
             <Fact label="Held as">{held}</Fact>
           )}
           {!wide && id}
-          {location && position.account ? (
-            <Fact label="Account">{row.accountLabel ?? position.account}</Fact>
-          ) : (
-            position.contract && (
-              <Fact label="Contract">
-                <span className="type-address">
-                  {shortAddress(position.contract)}
-                </span>
-                <CopyButton
-                  value={position.contract}
-                  label="Copy contract address"
-                  className="-my-1 -mr-1.5"
-                />
-              </Fact>
-            )
+          {position.contract && (
+            <Fact label="Contract">
+              <span className="type-address">
+                {shortAddress(position.contract)}
+              </span>
+              <CopyButton
+                value={position.contract}
+                label="Copy contract address"
+                className="-my-1 -mr-1.5"
+              />
+            </Fact>
           )}
           {!wide && read}
           <Fact label="Updated">

@@ -930,6 +930,7 @@ export type AomiAgentWalletNetwork = {
 // @public
 export type AomiAgentWallets = {
     pause_all: boolean;
+    connection?: string;
     wallets: AomiAgentWallet[];
 };
 
@@ -2807,6 +2808,13 @@ export function chainOnlyPolicies(policies: Pick<AomiWalletPolicies, "rules" | "
 export const CHAINS_BY_ID: Record<number, Chain>;
 
 // @public (undocumented)
+export function chainService(chain: string): {
+    package: string;
+    name: string;
+    network: string;
+} | null;
+
+// @public (undocumented)
 export const CLIENT_TYPE_TS_CLI: AomiClientType;
 
 // @public (undocumented)
@@ -3499,6 +3507,9 @@ export function isTestnetChain(chain: {
     testnet?: boolean;
 }): boolean;
 
+// @public
+export const isTestnetService: (chain: string) => boolean;
+
 // @public (undocumented)
 export function isUnboundWalletError(error: unknown): boolean;
 
@@ -4143,9 +4154,7 @@ export type PortfolioPerp = {
 export type PortfolioPosition = {
     key: string;
     name?: string | null;
-    chain?: string;
-    location?: AomiServiceLocation;
-    account?: string;
+    chain: string;
     package: string;
     part: string | null;
     reader: string;
@@ -4195,35 +4204,6 @@ export type PortfolioRange = {
 export type PortfolioResponse = {
     wallets: PortfolioWallet[];
     revision?: string;
-};
-
-// @public (undocumented)
-export type PortfolioService = {
-    location: AomiServiceLocation;
-    coverage: PortfolioCoverage;
-    updated_at: number;
-    accounts: PortfolioServiceAccount[];
-};
-
-// @public (undocumented)
-export type PortfolioServiceAccount = {
-    id: string;
-    label: string | null;
-    holdings: PortfolioServiceHolding[];
-    equity_usd: string | null;
-    available_usd: string | null;
-    usd: number | null;
-    unpriced: number;
-};
-
-// @public
-export type PortfolioServiceHolding = {
-    id: string;
-    asset: string | null;
-    icon?: string | null;
-    symbol: string;
-    amount: string;
-    available: string | null;
 };
 
 // @public
@@ -4277,7 +4257,6 @@ export type PortfolioWallet = {
     chains: PortfolioChain[];
     tokens: PortfolioTokens;
     packages: PortfolioPackage[];
-    services?: PortfolioService[];
     total_usd: number;
     unpriced: number;
     unpriced_debt?: number;
@@ -4582,6 +4561,28 @@ export type SendResult = {
     messages: readonly MessageEvent_2[];
     title?: string;
 };
+
+// @public
+export type ServiceAnswer = {
+    state: "pending" | "applied" | "rejected" | "not_sent" | "unknown";
+    label?: string;
+    detail?: string;
+};
+
+// @public
+export function serviceAnswer(view: CommitView): ServiceAnswer;
+
+// @public
+export const serviceChain: (service: {
+    package: string;
+    network: string;
+}) => string;
+
+// @public
+export const serviceName: (service: {
+    name: string;
+    network: string;
+}) => string;
 
 // @public
 export class Session {
@@ -5236,7 +5237,7 @@ export class TypedEventEmitter<EventMap extends Record<string, unknown> = Record
 export const unreadableScope = "Can't read everything this release may do, so it can't be accepted.";
 
 // @public (undocumented)
-export const unverifiedPackageWarning = "Not verified by Aomi. Its own checks don't count until Aomi verifies it, so what it prepares is only partly covered.";
+export const unverifiedPackageWarning = "Not verified by Aomi. Its own rules can block a bad call, but they don't count as approval yet, so what it prepares is only partly covered.";
 
 // @public
 export function upsertPolicy(policies: readonly AomiPolicy[], policy: AomiPolicy): AomiPolicy[];

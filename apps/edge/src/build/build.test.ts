@@ -8,6 +8,7 @@ import type { EdgeEnv } from "../env";
 import { handleRequest } from "../handler";
 import { resetEdgeServices } from "../identity";
 import type { FetchLike } from "../kernel/proxy";
+import { isBuildAccountPath } from "./account";
 
 const BUILD = "https://build.example";
 const UPSTREAM = "https://build-vercel.example";
@@ -141,6 +142,22 @@ beforeEach(() => {
   seen = [];
   exchangeStatus = 200;
   resetEdgeServices();
+});
+
+describe("build surface: the Aomi account", () => {
+  it("serves what a chat reads and does, and nothing that changes the account", () => {
+    for (const path of ["/v1/agent/chat", "/api/account", "/api/account/scheduled-intents", "/v1/account/connections", "/v1/account/packages/example/vault"])
+      expect(isBuildAccountPath(path), path).toBe(true);
+    for (const path of ["/api/secrets", "/api/account/scheduled-intents/1", "/v1/account/credits/checkout", "/v1/account/wallet-rules", "/v1/api-keys"])
+      expect(isBuildAccountPath(path), path).toBe(false);
+  });
+
+  it.each(["/api/account", "/api/account/scheduled-intents", "/v1/account/connections"])("only reads %s", async (path) => {
+    const response = await build(path, { method: "POST", origin: BUILD });
+    expect(response.status).toBe(405);
+    expect(response.headers.get("allow")).toBe("GET");
+    expect(seen).toEqual([]);
+  });
 });
 
 describe("build surface: GitHub sign-in", () => {

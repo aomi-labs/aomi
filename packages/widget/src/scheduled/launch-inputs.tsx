@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  serviceName,
   type WorkflowEntry,
   type WorkflowInput,
   shortAddress,
@@ -14,7 +15,7 @@ import {
 } from "@/account/account-management/wallet-model";
 import { walletPickerItems } from "@/composer/capability-composer/catalog";
 import { mainNetworks } from "@/controls/network-metadata";
-import { ServiceMark, serviceName } from "@/icons/service-mark";
+import { ServiceMark } from "@/icons/service-mark";
 import { StackIcon, WalletIcon } from "@/icons/ui-icons";
 import { Menu } from "@/ui/aomi/menu";
 import { fieldClass, FormField as Field } from "@/ui/aomi/form-field";

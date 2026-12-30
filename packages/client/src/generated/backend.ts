@@ -525,11 +525,9 @@ export interface components {
       tokens: components["schemas"]["Tokens"];
       /** @description Positions grouped by package. */
       packages: components["schemas"]["PackageView"][];
-      /** @description Account observations are independent of chain coverage and inventory. */
-      services?: components["schemas"]["ServiceView"][];
       /**
        * Format: double
-       * @description Priced holdings and positions plus each live service account's net value once.
+       * @description Priced holdings and positions, without a test network's.
        */
       total_usd: number;
       /**
@@ -563,7 +561,10 @@ export interface components {
       | "confirmed_zero";
     /** @description One chain's read state. */
     ChainView: {
-      /** @description CAIP-2. */
+      /**
+       * @description CAIP-2, or `service:<publisher>:<package>:<network>` for balances held
+       *     inside a package's own service.
+       */
       chain: string;
       coverage: components["schemas"]["Coverage"];
       /**
@@ -697,9 +698,7 @@ export interface components {
        *     (`WETH / USDC pool`), the package's market name, a claim request.
        */
       name: string | null;
-      chain?: string | null;
-      location?: components["schemas"]["Location"] | null;
-      account?: string | null;
+      chain: string;
       package: string;
       /**
        * @description The mark of a vault or receipt ([`position_icon`]): its share
@@ -717,10 +716,7 @@ export interface components {
       health: components["schemas"]["Health"] | null;
       range?: components["schemas"]["Range"] | null;
       perp?: components["schemas"]["Perp"] | null;
-      /**
-       * @description `market` uses priced legs, `venue` the equity its venue states and
-       *     `account` the service account's net value shared by all its legs.
-       */
+      /** @description `market` uses priced legs, `venue` the equity its venue states. */
       basis: string;
       /** @description `chain` for chain reads alone, `api` when a reader also used HTTP. */
       source: string;
@@ -738,12 +734,6 @@ export interface components {
       block: number | null;
       /** Format: int64 */
       updated_at: number;
-    };
-    /** @description A package-owned location. The reader host supplies the identity. */
-    Location: {
-      package: string;
-      name: string;
-      network: string;
     };
     /** @description One leg as shown. */
     LegView: {
@@ -833,44 +823,6 @@ export interface components {
     };
     /** @enum {string} */
     Side: "long" | "short";
-    ServiceView: {
-      location: components["schemas"]["Location"];
-      coverage: components["schemas"]["Coverage"];
-      /** Format: int64 */
-      updated_at: number;
-      accounts: components["schemas"]["ServiceAccount"][];
-    };
-    ServiceAccount: {
-      id: string;
-      label: string | null;
-      /**
-       * @description Native quantities and quotes stay decimal strings. Only `usd` counts
-       *     towards net worth. A test network never supplies a counted value.
-       */
-      equity_usd: string | null;
-      available_usd: string | null;
-      holdings: components["schemas"]["ServiceHolding"][];
-      /**
-       * Format: uint
-       * @default 0
-       */
-      unpriced: number;
-      /** Format: double */
-      usd: number | null;
-    };
-    ServiceHolding: {
-      id: string;
-      /** @description Registry identity when verified. A ticker is never an identity. */
-      asset: string | null;
-      /**
-       * @description Resolved on the host from the live registry.
-       * @default null
-       */
-      icon: string | null;
-      symbol: string;
-      amount: string;
-      available: string | null;
-    };
     PortfolioInventory: {
       rows: components["schemas"]["InventoryRow"][];
       /** Format: uint */

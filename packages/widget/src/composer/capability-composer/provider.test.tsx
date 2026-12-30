@@ -21,8 +21,7 @@ import {
 } from "./provider";
 import { requestCapabilityMention, type PickerItem } from "./model";
 import { AgentIndicator } from "@/controls/agent-indicator";
-import { AppWindowIcon } from "@/icons/ui-icons";
-import { hasIcon } from "@/test/icon-glyph";
+import { PuzzlePieceIcon } from "@/icons/ui-icons";
 
 const fixture = await vi.hoisted(async () => ({
   // The frame's display cache client: restored token marks query through it.
@@ -209,6 +208,7 @@ beforeEach(() => {
   fixture.text = "";
   fixture.items = [];
   fixture.wallets = [];
+  fixture.account = "acct-1";
   localStorage.clear();
   fixture.threadId = "thread-a";
   fixture.agents = ["aomi/main"];
@@ -558,7 +558,7 @@ it("pastes a copied wallet into the selection and sends its real hint without st
     id: "w_12",
     key: "wallet:w_12",
     label: "Rabby · 0x2858…7a7d",
-    Icon: AppWindowIcon,
+    Icon: PuzzlePieceIcon,
     searchText: "Rabby",
   };
   fixture.items = [wallet];
@@ -830,6 +830,41 @@ describe("the Library's Use in chat", () => {
     expect(fixture.sent).toHaveLength(0);
   });
 
+  it("keeps a waiting tag when the chat replaces its composer", async () => {
+    const thread = fixture.threadId;
+    fixture.items = [];
+    const view = render(<Harness key="starting" />);
+    await act(async () =>
+      requestCapabilityMention(
+        { kind: "package", id: aave.id, thread },
+        fixture.frame,
+      ),
+    );
+    await act(async () => view.rerender(<Harness key="started" />));
+    expect(tags()).toHaveLength(0);
+    fixture.items = [aave];
+    await act(async () => view.rerender(<Harness key="started" />));
+    expect(tags()).toHaveLength(1);
+    await act(async () => view.rerender(<Harness key="later" />));
+    expect(tags()).toHaveLength(0);
+  });
+
+  it("never gives a waiting tag to another account", async () => {
+    const thread = fixture.threadId;
+    fixture.items = [];
+    const view = render(<Harness key="starting" />);
+    await act(async () =>
+      requestCapabilityMention(
+        { kind: "package", id: aave.id, thread },
+        fixture.frame,
+      ),
+    );
+    fixture.account = "acct-2";
+    fixture.items = [aave];
+    await act(async () => view.rerender(<Harness key="started" />));
+    expect(tags()).toHaveLength(0);
+  });
+
   it("keeps the original position key when the wallet list changes", async () => {
     const address = "0x00000000000000000000000000000000000000aB";
     const id = `eip155:8453/aave/${address.toLowerCase()}`;
@@ -1093,7 +1128,9 @@ describe("selected agent context", () => {
     render(<Harness />);
     const indicator = screen.getByLabelText("Selected agent: Aave");
     expect(indicator).toHaveTextContent(/^Aave$/);
-    expect(hasIcon(indicator.querySelector("svg"), AppWindowIcon)).toBe(true);
+    expect(
+      indicator.querySelector("[data-identity=agent]"),
+    ).toBeInTheDocument();
     expect(fixture.onAgentTargetSelect).not.toHaveBeenCalled();
   });
 

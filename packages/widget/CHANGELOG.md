@@ -1,5 +1,12 @@
 # @aomi-labs/widget
 
+## 6.0.66
+
+- Show the agent a chat is locked to with its own logo or round mark, first in the composer. The generic window icon is gone, in the "@" list and in sent messages too. An empty chat opens with the agent's mark and name and invites a message to it.
+- Show the logo of a private package that only the open chat's agent may use.
+- Keep a tag asked for while a chat is still starting. It was lost when the chat replaced its message box.
+- Make the star on a finished answer's logo smaller, so it sits closer to the size of the small ring it grows from.
+
 ## 6.0.65
 
 - Give popups three sizes. Token and position details use two columns on a computer, with a taller price chart and nothing behind tabs. On a phone they keep their tabs. Workflows and Hidden tokens are wider and fill a phone's screen.

@@ -5,7 +5,6 @@ import {
   type AomiAccountWallet,
   type PortfolioPosition,
   type PortfolioResponse,
-  type PortfolioService,
   type PortfolioToken,
   type PortfolioWallet,
 } from "@aomi-labs/client";
@@ -41,10 +40,6 @@ export const ownerOf = (
 ) =>
   accounts.find((item) => addressKey(item.address) === addressKey(row.wallet));
 
-/** Where a position is: its chain, or the service that holds it. */
-export const placeOf = ({ chain, location }: PortfolioPosition): string =>
-  location?.name ?? (chain ? tokenChainLabel(chain) : "");
-
 /** `just now`, `12 min ago`, `3 h ago`, `2 days ago`. */
 function ago(at: number, now = Date.now() / 1000): string {
   const minutes = Math.round((now - at) / 60);
@@ -68,34 +63,9 @@ const tokenLine = (token: PortfolioToken) =>
 
 const positionLine = (position: PortfolioPosition, group: string) =>
   row(
-    `${position.name || group} · ${placeOf(position)}`,
-    // A service position's value is already in its account's balance.
-    position.location && position.usd === null
-      ? "in its account"
-      : usd(position.usd),
+    `${position.name || group} · ${tokenChainLabel(position.chain)}`,
+    usd(position.usd),
   );
-
-function serviceLines(service: PortfolioService): string[] {
-  const { location, accounts, coverage } = service;
-  const live = location.network === "mainnet";
-  if (!accounts.length && coverage !== "failed") return [];
-  return [
-    `  ${location.name}${live ? "" : ` (${location.network}, not in the total)`}`,
-    ...(coverage === "failed" ? ["    could not be read"] : []),
-    ...accounts.flatMap((account) => [
-      row(
-        account.label ?? "Account",
-        usd(
-          account.usd ??
-            (account.equity_usd === null ? null : Number(account.equity_usd)),
-        ),
-      ),
-      ...account.holdings.map((held) =>
-        row(`  ${held.symbol}`, shownAmount(held.amount)),
-      ),
-    ]),
-  ];
-}
 
 /** One wallet: its total and age, then what the total is made of. */
 function walletLines(
@@ -124,7 +94,6 @@ function walletLines(
           ...group.positions.map((position) => positionLine(position, name)),
         ];
       }),
-    ...(wallet.services ?? []).flatMap(serviceLines),
     ...(wallet.unpriced ? [`  ${wallet.unpriced} unpriced, not counted`] : []),
     ...(failed.length ? [`  Could not read ${failed.join(", ")}`] : []),
   ].map(plain);

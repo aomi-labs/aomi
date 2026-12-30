@@ -2,11 +2,11 @@ import { test, expect } from "../journey-fixture";
 import { testIds } from "../../../packages/widget/src/test-ids";
 
 // Portal only: an embed takes its agent from props, not from the page URL.
-test("a locked URL agent stays selected through a turn, reload, new chat and history", async ({
+test("an agent’s own page keeps its agent through a turn, reload, new chat and history", async ({
   widget,
 }) => {
   const page = widget.page;
-  await page.goto("/?agent=aomi%2Fhoodit&lock_agent=1");
+  await page.goto("/agent/aomi/hoodit");
   await widget.ready();
   const indicator = page
     .getByTestId(testIds.composerSelectedAgent)
@@ -17,6 +17,7 @@ test("a locked URL agent stays selected through a turn, reload, new chat and his
   );
   await widget.sendAndSettle("agent context turn");
   const chatUrl = page.url();
+  expect(new URL(chatUrl).pathname).toMatch(/^\/agent\/aomi\/hoodit\/.+/);
   await page.reload();
   await widget.ready();
   await expect(indicator).toHaveText("Hoodit");

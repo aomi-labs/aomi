@@ -1,6 +1,6 @@
 import { createContext, useContext, type FC, type SVGProps } from "react";
+import { chainService } from "@aomi-labs/client";
 import {
-  AppWindowIcon,
   ArchiveIcon,
   ArrowDownLeftIcon,
   ArrowsLeftRightIcon,
@@ -46,7 +46,7 @@ import {
   XCircleIcon,
 } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
-import { getAgentIcon } from "@/icons/agent-map";
+import { agentIcon } from "@/icons/agent-map";
 import { getChainIcon } from "@/icons/chain-map";
 import { SolanaIcon } from "@/icons/chain-icons";
 import { PackageMark, markUrl } from "@/icons/package-mark";
@@ -183,9 +183,12 @@ const packageIcon = (id: string) =>
     };
   });
 
-/** `eip155:8453` → Base's mark; a known Solana cluster → Solana's; anything
+/** `eip155:8453` → Base's mark; a known Solana cluster → Solana's; a package's
+ * own service → the package's; anything
  * else, `solana:unknown` included, → the generic chain mark. */
 const chainIcon = (caip2: string): TraceIconComponent => {
+  const service = chainService(caip2);
+  if (service) return packageIcon(service.package);
   const [namespace, reference] = caip2.split(":");
   if (namespace === "solana" && reference !== "unknown") return SolanaIcon;
   return (
@@ -229,7 +232,7 @@ export function traceIcon(
     case "package":
       return packages?.find((item) => item.id === id)?.Icon ?? packageIcon(id);
     case "agent":
-      return getAgentIcon(id) ?? AppWindowIcon;
+      return agentIcon(id);
     case "skill":
       return getSkillIcon(id) ?? PuzzlePieceIcon;
     default:

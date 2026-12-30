@@ -13,6 +13,7 @@ import {
   ArrowSquareOutIcon,
 } from "@/icons/ui-icons";
 import {
+  serviceName,
   shortAddress,
   type AomiAgentWallet,
   type AomiAgentWalletDelegation,
@@ -26,7 +27,6 @@ import { Segmented } from "@/ui/aomi/segmented";
 import { Chip, StatusPill } from "@/ui/aomi/status-pill";
 import { Switch } from "@/ui/aomi/switch";
 import { ActionRow } from "@/ui/aomi/action-row";
-import { serviceName } from "@/icons/service-mark";
 import { useConfirmDialog } from "@/ui/aomi/confirm-dialog";
 import { Notice } from "@/ui/aomi/notice";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
@@ -40,8 +40,6 @@ import {
 import { ConnectionAskModes } from "@/account/connections/connection-ask-modes";
 import { PoliciesRow } from "@/account/policies/policies-row";
 import { explorerUrl } from "@/thread/explorer-links";
-import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
-import { accountPositions } from "@/portfolio/service-reference";
 import { AddressQr } from "./address-qr";
 import { FamilyLabel } from "./family-label";
 import {
@@ -57,7 +55,8 @@ import { CopyButton } from "@/ui/aomi/copy-button";
  * Account › agent wallet › Manage: Receive and Send, every connection with its
  * ask mode, then Policies, Rename and Pause, and Archive alone at the bottom.
  * Changes save at once; an ask mode that needs the admin wallet's signature is
- * filed as a policy change, reviewed in Settings › Policies.
+ * filed as a policy change, reviewed in Settings › Policies. An exchange's
+ * trading key holds no funds: its owner, who can use it, Pause and Disconnect.
  */
 export function AgentWalletManage({
   wallet,
@@ -90,31 +89,16 @@ export function AgentWalletManage({
   // An ask mode made Instant on a wallet-admin wallet files a rule change instead.
   const [filed, setFiled] = useState<AomiWalletPolicies | null>(null);
   const { confirm, dialog } = useConfirmDialog();
-  const portfolio = useOptionalPortfolio();
   const { delegation } = wallet;
   const can = walletCapabilities(wallet);
   const archived = wallet.archived_at !== null;
   const disconnect = async () => {
     if (!delegation || !can.disconnect || pending) return;
-    const count = accountPositions(
-      delegation,
-      portfolio?.positions ?? [],
-    ).length;
     if (
       await confirm({
         title: `Disconnect ${delegation.name}?`,
-        description: `Aomi will stop signing with this key. Existing actions remain in effect. Revoke the key separately on ${delegation.name} to remove its access.`,
-        children: (
-          <div className="type-meta flex flex-col gap-2">
-            {count > 0 && (
-              <span>
-                Last portfolio update showed {count} open{" "}
-                {count === 1 ? "position" : "positions"} on this account.
-              </span>
-            )}
-            <ManageAccess delegation={delegation} />
-          </div>
-        ),
+        description: `Aomi stops signing. The key keeps its access until you revoke it on ${delegation.name}. Your positions and orders stay as they are.`,
+        children: <ManageAccess delegation={delegation} />,
         confirmLabel: "Disconnect",
         tone: "danger",
       })
@@ -156,7 +140,7 @@ export function AgentWalletManage({
         }
         title={delegation ? serviceName(delegation) : wallet.name}
         description={[
-          "Agent wallet",
+          delegation ? "Trading key" : "Agent wallet",
           can.attention,
           wallet.agent ? `made in ${wallet.agent.label}` : null,
           archived
@@ -170,10 +154,8 @@ export function AgentWalletManage({
         onClose={onClose}
       />
       <div className={sheetBody}>
-        {error ? <Notice>{error}</Notice> : null}
-        {delegation && (
-          <DelegationDetails delegation={delegation} rows={rows} />
-        )}
+        {error && <Notice>{error}</Notice>}
+        {delegation && <DelegationOwner delegation={delegation} rows={rows} />}
         {can.funds && (
           <ListGroup>
             {addresses.length ? (
@@ -202,7 +184,7 @@ export function AgentWalletManage({
             onPoliciesFiled={setFiled}
           />
         )}
-        {(can.policies || can.rename || can.pause) && (
+        {(can.pause || can.disconnect) && (
           <ListGroup>
             {can.policies && (
               <PoliciesRow
@@ -283,51 +265,46 @@ export function AgentWalletManage({
   );
 }
 
-/** The owner holds the assets. The delegate key is for identifying and revoking access. */
-function DelegationDetails({
+/** The wallet whose funds the key trades, and what is left to do about it. */
+function DelegationOwner({
   delegation,
   rows,
 }: {
   delegation: AomiAgentWalletDelegation;
   rows: readonly WalletRow[];
 }) {
-  const { name, owner, key_address, account, expires_at_ms, status, note } =
-    delegation;
+  const { name, owner, expires_at_ms, status } = delegation;
   const row = rows.find((entry) => sameAccount(entry.address, owner));
+  const wallet = row ? walletName(row) : "Wallet";
+  const expired = expires_at_ms <= Date.now();
   const help =
     status === "disabled"
-      ? `Aomi has stopped signing. Revoke this key on ${name} to remove its access.`
+      ? `Aomi no longer signs. Revoke the key on ${name} to remove its access.`
       : status === "pending" || status === "restricted"
-        ? `Ask Aomi to finish authorizing this key or revoke it on ${name}.`
+        ? `Ask Aomi to finish connecting ${name}, or revoke the key there.`
         : undefined;
   return (
-    <div className="flex flex-col gap-2">
+    <>
       <ListGroup>
         <ListRow
-          leading={<BrandMark brand={row ? walletName(row) : "Wallet"} />}
-          title={row ? `Owner · ${walletName(row)}` : "Owner"}
-          description={shortAddress(owner)}
-          descriptionMono
+          leading={<BrandMark brand={wallet} />}
+          title={wallet}
+          description={`${shortAddress(owner)} · ${expired ? "expired" : "until"} ${new Date(
+            expires_at_ms,
+          ).toLocaleDateString(undefined, { dateStyle: "medium" })}`}
           trailing={<CopyButton value={owner} label="Copy owner address" />}
         />
-        <details className="type-meta text-aomi-muted px-3.5 py-3">
-          <summary className="type-control text-aomi-fg cursor-pointer">
-            Key details{account && ` · Account ${account}`}
-          </summary>
-          <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-            <dt>Owner</dt>
-            <dd className="type-address break-all">{owner}</dd>
-            <dt>Agent key</dt>
-            <dd className="type-address break-all">{key_address}</dd>
-            <dt>Expires</dt>
-            <dd>{new Date(expires_at_ms).toLocaleString()}</dd>
-          </dl>
-        </details>
       </ListGroup>
-      {help && <p className="type-meta text-aomi-warning">{help}</p>}
-      {note && <p className="type-meta text-aomi-muted">{note}</p>}
-      <ManageAccess delegation={delegation} />
-    </div>
+      {help && (
+        <Notice
+          tone="warning"
+          action={<ManageAccess delegation={delegation} />}
+        >
+          {help}
+        </Notice>
+      )}
+      {!help && expired && <ManageAccess delegation={delegation} />}
+    </>
   );
 }
 
@@ -339,13 +316,13 @@ function ManageAccess({
   if (!recovery_url || status === "revoked") return null;
   return (
     <a
-      className="type-meta text-aomi-accent-strong inline-flex w-fit items-center gap-1 font-medium hover:underline"
+      className="type-meta text-aomi-accent-strong inline-flex w-fit shrink-0 items-center gap-1 font-medium hover:underline"
       href={recovery_url}
       target="_blank"
       rel="noopener noreferrer"
     >
-      Manage access on {name}
-      <ArrowUpRightIcon aria-hidden className="size-3.5" />
+      Open {name}
+      <ArrowSquareOutIcon aria-hidden className="size-3.5" />
     </a>
   );
 }

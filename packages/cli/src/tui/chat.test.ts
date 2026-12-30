@@ -103,7 +103,11 @@ vi.mock("../commands/packages", () => ({
   removal: () => "Remove?",
 }));
 vi.mock("../commands/wallets", () => ({ signsWith: vi.fn() }));
-vi.mock("../commands/tx", () => ({ act: vi.fn() }));
+vi.mock("../commands/tx", async (original) => ({
+  ...(await original<typeof import("../commands/tx")>()),
+  act: vi.fn(),
+  follow: async () => ({ state: "confirmed", transaction_id: "0xhash" }),
+}));
 
 import { CommitStaleError } from "@aomi-labs/client";
 import { act } from "../commands/tx";

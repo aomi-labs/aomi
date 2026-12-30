@@ -3,6 +3,7 @@ import type { CommitView, MessageCommitReview } from "./commits";
 import {
   projectCommitLifecycle,
   reviewEligibility,
+  serviceAnswer,
   verifiedMessageAction,
 } from "./commit-lifecycle";
 
@@ -40,6 +41,32 @@ const ready: CommitView = {
     },
   },
 };
+
+it("reads only this commit's own answer from a service", () => {
+  const answer = (receipt?: object) =>
+    serviceAnswer({
+      ...ready,
+      state: "confirmed",
+      service_receipt: receipt && { request_id: "commit-1", ...receipt },
+    } as CommitView);
+  const filled = {
+    outcome: "applied",
+    presentation: { label: "Filled", detail: "x".repeat(81) },
+  };
+  expect(answer()).toEqual({ state: "pending" });
+  expect(answer({ ...filled, request_id: "other" }).state).toBe("pending");
+  expect(answer({ status: "not_dispatched" }).state).toBe("not_sent");
+  expect(answer({ outcome: "unknown" }).state).toBe("unknown");
+  expect(answer(filled)).toEqual({ state: "applied", label: "Filled" });
+  const partial = {
+    label: "Partly filled, rest cancelled",
+    quantity: { amount: "0.4", symbol: "ETH" },
+    detail: "$1,450.10 average",
+  };
+  expect(answer({ outcome: "applied", presentation: partial }).detail).toBe(
+    "0.4 ETH · $1,450.10 average",
+  );
+});
 
 describe("service action review", () => {
   const change = {

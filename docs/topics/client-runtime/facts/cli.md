@@ -87,6 +87,7 @@ verification are independent.
   `new package|agent`, `contracts add` (the CLI fetches a registry lookup
   through the pipeline's `evm_get_contract`/`svm_get_program`), `tool add`,
   `gen`, `doctor`, and `manifest`, which lists the root's packages and agents.
+- `aomi build guide` prints `packages/cli/skills/aomi-build/SKILL.md`, the one build guide for coding agents. `scripts/check-build-skill.mjs <agent command>` gives an agent only that guide and an empty folder, then checks the package it made with `doctor` and `test`. It needs a signed-in coding agent, so it is run by hand before a CLI release, not in CI.
 - Registry lookups accept an EVM chain word or numeric id for an EVM address and optional `--chain solana` for a Solana program id. The Solana cluster is selected separately.
   Failed registry reads suggest a local ABI or IDL with `--file` and `--address`.
   New agents require sign-in and charge the person chatting. Doctor reports unfinished package and skill text as warnings.

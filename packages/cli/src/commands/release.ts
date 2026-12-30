@@ -134,6 +134,30 @@ function print(kind: ReleaseKind, result: Published): void {
   }
   if (result.listing) out(`listing: ${result.listing}`);
   for (const warning of result.warnings ?? []) out(`warning: ${warning}`);
+  for (const note of waiting(kind, result)) out(note);
+}
+
+/** What this release does not do yet, and what turns it on. */
+function waiting(kind: ReleaseKind, result: Published): string[] {
+  const { id, live, release } = result;
+  const name = id.split("/")[1] ?? id;
+  if (live !== release.number)
+    return [
+      `not live yet: \`aomi build promote ${kind === "agent" ? "agent " : ""}${name} ${release.number}\` puts it in chats`,
+    ];
+  if (kind === "agent") return [];
+  return [
+    ...(result.listing === "listed"
+      ? []
+      : [
+          `not in the Library: people add it with a code, or list it with \`aomi build list ${name}\``,
+        ]),
+    ...(result.verified
+      ? []
+      : [
+          "not verified by Aomi: your rules block bad calls now, and count as approval once Aomi verifies the package. Its token names and logos show in chats from then on",
+        ]),
+  ];
 }
 
 type PublishFlags = BuilderFlags &
@@ -348,6 +372,47 @@ export async function setListing(
   const result = await refused(builder(flags).setListing({ name, listed }));
   if (flags.json) return json(result);
   out(`${result.package} is ${result.listing}`);
+}
+
+/** `aomi build archive|restore <package|agent> <name>`. */
+export async function setArchived(
+  flags: BuilderFlags,
+  kind: string,
+  written: string,
+  archived: boolean,
+): Promise<void> {
+  const name = localName(written);
+  const result = await refused(
+    builder(flags).setArchived({ kind: kindOf(kind), name, archived }),
+  );
+  if (flags.json) return json(result);
+  out(
+    result.archived
+      ? `${name} is archived: it no longer runs, and its name and releases stay yours`
+      : `${name} is restored`,
+  );
+}
+
+/**
+ * `aomi build sites <agent> [site...]`: the sites that may embed the agent
+ * beside those its `aomi.yaml` names. Without sites it prints them.
+ */
+export async function sites(
+  flags: BuilderFlags & { clear?: boolean },
+  written?: string,
+  ...wanted: string[]
+): Promise<void> {
+  if (!written) throw usage("Name an agent");
+  if (flags.clear && wanted.length) throw usage("Pass sites or --clear");
+  const name = localName(written);
+  const client = builder(flags);
+  const list =
+    wanted.length || flags.clear
+      ? (await refused(client.setSites({ name, sites: wanted }))).sites
+      : ((await refused(client.getAgent({ name }))).agent.sites ?? []);
+  if (flags.json) return json({ sites: list });
+  if (!list.length) return out("No sites beside those in aomi.yaml");
+  for (const site of list) out(site);
 }
 
 /** `aomi build releases <package|agent> <name>`: newest first. */

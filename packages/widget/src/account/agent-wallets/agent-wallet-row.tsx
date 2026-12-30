@@ -9,9 +9,12 @@ import {
   PlayIcon,
   SlidersHorizontalIcon,
 } from "@/icons/ui-icons";
-import { serviceName } from "@/icons/service-mark";
 import { walletCapabilities } from "./agent-wallet-model";
-import { shortAddress, type AomiAgentWallet } from "@aomi-labs/client";
+import {
+  serviceName,
+  shortAddress,
+  type AomiAgentWallet,
+} from "@aomi-labs/client";
 import { useRenameDialog } from "@/ui/aomi/rename-dialog";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
 import type { MenuItem } from "@/account/account-management/controls";
@@ -141,8 +144,7 @@ export function AgentWalletRow({
               className="type-meta text-aomi-muted truncate"
               title={delegation.owner}
             >
-              Owner {shortAddress(delegation.owner)}
-              {delegation.account && ` · Account ${delegation.account}`}
+              Trades for {shortAddress(delegation.owner)}
             </span>
           ) : undefined
         }

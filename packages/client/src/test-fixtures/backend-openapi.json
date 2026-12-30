@@ -6478,17 +6478,10 @@
             },
             "description": "Positions grouped by package."
           },
-          "services": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ServiceView"
-            },
-            "description": "Account observations are independent of chain coverage and inventory."
-          },
           "total_usd": {
             "type": "number",
             "format": "double",
-            "description": "Priced holdings and positions plus each live service account's net value once."
+            "description": "Priced holdings and positions, without a test network's."
           },
           "unpriced": {
             "type": "integer",
@@ -6546,7 +6539,7 @@
         "properties": {
           "chain": {
             "type": "string",
-            "description": "CAIP-2."
+            "description": "CAIP-2, or `service:<publisher>:<package>:<network>` for balances held\ninside a package's own service."
           },
           "coverage": {
             "$ref": "#/components/schemas/Coverage"
@@ -6907,26 +6900,7 @@
             "description": "A display name: the vault's or receipt's token name, a pair\n(`WETH / USDC pool`), the package's market name, a claim request."
           },
           "chain": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "location": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Location"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "account": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "package": {
             "type": "string"
@@ -7001,7 +6975,7 @@
           },
           "basis": {
             "type": "string",
-            "description": "`market` uses priced legs, `venue` the equity its venue states and\n`account` the service account's net value shared by all its legs."
+            "description": "`market` uses priced legs, `venue` the equity its venue states."
           },
           "source": {
             "type": "string",
@@ -7036,6 +7010,7 @@
         "required": [
           "key",
           "name",
+          "chain",
           "package",
           "icon",
           "part",
@@ -7052,26 +7027,6 @@
           "updated_at"
         ],
         "description": "One position."
-      },
-      "Location": {
-        "type": "object",
-        "properties": {
-          "package": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "network": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "package",
-          "name",
-          "network"
-        ],
-        "description": "A package-owned location. The reader host supplies the identity."
       },
       "LegView": {
         "type": "object",
@@ -7328,131 +7283,6 @@
         "enum": [
           "long",
           "short"
-        ]
-      },
-      "ServiceView": {
-        "type": "object",
-        "properties": {
-          "location": {
-            "$ref": "#/components/schemas/Location"
-          },
-          "coverage": {
-            "$ref": "#/components/schemas/Coverage"
-          },
-          "updated_at": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "accounts": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ServiceAccount"
-            }
-          }
-        },
-        "required": [
-          "location",
-          "coverage",
-          "updated_at",
-          "accounts"
-        ]
-      },
-      "ServiceAccount": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "label": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "equity_usd": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Native quantities and quotes stay decimal strings. Only `usd` counts\ntowards net worth. A test network never supplies a counted value."
-          },
-          "available_usd": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "holdings": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ServiceHolding"
-            }
-          },
-          "unpriced": {
-            "type": "integer",
-            "format": "uint",
-            "minimum": 0,
-            "default": 0
-          },
-          "usd": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "format": "double"
-          }
-        },
-        "required": [
-          "id",
-          "label",
-          "equity_usd",
-          "available_usd",
-          "holdings",
-          "unpriced",
-          "usd"
-        ]
-      },
-      "ServiceHolding": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "asset": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Registry identity when verified. A ticker is never an identity."
-          },
-          "icon": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Resolved on the host from the live registry.",
-            "default": null
-          },
-          "symbol": {
-            "type": "string"
-          },
-          "amount": {
-            "type": "string"
-          },
-          "available": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "asset",
-          "icon",
-          "symbol",
-          "amount",
-          "available"
         ]
       },
       "PortfolioInventory": {

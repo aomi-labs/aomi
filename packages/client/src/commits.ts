@@ -347,7 +347,12 @@ function mergeCommitView(
 const needsCommitRefresh = (view: CommitView): boolean =>
   !isTerminalCommit(view) ||
   view.continuation?.state === "pending" ||
-  view.continuation?.state === "retrying";
+  view.continuation?.state === "retrying" ||
+  awaitsReceipt(view);
+/** Signed and delivered, and the service has not settled it yet. The host
+ * also keeps reading an uncertain receipt. */
+const awaitsReceipt = ({ service_receipt: receipt }: CommitView): boolean =>
+  receipt?.outcome === "pending" || receipt?.outcome === "unknown";
 
 function commitReview(value: unknown): CommitReview | undefined {
   try {
@@ -1847,10 +1852,24 @@ export class CommitController {
           )
           .map(async (view) => {
             const { commit_id } = view;
+            const waited = this.retries.get(commit_id)?.delay ?? 0;
             try {
-              await this.checkWalletOutcome(
-                needsCommitRefresh(view) ? await this.refresh(commit_id) : view,
-              );
+              const next = needsCommitRefresh(view)
+                ? await this.refresh(commit_id)
+                : view;
+              await this.checkWalletOutcome(next);
+              // The host reads an open receipt every 30 seconds at most, and
+              // an uncertain one less often as it ages.
+              if (awaitsReceipt(next)) {
+                const pending = next.service_receipt?.outcome === "pending";
+                const delay = pending
+                  ? 15_000
+                  : Math.min(300_000, Math.max(15_000, waited * 2));
+                this.retries.set(commit_id, {
+                  delay,
+                  after: Date.now() + delay,
+                });
+              }
             } catch {
               if (this.closed) return;
               const previous = this.retries.get(commit_id);

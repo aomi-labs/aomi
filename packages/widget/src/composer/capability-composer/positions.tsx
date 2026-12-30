@@ -1,7 +1,10 @@
 "use client";
-import { type CapabilityHint, type PortfolioPosition } from "@aomi-labs/client";
+import {
+  tokenChainLabel,
+  type CapabilityHint,
+  type PortfolioPosition,
+} from "@aomi-labs/client";
 import { StackIcon } from "@/icons/ui-icons";
-import { ServiceMark } from "@/icons/service-mark";
 import { traceIcon, type TracePackageIcon } from "@/thread/trace-icons";
 import {
   formatUsd,
@@ -15,38 +18,22 @@ import {
   pickerPositions,
   pickerTokens,
   positionTitle,
-  positionAmount,
-  positionPlace,
   type PositionGroup,
   type PositionRow,
   type TokenGroup,
 } from "@/portfolio/model";
 import type { CapabilityMention, PickerGroup, PickerItem } from "./model";
-import { tokenPickerItem } from "./tokens";
+import { registryTokenMark, tokenPickerItem } from "./tokens";
 import { formatAmount } from "@/lib/format";
 
 /**
  * A position's mark: the API's icon (a protocol's logo, or a vault share's
- * token), or a verified market asset with its service badge.
+ * token), else the package's logo. Never a token with a corner badge.
  */
 export function positionMark(
   position: PortfolioPosition,
   packages?: readonly TracePackageIcon[],
 ) {
-  const { location, icon } = position;
-  if (location) {
-    const symbol = position.legs[0]?.symbol ?? undefined;
-    return function MarketMark({ className }: { className?: string }) {
-      return (
-        <ServiceMark
-          location={location}
-          icon={icon}
-          symbol={symbol}
-          className={className}
-        />
-      );
-    };
-  }
   const symbol = position.legs.find((leg) => leg.sign > 0)?.symbol;
   return traceIcon(position.icon ?? `package:${position.package}`, packages, {
     symbol: symbol ?? undefined,
@@ -61,8 +48,7 @@ export function positionPickerItem(
   const { wallets, usd } = market;
   const { position } = wallets[0];
   const label = positionTitle(position, names);
-  const pkg = position.location?.name ?? packageName(position.package, names);
-  const network = positionPlace(position);
+  const pkg = packageName(position.package, names);
   return {
     key: "position:" + market.group,
     kind: "position",
@@ -72,16 +58,15 @@ export function positionPickerItem(
     positionMembers: wallets.map((row) => row.position.key),
     description: [
       kindLabel(position.kind),
-      ...(position.kind === "lending" ? [] : [pkg]),
-      network,
-      position.location
-        ? positionAmount(position)
-        : usd === null
-          ? "–"
-          : formatUsd(usd),
+      // An exchange is its own chain, so the chain already names it.
+      ...(position.kind === "lending" || position.chain.startsWith("service:")
+        ? []
+        : [pkg]),
+      tokenChainLabel(position.chain),
+      usd === null ? "–" : formatUsd(usd),
       ...(wallets.length > 1 ? [plural(wallets.length, "wallet")] : []),
     ].join(" · "),
-    searchText: `${label} ${pkg} ${network}`,
+    searchText: `${label} ${pkg} ${tokenChainLabel(position.chain)}`,
     Icon: positionMark(position),
     position,
   };
@@ -182,6 +167,8 @@ export function dollarPickerGroups({
 export function positionItemFromHint(
   hint: Pick<CapabilityHint, "id" | "label" | "package">,
 ): PickerItem {
+  // An exchange trade is its asset: `service:…/<account>/0:long:ETH/<owner>`.
+  const traded = /^service:[^/]+\/[^/]+\/[^/]*:([^/:]+)\//.exec(hint.id)?.[1];
   return {
     key: `position:${hint.id}`,
     kind: "position",
@@ -189,6 +176,10 @@ export function positionItemFromHint(
     label: hint.label || "Position",
     package: hint.package,
     searchText: hint.label ?? "",
-    Icon: hint.package ? traceIcon(`package:${hint.package}`) : StackIcon,
+    Icon: traded
+      ? registryTokenMark(traded)
+      : hint.package
+        ? traceIcon(`package:${hint.package}`)
+        : StackIcon,
   };
 }

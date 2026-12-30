@@ -88,8 +88,32 @@ export function packageChainLabel(chain: string): string {
   return titleCase(chain);
 }
 
+/** Balances inside a package's own service, such as an exchange, sit on the
+ * chain `service:<publisher>:<package>:<network>`. */
+export const serviceChain = (service: { package: string; network: string }) =>
+  `service:${service.package.replace("/", ":")}:${service.network}`;
+
+export function chainService(chain: string) {
+  const [kind, publisher, name, network] = chain.split(":");
+  return kind === "service" && publisher && name && network
+    ? { package: `${publisher}/${name}`, name: titleCase(name), network }
+    : null;
+}
+
+/** What a test network holds is shown, and counts in no total. */
+export const isTestnetService = (chain: string) =>
+  chain.startsWith("service:") && chain.endsWith(":testnet");
+
+/** "Hyperliquid", or "Hyperliquid Testnet" off mainnet. */
+export const serviceName = (service: { name: string; network: string }) =>
+  service.network === "mainnet"
+    ? service.name
+    : `${service.name} ${titleCase(service.network)}`;
+
 /** Network labels for token deployments and portfolio rows in chat. */
 export function tokenChainLabel(chain: string): string {
+  const service = chainService(chain);
+  if (service) return serviceName(service);
   if (chain.startsWith("solana:")) {
     const cluster = chain.replace(/^(?:solana[:-])+/, "");
     return /^(?:devnet|testnet|localnet)$/.test(cluster)

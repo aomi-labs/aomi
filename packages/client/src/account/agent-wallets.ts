@@ -89,6 +89,8 @@ export type AomiAgentWallet = {
  */
 export type AomiAgentWallets = {
   pause_all: boolean;
+  /** This client's own `key` in each wallet's `connections`. */
+  connection?: string;
   wallets: AomiAgentWallet[];
 };
 
@@ -171,6 +173,9 @@ export function parseAgentWallets(
   if (!record) throw invalid("agent wallets must be an object");
   return {
     pause_all: record.pause_all === true,
+    ...(typeof record.connection === "string" && {
+      connection: record.connection,
+    }),
     wallets: list(record.wallets, "wallets").flatMap(
       (wallet) => readWallet(wallet, includeDelegations) ?? [],
     ),
@@ -238,11 +243,10 @@ function readWallet(
   const record = asRecord(value);
   if (!record) throw invalid("wallet must be an object");
   const agent = asRecord(record.agent);
-  // Unknown states and old scoped keys must never become funded wallets.
-  if (record.trading != null) return null;
   const delegation = includeDelegations
     ? parseDelegation(record.delegation)
     : undefined;
+  // A key in an unknown state must never become a funded wallet.
   if (record.delegation != null && !delegation) return null;
   return {
     ...(delegation && { delegation }),

@@ -19,11 +19,7 @@ const address = "0x" + "1".repeat(40);
 const accounts = [
   { id: "w_1", address, label: "Trader", kind: "agent" },
 ] as AomiAccountWallet[];
-const hyperliquid = {
-  package: "aomi/hyperliquid",
-  name: "Hyperliquid",
-  network: "mainnet",
-};
+const hyperliquid = "service:aomi:hyperliquid:mainnet";
 const read = {
   wallet: address,
   total_usd: 1512.5,
@@ -40,6 +36,14 @@ const read = {
         decimals: 6,
         usd: 12.5,
       },
+      {
+        symbol: "USDC",
+        address: "usdc",
+        chain: `${hyperliquid.slice(0, -7)}testnet`,
+        raw: "7000000",
+        decimals: 6,
+        usd: 7,
+      },
     ],
   },
   packages: [
@@ -51,26 +55,7 @@ const read = {
     {
       package: "aomi/hyperliquid",
       name: null,
-      positions: [{ name: "BTC long", location: hyperliquid, usd: null }],
-    },
-  ],
-  services: [
-    {
-      location: hyperliquid,
-      coverage: "full",
-      accounts: [
-        {
-          label: "Perps",
-          usd: 1000,
-          equity_usd: "1000",
-          holdings: [{ symbol: "USDC", amount: "950.25" }],
-        },
-      ],
-    },
-    {
-      location: { ...hyperliquid, network: "testnet" },
-      coverage: "full",
-      accounts: [{ label: null, usd: null, equity_usd: "7", holdings: [] }],
+      positions: [{ name: "BTC long", chain: hyperliquid, usd: 1000 }],
     },
   ],
 } as unknown as PortfolioWallet;
@@ -126,15 +111,11 @@ it("prints everything the total is made of, exchange balances included", async (
     "Trader (0x1111…1111)  $1,512.50 · updated 10 min ago",
     "  Tokens",
     "    USDC · Base  12.5  $12.50",
+    "    USDC · Hyperliquid Testnet  7  $7.00",
     "  Fluid",
     "    Fluid USDC · Base  $500.00",
     "  Hyperliquid",
-    "    BTC long · Hyperliquid  in its account",
-    "  Hyperliquid",
-    "    Perps  $1,000.00",
-    "      USDC  950.3",
-    "  Hyperliquid (testnet, not in the total)",
-    "    Account  $7.00",
+    "    BTC long · Hyperliquid  $1,000.00",
     "  1 unpriced, not counted",
     "  Could not read Ethereum",
   ]);

@@ -143,7 +143,7 @@ Build for local review and signing.
 `aomi build init <dir> --publisher <slug>` starts a project. Each package's
 `aomi.yaml` points at `aomi.schema.json` for editor checks. `new`,
 `contracts add` (from Aomi's registry or `--file`), `tool add` and `gen` write
-the files. `aomi build manifest` lists package folders. Add `--json` for names, contract generation flags and agents. `doctor` runs publish's checks without building. Migrate a 1.x project with `aomi build migrate <dir> --out <new-dir>`. The `package-builder` skill in aomi-sdk walks a
+the files. `aomi build manifest` lists package folders. Add `--json` for names, contract generation flags and agents. `doctor` runs publish's checks without building. Migrate a 1.x project with `aomi build migrate <dir> --out <new-dir>`. `aomi build guide` walks a
 coding agent through the loop. Select a package by its manifest name with `--root <dir> --package <name>`. Without a name, `contracts add`, `tool add` and `gen` use the current package. `doctor` checks the project or the packages named by repeated `--package` flags.
 
 New agents use `audience: signed-in` and `model_cost: person`. Each person pays for their own model usage. To sponsor usage, configure a model key and set `model_cost: builder`. Existing manifests retain their settings.
@@ -159,6 +159,11 @@ legs, followed by the checks that run only at publish or when staged.
 `--json` prints one object per package. A failed case exits 1 after all
 selected packages report, with the case results and `fixtures_failed` in
 the same object.
+
+`aomi build record live --tool price` runs one tool call against live HTTP and
+RPC and writes it as `fixtures/live.json`. Give a chain with `--rpc base=<url>`
+and a secret with `--secret <slot>=<environment variable>`; the case holds a
+made-up value instead.
 
 `aomi build publish` builds packages that have a `src/` directory with
 `cargo build --release --target wasm32-wasip2`. Text-only packages ship their

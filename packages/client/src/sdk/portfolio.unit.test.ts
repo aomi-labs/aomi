@@ -255,9 +255,6 @@ it("judges whether a read is settled and fresh", () => {
   expect(observed("confirmed_zero", now + 5)).toBe(true);
   expect(observed("stale", now + 5)).toBe(false);
   expect(observed("fresh", now - 5)).toBe(false);
-  expect(
-    fresh({}, { services: [{ coverage: "full", updated_at: now - 61 }] }),
-  ).toBe(false);
 });
 
 describe("refresh", () => {

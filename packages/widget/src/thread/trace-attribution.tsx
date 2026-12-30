@@ -2,10 +2,7 @@
 
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { useTracePackages } from "@/composer/capability-composer/catalog";
-import {
-  type PortfolioContextValue,
-  useOptionalPortfolio,
-} from "@/portfolio/portfolio-context";
+import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
 import type { PortfolioWalletInfo } from "@aomi-labs/client/trace";
 import { TracePackageUrls, type TracePackageIcon } from "./trace-icons";
 
@@ -13,7 +10,6 @@ import { TracePackageUrls, type TracePackageIcon } from "./trace-icons";
 export type TraceAttribution = {
   packages?: readonly TracePackageIcon[];
   wallets?: readonly PortfolioWalletInfo[];
-  inspectService?: PortfolioContextValue["inspectService"];
 };
 
 export const TraceAttributionContext = createContext<TraceAttribution>({});
@@ -26,11 +22,8 @@ export function TraceAttributionProvider({
   children: ReactNode;
 }) {
   const { packages, urls } = useTracePackages();
-  const { wallets, inspectService } = useOptionalPortfolio() ?? {};
-  const value = useMemo(
-    () => ({ packages, wallets, inspectService }),
-    [packages, wallets, inspectService],
-  );
+  const wallets = useOptionalPortfolio()?.wallets;
+  const value = useMemo(() => ({ packages, wallets }), [packages, wallets]);
   return (
     <TraceAttributionContext.Provider value={value}>
       <TracePackageUrls.Provider value={urls}>

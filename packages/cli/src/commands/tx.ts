@@ -19,7 +19,7 @@ import {
   usage,
   type ConnectFlags,
 } from "../context";
-import { Card } from "../review";
+import { answered, Card } from "../review";
 import { loadState } from "../state";
 
 type Flags = ConnectFlags & { json?: boolean };
@@ -36,7 +36,9 @@ async function open(aomi: Aomi, ref: string): Promise<CommitHandle> {
 }
 
 /** Where the commit ended up. */
-function outcome(view: CommitRefView): string {
+export function outcome(view: CommitRefView): string {
+  const answer = answered(view);
+  if (answer) return answer.text;
   if (view.state === "confirmed")
     return view.signature
       ? `Signed · ${view.signature}`
@@ -46,10 +48,20 @@ function outcome(view: CommitRefView): string {
   return `Still ${view.state}; aomi tx review ${view.commit_id}`;
 }
 
-/** Follow the whole batch until it is over, or the timeout. */
-export async function follow(handle: CommitHandle): Promise<CommitRefView> {
+/** Follow the whole batch until it is over, or the timeout. A signed service
+ * action is over once the service answers. */
+export async function follow(
+  handle: CommitHandle,
+  signal?: AbortSignal,
+): Promise<CommitRefView> {
   const deadline = Date.now() + TIMEOUT_MS;
-  while (!handle.settlement.done && Date.now() < deadline) {
+  const over = () => {
+    const answer = answered(handle.settlement.last)?.state;
+    return (
+      handle.settlement.done && answer !== "pending" && answer !== "unknown"
+    );
+  };
+  while (!over() && Date.now() < deadline && !signal?.aborted) {
     await new Promise((resolve) => setTimeout(resolve, 1000));
     await handle.refresh();
   }
@@ -60,8 +72,11 @@ export async function follow(handle: CommitHandle): Promise<CommitRefView> {
 function finish(flags: Flags, view: CommitRefView) {
   if (flags.json) json(view);
   else out(outcome(view));
+  const answer = answered(view)?.state;
   if (view.state !== "confirmed")
     process.exitCode = isTerminalCommit(view) ? 1 : 4;
+  else if (answer && answer !== "applied")
+    process.exitCode = answer === "rejected" || answer === "not_sent" ? 1 : 4;
 }
 
 /** `aomi tx`: what the current thread left to sign or approve. */

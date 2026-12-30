@@ -29,6 +29,41 @@ export function commitRefusal(code?: string | null): string | undefined {
     : undefined;
 }
 
+/** What the service did with a signed action. */
+export type ServiceAnswer = {
+  state: "pending" | "applied" | "rejected" | "not_sent" | "unknown";
+  /** The service's own short words for an applied action. */
+  label?: string;
+  detail?: string;
+};
+
+/** Signing a service action and the service running it finish at different
+ * times. Reads what it acknowledged for this confirmed commit. */
+export function serviceAnswer(view: CommitView): ServiceAnswer {
+  const receipt = view.service_receipt;
+  if (receipt?.request_id !== view.commit_id) return { state: "pending" };
+  if (receipt.status === "not_dispatched") return { state: "not_sent" };
+  if (receipt.outcome === "pending" || receipt.outcome === "rejected")
+    return { state: receipt.outcome };
+  if (receipt.outcome !== "applied") return { state: "unknown" };
+  const shown = receipt.presentation as Record<string, unknown> | undefined;
+  const words = (value: unknown, most: number) =>
+    typeof value === "string" && value.trim() && value.length <= most
+      ? value.trim()
+      : undefined;
+  const filled = shown?.quantity as Record<string, unknown> | undefined;
+  const amount = words(filled?.amount, 40);
+  const symbol = words(filled?.symbol, 16);
+  return {
+    state: "applied",
+    label: words(shown?.label, 32),
+    detail:
+      [amount && symbol && `${amount} ${symbol}`, words(shown?.detail, 80)]
+        .filter(Boolean)
+        .join(" · ") || undefined,
+  };
+}
+
 export type CommitPresentation = {
   phase:
     | "ready"

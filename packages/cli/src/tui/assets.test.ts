@@ -117,13 +117,8 @@ it("ignores currency amounts and cancelled searches", async () => {
   expect(await result).toBeNull();
   expect(searchTokens).not.toHaveBeenCalled();
 });
-it("shows and suggests a position an exchange holds, with its balance", async () => {
+it("shows and suggests a position an exchange holds", async () => {
   const { assets, getPortfolio } = setup();
-  const location = {
-    package: "aomi/hyperliquid",
-    name: "Hyperliquid",
-    network: "mainnet",
-  };
   const row = {
     wallet,
     total_usd: 40,
@@ -132,20 +127,20 @@ it("shows and suggests a position an exchange holds, with its balance", async ()
     packages: [
       {
         package: "aomi/hyperliquid",
-        positions: [{ key: "hl_1", name: "BTC long", location, usd: null }],
+        positions: [
+          {
+            key: "hl_1",
+            name: "BTC long",
+            chain: "service:aomi:hyperliquid:mainnet",
+            usd: 40,
+          },
+        ],
       },
     ],
     tokens: { valued: [], unverified: [] },
-    services: [
-      {
-        location,
-        coverage: "full",
-        accounts: [{ label: "Perps", usd: 40, equity_usd: "40", holdings: [] }],
-      },
-    ],
   };
   getPortfolio.mockResolvedValueOnce({ wallets: [row] } as never);
-  expect(await assets.portfolio()).toContain("Perps  $40.00");
+  expect(await assets.portfolio()).toContain("BTC long · Hyperliquid  $40.00");
   const signal = new AbortController().signal;
   const found = await assets.search("", signal, []);
   expect(found[0]?.description).toContain("Hyperliquid");
