@@ -170,3 +170,9 @@ export function Divider({
     </div>
   );
 }
+
+/** The two address columns of the wallets card, shared with its headings. */
+export const addressColumn = {
+  evm: "w-[118px] @max-lg:w-[94px]",
+  svm: "w-[94px]",
+} as const;

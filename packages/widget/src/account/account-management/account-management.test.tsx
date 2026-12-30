@@ -9,7 +9,6 @@ import {
   within,
 } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { shortAddress } from "@aomi-labs/client";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
 import { AccountManagement } from "./account-management";
 
@@ -93,12 +92,21 @@ const address = (item: WalletRow) =>
 const rowFor = (item: WalletRow) =>
   address(item).closest("[data-wallet]") as HTMLElement;
 
-const openMenu = (item: WalletRow, title: string) =>
-  fireEvent.click(
-    within(rowFor(item)).getByRole("button", {
-      name: `Actions for ${title} ${shortAddress(item.address)}`,
-    }),
-  );
+/** Opens a wallet's Manage sheet by clicking its row. */
+const manage = async (item: WalletRow) => {
+  fireEvent.click(rowFor(item));
+  return screen.findByRole("dialog");
+};
+const click = (sheet: HTMLElement, name: string) =>
+  fireEvent.click(within(sheet).getByRole("button", { name }));
+/** The sheet's own actions, in order. */
+const actionsOf = (sheet: HTMLElement) =>
+  within(sheet)
+    .getAllByRole("button")
+    .map((button) => button.textContent)
+    .filter((text) =>
+      /^(Connect |Switch |Sign |Rename|Remove)/.test(text ?? ""),
+    );
 
 describe("Wallets & access", () => {
   it("uses the canonical account avatar in Profile while preserving wallet brands", () => {
@@ -119,7 +127,7 @@ describe("Wallets & access", () => {
     ).not.toBeNull();
   });
 
-  it("takes Active and the bar off a chosen address that cannot sign here", () => {
+  it("marks no address in use when the chosen one cannot sign here", () => {
     const signedOut = row("0x13af000000000000000000000000000000005cf7", {
       kind: "embedded",
       provider: "privy",
@@ -130,20 +138,21 @@ describe("Wallets & access", () => {
       actions: [],
     });
     renderSettings([signedOut]);
-    expect(screen.queryByText("Active")).not.toBeInTheDocument();
-    expect(rowFor(signedOut).dataset.active).toBeUndefined();
+    expect(address(signedOut).dataset.active).toBeUndefined();
+    expect(rowFor(signedOut)).not.toHaveAccessibleName(/in use/);
+    expect(within(rowFor(signedOut)).getByText("Signed out")).toBeTruthy();
+    // The strip offers the step it needs.
     expect(
-      within(rowFor(signedOut)).getByText("Sign in with Privy"),
-    ).toBeInTheDocument();
+      screen.getByRole("button", { name: "Sign in with Privy (EVM Privy)" }),
+    ).toHaveTextContent("Sign in");
   });
 
   it("shows the login's email, never a placeholder, on Privy", () => {
     const withEmail = { ...privyEvm, loginEmail: "aron@megyeri.eu" };
     const { unmount } = renderSettings([withEmail]);
-    const provider = document.querySelector(
-      "[data-wallet-provider=privy]",
-    ) as HTMLElement;
-    expect(provider.querySelectorAll("[data-wallet-row]")).toHaveLength(1);
+    expect(
+      rowFor(withEmail).querySelectorAll("[data-wallet-row]"),
+    ).toHaveLength(1);
     expect(within(rowFor(withEmail)).getByText("Privy")).toBeInTheDocument();
     expect(rowFor(withEmail)).toHaveTextContent("aron@megyeri.eu");
     unmount();
@@ -161,50 +170,67 @@ describe("Wallets & access", () => {
   it("lists every wallet you sign with under one Sign-in wallets band", () => {
     renderSettings([main, trading, metamask, privyEvm, privySvm]);
     expect(screen.getAllByText("Sign-in wallets")).toHaveLength(1);
-    expect(screen.getByText("You sign")).toBeInTheDocument();
     // Three apps and one login.
     expect(document.querySelectorAll("[data-wallet]")).toHaveLength(4);
   });
 
-  it("titles a row with its name and leaves the app to its logo", () => {
+  it("titles a row with its name, and names the app only of a renamed one", () => {
     renderSettings([main, metamask]);
     expect(within(rowFor(main)).getByText("Main")).toBeInTheDocument();
-    expect(within(rowFor(main)).queryByText("Rabby")).not.toBeInTheDocument();
+    expect(within(rowFor(main)).getByText("Rabby")).toBeInTheDocument();
     expect(
       rowFor(main).querySelector('[data-wallet-brand="rabby"]'),
     ).not.toBeNull();
-    expect(within(rowFor(metamask)).getByText("MetaMask")).toBeInTheDocument();
+    expect(within(rowFor(metamask)).getAllByText("MetaMask")).toHaveLength(1);
   });
 
-  it("marks only the active row, with no other status labels", () => {
-    renderSettings([main, trading, metamask]);
-    expect(screen.getAllByText("Active")).toHaveLength(1);
-    expect(within(rowFor(main)).getByText("Active")).toBeInTheDocument();
-    for (const gone of ["Not linked", "Not on this device", "Address changed"])
-      expect(screen.queryByText(gone)).not.toBeInTheDocument();
-  });
-
-  it("names the step a row needs in its hover hint", () => {
-    renderSettings([main, trading, metamask]);
+  it("puts a dot before every address and marks only the one in use", () => {
+    renderSettings([main, trading, metamask, privyEvm, privySvm]);
+    for (const item of [main, trading, metamask, privyEvm, privySvm])
+      expect(address(item).querySelector(".rounded-full")).not.toBeNull();
     expect(
-      within(rowFor(trading)).getByText("Switch in Rabby"),
-    ).toBeInTheDocument();
-    expect(
-      within(rowFor(metamask)).getByText("Connect MetaMask"),
-    ).toBeInTheDocument();
-    expect(rowFor(main).querySelector("[data-hint]")).toBeNull();
-    expect(rowFor(main).querySelector("[data-row-main]")).toBeNull();
+      [main, trading, metamask, privyEvm, privySvm].filter(
+        (item) => address(item).dataset.active,
+      ),
+    ).toEqual([main, privySvm]);
+    expect(rowFor(main)).toHaveAccessibleName(/in use$/);
   });
 
-  it("activates a row by clicking it", () => {
+  it("says how each wallet stands on this device, behind an icon", () => {
+    renderSettings([main, trading, metamask, privyEvm]);
+    for (const [item, status] of [
+      [main, "Connected"],
+      [trading, "Other account open"],
+      [metamask, "Not connected"],
+      [privyEvm, "Signed in"],
+    ] as const)
+      expect(
+        within(rowFor(item)).getByText(status).querySelector("svg"),
+      ).not.toBeNull();
+  });
+
+  it("opens Manage from the row and runs its missing step from there", async () => {
     const onActivate = vi.fn();
     renderSettings([main, trading], { onActivate });
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: `Use Trading ${shortAddress(trading.address)}`,
-      }),
-    );
+    const sheet = await manage(trading);
+    expect(onActivate).not.toHaveBeenCalled();
+    click(sheet, "Switch in Rabby");
     expect(onActivate).toHaveBeenCalledWith([trading]);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("closes Manage once its wallet leaves the account", async () => {
+    const { rerender } = renderSettings([main, trading]);
+    await manage(trading);
+    rerender(
+      <AccountManagement
+        user={{ id: "user-1", displayName: "Aron" }}
+        rows={[main]}
+        signInMethods={[]}
+        pending={null}
+      />,
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("verifies a connected address that is not in the account", () => {
@@ -215,50 +241,42 @@ describe("Wallets & access", () => {
       linkedWalletId: undefined,
     });
     renderSettings([main], { onVerify, unlinked: fresh });
-    fireEvent.click(
-      within(rowFor(fresh)).getByRole("button", { name: "Verify" }),
-    );
+    expect(rowFor(fresh)).toHaveTextContent("Verify to add it");
+    fireEvent.click(rowFor(fresh));
     expect(onVerify).toHaveBeenCalledTimes(1);
   });
 
-  it("offers the wallet's short menu for an external wallet", async () => {
+  it("offers a wallet app's actions in Manage, Remove alone at the bottom", async () => {
     const onRemove = vi.fn();
     const onDisconnect = vi.fn();
     const onRename = vi.fn(async () => true);
     renderSettings([main, trading], { onRemove, onDisconnect, onRename });
-    openMenu(trading, "Trading");
-    const items = screen
-      .getAllByRole("menuitem")
-      .map((item) => item.textContent);
-    // Manage first; Make active is the row, Copy its button, the explorer
-    // lives in Manage › Receive.
-    expect(items).toEqual(["Manage", "Rename", "Remove from account"]);
-    // The destructive item sits alone after a separator.
-    const menu = screen.getByRole("menu");
-    expect(
-      within(menu).getByRole("separator").nextElementSibling,
-    ).toHaveTextContent("Remove from account");
+    // Not connected here, so there is nothing to sign out of.
+    expect(actionsOf(await manage(trading))).toEqual([
+      "Switch in Rabby",
+      "Rename",
+      "Remove from account",
+    ]);
+    fireEvent.click(screen.getAllByRole("button", { name: "Close" })[0]!);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
-    openMenu(main, "Main");
-    expect(
-      screen.getAllByRole("menuitem").map((item) => item.textContent),
-    ).toEqual([
-      "Manage",
+    const sheet = await manage(main);
+    expect(actionsOf(sheet)).toEqual([
       "Rename",
       "Sign out on this device",
       "Remove from account",
     ]);
-    fireEvent.click(
-      screen.getByRole("menuitem", { name: "Remove from account" }),
-    );
+    click(sheet, "Remove from account");
     expect(onRemove).toHaveBeenCalledWith([main]);
+    click(await manage(main), "Sign out on this device");
+    expect(onDisconnect).toHaveBeenCalledWith([main]);
   });
 
   it("renames in a dialog: Cancel discards, Enter saves", async () => {
     const onRename = vi.fn(async () => true);
     renderSettings([main], { onRename });
-    openMenu(main, "Main");
-    fireEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
+    const sheet = await manage(main);
+    click(sheet, "Rename");
     const dialog = await screen.findByRole("dialog", { name: "Rename wallet" });
     const input = within(dialog).getByRole("textbox", { name: "Name" });
     expect(input).toHaveValue("Main");
@@ -267,50 +285,44 @@ describe("Wallets & access", () => {
     fireEvent.change(input, { target: { value: "Savings" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     expect(onRename).not.toHaveBeenCalled();
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Rename wallet" })).toBeNull();
 
-    openMenu(main, "Main");
-    fireEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
+    click(sheet, "Rename");
     const again = await screen.findByRole("textbox", { name: "Name" });
     fireEvent.change(again, { target: { value: "Savings" } });
     await act(async () => {
       fireEvent.submit(again);
     });
     expect(onRename).toHaveBeenCalledWith([main], "Savings");
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Rename wallet" }),
+      ).toBeNull(),
+    );
   });
 
-  it("uses a wallet on one family from its menu", () => {
+  it("picks the wallet in use on one family from the strip", async () => {
     const onActivate = vi.fn();
-    renderSettings([privyEvm, privySvm], { onActivate });
-    // Active on SVM, so the row itself has nothing left to do.
-    expect(rowFor(privySvm).querySelector("[data-row-main]")).toBeNull();
-    expect(address(privyEvm)).toHaveAccessibleName(
-      `Copy address ${privyEvm.address}`,
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Actions for Privy" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Use on EVM" }));
+    renderSettings([main, privyEvm, privySvm], { onActivate });
+    fireEvent.click(screen.getByRole("button", { name: "EVM wallet: Main" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Privy 0x13/ }));
     expect(onActivate).toHaveBeenCalledWith([privyEvm]);
   });
 
-  it("offers sign-out and removal on the provider menu", () => {
+  it("offers sign-out and removal of a login in Manage", async () => {
     const onSignOutProvider = vi.fn();
     const onRemoveLogin = vi.fn();
     renderSettings([privyEvm, privySvm], { onSignOutProvider, onRemoveLogin });
-    fireEvent.click(screen.getByRole("button", { name: "Actions for Privy" }));
-    expect(
-      screen.getAllByRole("menuitem").map((item) => item.textContent),
-    ).toEqual([
-      "Use on EVM",
-      "Manage",
-      "Copy email",
+    const sheet = await manage(privyEvm);
+    expect(sheet).toHaveTextContent("aron@megyeri.eu · EVM + SVM");
+    expect(actionsOf(sheet)).toEqual([
       "Sign out on this device",
       "Remove from account",
     ]);
-    fireEvent.click(
-      screen.getByRole("menuitem", { name: "Sign out on this device" }),
-    );
+    click(sheet, "Sign out on this device");
     expect(onSignOutProvider).toHaveBeenCalledTimes(1);
+    click(await manage(privyEvm), "Remove from account");
+    expect(onRemoveLogin).toHaveBeenCalledTimes(1);
   });
 
   it("opens the add sheet from the section header", () => {
