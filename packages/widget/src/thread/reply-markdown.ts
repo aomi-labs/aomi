@@ -47,6 +47,7 @@ export function remarkReply({
   notes = false,
   foldDetails = false,
   structured = false,
+  guided = false,
 } = {}) {
   return (tree: Node, file: { value: unknown }) => {
     if (notes) return resolvePlainLabels(tree);
@@ -107,10 +108,27 @@ export function remarkReply({
           },
         ];
       }
-      if (node.type !== "text" || !node.value || !remaining) {
+      if (node.type !== "text" || !node.value) {
         if (node.children) node.children = node.children.flatMap(visit);
+        if (guided && node.type === "paragraph" && !node.children?.length)
+          return [];
         return [node];
       }
+      // A guided reply can echo a host read ID outside the private block.
+      // Only the host can resolve it. Leave Markdown links and examples alone.
+      if (guided && !labelsOnly) {
+        node.value = node.value
+          .replace(/\[visual t_[a-f0-9]{10}\]/g, "")
+          .replace(
+            /(?:\{\{t_(?:[a-f0-9]{10}|id)#\/[^{}\s]+\}\}%?[ \t]*)+/g,
+            (refs) =>
+              /[ \t]$/.test(refs)
+                ? "(reading unavailable) "
+                : "(reading unavailable)",
+          );
+        if (!node.value) return [];
+      }
+      if (!remaining) return [node];
       const parts: Node[] = [];
       let i = 0;
       for (const match of node.value.matchAll(/\{\{([^{}\s]{1,240})\}\}/g)) {

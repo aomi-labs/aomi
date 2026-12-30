@@ -11,7 +11,7 @@ import remarkGfm from "remark-gfm";
 import { type ComponentPropsWithoutRef, type FC, memo, useMemo } from "react";
 import { useMessage } from "@assistant-ui/react";
 
-import { SignInOffer } from "@/frame/onboarding";
+import { SignInOffer, useOnboarding } from "@/frame/onboarding";
 import { ReplyPrompts } from "./reply-prompts";
 import { remarkReply } from "./reply-markdown";
 import type { TraceToolPart } from "@aomi-labs/client/trace";
@@ -64,6 +64,7 @@ const MarkdownTextImpl = ({
     selector: (message: { metadata?: { custom?: Record<string, unknown> } }) =>
       Boolean(message.metadata?.custom?.aomiOnboarding),
   });
+  const guided = Boolean(useOnboarding() || structured);
   const remarkPlugins = useMemo<
     ComponentPropsWithoutRef<typeof MarkdownTextPrimitive>["remarkPlugins"]
   >(
@@ -71,7 +72,16 @@ const MarkdownTextImpl = ({
       reply
         ? [
             remarkGfm,
-            [remarkReply, { running, foldDetails, structured, labelsOnly: reply === "labels" }],
+            [
+              remarkReply,
+              {
+                running,
+                foldDetails,
+                structured,
+                guided,
+                labelsOnly: reply === "labels",
+              },
+            ],
             [remarkExplorerLinks, links],
           ]
         : [
@@ -79,7 +89,7 @@ const MarkdownTextImpl = ({
             [remarkReply, { notes: true }],
             [remarkExplorerLinks, links],
           ],
-    [links, reply, running, foldDetails, structured],
+    [links, reply, running, foldDetails, structured, guided],
   );
   const body = (
     <MarkdownDisplay remarkPlugins={remarkPlugins} smooth={!reply} />

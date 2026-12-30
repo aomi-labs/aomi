@@ -525,6 +525,52 @@ const onboarding = {
   result,
 };
 
+it("hides private visual hints in a guided answer without a result block", async () => {
+  render(
+    <OnboardingContext.Provider
+      value={{
+        suggestions: [],
+        refresh: vi.fn(),
+        onAdvance: vi.fn(),
+        onInvite: vi.fn(),
+      }}
+    >
+      <Fixture source="Consider the time horizon. [visual t_a52f36056c]" />
+    </OnboardingContext.Provider>,
+  );
+  expect(await screen.findByText("Consider the time horizon.")).toBeVisible();
+  expect(screen.queryByText(/t_a52f36056c/)).toBeNull();
+});
+
+it("marks missing reads once in guided details and preserves links and code", async () => {
+  const source = [
+    "[visual t_f00a7adeab]",
+    "Top wallets control {{t_f00a7adeab#/holder_mix/top10_pct}} of supply.",
+    "APY is {{t_f98f87db11#/results/0/apy}}%.",
+    "Rate is {{t_id#/findings/2/value}} {{t_id#/findings/2/unit}}.",
+    "[visual t_a52f36056c](https://example.com/eth)",
+    "`{{t_id#/example}}`",
+  ].join("\n\n");
+  render(<Fixture source={source} onboarding={onboarding} />);
+  fireEvent.click(await screen.findByText("View details and sources"));
+  expect(screen.queryByText(/t_f00a7adeab/)).toBeNull();
+  expect(
+    screen.getByText("Top wallets control (reading unavailable) of supply."),
+  ).toBeVisible();
+  expect(screen.getByText("APY is (reading unavailable).")).toBeVisible();
+  expect(screen.getByText("Rate is (reading unavailable).")).toBeVisible();
+  expect(
+    screen.getByRole("link", { name: "visual t_a52f36056c" }),
+  ).toHaveAttribute("href", "https://example.com/eth");
+  expect(screen.getByText("{{t_id#/example}}")).toBeVisible();
+});
+
+it("keeps literal examples intact in ordinary chat", async () => {
+  const source = "[visual t_f00a7adeab] {{t_f00a7adeab#/holder_mix/top10_pct}}";
+  render(<Fixture source={source} />);
+  expect(await screen.findByText(source)).toBeVisible();
+});
+
 const explore =
   "Explore the next step for my original question and explain any limits.";
 const readOnly =
