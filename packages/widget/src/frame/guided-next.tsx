@@ -2,7 +2,7 @@ import { useMessage } from "@assistant-ui/react";
 import { useOptionalAomiRuntime } from "@aomi-labs/react";
 import { useReplySend } from "@/thread/reply-prompts";
 import { AomiButton } from "@/ui/aomi/button";
-import type { GuidedBlock } from "./guided-evidence";
+import { guidedVisual, type GuidedBlock } from "./guided-evidence";
 import { SignInOffer, useOnboarding } from "./onboarding";
 import { useRuntimeAccount } from "./runtime-account";
 
@@ -14,12 +14,14 @@ const requests = {
   swap: "Recheck the swap route and ask me for any missing amount before quoting.",
   lend: "Recheck the lending options, rates and risks.",
   inspect: "Recheck what you can verify for my original question.",
-  watch:
-    "Check the latest reading against the proposed threshold without setting an alert.",
+  watch: {
+    low: "Compare the latest reading with the low of the previous range. Don’t set an alert.",
+    high: "Compare the latest reading with the high of the previous range. Don’t set an alert.",
+  },
   explore:
     "Explore the next step for my original question and explain any limits.",
   repay: "Check the outstanding loan and ask me how much to consider repaying.",
-} satisfies Record<Next["kind"], string>;
+} satisfies Record<Next["kind"], string | Record<"low" | "high", string>>;
 
 const checks = new Set(["balances", "positions", "loans"]);
 
@@ -34,7 +36,27 @@ export function validNext(action: Next) {
   );
 }
 
-export function GuidedNext({ action }: { action: Next }) {
+function readFor(action: Next, block: GuidedBlock) {
+  if (action.kind !== "watch")
+    return { label: action.label, request: requests[action.kind] };
+
+  const { triggerRef, target } = action;
+  if (
+    triggerRef &&
+    block.evidence?.[triggerRef]?.subject === target &&
+    guidedVisual(block)?.relation === "range"
+  ) {
+    for (const edge of ["low", "high"] as const)
+      if (block.visual?.refs[edge] === triggerRef)
+        return {
+          label: "Check the range " + edge,
+          request: requests.watch[edge],
+        };
+  }
+  return { label: "Explore alternatives", request: requests.explore };
+}
+
+export function GuidedNext({ block }: { block: GuidedBlock }) {
   const guest = useOnboarding();
   const account = useRuntimeAccount();
   const runtime = useOptionalAomiRuntime();
@@ -42,7 +64,8 @@ export function GuidedNext({ action }: { action: Next }) {
   const reply = useMessage((s) => s.metadata?.custom?.aomiResponseMessageKey);
   const thread = runtime?.currentThreadId;
   const send = useReplySend();
-  if (!send) return null;
+  if (!send || !block.result) return null;
+  const { action } = block.result;
   if (action.gate === "sign_in") {
     const target =
       action.kind === "inspect" && checks.has(action.target)
@@ -65,8 +88,9 @@ export function GuidedNext({ action }: { action: Next }) {
     );
   }
   if (!guest && account?.kind !== "user") return null;
+  const { label, request } = readFor(action, block);
   const text =
-    requests[action.kind] +
+    request +
     " Read only. Ask before changing my goal. Don’t prepare, sign or submit anything.";
   return (
     <div className="flex flex-col items-center gap-2">
@@ -75,7 +99,7 @@ export function GuidedNext({ action }: { action: Next }) {
         className="h-10 px-5"
         onClick={() => send(text, "onboardingContinue")}
       >
-        {action.label}
+        {label}
       </AomiButton>
       <p className="type-meta text-aomi-muted">{text}</p>
     </div>

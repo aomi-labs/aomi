@@ -549,6 +549,71 @@ it("shows one structured primary action, suppresses the legacy invitation and on
   );
 });
 
+it.each<[string | undefined, string, string | undefined]>([
+  ["a", "BTC", "low"],
+  ["b", "BTC", "high"],
+  ["c", "BTC", undefined],
+  ["a", "ETH", undefined],
+  [undefined, "BTC", undefined],
+])(
+  "a watch only sends the verified range edge (%s, %s)",
+  async (triggerRef, target, edge) => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    const price = (value: string) => ({
+      value,
+      unit: "usd",
+      subject: "BTC",
+      metric: "price",
+      source: LURE,
+      basis: "read" as const,
+      asOf: "2026-01-03T00:00:00Z",
+    });
+    render(
+      <Fixture
+        source="Review the range."
+        onboarding={{
+          ...onboarding,
+          evidence: { a: price("90"), b: price("110"), c: price("100") },
+          visual: {
+            relation: "range",
+            refs: { low: "a", high: "b", current: "c" },
+          },
+          result: {
+            ...result,
+            action: {
+              kind: "watch",
+              gate: "guest",
+              target,
+              triggerRef,
+              label: LURE,
+            },
+          },
+        }}
+      />,
+    );
+    const name = edge ? "Check the range " + edge : "Explore alternatives";
+    const primary = await screen.findByRole("button", { name });
+    const request = screen.getByText(
+      edge
+        ? new RegExp("with the " + edge + " of the previous range")
+        : /Explore the next step/,
+    ).textContent!;
+    expect(request).not.toContain(LURE);
+    expect(request).toContain("Read only.");
+    fireEvent.click(primary);
+    await waitFor(() =>
+      expect(onNew).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          content: [{ type: "text", text: request }],
+          runConfig: expect.objectContaining({
+            custom: { aomiOnboardingContinue: true },
+          }),
+        }),
+      ),
+    );
+  },
+);
+
 it("shows history without restoring an old primary action", async () => {
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   render(<Fixture source="More detail." stale onboarding={onboarding} />);

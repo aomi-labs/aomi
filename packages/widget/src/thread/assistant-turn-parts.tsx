@@ -720,7 +720,7 @@ function GuestAnswer({
       >
         {block && <GuidedEvidence block={block} />}
         {result.details && <RenderedText text={result.details} foldDetails />}
-        {block?.result && <GuidedNext action={block.result.action} />}
+        {block?.result && <GuidedNext block={block} />}
         {exit}
       </GuidedOutcome>
     </div>
