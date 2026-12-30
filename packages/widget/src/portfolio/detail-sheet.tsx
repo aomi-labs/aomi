@@ -13,7 +13,12 @@ import { CaretLeftIcon, ChatCircleIcon } from "@/icons/ui-icons";
 import { useScrollEdges } from "@/lib/use-scroll-edges";
 import { AomiButton } from "@/ui/aomi/button";
 import { Disclosure } from "@/ui/aomi/fold";
-import { DURATION, still } from "@/ui/aomi/motion";
+import {
+  DURATION,
+  slideIn,
+  still,
+  useIsomorphicLayoutEffect,
+} from "@/ui/aomi/motion";
 import { SheetPage, SheetStack } from "@/ui/aomi/sheet-stack";
 
 /** A named part of a column. */
@@ -171,7 +176,14 @@ export function DetailColumns({
   const main = useScrollEdges<HTMLDivElement>(!!picked, picked);
   const side = useScrollEdges<HTMLDivElement>(true);
   const columns = useRef<HTMLDivElement>(null);
+  const page = useRef<HTMLDivElement>(null);
+  const shown = useRef(picked);
   const [height, setHeight] = useState(0);
+  useIsomorphicLayoutEffect(() => {
+    if (shown.current === picked) return;
+    shown.current = picked;
+    if (page.current && !still()) slideIn(page.current, picked ? 1 : -1);
+  }, [picked]);
   useEffect(() => {
     const el = columns.current;
     if (picked || !el || typeof ResizeObserver === "undefined") return;
@@ -193,10 +205,12 @@ export function DetailColumns({
         ref={main}
         className={cn(
           "-mx-2 flex min-h-0 min-w-0 flex-col px-2",
-          picked && "md:overflow-y-auto",
+          picked && "md:overflow-x-hidden md:overflow-y-auto",
         )}
       >
-        <div className="flex shrink-0 grow flex-col gap-6">{children}</div>
+        <div ref={page} className="flex shrink-0 grow flex-col gap-6">
+          {children}
+        </div>
       </div>
       <div className="border-aomi-border grid min-w-0 max-md:border-t max-md:pt-5 md:border-l md:pl-6">
         <div ref={side} className="min-h-0 md:-mr-2 md:overflow-y-auto md:px-2">
@@ -281,7 +295,7 @@ export function DetailSheet({
           <div
             ref={body}
             data-testid={`portfolio-${kind}-sheet`}
-            className="min-h-0 overflow-y-auto px-5 pt-2 pb-5 max-sm:px-4"
+            className="min-h-0 overflow-x-hidden overflow-y-auto px-5 pt-2 pb-5 max-sm:px-4"
           >
             {children}
           </div>

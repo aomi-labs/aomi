@@ -25,7 +25,8 @@ import {
 } from "@aomi-labs/client";
 import { useDisplayQuery } from "@aomi-labs/react";
 import { AomiButton, aomiButton } from "@/ui/aomi/button";
-import { AomiSheet, SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
+import { SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
+import { SheetStack } from "@/ui/aomi/sheet-stack";
 import { BrandMark } from "@/wallet/picker/sheet-parts";
 import { useAomiWalletKit } from "@/wallet/context";
 import { walletKey } from "@/wallet/wallet-utils";
@@ -456,7 +457,7 @@ export function CommitSignPanel({
     body: ReactNode,
     primary = false,
   ) => (
-    <AomiSheet backdrop={false}>
+    <SheetStack depth={1} backdrop={false}>
       <SheetHeader title={title} description={description} onClose={onClose} />
       <div
         data-commit-ref={handle.ref}
@@ -466,7 +467,7 @@ export function CommitSignPanel({
         {body}
         {backButton(primary)}
       </div>
-    </AomiSheet>
+    </SheetStack>
   );
 
   const said = (...lines: (string | false | undefined)[]) =>
@@ -560,7 +561,7 @@ export function CommitSignPanel({
     );
   }
   return (
-    <AomiSheet backdrop={false}>
+    <SheetStack depth={0} backdrop={false}>
       <SheetHeader
         title={
           unavailable
@@ -578,6 +579,6 @@ export function CommitSignPanel({
         onClose={onClose}
       />
       {request}
-    </AomiSheet>
+    </SheetStack>
   );
 }

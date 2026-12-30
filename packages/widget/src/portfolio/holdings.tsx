@@ -31,7 +31,7 @@ const FADE = [1, 0.5, 0.28, 0.14];
 /** Shares of one whole, largest first. What they leave out stays empty. */
 export function ShareBar({ shares }: { shares: readonly number[] }) {
   return (
-    <div aria-hidden className="mt-2 mb-1 flex gap-[3px]">
+    <div aria-hidden className="aui-draw mt-2 mb-1 flex gap-[3px]">
       {shares.map(
         (share, i) =>
           share > 0 && (

@@ -14,7 +14,7 @@ import { CaretLeftIcon } from "@/icons/ui-icons";
 import { ModalBackdrop } from "@/ui/modal-backdrop";
 import { AomiButton } from "@/ui/aomi/button";
 import { ModalCloseButton } from "@/ui/aomi/modal-shell";
-import { liftIn, LiftOut } from "@/ui/aomi/motion";
+import { liftIn, LiftOut, riseIn } from "@/ui/aomi/motion";
 import { useWidgetOverlay } from "@/ui/widget-scope";
 
 /**
@@ -106,6 +106,7 @@ export function AomiSheet({
               SIZES[size],
               liftIn,
               className,
+              fullMobile && riseIn,
               fullMobile &&
                 "max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-none max-sm:rounded-none max-sm:border-0 max-sm:pt-[env(safe-area-inset-top)] max-sm:pb-[env(safe-area-inset-bottom)]",
             )}

@@ -228,7 +228,7 @@ export function Health({
         </span>
       </div>
       <div aria-hidden className="mt-3.5 mb-2.5">
-        <div className="relative flex h-2 gap-[3px]">
+        <div className="aui-draw relative flex h-2 gap-[3px]">
           {ZONES.map((zone, i) => (
             <span
               key={zone.tone}
