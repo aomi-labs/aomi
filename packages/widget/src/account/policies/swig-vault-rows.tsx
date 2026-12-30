@@ -28,7 +28,7 @@ type SwigAsset = { native: true } | { mint: string };
 
 const REFUSED: Record<string, string> = {
   insufficient_balance:
-    "The vault can’t send that much. 0.00089 SOL has to stay in it.",
+    "The vault can’t send that much. A little SOL has to stay in it: use Max.",
   vault_absent: "This vault isn’t on chain, so there is nothing to sign.",
   root_role_mismatch: "Another wallet controls this vault now.",
   transaction_failed: "The transaction failed on chain. Nothing was withdrawn.",
@@ -212,7 +212,7 @@ function SwigVaultRow({
           return "sent";
         }}
         signer={signer}
-        terms={`Goes to ${shortAddress(vault.owner)}. 0.00089 SOL stays in the vault. You pay the network fee.`}
+        terms={`Goes to ${shortAddress(vault.owner)}. A little SOL stays in the vault. You pay the network fee.`}
         retryDelayMs={retryDelayMs}
       />
       {roles.length ? (
