@@ -1,5 +1,3 @@
-import type { AomiServiceLocation } from "./service-location";
-
 // The portfolio API: `GET /v1/portfolio?wallets=…`,
 // `GET /v1/portfolio/position?key=…` and `GET /v1/prices/history`. Field names follow the backend's
 // `aomi-portfolio` view (`WalletView`, `PositionView`, …) one to one.
@@ -9,7 +7,8 @@ export type PortfolioCoverage = "full" | "partial" | "unread" | "failed";
 
 /** One chain's read state. */
 export type PortfolioChain = {
-  /** CAIP-2, e.g. `eip155:8453`. */
+  /** CAIP-2, e.g. `eip155:8453`, or an exchange as
+   * `service:<publisher>:<package>:<network>`. */
   chain: string;
   coverage: PortfolioCoverage;
   /** A complete balance scan without position readers. Combined coverage stays partial. */
@@ -133,36 +132,7 @@ export type PortfolioRange = {
   bin_step_bps?: number;
 };
 
-/** Service quantities are decimal strings in native units, never ERC-20 raw balances. */
-export type PortfolioServiceHolding = {
-  id: string;
-  asset: string | null;
-  /** Release-specific icon key resolved by the host. */
-  icon?: string | null;
-  symbol: string;
-  amount: string;
-  available: string | null;
-};
-
-export type PortfolioServiceAccount = {
-  id: string;
-  label: string | null;
-  holdings: PortfolioServiceHolding[];
-  equity_usd: string | null;
-  available_usd: string | null;
-  /** Only this value counts towards net worth, once. Null on test networks. */
-  usd: number | null;
-  unpriced: number;
-};
-
-export type PortfolioService = {
-  location: AomiServiceLocation;
-  coverage: PortfolioCoverage;
-  updated_at: number;
-  accounts: PortfolioServiceAccount[];
-};
-
-/** What is known of a trade. Service P&L is already reflected in the account. */
+/** What is known of a trade. Only equity counts towards net worth. */
 export type PortfolioPerp = {
   /** The venue's name for it ("XAU/USD", "SOL"). */
   market: string | null;
@@ -197,10 +167,7 @@ export type PortfolioPosition = {
   /** A display name from the package and the legs ("Steakhouse USDC",
    * "WETH / USDC pool", "Aave V3 Pool"). */
   name?: string | null;
-  chain?: string;
-  /** A service position uses a location and account instead of a chain and contract. */
-  location?: AomiServiceLocation;
-  account?: string;
+  chain: string;
   package: string;
   part: string | null;
   reader: string;
@@ -209,17 +176,18 @@ export type PortfolioPosition = {
   /** The position's mark (`token:<id>` or `package:<slug>`); null means the
    * package's own mark. */
   icon: string | null;
+  /** None for a trade on an exchange. */
   contract?: string;
   id: string | null;
   legs: PortfolioLeg[];
   health: PortfolioHealth | null;
   range?: PortfolioRange;
   perp?: PortfolioPerp;
-  /** Pricing comes from market legs, position equity or the parent account. */
+  /** Market-priced legs or venue-reported equity. */
   basis: string;
   /** `chain` (a reader at a pinned block) or `api`. */
   source: string;
-  /** Net value. Null when unpriced or covered by the service account. */
+  /** Net value; null when a leg has no price. */
   usd: number | null;
   /** The priced part of the net value. */
   known_usd: number;
@@ -252,8 +220,8 @@ export type PortfolioWallet = {
   tokens: PortfolioTokens;
   /** Positions grouped by package. */
   packages: PortfolioPackage[];
-  services?: PortfolioService[];
-  /** Valued tokens plus priced positions and live net account values. */
+  /** Valued tokens plus positions with every leg priced, test networks
+   * excluded. */
   total_usd: number;
   /** Positions or valued tokens left out of the total for want of a price. */
   unpriced: number;

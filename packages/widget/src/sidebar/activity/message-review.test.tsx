@@ -1,5 +1,6 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { formatDateTime } from "@/lib/format";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
   CommitReview,
   CommitView,
@@ -8,6 +9,7 @@ import type {
   MessageReview,
 } from "@aomi-labs/client";
 import { actionReview } from "@/test/message-action";
+import { setDetailLevel } from "@/ui/aomi/detail-level";
 import { TransactionReview } from "./transaction-review";
 import { HistoryRow, ToSignWell, TransactionCard } from "./transactions";
 import { selectActivity } from "./model";
@@ -64,6 +66,8 @@ const openMessage = () => {
 };
 
 const rows = () => screen.getAllByTestId("message-effect");
+
+afterEach(() => setDetailLevel("essential"));
 
 describe("message commit review", () => {
   it("shows a Permit2 allowance with its spender, limit and expiry", () => {
@@ -536,13 +540,11 @@ describe("message commit card", () => {
     );
     const card = within(screen.getByTestId("activity-transaction"));
     expect(card.getByText("Open ETH long")).toBeVisible();
-    expect(card.getByTitle("Example · Testnet")).toHaveTextContent(
-      "Example· testnet",
-    );
+    expect(card.getByTitle("Example Testnet")).toHaveTextContent(/^Testnet$/);
     expect(card.queryByText(/Chain 1337|transfer/)).toBeNull();
     render(<HistoryRow transaction={tx} />);
     expect(
-      screen.getByRole("img", { name: "Example · Testnet" }),
+      screen.getByRole("img", { name: "Example Testnet" }),
     ).toBeInTheDocument();
 
     show(
@@ -562,8 +564,8 @@ describe("message commit card", () => {
     );
     expect(panel.getByText("Estimated changes")).toBeVisible();
     const [position, margin] = panel.getAllByTestId("action-effect");
-    expect(position).toHaveTextContent("ETHLong 20× · Example+3.3238");
-    expect(margin).toHaveTextContent("USDCMargin used · Example≈ +248.75");
+    expect(position).toHaveTextContent("ETHLong 20×+3.3238");
+    expect(margin).toHaveTextContent("USDCMargin used248.75");
     expect(
       margin.querySelector(".text-aomi-danger, .text-aomi-success"),
     ).toBeNull();
@@ -581,17 +583,17 @@ describe("message commit card", () => {
         expect.stringContaining("/api/packages/demo%2Fservice/icon"),
       );
     }
-    expect(panel.getByText(/Up to \$1,504.28 per ETH/)).toBeVisible();
+    expect(screen.getByText("Worst price $1,504.28")).toBeVisible();
     expect(screen.queryByText(/transaction fee|gas|network fee/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Order details" })).toBeNull();
+    act(() => setDetailLevel("pro"));
     expect(screen.queryByText("Agent key")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /Order details/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Order details" }));
     expect(screen.getByText("Agent key")).toBeVisible();
     expect(screen.getByText(SIGNER)).toBeVisible();
     expect(screen.getByText("007")).toBeVisible();
     expect(screen.getByText("Request expires")).toBeVisible();
-    expect(
-      screen.getByText(new Date(1_800_000_000_000).toLocaleString()),
-    ).toBeVisible();
+    expect(screen.getByText(formatDateTime(1_800_000_000))).toBeVisible();
     expect(screen.getByText(/"chainId": 1337/)).toBeVisible();
   });
 

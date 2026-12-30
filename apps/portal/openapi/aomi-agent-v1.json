@@ -267,6 +267,12 @@
             "type": "string",
             "maxLength": 160,
             "description": "Caller-owned idempotency key: a retry with the same key returns the same result."
+          },
+          "cluster": {
+            "type": "string",
+            "enum": ["solana:mainnet", "solana:devnet"],
+            "default": "solana:mainnet",
+            "description": "The Solana cluster the run's Solana wallet is on. Use solana:devnet to simulate against devnet."
           }
         }
       },
@@ -542,6 +548,39 @@
             "type": "string",
             "maxLength": 160,
             "description": "Caller-owned idempotency key: a retry with the same key returns the same result."
+          },
+          "chain_context": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "The wallets this turn acts as, replacing the session's for each family named. Use svm with cluster solana:devnet to work on devnet.",
+            "properties": {
+              "svm": {
+                "type": "object",
+                "required": ["address", "cluster"],
+                "properties": {
+                  "address": {
+                    "type": "string"
+                  },
+                  "cluster": {
+                    "type": "string",
+                    "enum": ["solana:mainnet", "solana:devnet"]
+                  }
+                }
+              },
+              "evm": {
+                "type": "object",
+                "required": ["address", "chainId"],
+                "properties": {
+                  "address": {
+                    "type": "string"
+                  },
+                  "chainId": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
           }
         },
         "additionalProperties": false
@@ -3141,6 +3180,12 @@
                     "type": "string",
                     "maxLength": 128,
                     "description": "Signed-in runs only: optional session id (ses_… or thread id) from a prior aomi_chat or aomi_commit so related runs and chats share one thread."
+                  },
+                  "cluster": {
+                    "type": "string",
+                    "enum": ["solana:mainnet", "solana:devnet"],
+                    "default": "solana:mainnet",
+                    "description": "The Solana cluster the run's Solana wallet is on. Use solana:devnet to simulate against devnet."
                   }
                 }
               }
@@ -10213,6 +10258,10 @@
             "items": {
               "type": "object"
             }
+          },
+          "service": {
+            "type": "string",
+            "description": "The package whose service this Build acts on. Aomi delivers it: commit it, never retrieve it."
           }
         }
       },
@@ -10901,7 +10950,7 @@
                   "confirmed",
                   "done"
                 ],
-                "description": "Shows failure, refusal, a signature or approval request, a pending step (including an ordered wait), or a signed transaction."
+                "description": "Sent only when it informs: failed, not sent, refused, awaiting a signature or approval, in flight (`pending`, `signed`)."
               },
               "icon": {
                 "type": "string",

@@ -120,7 +120,7 @@ export class AccountWalletsTransport {
     return wallets.map(parseAccountWallet);
   }
 
-  /** General agent wallets by default. Portal Manage can also list delegated keys. */
+  /** General agent wallets by default. A client that shows trading keys can list them too. */
   async agentWallets({
     signal,
     includeDelegations = false,

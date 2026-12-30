@@ -17,13 +17,7 @@ import {
   usdOrDash,
 } from "./model";
 
-export function PerpOverview({
-  quote,
-  service,
-}: {
-  quote: PortfolioPerp;
-  service: boolean;
-}) {
+export function PerpOverview({ quote }: { quote: PortfolioPerp }) {
   const size = perpSize(quote);
   const leverage = perpLeverage(quote);
   const {
@@ -40,18 +34,18 @@ export function PerpOverview({
       <div className="flex flex-wrap justify-between gap-2">
         <div>
           <div className="text-aomi-muted">
-            {service ? "Quantity" : "Position size"}
+            Position size
           </div>
           <div className="type-section-page mt-1">
-            {(service && size) || usdOrDash(quote.size_usd)}
+            {usdOrDash(quote.size_usd)}
           </div>
-          {!service && size && (
+          {size && (
             <div className="text-aomi-muted mt-0.5">{size}</div>
           )}
         </div>
         <div className="text-right">
           <div className="text-aomi-muted">
-            {service ? "Margin used" : "Collateral"}
+            Collateral
           </div>
           <div className="type-section-page mt-1">
             {usdOrDash(quote.collateral_usd)}

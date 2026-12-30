@@ -46,7 +46,7 @@ describe("transaction network chip", () => {
   ])("shows the network for %j as %s", (overrides, label, Icon) => {
     renderTransaction(overrides);
 
-    const chip = screen.getByTitle(label).parentElement;
+    const chip = screen.getByTitle(label);
     expect(chip).toHaveTextContent(label);
     expect(chip?.querySelector("svg")?.outerHTML).toBe(
       render(<Icon className="size-3 shrink-0" />).container.innerHTML,
@@ -67,7 +67,7 @@ describe("transaction network chip", () => {
   it("keeps the generic fallback for an unknown EVM chain", () => {
     renderTransaction({ family: "evm", chainId: 999999 });
 
-    const chip = screen.getByTitle("Chain 999999").parentElement;
+    const chip = screen.getByTitle("Chain 999999");
     expect(chip).toHaveTextContent("Chain 999999");
     expect(hasIcon(chip, CircleIcon)).toBe(true);
   });
@@ -366,16 +366,14 @@ describe("card headings from the host's display", () => {
     expect(failed).toHaveTextContent("Failed");
   });
 
-  const serviceHistory = (
-    outcome: string,
-    {
-      request = "service",
-      network = "testnet",
-      asset = "eth",
-      amount = "0.5",
-    } = {},
-  ) =>
-    render(
+  it.each([
+    ["applied", {}, "Partially filled"],
+    ["unknown", {}, "Unconfirmed"],
+    ["pending", {}, "Confirming"],
+    ["rejected", {}, "Rejected"],
+    ["applied", { request_id: "other" }, "Confirming"],
+  ])("shows what the service said for %s %j", (outcome, change, word) => {
+    const { container } = render(
       <HistoryRow
         transaction={{
           id: "service",
@@ -385,68 +383,59 @@ describe("card headings from the host's display", () => {
           stage: "committed",
           label: "Open ETH long",
           raw: {},
-          location: { package: "example/service", name: "Example", network },
+          location: {
+            package: "example/service",
+            name: "Example",
+            network: "testnet",
+          },
           commit: commit({
             commit_id: "service",
             state: "confirmed",
-            display: {
-              ...shownAs("Open ETH long"),
-              chips: [
-                {
-                  kind: "asset",
-                  package: "example/service",
-                  network: "testnet",
-                  asset: "eth",
-                  symbol: "ETH",
-                  usage: "position",
-                  label: "≈+2 ETH",
-                  icon: "token:eth",
-                },
-              ],
-            },
             service_receipt: {
-              request_id: request,
+              request_id: "service",
               outcome,
               presentation: {
                 label: "Partially filled",
-                quantity: { asset, symbol: "ETH", amount, usage: "position" },
-                detail: "$1450.10 average",
+                detail: "0.5 ETH at $1450.10",
               },
+              ...change,
             },
           }),
         }}
       />,
     );
-
-  it("expands the applied quantity in History independently of the estimate", () => {
-    const { container } = serviceHistory("applied");
-    expect(screen.getByText("0.5 ETH")).not.toBeVisible();
-    fireEvent.click(screen.getByText("Partially filled"));
-    expect(screen.getByText("0.5 ETH")).toBeVisible();
-    expect(screen.getByText("$1450.10 average")).toBeVisible();
-    expect(container).not.toHaveTextContent("≈+2 ETH");
+    expect(screen.getByText(word)).toBeVisible();
+    expect(screen.queryByTitle("0.5 ETH at $1450.10") !== null).toBe(
+      word === "Partially filled",
+    );
+    expect(screen.getByLabelText(/^Example/)).toBeVisible();
+    expect(container.querySelector("a")).toBeNull();
   });
 
-  it.each([
-    ["unknown", "Unconfirmed"],
-    ["pending", "Pending"],
-    ["rejected", "Rejected"],
-  ])("separates the %s service result from authorization", (outcome, word) => {
-    const { container } = serviceHistory(outcome);
-    expect(container).toHaveTextContent(word);
-    expect(container).not.toHaveTextContent("Partially filled");
-    expect(container.querySelector("details")).toBeNull();
-  });
-
-  it.each([
-    { request: "other" },
-    { network: "other" },
-    { asset: "other" },
-    { amount: "NaN" },
-  ])("omits unbound or invalid receipt amounts with %j", (change) => {
-    const { container } = serviceHistory("applied", change);
-    expect(container.querySelector("details")).toBeNull();
-    expect(container).not.toHaveTextContent("average");
+  it("names the exchange once in a card, so its title fits", () => {
+    render(
+      <TransactionCard
+        transaction={{
+          id: "key",
+          turnId: "turn",
+          family: "evm",
+          label: "Authorize Example",
+          kind: "message",
+          raw: {},
+          stage: "committed",
+          location: {
+            package: "example/service",
+            name: "Example",
+            network: "testnet",
+          },
+          commit: commit({ state: "needs_signature" }),
+        }}
+        executing={false}
+        current={false}
+      />,
+    );
+    expect(screen.getByText("Authorize Example")).toBeInTheDocument();
+    expect(screen.getByTitle("Example Testnet")).toHaveTextContent(/^Testnet$/);
   });
 
   it("paints the commit step red when a sent transaction failed, not Simulate", () => {

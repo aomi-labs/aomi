@@ -1,12 +1,30 @@
 import { describe, expect, it } from "vitest";
 import {
+  chainService,
+  isTestnetService,
   matchesPackageChain,
   packageChainFamily,
   packageChainKey,
   packageChainLabel,
+  serviceChain,
+  tokenChainLabel,
 } from "./package-chains";
 
 describe("package chain words", () => {
+  it("names the chain an exchange's balances sit on after its package", () => {
+    const service = { package: "aomi/hyperliquid", network: "mainnet" };
+    const chain = serviceChain(service);
+    expect(chain).toBe("service:aomi:hyperliquid:mainnet");
+    expect(chainService(chain)).toEqual({ ...service, name: "Hyperliquid" });
+    expect(tokenChainLabel(chain)).toBe("Hyperliquid");
+    expect(tokenChainLabel("service:aomi:hyperliquid:testnet")).toBe(
+      "Hyperliquid Testnet",
+    );
+    expect(chainService("eip155:1")).toBeNull();
+    expect(isTestnetService("service:aomi:hyperliquid:testnet")).toBe(true);
+    expect(isTestnetService(chain)).toBe(false);
+  });
+
   it("names each exact Solana network as people read it", () => {
     expect(packageChainLabel("solana:mainnet")).toBe("Solana");
     expect(packageChainLabel("solana")).toBe("Solana");

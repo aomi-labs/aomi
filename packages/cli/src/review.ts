@@ -5,7 +5,11 @@ import {
   type CommitRefView,
   type CommitReview,
   type MessageCommitReview,
+  type MessageActionReview,
   type MessageReviewRow,
+  serviceAnswer,
+  serviceName,
+  verifiedMessageAction,
 } from "@aomi-labs/client";
 import { formatUnits, hexToBytes, isHex, parseUnits } from "viem";
 import { evmCall, svmCall } from "./calls";
@@ -35,6 +39,23 @@ export function guardLine(review: CommitReview | undefined): string {
     : `Partly covered: ${reason}`;
 }
 
+/** What the service did with a signed action; undefined for anything else. */
+export function answered(view: CommitRefView) {
+  if (view.state !== "confirmed") return undefined;
+  const action = verifiedMessageAction(view.review?.request);
+  if (!action) return undefined;
+  const { state, label, detail } = serviceAnswer(view);
+  const { name } = action.location;
+  const text = {
+    pending: `Signed; ${name} has not answered yet`,
+    applied: [label ?? "Done", detail].filter(Boolean).join(" · "),
+    rejected: `Rejected by ${name}`,
+    not_sent: `Not sent to ${name}`,
+    unknown: `Unconfirmed; check ${name}`,
+  }[state];
+  return { state, text };
+}
+
 /** The commit itself: where it stands, its chain and who signs. */
 function metaLines(view: CommitRefView): string[] {
   const rows: [string, string | undefined][] = [
@@ -49,6 +70,7 @@ function metaLines(view: CommitRefView): string[] {
       "Origin",
       view.origin && `${view.origin} · initiated by ${view.initiator}`,
     ],
+    ["Result", answered(view)?.text],
     ["Transaction", view.transaction_url ?? view.transaction_id ?? undefined],
     ["Sign URL", view.sign_url],
   ];
@@ -56,6 +78,16 @@ function metaLines(view: CommitRefView): string[] {
     value ? [`${label.padEnd(11)}  ${value.trim()}`] : [],
   );
 }
+
+/** A service action: what it does, where, on whose account and its terms. */
+const actionLines = (action: MessageActionReview): string[] => [
+  `${serviceName(action.location)} for ${action.owner}${action.account ? `, account ${action.account}` : ""}`,
+  `${action.action}${action.terms ? `: ${action.terms}` : ""}`,
+  ...action.effects.map(
+    ({ amount, symbol, label, estimated }) =>
+      `${estimated ? "Estimated " : ""}${/^[+-]/.test(amount) ? "" : "+"}${amount} ${symbol} ${label}`,
+  ),
+];
 
 /** Text as signed, with what a screen hides or reorders written out. */
 const visible = (text: string) =>
@@ -161,7 +193,11 @@ export class Card {
   private message(review: Extract<CommitReview, { type: "sign" }>) {
     const { messageReview: message } = review;
     if (!isMessageReview(review) || !review.payloads.length) this.missing();
-    const row = (entry: MessageReviewRow): string => {
+    const action = verifiedMessageAction(review);
+    if (action === null) this.missing();
+    const row = (
+      entry: Exclude<MessageReviewRow, MessageActionReview>,
+    ): string => {
       if (entry.kind === "text") return entry.text;
       if (entry.kind === "sign_in")
         return `Sign in to ${entry.domain}${entry.statement ? `: ${entry.statement}` : ""}`;
@@ -177,7 +213,10 @@ export class Card {
     };
     this.lines.push(
       review.description,
-      ...(message?.rows ?? []).map(row),
+      ...(action ? actionLines(action) : []),
+      ...(message?.rows ?? []).flatMap((entry) =>
+        entry.kind === "action" ? [] : [row(entry)],
+      ),
       ...(message?.warning ? [`! ${message.warning}`] : []),
       ...(message?.expires_at ? [`Expires ${date(message.expires_at)}`] : []),
       "You sign:",
