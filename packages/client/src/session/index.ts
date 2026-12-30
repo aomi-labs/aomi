@@ -49,12 +49,6 @@ function sameTurn(a: SendOptions, b: SendOptions): boolean {
     a.regenerate === b.regenerate &&
     a.edit === b.edit &&
     a.onboardingContinue === b.onboardingContinue &&
-    (a.candidateActions?.length ?? 0) === (b.candidateActions?.length ?? 0) &&
-    (a.candidateActions ?? []).every(
-      ({ intent, action }, i) =>
-        intent === b.candidateActions?.[i]?.intent &&
-        action === b.candidateActions?.[i]?.action,
-    ) &&
     (a.packages?.length ?? 0) === (b.packages?.length ?? 0) &&
     (a.packages ?? []).every((id, i) => id === b.packages?.[i])
   );
@@ -538,14 +532,7 @@ export class ClientSession {
   private submit(message: string, options: SendOptions): Promise<EventPage> {
     this.assertOpen();
     const text = message.trim();
-    options = {
-      ...options,
-      packages: options.packages?.slice(),
-      candidateActions: options.candidateActions?.map(({ intent, action }) => ({
-        intent,
-        action,
-      })),
-    };
+    options = { ...options, packages: options.packages?.slice() };
     if (this.activeSubmission) {
       const active = this.activeSubmission;
       if (active.message === text && sameTurn(active.options, options))
@@ -609,7 +596,6 @@ export class ClientSession {
             regenerate: options.regenerate,
             edit: options.edit,
             packages: options.packages,
-            candidateActions: options.candidateActions,
             onboardingContinue: options.onboardingContinue,
             apiKey: options.apiKey,
             idempotencyKey: `idem_${crypto.randomUUID().replaceAll("-", "")}`,
@@ -643,11 +629,6 @@ export class ClientSession {
           state ??= {};
           (state.ext ??= {}).onboardingContinue = true;
         }
-        if (
-          state?.ext?.onboarding === true &&
-          operation.candidateActions?.length
-        )
-          state.ext.candidateActions = operation.candidateActions;
         // An uncertain start must replay exactly the same intent and key.
         // Fresh operations refresh policy; the backend still checks permissions when it runs them.
         operation.intent = {

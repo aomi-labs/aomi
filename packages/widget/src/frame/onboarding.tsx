@@ -19,7 +19,7 @@ export type Onboarding = {
   suggestions: readonly {
     label: string;
     prompt: string;
-    candidateActions?: readonly { intent: string; action: string }[];
+    askView?: true;
     topic?: string;
     context?: string;
     source?: string;

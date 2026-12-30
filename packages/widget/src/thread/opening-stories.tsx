@@ -23,21 +23,11 @@ const STARTERS: readonly string[] = [
 
 type Story = Onboarding["suggestions"][number];
 
-// Keep the generated instruction in direct sends. Drop it when a view has
-// already been supplied locally, and never put it in the white question box.
-function questionText({ prompt, url, candidateActions }: Story) {
+// Only strip the invitation on a marked story, never in the visitor's words.
+function viewQuestion({ prompt, url, askView }: Story) {
   const invitation = " Ask my view first, then help me decide.";
-  return url && prompt.endsWith(invitation) && Array.isArray(candidateActions)
-    ? prompt.slice(0, -invitation.length)
-    : prompt;
-}
-
-function viewQuestion(story: Story) {
-  const question = questionText(story);
-  if (question === story.prompt) return;
-  const intents = story.candidateActions?.map((pair) => pair?.intent);
-  if (intents?.includes("bullish") && intents.includes("bearish"))
-    return question;
+  if (askView === true && url && prompt.endsWith(invitation))
+    return prompt.slice(0, -invitation.length);
 }
 
 export function OpeningStories({
@@ -81,9 +71,6 @@ export function OpeningStories({
     const text = ideaMessage(story);
     thread.append({
       role: "user",
-      runConfig: {
-        custom: { aomiCandidateActions: story.candidateActions },
-      },
       content: [{ type: "text", text: answer ? `${text}\n\n${answer}` : text }],
     });
   }
@@ -170,7 +157,7 @@ export function OpeningStories({
           <GuidedStories
             stories={onboarding.suggestions.map((story) => ({
               label: story.label,
-              prompt: questionText(story),
+              prompt: viewQuestion(story) ?? story.prompt,
               context: story.context ?? story.topic,
               source: story.source,
               url: story.url,

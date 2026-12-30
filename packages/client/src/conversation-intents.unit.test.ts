@@ -119,27 +119,6 @@ async function setup(initialState: "complete" | "interrupted" = "complete") {
 }
 
 describe("ClientSession durable conversation intents", () => {
-  it.each([true, false])(
-    "scopes card alternatives to a guided send (%s)",
-    async (onboarding) => {
-      const { session, start } = await setup();
-      const state = { ext: { onboarding, other: 1 } };
-      session.syncRuntimeOptions({ getUserState: () => state });
-      start.mockResolvedValue(acceptedBranch("edit"));
-      const candidateActions = [
-        { intent: "bullish", action: "buy" },
-        { intent: "uncertain", action: "observe" },
-      ];
-      await session.sendAsync(revisedText, { candidateActions });
-      expect(start.mock.calls[0]![0].userState?.ext).toEqual({
-        onboarding,
-        other: 1,
-        ...(onboarding && { candidateActions }),
-      });
-      expect(state.ext).toEqual({ onboarding, other: 1 });
-    },
-  );
-
   it("keeps a continuation read-only for a single submission", async () => {
     const { session, start } = await setup();
     const state = { ext: { other: 1 } };

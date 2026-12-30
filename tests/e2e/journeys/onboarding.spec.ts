@@ -15,10 +15,6 @@ const suggestions = [
   ["Trading", "BNB +1.25%", "What affects the cost of swapping BNB?"],
   ["Risk", "USDT −0.01%", "What should I check before lending USDT?"],
 ].map(([topic, quote, label]) => ({
-  candidateActions: [
-    { intent: "bullish", action: "buy" },
-    { intent: "uncertain", action: "observe" },
-  ],
   label: label!,
   prompt: label!,
   topic,
@@ -155,14 +151,47 @@ test("refreshing ideas keeps the same guest, selecting one and following up adva
     prompt,
     "Compare options",
   ]);
-  expect(agent.starts().map((s) => s.userState?.ext?.candidateActions)).toEqual(
-    [suggestions[0]!.candidateActions, undefined],
-  );
   expect(agent.starts().map((s) => s.userState?.ext?.onboarding)).toEqual([
     true,
     true,
   ]);
   expect(agent.sessions()).toHaveLength(1);
+});
+
+test("the first view travels only in the guest’s visible message", async ({
+  widget,
+  agent,
+  page,
+}) => {
+  const story = {
+    ...suggestions[0]!,
+    prompt: "Where does ETH go next?",
+    url: "https://news.example/eth",
+  };
+  const card = {
+    ...story,
+    askView: true,
+    prompt: story.prompt + " Ask my view first, then help me decide.",
+  };
+  await page.route("**/api/onboarding*", (route) =>
+    route.fulfill({
+      json: {
+        suggestions: [card],
+        expiresAt: new Date(Date.now() + 900_000).toISOString(),
+      },
+    }),
+  );
+  await page.reload();
+  await widget.ready();
+  await button(page, story.label + ". " + story.prompt).click();
+  await expect(button(page, "Bearish")).toBeVisible();
+  expect(agent.starts()).toHaveLength(0);
+  await button(page, "Bearish").click();
+  await expect.poll(() => agent.starts().length).toBe(1);
+  const [turn] = agent.starts();
+  expect(turn!.message).toBe(sent(story) + "\n\nMy view: Bearish");
+  expect(turn!.userState?.ext?.onboarding).toBe(true);
+  expect(turn!.userState?.ext).not.toHaveProperty("askView");
 });
 
 test("business topics only fill the composer and leave the guest in control", async ({

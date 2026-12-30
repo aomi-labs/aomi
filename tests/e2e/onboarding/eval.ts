@@ -33,8 +33,7 @@ type Case = Visitor & {
   fluency: string;
   news: string;
   prompt: string;
-  candidateActions?: { intent: string; action: string }[];
-  /** Review expectations stay local. The model receives only the card hints. */
+  /** Review expectations stay local. The model sees only the visitor's words. */
   target?: { assets: string[]; direction: "increase" | "decrease" | "observe" };
   rubric?: Rubric;
   max_questions?: number;
@@ -135,9 +134,7 @@ async function run(item: Case, cookie: string) {
   let helped = false;
   let page = await call("", {
     message: item.prompt,
-    userState: {
-      ext: { onboarding: true, candidateActions: item.candidateActions },
-    },
+    userState: { ext: { onboarding: true } },
   });
   const session = page.session_id;
   const converse = async () => {

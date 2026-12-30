@@ -20,7 +20,7 @@ import {
   type AomiRuntimeApi,
 } from "@aomi-labs/react";
 import { AomiFrame } from "@/frame/aomi-frame";
-import { OnboardingContext } from "@/frame/onboarding";
+import { OnboardingContext, type Onboarding } from "@/frame/onboarding";
 import { testIds } from "@/test-ids";
 
 const work = vi.hoisted(() => ({ catalog: vi.fn(), row: vi.fn() }));
@@ -219,16 +219,12 @@ describe("guest story selection", () => {
     url: "https://news.example/eth",
     context: "ETH $1,533.83",
     source: "DefiLlama · 2026-12-28 14:37 UTC",
-    candidateActions: [
-      { intent: "bearish", action: "sell" },
-      { intent: "bullish", action: "buy" },
-      { intent: "uncertain", action: "observe" },
-    ],
+    askView: true as const,
   };
 
   const card = `${story.label}. ${question}`;
 
-  function open(suggestion = story) {
+  function open(suggestion: Onboarding["suggestions"][number] = story) {
     const onboarding = {
       suggestions: [suggestion],
       refresh: vi.fn(),
@@ -281,9 +277,6 @@ describe("guest story selection", () => {
         expect(onNew).toHaveBeenCalledExactlyOnceWith(
           expect.objectContaining({
             role: "user",
-            runConfig: expect.objectContaining({
-              custom: { aomiCandidateActions: story.candidateActions },
-            }),
             content: [
               {
                 type: "text",
@@ -378,17 +371,14 @@ describe("guest story selection", () => {
     expect(view.onboarding.onSuggestion).not.toHaveBeenCalled();
   });
 
-  it("sends a one-sided story unchanged instead of suggesting a view", async () => {
-    const view = open({
-      ...story,
-      candidateActions: story.candidateActions.slice(1),
-    });
+  it("sends an ordinary question directly and only once", async () => {
+    const view = open({ ...story, askView: undefined, prompt: question });
     fireEvent.click(view.openStory);
     await waitFor(() =>
       expect(onNew).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({
           content: [
-            { type: "text", text: expect.stringContaining(story.prompt) },
+            { type: "text", text: expect.stringContaining(question) },
           ],
         }),
       ),

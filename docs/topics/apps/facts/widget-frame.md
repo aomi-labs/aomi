@@ -358,24 +358,20 @@ A batch lasts up to 30 minutes per location and ends before its oldest figure
 turns an hour old. While one is researched, or for up to five minutes after
 one fails, others get 503 with `retry-after`. The page asks again every 20
 seconds for that long.
-`OPENING_LIMIT` bounds starts. No idea is shown when none qualifies. New ideas
-rotates the batch by three. A card links to its story. “Explore by topic” shows editable starters for
+`OPENING_LIMIT` bounds starts. The dial shows the whole batch. New ideas
+rotates it by three. A card links to its story. “Explore by topic” shows editable starters for
 perpetuals, prediction markets, lending and spot. They are also available while
 stories load. Selecting one fills the composer without sending a request.
 
-On an empty guided thread, a story with a link, the generated invitation and
-both bullish and bearish hints asks for the visitor's view locally. Back
-sends nothing. Choosing a view, asking for Help or skipping sends one visible
-message with the question, story, figure and response, omitting the generated
-invitation. Free text remains independent. Other cards send their question,
-headline, link, figure, source and time directly (`ideaMessage`). Edge can also return two to four candidate intent and
-action pairs for that asset. The visible question then invites the agent to ask
-for the visitor's view first. If this would exceed 140 characters, Edge keeps the
-original question without hints. The pairs travel outside the visitor's words, in
-`userState.ext.candidateActions` on the story submission alone. Legacy cards omit them.
-These are possibilities for research. Only the visitor chooses a direction and
-amount. The agent asks for missing details as needed. Quoting a trade still
-requires a fresh read from its venue.
+For a neutral price direction question the opening agent can request a local
+first question with `askView: true`. Edge appends “Ask my view first, then help me
+decide.” to the linked story’s question. On an empty guided thread, the widget
+shows the question without that invitation. Back sends nothing. Choosing a
+view, asking for Help or skipping sends one visible message with the question,
+story, figure and response, omitting the invitation. Free text remains
+independent. Other cards send their question and sources directly. Only the
+visitor chooses a direction and amount. The marker stays on the page and
+never enters the session. A quote still requires a fresh venue read.
 
 The frame sets `userState.ext.onboarding` for guest turns. If an account adds
 a useful next step, a completed answer may end with a separate

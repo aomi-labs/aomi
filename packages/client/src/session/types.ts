@@ -19,8 +19,6 @@ import type { AomiActiveWallet } from "../account/wallets";
 export type SendOptions = {
   /** Request a read-only Portal continuation for this turn only. */
   onboardingContinue?: true;
-  /** Optional ideas for this guest turn only. Never a choice or authorization. */
-  candidateActions?: readonly { intent: string; action: string }[];
   /** Enabled publisher/name packages to activate before the turn's first model request. */
   packages?: readonly string[];
   regenerate?: string;

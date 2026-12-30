@@ -179,7 +179,7 @@ test("an unresolved turn stops the queue", async () => {
   assert.deepEqual(skipped, ["c: turn still open", "d: turn still open"]);
 });
 
-test("a Fed story offers the same choices before hearing any view", () => {
+test("the same Fed question can lead to four different visitor views", () => {
   const { cells } = fed;
   assert.equal(cells.length, 4);
   assert.equal(new Set(cells.map((c) => c.prompt)).size, 1);
@@ -187,7 +187,6 @@ test("a Fed story offers the same choices before hearing any view", () => {
   const view = select("View?", "up", "down", "help");
   const size = select("How much?", "$5", "$10", "help");
   for (const item of cells) {
-    assert.deepEqual(item.candidateActions, cells[0].candidateActions);
     assert.deepEqual(answer(item, view, 0, false), { reply: item.reply });
     assert.equal(
       answer(item, view, 1, false, new Set([item.reply])),

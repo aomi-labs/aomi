@@ -62,24 +62,13 @@ export function messageActions({
         );
       return;
     }
-    const hints = message.runConfig?.custom?.aomiCandidateActions;
-    const candidates =
-      Array.isArray(hints) &&
-      hints.length >= 2 &&
-      hints.length <= 4 &&
-      hints.every(
-        (pair) =>
-          typeof pair?.intent === "string" && typeof pair?.action === "string",
-      )
-        ? { candidateActions: hints }
-        : undefined;
     if (text.trim())
       await submit(
         appendCapabilityHints(
           text,
           message.runConfig?.custom?.aomiCapabilityHints,
         ),
-        candidates,
+        undefined,
         () => restore(text),
       );
   };

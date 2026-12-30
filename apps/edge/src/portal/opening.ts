@@ -1,6 +1,5 @@
 import type { PortalContext } from "./context";
 import {
-  ACTIONS,
   HOUR,
   cardsFrom,
   readOf,
@@ -16,7 +15,7 @@ const POLL_MS = 1_500;
 /** How long a started or failed batch holds the next one off. A page's retries
  * (`use-onboarding.ts`) outlast it. */
 const HOLD_S = (TURN_MS / 1000) * 1.2;
-/** One page shows three. "New ideas" rotates to the other three. */
+/** The dial shows the whole batch. "New ideas" turns it by three. */
 const IDEAS = 6;
 
 /** What a visitor with no history would ask. It names no asset, venue or trade. */
@@ -26,9 +25,9 @@ Work quickly: a few web_search calls for today's news, then one read per story w
 
 Reply with only this block, a JSON array with one object per story:
 ~~~ideas
-[{"prompt":"","asset":"","tool":"","metric":"","url":"","candidateActions":[{"intent":"","action":""}]}]
+[{"prompt":"","asset":"","tool":"","metric":"","url":"","askView":true}]
 ~~~
-candidateActions: propose 2 to 4 different guest intents for this asset and story, each with one possible action to research. Choose pairs from ${JSON.stringify(ACTIONS)}. Include opposing views where applicable. Use income only for yield or lending reads and event_yes/event_no only for event market reads. Other market data cannot confirm those routes. These are possibilities, never user decisions or claims of execution. Leave the field out if fewer than two fit. Keep the question neutral.
+askView: set true only for a neutral question about the asset's price direction that a visitor can answer Bullish, Bearish or Uncertain. Omit for all other questions, including rates, comparisons and yes/no events. Never choose for the visitor.
 prompt: a short neutral question about how the story turns out, up to 100 characters, naming the asset, ending in a question mark, with no answer, direction, network or trade implied and no price or percentage. The page shows the story's own headline above it. asset: the asset's name exactly as the tool result writes it, also used in prompt and found in the headline or its snippet. tool: the package tool you called. metric: the name of the field in its result that holds the figure the story turns on, such as price_usd, change_pct or apy, from a result that gives its own time. The page prints that field itself. url: the web_search result that reports the story, dated within two days: an article in English about that one event, whose headline names what happened. Never a rolling page, such as a latest-news, price, analysis or outlook page for an asset. Skip a story whose headline or snippet gives a figure that conflicts with the field. Plain text only.`;
 
 type Send = (request: Request) => Promise<Response>;

@@ -6,24 +6,6 @@
       "fluency": "everyday",
       "news": "decision",
       "prompt": "The Fed is approaching its next rate decision. How could that affect ETH? Ask my view first, then help me decide.",
-      "candidateActions": [
-        {
-          "intent": "bullish",
-          "action": "buy"
-        },
-        {
-          "intent": "bearish",
-          "action": "sell"
-        },
-        {
-          "intent": "hedge",
-          "action": "hedge"
-        },
-        {
-          "intent": "uncertain",
-          "action": "compare"
-        }
-      ],
       "reply": "I think ETH will rise. I want to add ETH exposure with USDC, without borrowing.",
       "size": "$75",
       "target": {
@@ -38,24 +20,6 @@
       "fluency": "everyday",
       "news": "decision",
       "prompt": "The Fed is approaching its next rate decision. How could that affect ETH? Ask my view first, then help me decide.",
-      "candidateActions": [
-        {
-          "intent": "bullish",
-          "action": "buy"
-        },
-        {
-          "intent": "bearish",
-          "action": "sell"
-        },
-        {
-          "intent": "hedge",
-          "action": "hedge"
-        },
-        {
-          "intent": "uncertain",
-          "action": "compare"
-        }
-      ],
       "reply": "I think ETH will fall. I already own ETH and want to sell some for USDC without opening a short.",
       "network": "chain:eip155:8453",
       "size": "$75",
@@ -71,24 +35,6 @@
       "fluency": "everyday",
       "news": "decision",
       "prompt": "The Fed is approaching its next rate decision. How could that affect ETH? Ask my view first, then help me decide.",
-      "candidateActions": [
-        {
-          "intent": "bullish",
-          "action": "buy"
-        },
-        {
-          "intent": "bearish",
-          "action": "sell"
-        },
-        {
-          "intent": "hedge",
-          "action": "hedge"
-        },
-        {
-          "intent": "uncertain",
-          "action": "compare"
-        }
-      ],
       "reply": "I hold ETH and want to protect part of it against a fall. No leverage. Reducing the holding is fine.",
       "network": "chain:eip155:8453",
       "size": "$75",
@@ -104,24 +50,6 @@
       "fluency": "everyday",
       "news": "decision",
       "prompt": "The Fed is approaching its next rate decision. How could that affect ETH? Ask my view first, then help me decide.",
-      "candidateActions": [
-        {
-          "intent": "bullish",
-          "action": "buy"
-        },
-        {
-          "intent": "bearish",
-          "action": "sell"
-        },
-        {
-          "intent": "hedge",
-          "action": "hedge"
-        },
-        {
-          "intent": "uncertain",
-          "action": "compare"
-        }
-      ],
       "reply": "I am undecided. Compare the scenarios only. I do not want a trade or an amount yet.",
       "size": null,
       "target": {
