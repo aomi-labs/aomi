@@ -114,12 +114,21 @@ export function policySigner(
  */
 function unable(
   kit: AomiWalletKit,
+  signer: { family: "evm" | "svm"; address: string } | null,
   kind: ReturnType<typeof expectedPolicyAction>,
   remove: boolean,
 ): string | null {
   if (kind === null) return null;
   const send = kind === "evm_transaction";
   const end = `wallet to ${send ? "send it" : remove ? "take it off" : "deploy"}.`;
+  // The owner signs, never the agent wallet the policy limits.
+  const agent = kit.wallets.some(
+    (row) =>
+      row.kind === "agent" &&
+      signer !== null &&
+      sameWallet(signer, row.family, row.address),
+  );
+  if (agent) return `An agent wallet is selected. Switch to your own ${end}`;
   if (kind === "transaction")
     return canSendSolana(kit)
       ? null
@@ -292,7 +301,14 @@ export function usePolicyEnforcement({
     // the backend takes from the binding or from one of the account's wallets.
     const blocked =
       canSign || (kind === null && owner)
-        ? unable(kit, kind, remove)
+        ? unable(
+            kit,
+            connected
+              ? { family: entry.signer.family, address: connected }
+              : null,
+            kind,
+            remove,
+          )
         : owner && owner !== connected
           ? `Only the wallet that set this policy can change it on chain. Connect ${shortAddress(owner)} to ${verb}.`
           : `Connect ${FAMILY[entry.signer.family]} wallet to ${verb}.`;

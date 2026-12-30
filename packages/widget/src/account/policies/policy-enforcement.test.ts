@@ -8,6 +8,7 @@ import { AomiPolicySentError } from "@aomi-labs/client";
 import { failureText, usePolicyEnforcement } from "./policy-enforcement";
 
 const kit = vi.hoisted(() => ({
+  wallets: [] as { kind: string; family: string; address: string }[],
   identity: {
     address: "0xAbCd00000000000000000000000000000000Ef12" as string | undefined,
     svmAddress: undefined as string | undefined,
@@ -189,6 +190,17 @@ describe("a step the connected wallet cannot take is disabled, with the reason",
       "Only the wallet that set this policy can change it on chain. Connect 0xABCD…eF12 to sign.",
     ],
     [
+      "an agent wallet selected, no owner yet",
+      { family: "svm" },
+      false,
+      {
+        signSolanaTransaction: sign,
+        solanaRpcHttpUrl: "https://rpc",
+        agent: SOL,
+      },
+      "An agent wallet is selected. Switch to your own wallet to deploy.",
+    ],
+    [
       "no wallet, no owner yet",
       { family: "svm" },
       false,
@@ -196,12 +208,14 @@ describe("a step the connected wallet cannot take is disabled, with the reason",
       "Connect an SVM wallet to sign.",
     ],
   ])("%s", (_, signer, remove, wallet, hint) => {
-    const { identity, ...methods } = {
+    const { identity, agent, ...methods } = {
       identity: {},
+      agent: undefined as string | undefined,
       sendTransaction: undefined,
       ...wallet,
     };
     Object.assign(kit, methods, {
+      wallets: agent ? [{ kind: "agent", family: "svm", address: agent }] : [],
       identity: { address: OWNER, svmAddress: SOL, chainId: 8453, ...identity },
     });
     const next = remove
