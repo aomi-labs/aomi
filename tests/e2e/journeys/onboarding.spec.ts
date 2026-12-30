@@ -410,10 +410,8 @@ test("guests can go past five turns, revisit history and restore the active thre
     await widget.sendAndSettle(prompt);
     await at(page, i + 1);
   }
-  // Earlier exchanges stay above the newest one, and the keys step through them.
-  await expect(
-    widget.replies.filter({ hasText: "Fake reply: Change to Base" }),
-  ).toBeAttached();
+  // One exchange to a page, and the keys step through them.
+  await expect(widget.replies).toHaveCount(1);
   await widget.input.blur();
   await page.locator("body").press("ArrowLeft");
   await at(page, 5, 7);

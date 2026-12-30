@@ -474,30 +474,6 @@ function PagedTranscript({
         )}
         {index > 0 && (
           <div className="aui-paged">
-            <div className="aui-history">
-              {pages
-                .slice(Math.max(1, index - 3), index)
-                .map((earlier, at, all) => (
-                  <div
-                    key={
-                      earlier.messages.map((i) => messages[i]!.id).join() || at
-                    }
-                    className="aui-history-page"
-                    data-recent={at === all.length - 1 || undefined}
-                  >
-                    {earlier.answer && (
-                      <AnswerBubble answer={questionReceipt(earlier.answer)} />
-                    )}
-                    {earlier.messages.map((i) => (
-                      <ThreadPrimitive.Unstable_MessageById
-                        key={messages[i]!.id}
-                        messageId={messages[i]!.id}
-                        components={MESSAGE_COMPONENTS}
-                      />
-                    ))}
-                  </div>
-                ))}
-            </div>
             <div className="aui-exchange" ref={exchange}>
               {answer && <AnswerBubble answer={answer} />}
               <ExploreIdeas.Provider

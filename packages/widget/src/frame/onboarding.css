@@ -19,8 +19,7 @@
   text-wrap: balance;
 }
 
-/* Paged onboarding: the thread so far sits above, the newest exchange stays
-   centred, and only the newest exchange moves. */
+/* Paged onboarding: one exchange to a page. */
 .aui-paged {
   flex: 1 0 auto;
   min-height: 100%;
@@ -28,22 +27,6 @@
   margin-inline: auto;
   display: flex;
   flex-direction: column;
-}
-.aui-history {
-  flex: 1 1 0;
-  min-height: 0;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  mask-image: linear-gradient(transparent, black 5rem);
-}
-.aui-history-page {
-  opacity: 0.45;
-  transition: opacity var(--aomi-duration-slow) var(--aomi-ease-out);
-}
-.aui-history-page[data-recent] {
-  opacity: 0.85;
 }
 .aui-exchange {
   flex: none;
@@ -95,14 +78,25 @@
   width: min(100%, 76rem);
   --thread-max-width: 76rem;
 }
-.aui-paged:has(.aomi-guided) .aui-history {
-  visibility: hidden;
-}
 .aui-guided-form {
   text-align: center;
   display: grid;
   gap: 1rem;
   padding-bottom: 1rem;
+}
+/* Quiet buttons lie on the blue. */
+.aui-guided-form button[data-variant="ghost"] {
+  --aomi-action-tonal-ink: var(--guided-white);
+  --aomi-action-ghost-hover: color-mix(
+    in srgb,
+    var(--guided-shade) 35%,
+    transparent
+  );
+  --aomi-action-tonal-hover: color-mix(
+    in srgb,
+    var(--guided-shade) 55%,
+    transparent
+  );
 }
 .aui-guided-form input {
   max-width: 13rem;

@@ -453,7 +453,7 @@
 
 /* The talk lies on the blue: every word and sign is white, and wells are a
    darker blue so white stays clear on them. */
-.aomi-guided-stage :is(.aui-history, .aui-exchange) {
+.aomi-guided-stage .aui-exchange {
   --aomi-fg: var(--guided-white);
   --aomi-muted: var(--guided-white);
   --aomi-muted-strong: var(--guided-white);
@@ -487,7 +487,7 @@
 }
 /* What has a paper fill of its own keeps dark ink. */
 .aomi-guided-stage
-  :is(.aui-history, .aui-exchange)
+  .aui-exchange
   :is(
     .aui-edit-composer-root,
     .aui-composer-root,
@@ -530,7 +530,7 @@
 }
 /* These have a see-through fill, or none. On blue it is paper. */
 .aomi-guided-stage
-  :is(.aui-history, .aui-exchange)
+  .aui-exchange
   :is(
     .aui-edit-composer-root,
     .aui-assistant-notice,
@@ -542,15 +542,11 @@
   ) {
   background: var(--guided-white);
 }
-.aomi-guided-stage
-  :is(.aui-history, .aui-exchange)
-  :is(.aui-reply-flow, [data-reply-chart]) {
+.aomi-guided-stage .aui-exchange :is(.aui-reply-flow, [data-reply-chart]) {
   padding: 1rem;
   border-radius: 1rem;
 }
-.aomi-guided-stage
-  :is(.aui-history, .aui-exchange)
-  .aui-message-error-root[role="alert"] {
+.aomi-guided-stage .aui-exchange .aui-message-error-root[role="alert"] {
   color: var(--guided-danger);
 }
 /* One page of the talk. The question, its trace, the answer and Back share one
@@ -564,9 +560,6 @@
     var(--guided-w) / 2 - var(--guided-rem) * 23.75
   );
   --guided-lead: calc(var(--guided-rem) * 0.75);
-}
-.aomi-guided-stage .aui-history {
-  display: none;
 }
 .aomi-guided-stage .aui-exchange {
   position: relative;
