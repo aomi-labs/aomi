@@ -537,7 +537,10 @@ it("shows one structured primary action, suppresses the legacy invitation and on
   expect(screen.getByText("The dates differ.")).toBeVisible();
   expect(screen.getByText("What is settlement?")).toBeVisible();
   expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
-  const request = screen.getByText(/Explore the next step/).textContent!;
+  const request = primary.title;
+  expect(request).toContain("Explore the next step");
+  expect(primary).toHaveAttribute("aria-description", request);
+  expect(screen.queryByText(request)).toBeNull();
   expect(request).not.toContain(LURE);
   expect(onNew).not.toHaveBeenCalled();
   fireEvent.click(primary);
@@ -596,11 +599,11 @@ it.each<[string | undefined, string, string | undefined]>([
     );
     const name = edge ? "Check the range " + edge : "Explore alternatives";
     const primary = await screen.findByRole("button", { name });
-    const request = screen.getByText(
-      edge
-        ? new RegExp("with the " + edge + " of the previous range")
-        : /Explore the next step/,
-    ).textContent!;
+    const request = primary.title;
+    expect(request).toContain(
+      edge ? "with the " + edge + " of the previous range" : "Explore the next step",
+    );
+    expect(primary).toHaveAttribute("aria-description", request);
     expect(request).not.toContain(LURE);
     expect(request).toContain("Read only.");
     fireEvent.click(primary);

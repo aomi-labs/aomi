@@ -93,15 +93,14 @@ export function GuidedNext({ block }: { block: GuidedBlock }) {
     request +
     " Read only. Ask before changing my goal. Don’t prepare, sign or submit anything.";
   return (
-    <div className="flex flex-col items-center gap-2">
-      <AomiButton
-        variant="primary"
-        className="h-10 px-5"
-        onClick={() => send(text, "onboardingContinue")}
-      >
-        {label}
-      </AomiButton>
-      <p className="type-meta text-aomi-muted">{text}</p>
-    </div>
+    <AomiButton
+      variant="primary"
+      className="h-10 px-5"
+      title={text}
+      aria-description={text}
+      onClick={() => send(text, "onboardingContinue")}
+    >
+      {label}
+    </AomiButton>
   );
 }
