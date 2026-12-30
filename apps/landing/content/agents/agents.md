@@ -91,10 +91,10 @@ Take an OpenAPI spec, an SDK, or a repo with a service interface, and turn it in
 **Install once:**
 
 ```bash
-npx skills add aomi-labs/skills
+npm install -g @aomi-labs/cli
 ```
 
-**Then build:** the [`aomi-build` skill](https://github.com/aomi-labs/skills/blob/main/aomi-build/SKILL.md) scaffolds the standard Aomi SDK file split (`lib.rs`, `client.rs`, `tool.rs`) from the source material. It encodes the tool-design rules you should follow even without the skill (see below).
+**Then build:** run `aomi build guide` ([`aomi-build`](https://github.com/aomi-labs/aomi/blob/main/packages/cli/skills/aomi-build/SKILL.md)). It takes a package from an empty folder to a chat, and ships with the CLI.
 
 **Tool design rules that always apply:**
 

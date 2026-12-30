@@ -1,5 +1,9 @@
 # @aomi-labs/deploy
 
+## 2.0.1
+
+- The deploy skill points at `aomi build guide`, the one guide for building packages and agents.
+
 ## 2.0.0
 
 ### Major Changes

@@ -1,5 +1,13 @@
 # @aomi-labs/cli
 
+## 3.2.5
+
+- `aomi build guide` prints the guide an AI agent follows to build a package. It ships with the CLI, so its commands and fields always match.
+- `aomi build publish` ends by saying what is not active yet and what turns it on.
+- `aomi build archive` and `restore` stop and bring back a package or agent. `aomi build sites` sets the sites that may embed an agent, without a release.
+- `aomi build record <case> --tool <name>` writes a test case from one live call.
+- `aomi build gen` names the functions it made no call types for.
+
 ## 3.2.4
 
 - Name steps in plain words: a script shows what it did, and a request the wallet never opened says so.

@@ -26,7 +26,34 @@ export function packageCatalogQuery(
   return {
     resource: "account-packages",
     parameters: ["library", accountUserId ?? "guest", threadId ?? ""],
-    fetcher: (signal) => aomi.account.packages.list({ threadId, signal }),
+    fetcher: async (signal) =>
+      inThread(
+        await aomi.account.packages.list({ threadId, signal }),
+        threadId,
+      ),
+  };
+}
+
+/**
+ * An unlisted package's icon is served only to someone whose Library shows
+ * the package. A chat's agent can show one no other chat does, so its rows'
+ * icon addresses name the chat.
+ */
+function inThread(
+  catalog: AomiPackageCatalog,
+  threadId?: string,
+): AomiPackageCatalog {
+  if (!threadId) return catalog;
+  return {
+    ...catalog,
+    packages: catalog.packages.map((row) =>
+      row.icon_url?.startsWith("/api/account/")
+        ? {
+            ...row,
+            icon_url: `${row.icon_url}?thread_id=${encodeURIComponent(threadId)}`,
+          }
+        : row,
+    ),
   };
 }
 

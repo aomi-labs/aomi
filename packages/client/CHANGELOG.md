@@ -1,5 +1,9 @@
 # @aomi-labs/client
 
+## 5.0.16
+
+- Say that an unverified package's own rules can already block a bad call, and do not count as approval yet.
+
 ## 5.0.14
 
 - Order replayed events by their turn, and acknowledge an action once.
