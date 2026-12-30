@@ -186,9 +186,10 @@ describe("the large pearl", () => {
     document.body.append(root);
     canvas.attach(root);
     const pearl = { x: 0, y: 0, r: 0 };
-    const show = (y: number) => {
+    const show = (y: number, words?: Element) => {
       const host = boxed(document.createElement("div"), y, 400);
-      root.append(host);
+      root.append(words ?? host);
+      words?.append(host);
       const leave = canvas.add(host, () => ({
         kind: "wait",
         rest: (_view, room) => ({
@@ -218,6 +219,35 @@ describe("the large pearl", () => {
     wait.moveTo(340);
     frames();
     expect(pearl.y).toBeCloseTo(540);
+  });
+
+  it("gets smaller above the message box, and leaves when there is no room", () => {
+    const { pearl, show } = pearlPage();
+    // The words that scroll end at 600, where the message box begins.
+    const words = boxed(document.createElement("div"), 0, 600);
+    words.className = "aui-thread-viewport";
+    const wait = show(100, words);
+    frames(200);
+    expect(pearl).toMatchObject({
+      y: expect.closeTo(300),
+      r: expect.closeTo(80),
+    });
+    // A step opens above it.
+    for (const top of [380, 420, 470]) {
+      wait.moveTo(top);
+      for (let i = 0; i < 60; i++) {
+        frames();
+        expect(pearl.y + pearl.r).toBeLessThan(600);
+      }
+      expect(pearl.r).toBeGreaterThan(30);
+      expect(pearl.y - pearl.r).toBeGreaterThan(top);
+    }
+    wait.moveTo(580);
+    frames(200);
+    expect(pearl.r).toBeLessThan(1);
+    wait.moveTo(100);
+    frames(200);
+    expect(pearl.r).toBeCloseTo(80);
   });
 
   it("fades where it is when nothing follows it", () => {

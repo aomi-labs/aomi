@@ -49,7 +49,21 @@ type Entry = {
   shown: number;
   /** False once its page has left. It then only fades. */
   mounted: boolean;
+  /** Where the message box begins, under the words that scroll. */
+  floor: number;
 };
+
+/** How far the ring or thread close round the large pearl reaches. */
+const REACH = 1.35;
+const isClear = ({ y, r }: Pearl, floor: number) => y + r * REACH <= floor;
+/** Between the top of its room and the message box the pearl gets smaller, so
+ * it never goes under the box. Where only a dot would fit, there is none. */
+function keepClear(pearl: Pearl, top: number, floor: number): Pearl {
+  if (isClear(pearl, floor)) return pearl;
+  const fits = Math.min(pearl.r, (floor - top) / 2 / REACH);
+  const r = fits < 14 ? 0 : fits;
+  return { ...pearl, r, y: Math.min(pearl.y, floor - r * REACH) };
+}
 
 /** The newest picture that is at least half in view, or else the one that
  * shows most. One that covers another gives the page back when it leaves. */
@@ -97,7 +111,13 @@ export function createGuidedCanvas({ sky: wantsSky }: { sky: boolean }) {
   return {
     /** Shows a picture until the returned function is called. */
     add(host: Element, layer: () => Layer) {
-      const entry: Entry = { host, layer, shown: 0, mounted: true };
+      const entry: Entry = {
+        host,
+        layer,
+        shown: 0,
+        mounted: true,
+        floor: Infinity,
+      };
       entries.add(entry);
       version++;
       return () => {
@@ -197,15 +217,27 @@ export function createGuidedCanvas({ sky: wantsSky }: { sky: boolean }) {
         const room = active
           ? view.box(active.host)
           : { x: 0, y: 0, width, height };
+        for (const entry of entries) {
+          const words = entry.host.closest(".aui-thread-viewport");
+          if (!words) continue;
+          const { y, height } = view.box(words);
+          entry.floor = y + height - 8;
+        }
+        const floor =
+          active && layer?.kind !== "home" ? active.floor : Infinity;
         // The pearl stays on its room when words above it open or close. The
         // planet under the stories glides to its new height instead.
         if (place && layer?.kind !== "home") {
+          const clear = isClear(pearl, floor);
           pearl.x += room.x - place.x;
           pearl.y += room.y - place.y;
+          if (clear) Object.assign(pearl, keepClear(pearl, room.y, floor));
         }
         place = active && room;
         // Without a picture it fades where it is, and later grows in place.
-        const rest = layer?.rest(view, room) ?? { ...pearl, r: 0 };
+        const rest = layer
+          ? keepClear(layer.rest(view, room), room.y, floor)
+          : { ...pearl, r: 0 };
         if (pearl.r < 1) {
           pearl.x = rest.x;
           pearl.y = rest.y;
@@ -284,6 +316,11 @@ export function createGuidedCanvas({ sky: wantsSky }: { sky: boolean }) {
             continue;
           }
           context.save();
+          if (own.kind !== "home" && entry.floor < height) {
+            context.beginPath();
+            context.rect(0, 0, width, entry.floor);
+            context.clip();
+          }
           own.draw(view, view.box(entry.host), entry.shown);
           context.restore();
         }
