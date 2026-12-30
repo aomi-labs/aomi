@@ -105,6 +105,7 @@ const runtime = vi.hoisted(() => ({
     runWorkflow: vi.fn(),
     listScheduledRuns: vi.fn(),
     deleteScheduled: vi.fn(),
+    pauseScheduled: vi.fn(),
   },
 }));
 vi.mock("./run-review", () => ({ RunReview: () => <div>Wallet review</div> }));
@@ -387,8 +388,11 @@ it("refreshes idle chats, marks reports seen per viewer and deletes only on conf
   expect(screen.queryByText("Expired watch")).toBeNull();
   expect(screen.getByText("SOL is at or below $150")).toBeTruthy();
   fireEvent.click(screen.getByText("Alert on SOL"));
-  expect(screen.getByText("When SOL is at or below $150")).toBeTruthy();
-  expect(screen.getByText("Review your SOL position.")).toBeTruthy();
+  const alert = within(screen.getByRole("dialog"));
+  expect(alert.getByText("Tells you when")).toBeTruthy();
+  expect(alert.getByText("SOL is at or below $150")).toBeTruthy();
+  fireEvent.click(alert.getByRole("button", { name: "View message" }));
+  expect(alert.getByText("Review your SOL position.")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Edit with Aomi" })).toBeTruthy();
   fireEvent.click(screen.getAllByRole("button", { name: "Close" }).at(-1)!);
   fireEvent.click(screen.getByLabelText("Filter schedules"));
@@ -651,7 +655,6 @@ it("counts an in-flight final attempt as active, keeps polling, and does not tre
   fireEvent.click(navButton);
   fireEvent.click(await screen.findByText("Scheduled"));
   expect(screen.getByText("Run final attempt")).toBeTruthy();
-  expect(screen.getByText("Working")).toBeTruthy();
   expect(screen.queryByText("Failed")).toBeNull();
 
   fireEvent.click(screen.getByLabelText("Filter schedules"));
@@ -763,9 +766,7 @@ it("opens only an unsent question for a partly confirmed batch", async () => {
       transactions: [{ state: "confirmed" }, { state: "expired" }],
     });
     fireEvent.click(await screen.findByText(workflow.name));
-    expect(
-      await screen.findByText(/1 of 2 transactions confirmed/),
-    ).toBeVisible();
+    expect(await screen.findByText("Wallet review")).toBeVisible();
     expect(screen.queryByText("Run again")).toBeNull();
     fireEvent.click(screen.getByText("Ask about remaining steps"));
     await waitFor(() =>
@@ -923,13 +924,16 @@ it("keeps the approved revision visible after editing a scheduled workflow", asy
   openWorkflows(workflow, [{ ...conditionJob, workflow_version: 1 }]);
   fireEvent.click(await screen.findByText("Scheduled"));
   fireEvent.click(await screen.findByText(conditionJob.intent));
-  expect(await screen.findByText(/Uses v1, the latest is v2/)).toBeTruthy();
+  expect(await screen.findByText(/v1, the latest is v2/)).toBeTruthy();
   fireEvent.click(
     within(screen.getByRole("dialog")).getByRole("button", {
       name: workflow.name,
     }),
   );
-  expect(await screen.findByText(/Instructions · v2/)).toBeTruthy();
+  // The workflow's own page is its latest version.
+  expect(
+    await within(screen.getByRole("dialog")).findByText(/v2$/),
+  ).toBeTruthy();
 });
 
 it("reuses a condition only for the version and input values it was written for", async () => {
@@ -1010,7 +1014,9 @@ it("says why a schedule stopped, and keeps it open when a later poll fails", asy
   const reason =
     "Paused because a package it uses was updated. Review and save it again.";
   expect(screen.getByRole("alert")).toHaveTextContent(reason);
-  expect(screen.getByText("When Balance is positive")).toBeVisible();
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.getByText("Starts when")).toBeVisible();
+  expect(dialog.getByText("Balance is positive")).toBeVisible();
   expect(screen.getByText("Every time this becomes true")).toBeVisible();
   expect(screen.getByRole("button", { name: "View code" })).toHaveAttribute(
     "aria-expanded",
@@ -1026,7 +1032,11 @@ it("says why a schedule stopped, and keeps it open when a later poll fails", asy
 });
 
 it("opens the transaction a schedule is waiting on", async () => {
-  const waiting = { ...run, status: "needs_signature" };
+  const waiting = {
+    ...run,
+    status: "needs_signature",
+    summary: "Supplies 100 USDC",
+  };
   const calm = { ...run, thread_id: "earlier", summary: "All good" };
   runtime.account.listScheduledRuns.mockResolvedValue({
     runs: [waiting, calm],
@@ -1035,7 +1045,8 @@ it("opens the transaction a schedule is waiting on", async () => {
   fireEvent.click(await screen.findByText("Scheduled"));
   fireEvent.click(await screen.findByText(conditionJob.intent));
   expect(screen.queryByText("Prepare")).toBeNull();
-  fireEvent.click(await screen.findByText("Review transaction"));
+  expect(await screen.findByText("All good")).toBeVisible();
+  fireEvent.click(screen.getByText("Supplies 100 USDC"));
   await waitFor(() =>
     expect(runtime.account.getWorkflowRun).toHaveBeenCalledWith(
       run.thread_id,
@@ -1956,18 +1967,20 @@ it.each([
   ["confirmed", "Confirmed"],
   ["interrupted", "Failed"],
 ] as const)(
-  "shows %s consistently in Scheduled and its history",
+  "shows %s on the run, not on its schedule",
   async (status, label) => {
     const latest = { ...run, status };
     runtime.account.listScheduledRuns.mockResolvedValue({ runs: [latest] });
     openWorkflows(workflow, [{ ...job, last_run: latest }]);
     fireEvent.click(await screen.findByText("Scheduled"));
-    expect(await screen.findByText(label)).toBeVisible();
+    const row = await screen.findByText(job.intent);
     expect(screen.queryByText("Done")).toBeNull();
-    fireEvent.click(await screen.findByText(job.intent));
-    await waitFor(() =>
-      expect(screen.getAllByText(label).length).toBeGreaterThan(1),
-    );
+    // A run to sign also stands above the list.
+    if (label !== "To sign") expect(screen.queryByText(label)).toBeNull();
+    fireEvent.click(row);
+    const dialog = within(screen.getByRole("dialog"));
+    expect(await dialog.findByText(label)).toBeVisible();
+    expect(dialog.getByText("Scheduled")).toBeVisible();
     expect(screen.queryByText("needs_signature")).toBeNull();
   },
 );
@@ -2003,11 +2016,13 @@ it("lists several runs on the workflow's page and binds the chosen one", async (
   expect(screen.queryByRole("button", { name: /^Run / })).toBeNull();
   fireEvent.click(row);
   const page = within(screen.getByRole("dialog"));
-  expect(await page.findByText(/2 runs · v2/)).toBeVisible();
+  expect(await page.findByText(/2 runs/)).toBeVisible();
   expect(page.queryByText("Run now")).toBeNull();
-  expect(page.getByText("Prepares the SOL short")).toBeVisible();
-  expect(page.getByText("Prepares transactions")).toBeVisible();
-  expect(page.getByText("Report, read only")).toBeVisible();
+  expect(
+    page.getByText("Prepares the SOL short. Prepares transactions."),
+  ).toBeVisible();
+  expect(page.getByText(/Read only\.$/)).toBeVisible();
+  // Its schedules name their run.
   expect(page.getByText(/^Main · /)).toBeVisible();
   fireEvent.click(page.getByRole("button", { name: "Schedule Hedge sol" }));
   // The other run's condition reads that run's inputs.
@@ -2073,35 +2088,140 @@ it("names a schedule's run only when its workflow has several", async () => {
   expect(await screen.findByText("Treasury")).toBeVisible();
 });
 
-it("names the schedule once and opens a long prompt with Show all", async () => {
-  // jsdom has no layout: a clamped paragraph is 60px of 200.
-  vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(200);
-  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(60);
-  try {
-    const prompt =
-      "Check every stablecoin position and report the best market.";
-    runtime.account.listScheduledRuns.mockResolvedValue({ runs: [] });
-    openWorkflows(workflow, [
+it("names the schedule once and keeps its prompt in a closed row", async () => {
+  const prompt = "Check every stablecoin position and report the best market.";
+  runtime.account.listScheduledRuns.mockResolvedValue({ runs: [] });
+  openWorkflows(workflow, [
+    {
+      ...job,
+      last_run: null,
+      inline_text: prompt,
+      recurrence_seconds: 300,
+      trigger_at: 10,
+    },
+  ]);
+  fireEvent.click(await screen.findByText("Scheduled"));
+  fireEvent.click(await screen.findByText("Track price"));
+  const dialog = within(screen.getByRole("dialog", { name: "Track price" }));
+  expect(dialog.getByText("Every 5 minutes")).toBeVisible();
+  expect(dialog.queryByText(prompt)).toBeNull();
+  fireEvent.click(dialog.getByRole("button", { name: "View instructions" }));
+  expect(dialog.getByText(prompt)).toBeVisible();
+});
+
+const loan = { ...workflow, name: "Loan health" };
+const nightly = {
+  ...job,
+  intent: loan.name,
+  workflow_id: loan.id,
+  workflow_version: loan.version,
+  workflow_run: "main",
+  recurrence_seconds: 86_400,
+  trigger_at: 10,
+  next_run_at: 4_000_000_000,
+};
+
+it("shows a schedule's own status and its latest result, then the runs before it", async () => {
+  const failed = {
+    ...run,
+    thread_id: "newest",
+    status: "failed",
+    summary: "Couldn’t read Aave",
+  };
+  runtime.account.listScheduledRuns.mockResolvedValue({ runs: [failed, run] });
+  openWorkflows(loan, [{ ...nightly, last_run: failed }]);
+  fireEvent.click(await screen.findByText("Scheduled"));
+  fireEvent.click(await screen.findByText(loan.name));
+  const dialog = within(screen.getByRole("dialog"));
+  expect(await dialog.findByText("Earlier runs")).toBeVisible();
+  expect(dialog.getByText("Latest result")).toBeVisible();
+  // Its last run failed; the schedule itself is fine.
+  expect(dialog.getByText("Scheduled")).toBeVisible();
+  fireEvent.click(dialog.getByText("Couldn’t read Aave"));
+  await waitFor(() =>
+    expect(runtime.account.getWorkflowRun).toHaveBeenCalledWith(
+      "newest",
+      expect.any(AbortSignal),
+    ),
+  );
+});
+
+it("pauses a schedule from its footer", async () => {
+  runtime.account.listScheduledRuns.mockResolvedValue({ runs: [] });
+  runtime.account.pauseScheduled.mockResolvedValue({ paused: true });
+  openWorkflows(loan, [nightly]);
+  fireEvent.click(await screen.findByText("Scheduled"));
+  fireEvent.click(await screen.findByText(loan.name));
+  fireEvent.click(await screen.findByRole("button", { name: "Pause" }));
+  await waitFor(() =>
+    expect(runtime.account.pauseScheduled).toHaveBeenCalledWith("job", true),
+  );
+});
+
+it("says why a scheduled run failed and when it runs again by itself", async () => {
+  runtime.account.listScheduled.mockResolvedValue({
+    scheduled_threads: [nightly],
+  });
+  runtime.account.listWorkflows.mockResolvedValue({
+    workflows: [loan],
+    runs: [
       {
-        ...job,
-        last_run: null,
-        inline_text: prompt,
-        recurrence_seconds: 300,
-        trigger_at: 10,
+        ...sampleRun,
+        name: loan.name,
+        source: "schedule",
+        status: "failed",
+        summary: "Couldn’t read Aave on Base",
       },
-    ]);
-    fireEvent.click(await screen.findByText("Scheduled"));
-    fireEvent.click(await screen.findByText("Track price"));
-    const dialog = within(screen.getByRole("dialog", { name: "Track price" }));
-    expect(dialog.getByText("Every 5 minutes")).toBeVisible();
-    expect(dialog.queryByText("Starts")).toBeNull();
-    const text = dialog.getByText(prompt);
-    expect(text).toHaveClass("line-clamp-3", "font-normal");
-    fireEvent.click(dialog.getByRole("button", { name: "Show all" }));
-    expect(text).not.toHaveClass("line-clamp-3");
-    fireEvent.click(dialog.getByRole("button", { name: "Show less" }));
-    expect(text).toHaveClass("line-clamp-3");
-  } finally {
-    vi.restoreAllMocks();
-  }
+    ],
+  });
+  render(
+    <ScheduledProvider viewer="alice">
+      <WorkflowLink kind="run" value="job" />
+      <Nav />
+    </ScheduledProvider>,
+  );
+  fireEvent.click(await screen.findByText(loan.name));
+  expect(await screen.findByText("Couldn’t read Aave on Base.")).toBeVisible();
+  expect(screen.getByText("Runs again by itself")).toBeVisible();
+  expect(screen.getByText("Run again")).toBeVisible();
+});
+
+it("puts the run to sign above the workflow's schedule and recent runs", async () => {
+  runtime.account.listScheduled.mockResolvedValue({ scheduled_threads: [] });
+  runtime.account.listWorkflows.mockResolvedValue({
+    workflows: [workflow],
+    runs: [
+      {
+        ...sampleRun,
+        thread_id: "to-sign",
+        permission: "ask",
+        status: "needs_signature",
+        summary: "Supplies 100 USDC to Aave",
+        transactions: [{ state: "needs_signature", expires_at: 4_000_000_000 }],
+      },
+      {
+        ...sampleRun,
+        permission: "ask",
+        status: "partial",
+        summary: "Supplies 90 USDC",
+        transactions: [{ state: "confirmed" }, { state: "failed" }],
+      },
+    ],
+  });
+  render(
+    <ScheduledProvider viewer="alice">
+      <Nav />
+    </ScheduledProvider>,
+  );
+  fireEvent.click(screen.getByText(/^Tasks/));
+  fireEvent.click(
+    (await screen.findAllByText(workflow.name)).at(-1)!.closest("button")!,
+  );
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(dialog.getByText(workflow.description)).toBeVisible();
+  const card = dialog.getByText("Supplies 100 USDC to Aave");
+  const row = dialog.getByText("1 of 2 transactions confirmed");
+  expect(
+    card.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
 });

@@ -82,30 +82,41 @@ React chat widget and for first-party host composition.
 - Portfolio filters can search individual positions, protocols, wallets,
   tokens and chains. Workflow token inputs group catalog results by asset
   and require a specific deployment. Changing the network clears the token.
-- Rows and popups carry the logo of the workflow's first package, else of its
+- Rows and popups carry the icon Aomi picked for the workflow (a listed glyph or
+  a package it uses), else the logo of its first package, else of its
   main token, else an icon per kind. Templates follow saved workflows. New workflow offers chat or writing by hand.
 - Workflow popups share one layout (`scheduled/dialog.tsx`): everything sits
   on the same left and right edge, facts are one ruled table, and long or
   technical text (instructions, scripts, code, steps) is in closed rows at the
-  end. A workflow popup leads with its description, never its instructions. A
-  menu switches between the files of a workflow that has several.
+  end. A workflow's description sits under its title. The popup then shows the
+  run that waits for the person, its schedules and its last three runs. All
+  opens the full list. A menu switches between the files of a workflow that
+  has several.
+- A run row says what the run found, or how its transactions ended, with its
+  time and status (`runResult` in `scheduled/model.ts`). A failed run says why.
 - A wallet's logo keeps its brand colour when it stands alone in a row and
   takes the text colour inside a sentence. Token, chain and package marks
   always take the text colour.
 - A confirm opened from a popup slides up inside that popup's card
   (`SheetCardContext`). Elsewhere it is its own dialog.
 - A schedule popup is titled with the schedule's name. The cadence sits beside
-  the status; a condition states its plain summary first. Then it says what the
-  schedule does, a prompt cut to three lines with Show all, and its last and
-  next check. An older
-  condition without a summary reads “When its saved condition is met”.
-  Condition code sits behind View code. A failed refresh keeps the data on
+  the schedule's own status, which is never its last run's. A time schedule
+  shows its next and last run and the latest result. A condition shows its
+  plain summary with its last and next check. What the check read is large only
+  when it is one short number with a unit; other text is a plain line. An older
+  condition without a summary reads “Its saved condition is met”.
+  Condition code sits behind View code, a prompt behind View instructions.
+  Pause and Resume are footer buttons. A failed refresh keeps the data on
   screen.
 - Conditions are prepared in chat and reviewed before saving. The New
   schedule form sets times only. Scheduling sends one `request_id` per
   review, so a retry reuses the first schedule.
 - A run receipt with transactions leads with each transaction, what moved, the
-  wallet, network and fee. The report behind it was written before signing, so
+  wallet, network and fee. The fee is the `network_fee` the wallet itself paid,
+  each transaction once; a sponsored or unreported one shows none. “No tokens
+  moved” appears only when every transaction was reverted, never sent, or only
+  approved something (`noTokensMoved` in `commit/settlement.tsx`). A failed
+  run offers Run again, and says when its schedule starts it again by itself. The report behind it was written before signing, so
   it sits in a closed row named for that. Steps and run details follow. The
   full list is not polled while a receipt is open. Known wallet references display their
   wallet names.
@@ -330,7 +341,7 @@ hosts while reusing the same presentation and interaction implementation.
 - [auth/facts/wallet-kit.md](../../auth/facts/wallet-kit.md)
 - [apps/facts/app-surfaces.md](../../apps/facts/app-surfaces.md)
 
-The sign page links broadcast transaction hashes to supported explorers while confirmation is pending and after it is indexed. It shows **Retrying…** while an approved hosted commit reports a signing failure. A paymaster failure identifies gas sponsorship as the blocked step.
+The sign page links broadcast transaction hashes to supported explorers while confirmation is pending and after it is indexed. It shows **Retrying…** while an approved hosted commit reports a signing failure. A paymaster failure identifies gas sponsorship as the blocked step. Its result names the outcome (“1 of 2 transactions confirmed” for a batch that stopped), then each transaction with its state and explorer link, what moved, the wallet and the network fee once.
 
 When a wallet rule refuses an approval, the parked-commit card shows the rule's message. If the refusal carries `rule.allow`, the card offers **Allow this**, which files that change on the owner's rules route (`aomi.account.policy.change`) and opens Settings, where the owner approves it; otherwise it offers **Open wallet settings**.
 

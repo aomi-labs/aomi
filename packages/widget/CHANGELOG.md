@@ -1,5 +1,11 @@
 # @aomi-labs/widget
 
+## 6.0.67
+
+- Rework the workflow, schedule and run popups. A workflow's description sits under its title, with the run that waits for you, its schedules and its last runs below. Runs say what they found or why they failed, and a schedule shows its last and next check and its latest result.
+- Say the outcome first after signing: what was sent and received, the network fee your wallet paid, and that no tokens moved when that is certain.
+- Show the icon Aomi picked for a workflow.
+
 ## 6.0.66
 
 - Make the star on a finished answer's logo smaller, so it sits closer to the size of the small ring it grows from.

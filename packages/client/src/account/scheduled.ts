@@ -24,6 +24,10 @@ export type ScheduledRun = {
   summary: string | null;
   /** False when a script finished with nothing worth a notification. */
   notify?: boolean;
+  /** The run's own transactions, and how many of them confirmed. A
+   * `WorkflowRun` lists them in `transactions` instead. */
+  transaction_count?: number;
+  confirmed_count?: number;
 };
 
 export type ScheduledThreadView = {
@@ -97,6 +101,9 @@ export type Workflow = {
   version: number;
   name: string;
   description: string;
+  /** A generic icon's name or `package:<publisher/name>`, when one was
+   * picked. */
+  icon?: string;
   /** A file that no run names holds code the others import. */
   files: WorkflowFile[];
   runs: WorkflowEntry[];
@@ -105,7 +112,7 @@ export type Workflow = {
 
 export type WorkflowDraft = Pick<
   Workflow,
-  "name" | "description" | "files" | "runs"
+  "name" | "description" | "icon" | "files" | "runs"
 > &
   ({ id?: never; version?: never } | Pick<Workflow, "id" | "version">);
 export type WorkflowPermission = "read" | "ask" | "prepare" | "automatic";

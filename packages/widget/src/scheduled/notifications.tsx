@@ -8,7 +8,7 @@ import { BellIcon, BellSlashIcon } from "@/icons/ui-icons";
 import { useWidgetStorage } from "@/lib/widget-storage";
 import { useConfirmDialog } from "@/ui/aomi/confirm-dialog";
 import { AomiButton } from "@/ui/aomi/button";
-import { packageChanged, runState, running } from "./model";
+import { packageChanged, runResult, runState, running } from "./model";
 
 const change = "aomi:workflow-notifications";
 const enabledKey = (viewer: string) => `scheduled.notify.${viewer}`;
@@ -39,17 +39,6 @@ function useEnabled(storage: ScopedStorage, viewer: string) {
     () => false,
   );
 }
-
-/** A report is Markdown; a system notification shows plain text. */
-const plain = (text: string) =>
-  text
-    .replace(/(```|~~~)[\s\S]*?(\1|$)/g, " ")
-    .replace(/\{\{[^}]*\}\}/g, " ")
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/^\s*(#+|>|[-*])\s+/gm, "")
-    .replace(/\*\*|`/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
 
 type Alert = {
   tag: string;
@@ -87,15 +76,15 @@ function alerts(tasks: ScheduledThreadView[]) {
       "failed",
       "interrupted",
     ].includes(run.status);
-    const summary = plain(run.summary ?? "");
+    const found = runResult(run);
     const { label } = runState(run);
     result.push({
       tag: failure ? `${run.thread_id}:${run.status}` : run.thread_id,
       title,
       body:
         run.status === "complete"
-          ? summary || label
-          : [label, summary].filter(Boolean).join(": "),
+          ? found || label
+          : [label, found].filter(Boolean).join(": "),
       target: ["runs", run.thread_id],
     });
   }

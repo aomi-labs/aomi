@@ -6737,10 +6737,35 @@
           "display": {
             "$ref": "#/components/schemas/Display"
           },
+          "effects": {
+            "type": "object",
+            "description": "The signer's effects in a confirmed transaction's receipt: balance_changes, approvals and gas.",
+            "additionalProperties": true
+          },
+          "network_fee": {
+            "$ref": "#/components/schemas/CommitNetworkFee"
+          },
           "service_receipt": {
             "type": "object",
             "description": "The external action result, separate from approval of its message.",
             "additionalProperties": true
+          }
+        }
+      },
+      "CommitNetworkFee": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "What a confirmed or failed transaction paid the network. Absent when it is unknown or nothing was sent.",
+        "required": ["amount", "payer"],
+        "properties": {
+          "amount": {
+            "type": "string",
+            "description": "Decimal units of the chain's native coin."
+          },
+          "payer": {
+            "type": "string",
+            "enum": ["wallet", "sponsor"],
+            "description": "sponsor: someone else paid it for the signer."
           }
         }
       },
@@ -11510,6 +11535,14 @@
           "can_approve": {
             "type": "boolean",
             "description": "The commit awaits approval and this caller may approve it: the owner's portal session, or the connection the trade came from when its ask mode on the signing wallet is \"Ask in\" that connection or Instant."
+          },
+          "effects": {
+            "type": "object",
+            "description": "The signer's effects in a confirmed transaction's receipt: balance_changes, approvals and gas.",
+            "additionalProperties": true
+          },
+          "network_fee": {
+            "$ref": "#/components/schemas/CommitNetworkFee"
           },
           "service_receipt": {
             "type": "object",

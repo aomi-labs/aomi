@@ -236,6 +236,7 @@ export function Hub({
         }}
         name={pending?.name ?? "Workflow run"}
         runs={runs}
+        tasks={tasks}
         select={(run) => open("runs", run.thread_id)}
         ask={ask}
         close={close}
@@ -252,11 +253,7 @@ export function Hub({
       <Detail
         item={detail}
         runs={runs.filter((r) => r.workflow_id === detail.id && !r.test)}
-        activeRun={waiting.find(
-          (r) =>
-            r.workflow_id === detail.id &&
-            r.workflow_version === detail.version,
-        )}
+        waiting={waiting.find((r) => r.workflow_id === detail.id)}
         tasks={active.filter((t) => !t.retired && t.workflow_id === detail.id)}
         close={close}
         ask={ask}

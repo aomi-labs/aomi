@@ -1,4 +1,5 @@
 import {
+  CHAINS_BY_ID,
   CommitApprovalForbiddenError,
   CommitExpiredError,
   CommitNotFoundError,
@@ -35,6 +36,16 @@ async function open(aomi: Aomi, ref: string): Promise<CommitHandle> {
   }
 }
 
+/** What the wallet paid the network, for a landed or reverted transaction. */
+function fee(view: CommitRefView): string {
+  if (view.network_fee?.payer !== "wallet") return "";
+  const symbol =
+    view.chain_family === "svm"
+      ? "SOL"
+      : CHAINS_BY_ID[Number(view.chain_ref)]?.nativeCurrency.symbol;
+  return symbol ? ` · network fee ${view.network_fee.amount} ${symbol}` : "";
+}
+
 /** Where the commit ended up. */
 export function outcome(view: CommitRefView): string {
   const answer = answered(view);
@@ -42,9 +53,9 @@ export function outcome(view: CommitRefView): string {
   if (view.state === "confirmed")
     return view.signature
       ? `Signed · ${view.signature}`
-      : `Confirmed · ${view.transaction_url ?? view.transaction_id ?? ""}`;
+      : `Confirmed · ${view.transaction_url ?? view.transaction_id ?? ""}${fee(view)}`;
   if (isTerminalCommit(view))
-    return `${view.state} · ${view.failure_code ?? "no failure code"}`;
+    return `${view.state} · ${view.failure_code ?? "no failure code"}${fee(view)}`;
   return `Still ${view.state}; aomi tx review ${view.commit_id}`;
 }
 

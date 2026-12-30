@@ -18,8 +18,8 @@ import {
 import { actionReview } from "@/test/message-action";
 import { setDetailLevel } from "@/ui/aomi/detail-level";
 import { reviewState, RunReview } from "@/scheduled/run-review";
-import { confirmedEffects } from "@/scheduled/settlement";
 import { CommitSignPanel } from "./commit-sign-panel";
+import { confirmedMovements } from "./settlement";
 
 const signer = "0x1111111111111111111111111111111111111111";
 const ref = "cmt_panel";
@@ -487,6 +487,54 @@ describe("CommitSignPanel", () => {
     expect(screen.getByText(/Ask again to prepare it fresh/)).toBeTruthy();
   });
 
+  it("says a reverted transaction moved nothing but cost its fee", async () => {
+    const { handle } = await open(
+      view({
+        state: "failed",
+        action: null,
+        failure_code: "commit_chain_reverted",
+        transaction_id: `0x${"ef".repeat(32)}`,
+        network_fee: { amount: "0.0000013", payer: "wallet" },
+      }),
+    );
+    render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
+    expect(
+      screen.getByRole("heading", { name: "Transaction failed" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/No tokens moved\. You only paid the network fee\./),
+    ).toBeTruthy();
+    expect(screen.getByText("Network fee")).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: /Open in the explorer/ }),
+    ).toBeTruthy();
+  });
+
+  it("claims nothing about tokens or fees after an unexplained failure", async () => {
+    const { handle } = await open(
+      view({
+        state: "failed",
+        action: null,
+        failure_code: "commit_unknown",
+        transaction_id: `0x${"ef".repeat(32)}`,
+      }),
+    );
+    render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
+    expect(
+      screen.getByRole("heading", { name: "Transaction failed" }),
+    ).toBeTruthy();
+    expect(screen.queryByText(/No tokens moved|network fee/i)).toBeNull();
+  });
+
+  it("says nothing was signed when a request nobody opened expires", async () => {
+    const { handle } = await open(
+      view({ state: "expired", failure_code: "commit_expired", action: null }),
+    );
+    render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
+    expect(screen.getByRole("heading", { name: "Expired" })).toBeTruthy();
+    expect(screen.getByText(/Nothing was signed/)).toBeTruthy();
+  });
+
   it("asks for exactly the commit's signer before signing", async () => {
     kit.identity.address = "0x9999999999999999999999999999999999999999";
     const { handle } = await open(view());
@@ -825,10 +873,9 @@ describe("CommitSignPanel · sequential batch", () => {
       expect(matches([{ ...rows[0]!, ...edit }, rows[1]!])).toBe(false);
   });
 
-  it("counts a shared confirmed receipt once and ignores simulated or failed changes", () => {
+  it("counts a shared confirmed receipt once and ignores failed changes", () => {
     const effects = {
       balance_changes: [{ asset: "native", direction: "in", amount: "0.005" }],
-      gas: { native_cost: "0.000000000000000001" },
     };
     const one = { ...done(0, "confirmed"), effects };
     const again = {
@@ -836,18 +883,15 @@ describe("CommitSignPanel · sequential batch", () => {
       transaction_id: one.transaction_id,
       effects,
     };
-    expect(confirmedEffects([one, again])).toMatchObject({
-      fee: "0.000000000000000001",
-      changes: [{ amount: "0.005" }],
-    });
+    expect(confirmedMovements([one, again])).toMatchObject([
+      { amount: "0.005" },
+    ]);
     expect(
-      confirmedEffects([one, { ...again, transaction_id: "new" }]).fee,
-    ).toBe("0.000000000000000002");
-    expect(confirmedEffects([one, done(1, "confirmed")]).fee).toBeUndefined();
-    expect(confirmedEffects([{ ...one, state: "failed" }, leg(1)])).toEqual({
-      changes: [],
-      fee: undefined,
-    });
+      confirmedMovements([one, { ...again, transaction_id: "new" }]),
+    ).toHaveLength(2);
+    expect(confirmedMovements([{ ...one, state: "failed" }, leg(1)])).toEqual(
+      [],
+    );
   });
 
   it("sends every leg from one click, then reports the batch", async () => {
@@ -930,9 +974,13 @@ describe("CommitSignPanel · sequential batch", () => {
 
     fireEvent.click(screen.getByRole("button", { name: SEND }));
     expect(
-      await screen.findByRole("heading", { name: /fail/i }, { timeout: 3000 }),
+      await screen.findByRole(
+        "heading",
+        { name: "1 of 2 transactions confirmed" },
+        { timeout: 3000 },
+      ),
     ).toBeTruthy();
-    expect(screen.queryByText(/confirmed/i)).toBeNull();
+    expect(screen.queryByText(/No tokens moved/)).toBeNull();
   });
 });
 

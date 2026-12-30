@@ -1,5 +1,9 @@
 # @aomi-labs/client
 
+## 5.0.16
+
+- Type the network fee on a settled commit, a workflow's `icon`, and the transaction counts on scheduled runs.
+
 ## 5.0.14
 
 - Order replayed events by their turn, and acknowledge an action once.

@@ -522,15 +522,18 @@ export function TransactionCard({
 
 /**
  * A finished (or never sent) transaction in History: one line with its chain
- * mark and a status word. A sent one links to the explorer.
+ * mark and a status word. One that reached the chain links to the explorer.
  */
 export function HistoryRow({
   transaction: tx,
+  network: named = true,
 }: {
   transaction: ActivityTransaction;
+  /** Off where the network is named beside it. */
+  network?: boolean;
 }) {
   const { title, label, Icon, mark } = useCardFace(tx);
-  const network = networkOf(tx);
+  const network = named ? networkOf(tx) : undefined;
   const { signed, rejected, failed } = transactionProgress(tx);
   const confirmed = tx.commit?.state === "confirmed";
   const bridge = confirmed && !failed && !rejected ? tx.bridge : undefined;
@@ -562,8 +565,11 @@ export function HistoryRow({
     : tx.family === "svm"
       ? normalizeSolanaCluster(tx.cluster)
       : tx.chainId;
+  const reverted = tx.commit?.failure_code === "commit_chain_reverted";
   const href =
-    (confirmed || signed) && !rejected && !failed && hash && chain != null
+    (reverted || ((confirmed || signed) && !rejected && !failed)) &&
+    hash &&
+    chain != null
       ? explorerUrl(chain, "tx", hash)
       : null;
   const word = (
