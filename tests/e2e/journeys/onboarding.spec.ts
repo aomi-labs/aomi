@@ -657,6 +657,7 @@ test("sign in and check my loans runs exactly one read in this thread", async ({
     {
       type: "message",
       sender: "agent",
+      message_key: "loan-answer",
       content: "Check balances before deciding how much to repay.",
       onboarding: {
         facts: [

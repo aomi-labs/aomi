@@ -38,7 +38,8 @@ export function GuidedNext({ action }: { action: Next }) {
   const guest = useOnboarding();
   const account = useRuntimeAccount();
   const runtime = useOptionalAomiRuntime();
-  const turn = useMessage((s) => s.metadata?.custom?.aomiTurnId);
+  // Direct and segmented answers both carry the durable response key.
+  const reply = useMessage((s) => s.metadata?.custom?.aomiResponseMessageKey);
   const thread = runtime?.currentThreadId;
   const send = useReplySend();
   if (!send) return null;
@@ -47,12 +48,12 @@ export function GuidedNext({ action }: { action: Next }) {
       action.kind === "inspect" && checks.has(action.target)
         ? action.target
         : undefined;
-    if (!target || !thread || typeof turn !== "string" || !turn)
+    if (!target || !thread || typeof reply !== "string" || !reply)
       return <SignInOffer />;
     return (
       <SignInOffer
         check={{
-          key: JSON.stringify([thread, turn, target]),
+          key: JSON.stringify([thread, reply, target]),
           label: `Sign in and check my ${target}`,
           request: `Read only: check my ${target} relevant to this question in authorized wallets. Explain any missing access. Don’t prepare, stage, sign or submit anything.`,
           ready:

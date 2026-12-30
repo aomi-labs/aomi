@@ -10,8 +10,8 @@ import {
   MessagePrimitive,
   ThreadPrimitive,
   useExternalStoreRuntime,
-  type ThreadMessageLike,
 } from "@assistant-ui/react";
+import { projectAssistantMessages } from "@aomi-labs/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ReplySendBlocked } from "./reply-prompts";
 import { AssistantTurnParts } from "./assistant-turn-parts";
@@ -67,21 +67,34 @@ function Fixture({
   running?: boolean;
   stale?: boolean;
 }) {
-  const messages: ThreadMessageLike[] = [
-    { id: "q", role: "user", content: "My pools" },
+  const meta = (sequence: number) => ({
+    event_id: "event-" + sequence,
+    occurred_at: 1_735_000_000_000 + sequence,
+    sequence,
+    turn_id: "t",
+  });
+  const messages = projectAssistantMessages([
     {
-      id: "a",
-      role: "assistant",
-      content: source,
-      metadata: {
-        custom: {
-          aomiTurnId: "t",
-          aomiOnboarding: onboarding,
-          aomiTurnState: running ? "processing" : "complete",
-        },
-      },
+      ...meta(1),
+      type: "message",
+      sender: "user",
+      message_key: "question",
+      content: "My pools",
     },
-  ];
+    {
+      ...meta(2),
+      type: "message",
+      sender: "agent",
+      message_key: "answer",
+      content: source,
+      onboarding,
+    },
+    {
+      ...meta(3),
+      type: "turn_state_changed",
+      state: running ? "processing" : "complete",
+    },
+  ]);
   if (stale)
     messages.push({ id: "next", role: "user", content: "Something else" });
   const runtime = useExternalStoreRuntime({
@@ -577,7 +590,7 @@ it.each(["positions", "loans"])(
       name: `Sign in and check my ${target}`,
     });
     fireEvent.click(button);
-    const key = JSON.stringify(["chat", "t", target]);
+    const key = JSON.stringify(["chat", "answer", target]);
     const options = openPicker.mock.calls[0]![0];
     expect(options.continueKey).toBe(key);
     expect(options.purpose.text).toContain(`Read only: check my ${target}`);
