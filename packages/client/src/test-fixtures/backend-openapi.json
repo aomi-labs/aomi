@@ -4441,6 +4441,24 @@
           "admin"
         ]
       }
+    },
+    "/v1/portfolio/position/details": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {},
+          {
+            "accountBearer": []
+          }
+        ],
+        "x-aomi-auth": [
+          "optional_account"
+        ]
+      }
     }
   },
   "components": {
