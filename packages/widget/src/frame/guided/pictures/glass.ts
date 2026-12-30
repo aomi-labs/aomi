@@ -2,7 +2,7 @@ import type { View } from "../canvas";
 import { smooth } from "../paint";
 import { AIR, DEEP, LIGHT, MID, WARM, type Colour } from "../pearl";
 
-/** Pictures with light, water or chrome in them are painted on the graphics
+/** Pictures with light or chrome in them are painted on the graphics
  * card, on one hidden canvas they share, and copied into place. */
 const VERTEX = `#version 300 es
 void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0.,1.);}`;
@@ -16,14 +16,10 @@ uniform vec2 origin;   // the picture's middle, in pixels
 uniform float unit;    // pixels in one unit
 uniform float value,time,lean,dots;
 out vec4 result;
-const float TAU=6.2831853;
 const vec3 DEEP=${vec(DEEP)},MID=${vec(MID)},AIR=${vec(AIR)},WARM=${vec(WARM)},ACCENT=${vec([201, 143, 136])},LIGHT=${vec(LIGHT)};
 float film=1.;
 float sq(float x){return x*x;}
 float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
-float noise(vec2 x){vec2 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
-float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*noise(p);p=mat2(1.6,1.2,-1.2,1.6)*p+7.1;a*=.5;}return s;}
-vec2 turn(vec2 p,float a){float c=cos(a),s=sin(a);return vec2(c*p.x+s*p.y,c*p.y-s*p.x);}
 float over(float d){float e=1./unit;return smoothstep(e,-e,d);}
 // The same recipe as pearlAt in sky.ts, without its warm second shine.
 vec3 pearl(vec2 e,float drift){

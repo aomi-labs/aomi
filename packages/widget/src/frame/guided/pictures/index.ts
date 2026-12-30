@@ -5,6 +5,7 @@ import { beam } from "./beam";
 import { fan } from "./fan";
 import { keys } from "./keys";
 import type { Draw } from "./measure";
+import { ring } from "./ring";
 import { sheet } from "./sheet";
 
 const funding: Draw = (visual) => {
@@ -12,26 +13,21 @@ const funding: Draw = (visual) => {
   return series && blades(series, visual);
 };
 
-/** The drawing for a relation and event. "relation" alone is the general one,
- * for events without their own and for data that does not fit the special one. */
-export const pictures: Record<string, Draw> = {
-  comparison: fan,
-  "comparison/rates": fan,
+/** What the backend sends, by relation and event. */
+const pictures: Record<string, Draw> = {
   "comparison/odds": beam,
-  "share/holders": keys,
+  "comparison/rates": fan,
   range: sheet,
   "range/breakout": sheet,
   "series/funding": funding,
+  "share/holders": keys,
+  "share/rewards": ring,
 };
 
-/** Turns checked data into a drawing. Undefined when the relation is not known
- * or the readings cannot be drawn truthfully. */
+/** Turns checked data into a drawing. Undefined for any other relation or
+ * event, and for readings that cannot be drawn truthfully. */
 export function drawPicture(visual: GuidedVisual): Drawing | undefined {
   const { relation, event } = visual;
-  const own = (key: string) =>
-    Object.hasOwn(pictures, key) ? pictures[key]!(visual) : undefined;
-  const drawing = own(`${relation}/${event}`);
-  // Prices that do not work as a market say nothing as a plain comparison.
-  if (drawing || event === "odds") return drawing;
-  return own(relation);
+  const key = event ? `${relation}/${event}` : relation;
+  return Object.hasOwn(pictures, key) ? pictures[key]!(visual) : undefined;
 }

@@ -36,11 +36,8 @@ export function measured(
 
 /** How much of the whole a part is, from 0 to 1. A part that is negative or
  * larger than its whole is not a share of it. */
-export function shareOf(
-  visual: GuidedVisual,
-  [part, whole]: readonly [string, string] = ["part", "whole"],
-) {
-  const found = measured(visual, [part, whole]);
+export function shareOf(visual: GuidedVisual) {
+  const found = measured(visual, ["part", "whole"]);
   if (!found) return;
   const [some, all] = found.numbers as [number, number];
   if (!(all > 0) || some < 0 || some > all) return;
@@ -48,13 +45,9 @@ export function shareOf(
   return { share: some / all, part: first, whole: second };
 }
 
-/** The two readings of a comparison. The first is the one it is about. */
-export function pairOf(visual: GuidedVisual) {
-  const [first, second] = visual.rows.filter(
-    ({ role }) => role !== "estimate" && role !== "value",
-  );
-  return first && second && measured(visual, [first.role, second.role]);
-}
+/** Two rates. The first is the one the answer chose. */
+export const pairOf = (visual: GuidedVisual) =>
+  measured(visual, ["chosen", "other"]);
 
 /** A number of any size as a turn or a height from -1 to 1. It is 1 - 1/e of
  * the way at `scale`. */
