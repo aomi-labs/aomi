@@ -116,40 +116,31 @@ test("refreshing ideas keeps the same guest, selecting one and following up adva
   agent,
   page,
 }) => {
-  const visible = async () =>
-    (
-      await Promise.all(
-        suggestions.map(async (s) =>
-          (await button(page, s.label).isVisible()) ? s.label : null,
-        ),
-      )
-    ).filter(Boolean);
-  await expect.poll(visible).toHaveLength(3);
-  await expect(
-    page.getByRole("heading", { name: "What’s on your mind this week?" }),
-  ).toBeVisible();
-  await expect(button(page, suggestions[0]!.label)).toContainText(
+  const headline = page.locator(".aomi-guided-headline");
+  const pick = page.locator(".aomi-guided-act");
+  await expect(headline).toHaveText(suggestions[0]!.label);
+  await expect(page.locator(".aomi-guided-meta")).toContainText(
     "ETH −3.21% · 24h",
   );
-  await expect(
-    page
-      .locator(".aui-chat-column header")
-      .getByRole("button", { name: "Sign in" }),
-  ).toBeVisible();
-  await expect(page.locator(".aomi-tape")).toHaveCount(0);
-  const initial = await visible();
+  await expect(button(page, "Sign in")).toBeVisible();
+  for (const story of suggestions) {
+    await expect(headline).toHaveText(story.label);
+    await expect(pick).toHaveText(story.prompt);
+    await pick.press("ArrowRight");
+  }
+  await expect(headline).toHaveText(suggestions[0]!.label);
   await button(page, "New ideas").click();
-  await expect.poll(visible).not.toEqual(initial);
-  await expect.poll(visible).toHaveLength(3);
+  await expect(headline).not.toHaveText(suggestions[0]!.label);
+  await expect(pick).toBeVisible();
   expect(agent.starts()).toHaveLength(0);
   await hold(page);
-  const label = (await visible())[0]!;
+  const label = await headline.innerText();
   const prompt = sent(suggestions.find((s) => s.label === label)!);
   agent.replies.set(
     prompt,
     "Here is an example.\n\n{{prompt:Compare options}}",
   );
-  await button(page, label).click();
+  await pick.click();
   await at(page, 1);
   await page.locator("body").press("ArrowLeft");
   await at(page, 0, 2);
@@ -234,7 +225,7 @@ Example allocation.`,
     .filter({ hasText: "USDC" });
   await expect(slice).toContainText("25%");
   await hold(page);
-  await expect(page.locator(".aomi-orbits")).toHaveCSS("opacity", "0.13");
+  await expect(slice).toBeInViewport();
   await widget.activate(slice);
   await expect(slice).toHaveAttribute("data-active", "true");
   await at(page, 2);
@@ -258,7 +249,7 @@ Illustrative swap only.`,
     widget.replies.getByLabel("Illustrative flow").locator("[data-flow-node]"),
   ).toHaveCount(2);
   await at(page, 3);
-  await expect(page.locator(".aomi-links")).toHaveCSS("opacity", "0.22");
+  await expect(widget.replies.getByLabel("Illustrative flow")).toBeVisible();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
@@ -495,7 +486,7 @@ test("a guest can explore a card, ask for help and open sign-in from a plain rep
   await expect(story).toBeVisible();
   await expect(story).toHaveAttribute("href", card.url);
   // The card sends what it shows, and nothing the visitor cannot see.
-  await button(page, card.label).click();
+  await button(page, `${card.label}. ${card.prompt}`).click();
   await expect(widget.stop).toBeVisible();
   expect(agent.starts().map(({ message }) => message)).toEqual([sent(card)]);
   const thread = agent.sessions()[0]!.id;
@@ -928,9 +919,9 @@ test("the opening scene moves with the guest's motion preference", async ({
   page,
 }, info) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  const scene = page.locator("canvas.aomi-guided-scene");
+  const scene = page.locator(".aomi-guided-canvas canvas").last();
   await expect(scene).toBeVisible();
-  await expect(button(page, suggestions[0]!.label)).toBeVisible();
+  await expect(page.locator(".aomi-guided-act")).toHaveText(suggestions[0]!.prompt);
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   const frames = () =>
     scene.evaluate(async (canvas: HTMLCanvasElement) => {
