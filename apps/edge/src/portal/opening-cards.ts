@@ -17,7 +17,7 @@ export type ToolEvent = {
 /** One successful tool result. Its arguments are the model's, so they are left out. */
 export type Read = {
   tool: string;
-  result: unknown;
+  result: Fields;
   at: number;
   /** The package the host says answered, by name. Absent for anything else. */
   source?: string;
@@ -96,7 +96,6 @@ function identities(row: Fields, read: Read) {
   const primary = row.symbol ?? row.coin ?? row.asset ?? row.market;
   const id =
     read.tool === "defillama_prices" &&
-    isFields(read.result) &&
     read.result.source === "defillama" &&
     typeof row.key === "string"
       ? /^coingecko:([a-z0-9-]+)$/.exec(row.key)?.[1]
@@ -236,6 +235,7 @@ function evidence(
   now: number,
 ): Evidence | null {
   const found: Evidence[] = [];
+  const subject = asset.toLowerCase();
   const hostRate = RATE.test(metric) && !PERCENT.test(metric);
   let unusable = false;
   const visit = (node: unknown, around: Fields[], inherited: string[]) => {
@@ -247,7 +247,7 @@ function evidence(
     const near = [node, ...around];
     const own = identities(node, read);
     const names = own.length ? own : inherited;
-    const matches = names.includes(asset.toLowerCase());
+    const matches = names.includes(subject);
     // Host displays belong to the whole result, not a row within it.
     if (hostRate && !matches && (own.length || Object.hasOwn(node, metric)))
       unusable = true;
@@ -299,7 +299,7 @@ function headline(
   now: number,
 ): string | null {
   for (const { tool, result, at } of reads) {
-    const rows = (result as Fields).results;
+    const rows = result.results;
     if (tool !== "web_search" || !Array.isArray(rows)) continue;
     for (const row of rows as Fields[])
       if (
@@ -372,14 +372,16 @@ export function cardsFrom(
       taken.has(prompt)
     )
       return [];
-    const read = reads
-      .filter(
-        ({ tool, source, result }) =>
-          source &&
-          tool === row.tool &&
-          mentions(JSON.stringify(result), asset),
+    let read: Read | undefined;
+    for (const candidate of reads) {
+      const { tool, source, result } = candidate;
+      if (
+        source &&
+        tool === row.tool &&
+        mentions(JSON.stringify(result), asset)
       )
-      .at(-1);
+        read = candidate;
+    }
     const held = read && evidence(read, asset, row.metric, now);
     const label = headline(reads, url, asset, now);
     if (!read || !held?.figure || now - held.observedAt >= HOUR || !label)

@@ -813,6 +813,28 @@ describe("Composer questions", () => {
   });
 });
 
+function guided(request: UserInputRequest, slot: HTMLElement | null = null) {
+  const onboarding = {
+    suggestions: [],
+    refresh: vi.fn(),
+    onAdvance: vi.fn(),
+    onInvite: vi.fn(),
+  };
+  const tree = () => (
+    <OnboardingContext.Provider value={onboarding}>
+      <GuidedQuestionSlot.Provider value={slot}>
+        {panel()}
+      </GuidedQuestionSlot.Provider>
+    </OnboardingContext.Provider>
+  );
+  runtimeState.pendingActions = [pending(request)];
+  const view = render(tree());
+  return (next: UserInputRequest) => {
+    runtimeState.pendingActions = [{ ...pending(next), id: "act-2" }];
+    view.rerender(tree());
+  };
+}
+
 describe("Help for a guest's choice", () => {
   const choice = (...ids: string[]) => ({
     kind: "form" as const,
@@ -828,21 +850,6 @@ describe("Help for a guest's choice", () => {
       },
     ],
   });
-  const guided = (request: UserInputRequest) => {
-    runtimeState.pendingActions = [pending(request)];
-    return render(
-      <OnboardingContext.Provider
-        value={{
-          suggestions: [],
-          refresh: vi.fn(),
-          onAdvance: vi.fn(),
-          onInvite: vi.fn(),
-        }}
-      >
-        {panel()}
-      </OnboardingContext.Provider>,
-    );
-  };
   const help = () =>
     screen.queryAllByRole("button", { name: /Help me decide/ });
 
@@ -899,60 +906,38 @@ describe("Help for a guest's choice", () => {
 });
 
 describe("Full-page guest controls", () => {
-  function page(request: UserInputRequest) {
-    runtimeState.pendingActions = [pending(request)];
-    const slot = document.createElement("div");
+  const slot = document.createElement("div");
+  beforeEach(() => {
     document.body.append(slot);
-    const tree = () => (
-      <OnboardingContext.Provider
-        value={{
-          suggestions: [],
-          refresh: vi.fn(),
-          onAdvance: vi.fn(),
-          onInvite: vi.fn(),
-        }}
-      >
-        <GuidedQuestionSlot.Provider value={slot}>
-          {panel()}
-        </GuidedQuestionSlot.Provider>
-      </OnboardingContext.Provider>
-    );
-    const view = render(tree());
-    return {
-      next: (next: UserInputRequest) => {
-        runtimeState.pendingActions = [{ ...pending(next), id: "act-2" }];
-        view.rerender(tree());
-      },
-      remove: () => slot.remove(),
-    };
-  }
+  });
+  afterEach(() => slot.remove());
+
   it("keeps context on the owning request and submits only the chosen ID", async () => {
-    const p = page({
-      ...formRequest,
-      fields: [
-        {
-          name: "asset",
-          label: "Which coin?",
-          field_type: "select",
-          required: true,
-          options: [
-            { id: "btc", label: "Bitcoin" },
-            { id: "eth", label: "Ether" },
-          ],
-        },
-      ],
-      onboarding: { facts: [{ text: "Compare to the previous record." }] },
-    });
-    try {
-      expect(screen.getByText("Compare to the previous record.")).toBeVisible();
-      click("Ether");
-      click("Continue");
-      await waitFor(() => reply({ asset: "eth" }));
-      p.next({ ...options });
-      expect(screen.queryByText("Compare to the previous record.")).toBeNull();
-    } finally {
-      p.remove();
-    }
+    const next = guided(
+      {
+        ...formRequest,
+        fields: [
+          {
+            name: "asset",
+            label: "Which coin?",
+            field_type: "select",
+            required: true,
+            options: [
+              { id: "btc", label: "Bitcoin" },
+              { id: "eth", label: "Ether" },
+            ],
+          },
+        ],
+        onboarding: { facts: [{ text: "Compare to the previous record." }] },
+      },
+      slot,
+    );
+    expect(screen.getByText("Compare to the previous record.")).toBeVisible();
+    click("Ether");
+    click("Continue");
+    await waitFor(() => reply({ asset: "eth" }));
+    next({ ...options });
+    expect(screen.queryByText("Compare to the previous record.")).toBeNull();
   });
 
   it("replaces a submitted Help question with live choices", async () => {
@@ -972,53 +957,48 @@ describe("Full-page guest controls", () => {
         },
       ],
     };
-    const p = page(form);
-    try {
-      click("Help me decide");
-      click("Continue");
-      await waitFor(() => reply({ view: "help_me_decide" }));
-      p.next({ ...form, call_id: "follow-up" });
-      click("Lower");
-      expect(screen.getByRole("button", { name: "Lower" })).toHaveAttribute(
-        "aria-pressed",
-        "true",
-      );
-      click("Continue");
-      await waitFor(() =>
-        expect(runtimeState.respondToAction).toHaveBeenLastCalledWith("act-2", {
-          status: "user_input",
-          value: { view: "down" },
-        }),
-      );
-    } finally {
-      p.remove();
-    }
+    const next = guided(form, slot);
+    click("Help me decide");
+    click("Continue");
+    await waitFor(() => reply({ view: "help_me_decide" }));
+    next({ ...form, call_id: "follow-up" });
+    click("Lower");
+    expect(screen.getByRole("button", { name: "Lower" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    click("Continue");
+    await waitFor(() =>
+      expect(runtimeState.respondToAction).toHaveBeenLastCalledWith("act-2", {
+        status: "user_input",
+        value: { view: "down" },
+      }),
+    );
   });
   it("lets a guest override the slider with an exact decimal and checks its limit", async () => {
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
-    const p = page({
-      ...formRequest,
-      fields: [
-        {
-          name: "size",
-          label: "How much?",
-          field_type: "amount",
-          required: true,
-          quantity: { token: "USDC", decimals: 6, max: "100" },
-        },
-      ],
-    });
-    try {
-      fireEvent.keyDown(screen.getByRole("slider"), { key: "End" });
-      const entry = screen.getByLabelText(/Exact amount/);
-      expect(entry).toHaveValue("100");
-      fireEvent.change(entry, { target: { value: "101" } });
-      expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
-      fireEvent.change(entry, { target: { value: "73.410003" } });
-      click("Continue");
-      await waitFor(() => reply({ size: "73.410003" }));
-    } finally {
-      p.remove();
-    }
+    guided(
+      {
+        ...formRequest,
+        fields: [
+          {
+            name: "size",
+            label: "How much?",
+            field_type: "amount",
+            required: true,
+            quantity: { token: "USDC", decimals: 6, max: "100" },
+          },
+        ],
+      },
+      slot,
+    );
+    fireEvent.keyDown(screen.getByRole("slider"), { key: "End" });
+    const entry = screen.getByLabelText(/Exact amount/);
+    expect(entry).toHaveValue("100");
+    fireEvent.change(entry, { target: { value: "101" } });
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+    fireEvent.change(entry, { target: { value: "73.410003" } });
+    click("Continue");
+    await waitFor(() => reply({ size: "73.410003" }));
   });
 });

@@ -12,6 +12,7 @@ import { StageCanvas } from "./canvas";
 import { clamp, Pearl } from "./pearl";
 import { GuidedPicture } from "./picture";
 import { Keyboard, keyPlace, type Key } from "./scene";
+import { lengthOf } from "./stories";
 import type { GuidedVisual } from "./series";
 
 export { GuidedStage } from "./stage";
@@ -27,9 +28,6 @@ export type GuidedOutcomeProps = {
   /** Details and actions. This component adds none of its own. */
   children: ReactNode;
 };
-
-/** A long line from the agent steps down in size instead of filling the page. */
-const lengthOf = (text: string) => (text.length > 64 ? "long" : undefined);
 
 /** Facts that are whole sentences read as one paragraph. */
 const isProse = (facts: readonly string[]) =>
@@ -57,13 +55,7 @@ export function GuidedOutcome({
           <h2
             id={id}
             className="aomi-guided-headline aomi-guided-in"
-            data-length={
-              headline.length > 90
-                ? "longer"
-                : headline.length > 60
-                  ? "long"
-                  : undefined
-            }
+            data-length={lengthOf(headline, 60, 90)}
           >
             {headline}
           </h2>
@@ -83,18 +75,6 @@ export function GuidedOutcome({
       </div>
     </section>
   );
-}
-
-/** Which button the pointer or the keyboard is on. -1 for none. */
-function useActive() {
-  const [active, setActive] = useState(-1);
-  const watch = (index: number) => ({
-    onPointerEnter: () => setActive(index),
-    onPointerLeave: () => setActive(-1),
-    onFocus: () => setActive(index),
-    onBlur: () => setActive(-1),
-  });
-  return [active, watch] as const;
 }
 
 export type GuidedChoiceOption = {
@@ -197,7 +177,7 @@ export function GuidedChoice({
 }: GuidedChoiceProps) {
   const id = useId();
   const group = useRef<HTMLDivElement>(null);
-  const [hovered, watch] = useActive();
+  const [hovered, setHovered] = useState(-1);
   const active =
     hovered < 0 ? choices.findIndex(({ id }) => id === selected) : hovered;
   const picture = pictureFor(choices);
@@ -217,7 +197,7 @@ export function GuidedChoice({
         <h2
           id={id}
           className="aomi-guided-title"
-          data-length={lengthOf(question)}
+          data-length={lengthOf(question, 64)}
         >
           {question}
         </h2>
@@ -251,7 +231,10 @@ export function GuidedChoice({
                   } as CSSProperties)
                 }
                 onClick={() => onPick(key)}
-                {...watch(index)}
+                onPointerEnter={() => setHovered(index)}
+                onPointerLeave={() => setHovered(-1)}
+                onFocus={() => setHovered(index)}
+                onBlur={() => setHovered(-1)}
               >
                 {picture === "rates" && (
                   <Rings share={highest > 0 ? rate! / highest : 0} />
@@ -383,7 +366,7 @@ export function GuidedAmount(props: GuidedAmountProps) {
       <h2
         id={id}
         className="aomi-guided-title"
-        data-length={lengthOf(question)}
+        data-length={lengthOf(question, 64)}
       >
         {question}
       </h2>

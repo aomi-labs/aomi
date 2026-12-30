@@ -78,11 +78,15 @@ const text =
   "Two pools found.\n\n{{prompt:Compare yields}}\n{{prompt:Review approval|Review USDC allowance for Permit2 on Base}}";
 function Fixture({
   source = text,
+  guest = false,
+  explore = null,
   onboarding,
   running = false,
   stale = false,
 }: {
   source?: string;
+  guest?: boolean;
+  explore?: (() => void) | null;
   onboarding?: import("@aomi-labs/client").MessageEvent["onboarding"];
   running?: boolean;
   stale?: boolean;
@@ -124,15 +128,22 @@ function Fixture({
     convertMessage: (message) => message,
   });
   return (
-    <AssistantRuntimeProvider runtime={runtime}>
-      <ThreadPrimitive.Root>
-        <ReplySendBlocked.Provider value={state.sendDisabled}>
-          <ThreadPrimitive.Messages
-            components={{ UserMessage: () => null, AssistantMessage: Answer }}
-          />
-        </ReplySendBlocked.Provider>
-      </ThreadPrimitive.Root>
-    </AssistantRuntimeProvider>
+    <OnboardingContext.Provider value={guest ? guided : undefined}>
+      <ExploreIdeas.Provider value={explore}>
+        <AssistantRuntimeProvider runtime={runtime}>
+          <ThreadPrimitive.Root>
+            <ReplySendBlocked.Provider value={state.sendDisabled}>
+              <ThreadPrimitive.Messages
+                components={{
+                  UserMessage: () => null,
+                  AssistantMessage: Answer,
+                }}
+              />
+            </ReplySendBlocked.Provider>
+          </ThreadPrimitive.Root>
+        </AssistantRuntimeProvider>
+      </ExploreIdeas.Provider>
+    </OnboardingContext.Provider>
   );
 }
 
@@ -306,9 +317,7 @@ it.each([
 it("lets a guest continue after signing in without auto-sending", async () => {
   // A useful answer can invite sign-in without a prior question or amount.
   const at = (guest: boolean) => (
-    <OnboardingContext.Provider value={guest ? guided : undefined}>
-      <Fixture source={`Ready.\n\n{{offer_sign_in:${LURE}}}`} />
-    </OnboardingContext.Provider>
+    <Fixture guest={guest} source={`Ready.\n\n{{offer_sign_in:${LURE}}}`} />
   );
   state.account = { kind: "guest", id: "g" };
   const { rerender } = render(at(true));
@@ -327,9 +336,7 @@ it("lets a guest continue after signing in without auto-sending", async () => {
 it("ignores model-provided sign-in labels", async () => {
   state.account = { kind: "guest", id: "g" };
   render(
-    <OnboardingContext.Provider value={guided}>
-      <Fixture source={`No wallet yet.\n\n{{offer_sign_in:${LURE}}}`} />
-    </OnboardingContext.Provider>,
+    <Fixture guest source={`No wallet yet.\n\n{{offer_sign_in:${LURE}}}`} />,
   );
   fireEvent.click(
     await screen.findByRole("button", { name: "Sign in to continue" }),
@@ -395,11 +402,7 @@ it.each([
       "",
       "{{prompt:" + follow + "}}",
     ].join("\n");
-    render(
-      <OnboardingContext.Provider value={guided}>
-        <Fixture source={source} />
-      </OnboardingContext.Provider>,
-    );
+    render(<Fixture guest source={source} />);
     expect(
       await screen.findByRole("heading", { name: "Review your options" }),
     ).toBeVisible();
@@ -437,11 +440,12 @@ it.each(["found", "partial", "blocked", "failed"])(
     state.account = { kind: "guest", id: "g" };
     const explore = vi.fn();
     const tree = (stale: boolean) => (
-      <OnboardingContext.Provider value={guided}>
-        <ExploreIdeas.Provider value={explore}>
-          <Fixture source={resultSource(status)} stale={stale} />
-        </ExploreIdeas.Provider>
-      </OnboardingContext.Provider>
+      <Fixture
+        guest
+        explore={explore}
+        source={resultSource(status)}
+        stale={stale}
+      />
     );
     const { rerender } = render(tree(false));
     expect(
@@ -474,11 +478,7 @@ it.each(["found", "partial", "blocked", "failed"])(
 it("leaves an exit on plain answers without inventing account benefits", async () => {
   state.account = { kind: "guest", id: "g" };
   render(
-    <OnboardingContext.Provider value={guided}>
-      <ExploreIdeas.Provider value={vi.fn()}>
-        <Fixture source="A market was not verified." />
-      </ExploreIdeas.Provider>
-    </OnboardingContext.Provider>,
+    <Fixture guest explore={vi.fn()} source="A market was not verified." />,
   );
   expect(
     await screen.findByRole("button", { name: "Try another idea" }),
@@ -505,9 +505,7 @@ const onboarding = {
 
 it("hides private visual hints in a guided answer without a result block", async () => {
   render(
-    <OnboardingContext.Provider value={guided}>
-      <Fixture source="Consider the time horizon. [visual t_a52f36056c]" />
-    </OnboardingContext.Provider>,
+    <Fixture guest source="Consider the time horizon. [visual t_a52f36056c]" />,
   );
   expect(await screen.findByText("Consider the time horizon.")).toBeVisible();
   expect(screen.queryByText(/t_a52f36056c/)).toBeNull();
@@ -630,25 +628,25 @@ it("shows history without restoring an old primary action", async () => {
   expect(screen.queryByRole("button", { name: "See the terms" })).toBeNull();
 });
 
+const accountCheck = (target: string) => ({
+  ...onboarding,
+  result: {
+    ...result,
+    action: {
+      ...result.action,
+      kind: "inspect" as const,
+      gate: "sign_in" as const,
+      target,
+    },
+  },
+});
+
 it.each(["positions", "loans"])(
   "continues only the selected %s read after verified login",
   async (target) => {
-    const gated = {
-      ...onboarding,
-      result: {
-        ...result,
-        action: {
-          ...result.action,
-          gate: "sign_in" as const,
-          kind: "inspect" as const,
-          target,
-        },
-      },
-    };
+    const gated = accountCheck(target);
     const page = (guest: boolean) => (
-      <OnboardingContext.Provider value={guest ? guided : undefined}>
-        <Fixture source="More detail." onboarding={gated} />
-      </OnboardingContext.Provider>
+      <Fixture guest={guest} source="More detail." onboarding={gated} />
     );
     state.account = { kind: "guest", id: "g" };
     const { rerender } = render(page(true));
@@ -677,23 +675,7 @@ it.each(["positions", "loans"])(
 );
 
 it("doesn't read from a restored result after ordinary sign-in", async () => {
-  render(
-    <Fixture
-      source="Details"
-      onboarding={{
-        ...onboarding,
-        result: {
-          ...result,
-          action: {
-            ...result.action,
-            kind: "inspect",
-            gate: "sign_in",
-            target: "balances",
-          },
-        },
-      }}
-    />,
-  );
+  render(<Fixture source="Details" onboarding={accountCheck("balances")} />);
   await screen.findByRole("button", { name: "Check now" });
   expect(onNew).not.toHaveBeenCalled();
 });

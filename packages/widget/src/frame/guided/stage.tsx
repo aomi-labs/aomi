@@ -1,10 +1,5 @@
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useRef, useState, type ReactNode } from "react";
+import { useIsomorphicLayoutEffect } from "@/ui/aomi/motion";
 import { createGuidedCanvas, StageCanvas, type GuidedScene } from "./canvas";
 import { bareDial } from "./dial";
 
@@ -13,16 +8,13 @@ type GuidedStageProps = {
   scene: GuidedScene;
 };
 
-const useBeforePaint =
-  typeof window === "undefined" ? useEffect : useLayoutEffect;
-
 /** The blue page: sky, grain, lines and one pearl on one canvas that lives as
  * long as the stage. Keep the same stage from page to page and the pearl
  * travels between them. The canvas covers the whole .aomi-guided-page. */
 export function GuidedStage({ children, scene }: GuidedStageProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [canvas] = useState(() => createGuidedCanvas({ sky: true }));
-  useBeforePaint(() => {
+  useIsomorphicLayoutEffect(() => {
     const stage = ref.current!;
     const root = stage.closest<HTMLElement>(".aomi-guided-page")!;
     const measure = () => {
@@ -38,7 +30,7 @@ export function GuidedStage({ children, scene }: GuidedStageProps) {
       stop();
     };
   }, [canvas]);
-  useBeforePaint(() => {
+  useIsomorphicLayoutEffect(() => {
     canvas.setScene(scene, scene === "home" ? bareDial : undefined);
   }, [canvas, scene]);
   return (
