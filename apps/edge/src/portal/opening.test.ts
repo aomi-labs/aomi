@@ -41,6 +41,8 @@ const prices = (...rows: object[]) => ({
   change_period: "24h",
   prices: rows,
 });
+const quote = (change: object = {}, at = NOW) =>
+  answered(prices({ ...copper, ...change }), { at });
 const news = (change: object = {}): ToolEvent => ({
   type: "message",
   tool_name: "web_search",
@@ -88,9 +90,7 @@ it("marks only an explicit view question on a supported story", () => {
   for (const askView of [false, "true", 1, ["buy"]])
     expect(cards({ askView })).toEqual(cards({}));
   expect(cards(request, [answered(prices(tin)), news()])).toEqual([]);
-  expect(
-    cards(request, [answered(prices(copper)), news()], NOW + 3_600_000),
-  ).toEqual([]);
+  expect(cards(request, [quote(), news()], NOW + 3_600_000)).toEqual([]);
 });
 
 it("prints the figure, unit, source and time of the asset's own record", () => {
@@ -129,54 +129,34 @@ it.each([
   expect(cards(change)).toEqual([]);
 });
 
-const failed = answered(prices(copper));
+const failed = quote();
 failed.display!.chips!.push({ status: "failed" });
 it.each<[string, ToolEvent]>([
   ["a failed call", failed],
   ["an error", answered({ ...prices(copper), error: { code: "stale" } })],
-  [
-    "a program the model wrote",
-    { ...answered(prices(copper)), tool_name: "run_code" },
-  ],
+  ["a program the model wrote", { ...quote(), tool_name: "run_code" }],
   [
     "a page",
     {
-      ...answered(prices(copper)),
+      ...quote(),
       display: { chips: [{ icon: "glyph:globe" }] },
     },
   ],
   ["prose", { ...answered({}), tool_result: ["", "Copper change_pct -8.03"] }],
-  ["an undated event", { ...answered(prices(copper)), occurred_at: undefined }],
+  ["an undated event", { ...quote(), occurred_at: undefined }],
   [
     "only the caller's words",
-    answered(prices({ ...copper, key: "x", symbol: "TIN", query: "Copper" })),
+    quote({ key: "x", symbol: "TIN", query: "Copper" }),
   ],
-  [
-    "old data read just now",
-    answered(prices({ ...copper, updated_at: "2026-12-17T13:20:00Z" })),
-  ],
-  [
-    "data from the future",
-    answered(prices({ ...copper, updated_at: "2026-12-19T00:00:00Z" })),
-  ],
-  [
-    "an unreadable time",
-    answered(prices({ ...copper, updated_at: "recently" })),
-  ],
+  ["old data read just now", quote({ updated_at: "2026-12-17T13:20:00Z" })],
+  ["data from the future", quote({ updated_at: "2026-12-19T00:00:00Z" })],
+  ["an unreadable time", quote({ updated_at: "recently" })],
   [
     "two records that disagree",
     answered(prices(copper, { ...copper, change_pct: 2 })),
   ],
-  [
-    "a result that gives no time of its own",
-    answered(prices({ ...copper, updated_at: undefined })),
-  ],
-  [
-    "an old event",
-    answered(prices({ ...copper, updated_at: undefined }), {
-      at: NOW - 3_600_000,
-    }),
-  ],
+  ["a result that gives no time of its own", quote({ updated_at: undefined })],
+  ["an old event", quote({ updated_at: undefined }, NOW - 3_600_000)],
 ])("takes no figure from %s", (_, event) => {
   // The model names the tool it used, and its arguments hold the right figure.
   const tool = event.tool_name!;
@@ -187,7 +167,7 @@ it.each<[string, ToolEvent]>([
 it.each(["6 days ago", "August 25, 2026", undefined])(
   "drops a story dated %s",
   (age) => {
-    expect(cards({}, [answered(prices(copper)), news({ age })])).toEqual([]);
+    expect(cards({}, [quote(), news({ age })])).toEqual([]);
   },
 );
 
@@ -204,7 +184,7 @@ it.each([
   "Copper " + "x".repeat(160),
   "",
 ])("drops a headline that is not one plain line: %s", (title) => {
-  expect(cards({}, [answered(prices(copper)), news({ title })])).toEqual([]);
+  expect(cards({}, [quote(), news({ title })])).toEqual([]);
 });
 
 it("never lets the search result back the figure", () => {
@@ -368,17 +348,14 @@ describe("a funding record", () => {
 
 it("never rounds a small change to none", () => {
   const moved = (change_pct: number) =>
-    cards({}, [answered(prices({ ...copper, change_pct })), news()])[0]?.card
-      .context;
+    cards({}, [quote({ change_pct }), news()])[0]?.card.context;
   expect(moved(-0.0032)).toBe("Copper −0.0032% change 24h");
   expect(moved(0.612)).toBe("Copper +0.61% change 24h");
   expect(moved(0)).toBe("Copper 0% change 24h");
 });
 
 it("refuses replies that are not ideas and repeats", () => {
-  const reads = [answered(prices(copper)), news()].flatMap(
-    (e) => readOf(e) ?? [],
-  );
+  const reads = [quote(), news()].flatMap((e) => readOf(e) ?? []);
   for (const text of ["Copper is down 8.03%.", "~~~ideas\n{not json\n~~~"])
     expect(cardsFrom(text, reads, NOW)).toEqual([]);
   expect(cardsFrom(reply(idea, idea), reads, NOW)).toHaveLength(1);
@@ -404,10 +381,10 @@ afterEach(() => {
 
 const page = (events: object[], cursor = "1", has_more = false) =>
   Response.json({ session_id: "s", cursor, events, has_more });
-const finished = [
-  answered(prices(copper)),
+const finished = (story: object = idea, price = copper) => [
+  answered(prices(price)),
   news(),
-  { type: "message", sender: "agent", content: reply(idea) },
+  { type: "message", sender: "agent", content: reply(story) },
   { type: "turn_state_changed", state: "complete" },
 ];
 function fixture(...pages: Response[]) {
@@ -435,17 +412,7 @@ function fixture(...pages: Response[]) {
 }
 
 it("caches the first question with its story", async () => {
-  const { visit, send } = fixture(
-    page([
-      ...finished.slice(0, 2),
-      {
-        type: "message",
-        sender: "agent",
-        content: reply({ ...idea, askView: true }),
-      },
-      ...finished.slice(3),
-    ]),
-  );
+  const { visit, send } = fixture(page(finished({ ...idea, askView: true })));
   const first = await (await visit()).json();
   expect(first.suggestions[0].askView).toBe(true);
   expect(await (await visit()).json()).toEqual(first);
@@ -455,7 +422,7 @@ it("caches the first question with its story", async () => {
 it("researches once as its own guest and shares the batch", async () => {
   const { send, signInAnonymous, visit } = fixture(
     page([{ type: "turn_state_changed", state: "processing" }]),
-    page(finished, "2"),
+    page(finished(), "2"),
   );
   const first = await visit();
   const body = await first.json();
@@ -477,11 +444,8 @@ it("researches once as its own guest and shares the batch", async () => {
 
 it("ends a batch before its oldest figure turns an hour old", async () => {
   const early = "2026-12-18T12:45:00Z";
-  const events = [
-    answered(prices({ ...copper, updated_at: early })),
-    ...finished.slice(1),
-  ];
-  const { ctx, send, visit } = fixture(page(events), page(finished));
+  const events = finished(idea, { ...copper, updated_at: early });
+  const { ctx, send, visit } = fixture(page(events), page(finished()));
   const first = await visit();
   expect(first.headers.get("cache-control")).toBe("public, max-age=780");
   expect((await first.json()).expiresAt).toBe("2026-12-18T13:45:00.000Z");
@@ -513,7 +477,7 @@ it.each([
     "asks a question back",
     [page([{ type: "turn_state_changed", state: "awaiting_action" }])],
   ],
-  ["supports no idea", [page(finished.slice(2))]],
+  ["supports no idea", [page(finished().slice(2))]],
   ["is refused", [Response.json({}, { status: 402 })]],
   ["never finishes", Array.from({ length: 200 }, () => page([]))],
 ])("shows no ideas when the turn %s", async (_, pages) => {

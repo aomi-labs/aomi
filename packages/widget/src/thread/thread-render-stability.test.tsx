@@ -224,6 +224,34 @@ const pendingResponse = (): ThreadMessageLike[] => [
   },
 ];
 
+function guestThread(suggestions: Onboarding["suggestions"]) {
+  const onboarding = {
+    suggestions,
+    refresh: vi.fn(),
+    onAdvance: vi.fn(),
+    onInvite: vi.fn(),
+    onSuggestion: vi.fn(),
+  };
+  const page = (messages: ThreadMessageLike[]) => (
+    <OnboardingContext.Provider value={onboarding}>
+      <Fixture api={api({ isSubmitting: false })} messages={messages} />
+    </OnboardingContext.Provider>
+  );
+  const view = render(page([]));
+  return { ...view, onboarding, page };
+}
+
+function expectMessage(text: string) {
+  return waitFor(() =>
+    expect(onNew).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        role: "user",
+        content: [{ type: "text", text }],
+      }),
+    ),
+  );
+}
+
 describe("guest story selection", () => {
   const question = "How will ETH respond to the buyback?";
   const story = {
@@ -238,18 +266,7 @@ describe("guest story selection", () => {
   const card = `${story.label}. ${question}`;
 
   function open(suggestion: Onboarding["suggestions"][number] = story) {
-    const onboarding = {
-      suggestions: [suggestion],
-      refresh: vi.fn(),
-      onAdvance: vi.fn(),
-      onInvite: vi.fn(),
-      onSuggestion: vi.fn(),
-    };
-    const view = render(
-      <OnboardingContext.Provider value={onboarding}>
-        <Fixture api={api({ isSubmitting: false })} messages={[]} />
-      </OnboardingContext.Provider>,
-    );
+    const view = guestThread([suggestion]);
     const click = (name: string) =>
       fireEvent.click(view.getByRole("button", { name }));
     const openStory = view.getByRole("button", { name: card });
@@ -260,7 +277,7 @@ describe("guest story selection", () => {
     expect(openStory).toHaveTextContent(question);
     expect(openStory).not.toHaveTextContent("Ask my view first");
     fireEvent.click(openStory);
-    return { ...view, click, onboarding, openStory };
+    return { ...view, click, openStory };
   }
 
   it.each([
@@ -286,23 +303,13 @@ describe("guest story selection", () => {
       expect(view.onboarding.onSuggestion).not.toHaveBeenCalled();
       view.click(choice);
       fireEvent.click(other);
-      await waitFor(() =>
-        expect(onNew).toHaveBeenCalledExactlyOnceWith(
-          expect.objectContaining({
-            role: "user",
-            content: [
-              {
-                type: "text",
-                text: [
-                  question,
-                  `Story: “${story.label}” ${story.url}`,
-                  `Figure: ${story.context} · ${story.source}`,
-                  answer,
-                ].join("\n\n"),
-              },
-            ],
-          }),
-        ),
+      await expectMessage(
+        [
+          question,
+          `Story: “${story.label}” ${story.url}`,
+          `Figure: ${story.context} · ${story.source}`,
+          answer,
+        ].join("\n\n"),
       );
       expect(view.onboarding.onSuggestion).toHaveBeenCalledTimes(1);
     },
@@ -316,18 +323,7 @@ describe("guest story selection", () => {
       context: `Price ${i}`,
       source: "Public source",
     }));
-    const onboarding = {
-      suggestions,
-      refresh: vi.fn(),
-      onAdvance: vi.fn(),
-      onInvite: vi.fn(),
-    };
-    const page = (messages: ThreadMessageLike[]) => (
-      <OnboardingContext.Provider value={onboarding}>
-        <Fixture api={api({ isSubmitting: false })} messages={messages} />
-      </OnboardingContext.Provider>
-    );
-    const view = render(page([]));
+    const view = guestThread(suggestions);
     fireEvent.keyDown(
       view.getByRole("button", { name: "Market 0. What changed in 0?" }),
       { key: "ArrowLeft" },
@@ -336,13 +332,9 @@ describe("guest story selection", () => {
     const text =
       "What changed in 4?\n\nStory: “Market 4” https://news.example/4\n\nFigure: Price 4 · Public source";
     fireEvent.click(view.getByRole("button", { name }));
-    await waitFor(() =>
-      expect(onNew).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({ content: [{ type: "text", text }] }),
-      ),
-    );
+    await expectMessage(text);
     view.rerender(
-      page([{ id: "question", role: "user", content: text }, ...history]),
+      view.page([{ id: "question", role: "user", content: text }, ...history]),
     );
     fireEvent.click(await view.findByRole("button", { name: "Back" }));
     expect(await view.findByRole("button", { name })).toBeVisible();
@@ -376,24 +368,14 @@ describe("guest story selection", () => {
     const draft = "Ask my view first, then help me decide.";
     fireEvent.change(view.getByRole("textbox"), { target: { value: draft } });
     fireEvent.submit(view.getByTestId(testIds.composer));
-    await waitFor(() =>
-      expect(onNew).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({ content: [{ type: "text", text: draft }] }),
-      ),
-    );
+    await expectMessage(draft);
     expect(view.onboarding.onSuggestion).not.toHaveBeenCalled();
   });
 
   it("sends an ordinary question directly and only once", async () => {
     const view = open({ ...story, askView: undefined, prompt: question });
     fireEvent.click(view.openStory);
-    await waitFor(() =>
-      expect(onNew).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({
-          content: [{ type: "text", text: expect.stringContaining(question) }],
-        }),
-      ),
-    );
+    await expectMessage(expect.stringContaining(question));
   });
 });
 
@@ -437,18 +419,8 @@ describe("thread rendering under live runtime updates", () => {
   });
 
   it("renders the first guest exchange while the native message store synchronizes", async () => {
-    const onboarding = {
-      suggestions: [],
-      refresh: vi.fn(),
-      onAdvance: vi.fn(),
-      onInvite: vi.fn(),
-    };
-    const renderThread = (messages: ThreadMessageLike[]) => (
-      <OnboardingContext.Provider value={onboarding}>
-        <Fixture api={api({ isSubmitting: false })} messages={messages} />
-      </OnboardingContext.Provider>
-    );
-    const view = render(renderThread([]));
+    const view = guestThread([]);
+    const { onboarding, page: renderThread } = view;
     const input = view.getByRole("textbox");
     const question: ThreadMessageLike = {
       id: "question",

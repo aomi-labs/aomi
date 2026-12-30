@@ -9,10 +9,10 @@ import {
   type ReactNode,
 } from "react";
 import { StageCanvas } from "./canvas";
-import { drawingOf } from "./drawing";
-import { Pearl } from "./pearl";
+import { clamp, Pearl } from "./pearl";
 import { GuidedPicture } from "./picture";
 import { Keyboard, keyPlace, type Key } from "./scene";
+import { lengthOf } from "./stories";
 import type { GuidedVisual } from "./series";
 
 export { GuidedStage } from "./stage";
@@ -29,17 +29,9 @@ export type GuidedOutcomeProps = {
   children: ReactNode;
 };
 
-/** A long line from the agent steps down in size instead of filling the page. */
-const lengthOf = (text: string) => (text.length > 64 ? "long" : undefined);
-
 /** Facts that are whole sentences read as one paragraph. */
 const isProse = (facts: readonly string[]) =>
   facts.every((fact) => /[.!?…]["”’)]?$/.test(fact.trim()));
-
-/** A question keeps its own picture. Checked data joins it only when there is
- * something to draw. */
-const QuestionPicture = ({ visual }: { visual?: GuidedVisual }) =>
-  drawingOf(visual).name === "pearl" ? null : <GuidedPicture visual={visual} />;
 
 export function GuidedOutcome({
   status,
@@ -63,13 +55,7 @@ export function GuidedOutcome({
           <h2
             id={id}
             className="aomi-guided-headline aomi-guided-in"
-            data-length={
-              headline.length > 90
-                ? "longer"
-                : headline.length > 60
-                  ? "long"
-                  : undefined
-            }
+            data-length={lengthOf(headline, 60, 90)}
           >
             {headline}
           </h2>
@@ -89,18 +75,6 @@ export function GuidedOutcome({
       </div>
     </section>
   );
-}
-
-/** Which button the pointer or the keyboard is on. -1 for none. */
-function useActive() {
-  const [active, setActive] = useState(-1);
-  const watch = (index: number) => ({
-    onPointerEnter: () => setActive(index),
-    onPointerLeave: () => setActive(-1),
-    onFocus: () => setActive(index),
-    onBlur: () => setActive(-1),
-  });
-  return [active, watch] as const;
 }
 
 export type GuidedChoiceOption = {
@@ -203,7 +177,7 @@ export function GuidedChoice({
 }: GuidedChoiceProps) {
   const id = useId();
   const group = useRef<HTMLDivElement>(null);
-  const [hovered, watch] = useActive();
+  const [hovered, setHovered] = useState(-1);
   const active =
     hovered < 0 ? choices.findIndex(({ id }) => id === selected) : hovered;
   const picture = pictureFor(choices);
@@ -223,11 +197,11 @@ export function GuidedChoice({
         <h2
           id={id}
           className="aomi-guided-title"
-          data-length={lengthOf(question)}
+          data-length={lengthOf(question, 64)}
         >
           {question}
         </h2>
-        <QuestionPicture visual={visual} />
+        <GuidedPicture visual={visual} question />
         <div
           ref={group}
           className="aomi-guided-options"
@@ -257,7 +231,10 @@ export function GuidedChoice({
                   } as CSSProperties)
                 }
                 onClick={() => onPick(key)}
-                {...watch(index)}
+                onPointerEnter={() => setHovered(index)}
+                onPointerLeave={() => setHovered(-1)}
+                onFocus={() => setHovered(index)}
+                onBlur={() => setHovered(-1)}
               >
                 {picture === "rates" && (
                   <Rings share={highest > 0 ? rate! / highest : 0} />
@@ -298,7 +275,6 @@ export type GuidedAmountProps = {
 };
 
 const SMALLEST = 0.36;
-const unitShare = (x: number) => Math.max(0, Math.min(1, x));
 
 /** Three significant digits, never finer than the token allows. The limits
  * come back exactly as they were given. */
@@ -341,7 +317,7 @@ export function GuidedAmount(props: GuidedAmountProps) {
   const known = Number.isFinite(amount);
   // The pearl's area follows the amount, so its width follows the square root.
   const share =
-    usable && known ? Math.sqrt(unitShare((amount - low) / (high - low))) : 0;
+    usable && known ? Math.sqrt(clamp((amount - low) / (high - low))) : 0;
   const locked = disabled || !usable;
   const label = known ? `${value} ${unit}` : unit;
 
@@ -379,9 +355,9 @@ export function GuidedAmount(props: GuidedAmountProps) {
     if (!step) return;
     event.preventDefault();
     // A small range can round one step back to the same amount. Keep going.
-    let next = unitShare(share + step);
+    let next = clamp(share + step);
     while (amountAt(next, props) === value && next > 0 && next < 1)
-      next = unitShare(next + step);
+      next = clamp(next + step);
     change(next);
   };
 
@@ -390,11 +366,11 @@ export function GuidedAmount(props: GuidedAmountProps) {
       <h2
         id={id}
         className="aomi-guided-title"
-        data-length={lengthOf(question)}
+        data-length={lengthOf(question, 64)}
       >
         {question}
       </h2>
-      <QuestionPicture visual={visual} />
+      <GuidedPicture visual={visual} question />
       <div ref={area} className="aomi-guided-amount">
         <div
           role="slider"
@@ -425,7 +401,7 @@ export function GuidedAmount(props: GuidedAmountProps) {
           onPointerMove={(event) => {
             if (!drag.current || locked) return;
             const moved = distance(event) - drag.current.from;
-            change(unitShare(drag.current.share + moved / (1 - SMALLEST)));
+            change(clamp(drag.current.share + moved / (1 - SMALLEST)));
           }}
           onPointerUp={release}
           onPointerCancel={release}

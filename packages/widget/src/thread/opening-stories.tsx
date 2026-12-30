@@ -156,11 +156,9 @@ export function OpeningStories({
         {!topics && (
           <GuidedStories
             stories={onboarding.suggestions.map((story) => ({
-              label: story.label,
+              ...story,
               prompt: viewQuestion(story) ?? story.prompt,
               context: story.context ?? story.topic,
-              source: story.source,
-              url: story.url,
             }))}
             index={index}
             onIndex={onIndex}

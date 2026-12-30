@@ -1,17 +1,9 @@
 import { useId, useLayoutEffect, useRef, type KeyboardEvent } from "react";
 import { useLayer } from "./canvas";
 import { placeOf, step, storyDial, turnTo } from "./dial";
+import type { Onboarding } from "../onboarding";
 
-type GuidedStory = {
-  /** The news headline. */
-  label: string;
-  /** The question in the white pill. */
-  prompt: string;
-  /** One line about the numbers, shown whole. */
-  context?: string;
-  source?: string;
-  url?: string;
-};
+type GuidedStory = Onboarding["suggestions"][number];
 type GuidedStoriesProps = {
   stories: readonly GuidedStory[];
   index: number;
@@ -22,7 +14,7 @@ type GuidedStoriesProps = {
 };
 
 /** Longer words step down in size. They are never cut. */
-const lengthOf = (text: string, long: number, longer: number) =>
+export const lengthOf = (text: string, long: number, longer = Infinity) =>
   text.length > longer ? "longer" : text.length > long ? "long" : undefined;
 
 function siteOf({ source, url }: GuidedStory) {

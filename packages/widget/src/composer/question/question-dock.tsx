@@ -124,11 +124,9 @@ function Question({
   const slot = useContext(GuidedQuestionSlot);
   // A guest can always ask for help with a choice. The agent usually offers it.
   const helpChoice = field.options?.find(isHelp);
-  const help =
-    guided &&
-    written &&
-    (field.field_type === "select" || field.field_type === "radio") &&
-    !helpChoice;
+  const singleChoice =
+    field.field_type === "select" || field.field_type === "radio";
+  const help = guided && written && singleChoice && !helpChoice;
   const textField = field.field_type === "text";
   const update = (value: (typeof drafts)[number]) =>
     setDrafts(drafts.map((d, i) => (i === step ? value : d)));
@@ -220,13 +218,31 @@ function Question({
     guided && slot && written && fields.length === 1 && field.required;
   const choose =
     simple &&
-    (field.field_type === "select" || field.field_type === "radio") &&
+    singleChoice &&
     choices.length >= 2 &&
     choices.length <= 5 &&
     choices.every((o) => !o.owner && !o.chain && !o.detail && !o.Icon);
   const amount =
     simple && q && q.max && Number(q.max) > Number(q.min ?? 0) ? q : undefined;
-  if (slot && present && (choose || amount)) {
+  const pick = (value: (typeof drafts)[number]) => {
+    update(value);
+    if (help && replies[step] === HELP) setReplies({ ...replies, [step]: "" });
+  };
+  const fullPage = present && (choose || amount) && slot;
+  const askForHelp = help && (
+    <AomiButton
+      variant="ghost"
+      size={fullPage ? undefined : "sm"}
+      disabled={busy}
+      onClick={() => {
+        update(undefined);
+        setReplies({ ...replies, [step]: HELP });
+      }}
+    >
+      {HELP}
+    </AomiButton>
+  );
+  if (fullPage) {
     const value = typeof current === "string" ? current : "";
     const context = action.request.onboarding;
     const visual =
@@ -235,11 +251,6 @@ function Question({
       choose &&
       !context &&
       guidedRates(choices, runtime.events ?? [], action.turn_id, Date.now());
-    const pick = (id: string) => {
-      update(id);
-      if (help && replies[step] === HELP)
-        setReplies({ ...replies, [step]: "" });
-    };
     const problem =
       amount && amountDraft(String(drafts[step] ?? ""), amount).hint;
     return (
@@ -273,18 +284,14 @@ function Question({
               <GuidedChoice
                 visual={visual}
                 question={field.label}
-                choices={choices.flatMap(({ id, label, description }) =>
-                  rates && id === helpChoice?.id
-                    ? []
-                    : [
-                        {
-                          id,
-                          label,
-                          description,
-                          rate: rates ? rates.get(id) : undefined,
-                        },
-                      ],
-                )}
+                choices={choices
+                  .filter((o) => !rates || o.id !== helpChoice?.id)
+                  .map(({ id, label, description }) => ({
+                    id,
+                    label,
+                    description,
+                    rate: rates ? rates.get(id) : undefined,
+                  }))}
                 selected={value}
                 disabled={busy}
                 onPick={pick}
@@ -305,18 +312,7 @@ function Question({
                   {HELP}
                 </AomiButton>
               )}
-              {help && (
-                <AomiButton
-                  variant="ghost"
-                  disabled={busy}
-                  onClick={() => {
-                    update(undefined);
-                    setReplies({ ...replies, [step]: HELP });
-                  }}
-                >
-                  {HELP}
-                </AomiButton>
-              )}
+              {askForHelp}
               <AomiButton
                 variant="ghost"
                 disabled={busy}
@@ -333,7 +329,7 @@ function Question({
               </AomiButton>
             </div>
           </div>,
-          slot,
+          fullPage,
         )}
         {composer?.(reply && { ...reply, isDisabled: busy })}
       </>
@@ -475,12 +471,7 @@ function Question({
                     choices={choices}
                     sharedWallet={Boolean(scope)}
                     draft={drafts[step]}
-                    change={(value) => {
-                      update(value);
-                      // A choice replaces the request for help.
-                      if (help && replies[step] === HELP)
-                        setReplies({ ...replies, [step]: "" });
-                    }}
+                    change={pick}
                   />
                 </div>
               </m.fieldset>
@@ -506,19 +497,7 @@ function Question({
                       "Choose a split"
                     ) : null}
                   </span>
-                  {help && (
-                    <AomiButton
-                      variant="ghost"
-                      size="sm"
-                      disabled={busy}
-                      onClick={() => {
-                        update(undefined);
-                        setReplies({ ...replies, [step]: HELP });
-                      }}
-                    >
-                      {HELP}
-                    </AomiButton>
-                  )}
+                  {askForHelp}
                   {skip}
                   <AomiButton
                     variant="primary"

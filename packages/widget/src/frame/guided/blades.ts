@@ -1,9 +1,14 @@
 import type { Layer } from "./canvas";
 import { css, smooth, WHITE } from "./paint";
 import { blend, clamp, type Colour } from "./pearl";
-import type { Drawing } from "./drawing";
-import { saySeries } from "./pictures/measure";
-import type { GuidedVisual, Series } from "./series";
+import {
+  noPearl,
+  saySeries,
+  settle,
+  unitIn,
+  type Draw,
+} from "./pictures/measure";
+import { seriesOf, type Series } from "./series";
 
 type Point = readonly [number, number];
 const BLUE: Colour = [43, 79, 128];
@@ -15,17 +20,6 @@ const HALF = 0.52;
 const FAR = 2.6;
 const EYE = 0.16;
 
-/** How far each blade turns, from -1 to 1. 0 is edge on. The largest reading
- * always turns the same way far, and the rest follow it. */
-export function turnsOf({ blades }: Series) {
-  const most = Math.max(...blades.map(({ value }) => Math.abs(value)));
-  return blades.map(({ value }) =>
-    most
-      ? Math.sign(value) * (1 - Math.exp(-Math.abs(value) / (most * 0.786)))
-      : 0,
-  );
-}
-
 const at = (x: number, y: number, z: number): Point => {
   const near = FAR / (FAR + z);
   return [x * near, -(y - EYE) * near - EYE + 0.02];
@@ -34,23 +28,18 @@ const at = (x: number, y: number, z: number): Point => {
 /** One blade for each reading, at its own time. It leans one way above zero
  * and the other way below, and the newest one is coral. A period with no
  * reading leaves its place empty. */
-export const bladesLayer = (series: Series): Layer => {
-  const turns = turnsOf(series);
+const bladesLayer = (series: Series): Layer => {
+  const most = Math.max(...series.blades.map(({ value }) => Math.abs(value)));
+  const turns = series.blades.map(({ value }) =>
+    most ? settle(value, most * 0.786) : 0,
+  );
   const reach = Math.min(0.84, 0.11 / series.pitch);
   const width = reach * series.pitch * 0.96;
   return {
     kind: "picture",
-    rest: (_, room) => ({
-      x: room.x + room.width / 2,
-      y: room.y + room.height / 2,
-      r: 0.5,
-      turn: 0,
-    }),
+    rest: noPearl,
     draw({ context, rem, time, lean }, room, shown) {
-      const unit = Math.min(
-        Math.min(room.width, 40 * rem) / 2.12,
-        room.height / 1.36,
-      );
+      const unit = unitIn(room, rem, 2.12, 1.36);
       if (unit <= 0) return;
       const open = smooth(shown * 1.2 - 0.2);
       const last = turns.at(-1)!;
@@ -141,12 +130,14 @@ export const bladesLayer = (series: Series): Layer => {
   };
 };
 
-export function blades(series: Series, { rows }: GuidedVisual): Drawing {
+export const blades: Draw = ({ rows }) => {
   const readings = rows.map(({ value }) => value);
+  const series = seriesOf(readings);
+  if (!series) return;
   return {
     name: "blades",
     layer: bladesLayer(series),
     label: saySeries(series, readings),
     reading: readings.at(-1),
   };
-}
+};
