@@ -2,30 +2,25 @@ import { useId, useLayoutEffect, useRef, type KeyboardEvent } from "react";
 import { useLayer } from "./canvas";
 import { placeOf, step, storyDial, turnTo } from "./dial";
 
-export type GuidedStory = {
+type GuidedStory = {
   /** The news headline. */
   label: string;
   /** The question in the white pill. */
   prompt: string;
-  /** One line about the numbers. Shown whole, when there is no `data`. */
+  /** One line about the numbers, shown whole. */
   context?: string;
-  /** Up to two readings, such as "BTC $48,357.60". */
-  data?: readonly string[];
   source?: string;
   url?: string;
 };
-export type GuidedStoriesProps = {
+type GuidedStoriesProps = {
   stories: readonly GuidedStory[];
   index: number;
   onIndex: (index: number) => void;
   onPick: (index: number) => void;
   /** Stops picking. The dial still turns. */
   disabled: boolean;
-  note?: string;
 };
 
-const readings = ({ data, context }: GuidedStory) =>
-  data?.length ? data.slice(0, 2) : context ? [context] : [];
 /** Longer words step down in size. They are never cut. */
 const lengthOf = (text: string, long: number, longer: number) =>
   text.length > longer ? "longer" : text.length > long ? "long" : undefined;
@@ -46,7 +41,6 @@ export function GuidedStories({
   onIndex,
   onPick,
   disabled,
-  note,
 }: GuidedStoriesProps) {
   const id = useId();
   const room = useRef<HTMLDivElement>(null);
@@ -74,7 +68,7 @@ export function GuidedStories({
     focus.current = false;
   }, [at, count]);
   const cards = stories
-    .map((other) => [other.label, ...readings(other)].join())
+    .map(({ label, context }) => `${label} ${context}`)
     .join("\n");
   useLayoutEffect(() => {
     dial.current.fitted = "";
@@ -98,7 +92,6 @@ export function GuidedStories({
     turn(step(at, by, count));
   };
   const site = siteOf(story);
-  const facts = readings(story);
   return (
     <section
       className="aomi-guided-stories"
@@ -114,13 +107,13 @@ export function GuidedStories({
           >
             {story.label}
           </h2>
-          {(facts.length > 0 || site) && (
+          {(story.context || site) && (
             <p className="aomi-guided-meta">
-              {facts.map((fact, i) => (
-                <b key={i} data-length={lengthOf(fact, 48, 96)}>
-                  {fact}
+              {story.context && (
+                <b data-length={lengthOf(story.context, 48, 96)}>
+                  {story.context}
                 </b>
-              ))}
+              )}
               {site &&
                 (story.url ? (
                   <a
@@ -151,7 +144,6 @@ export function GuidedStories({
       <div ref={room} className="aomi-guided-dial">
         {stories.map((other, i) => {
           const near = Math.abs(placeOf(i, at, count)) === 1;
-          const [fact] = readings(other);
           return (
             <button
               key={i}
@@ -166,17 +158,16 @@ export function GuidedStories({
                 <em data-length={lengthOf(other.label, 38, 90)}>
                   {other.label}
                 </em>{" "}
-                {fact && <b data-length={lengthOf(fact, 24, 60)}>{fact}</b>}
+                {other.context && (
+                  <b data-length={lengthOf(other.context, 24, 60)}>
+                    {other.context}
+                  </b>
+                )}
               </span>
             </button>
           );
         })}
       </div>
-      {note && (
-        <p className="aomi-guided-note" role="status">
-          {note}
-        </p>
-      )}
     </section>
   );
 }

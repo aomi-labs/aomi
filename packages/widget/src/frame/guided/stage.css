@@ -44,46 +44,6 @@
   --guided-small: calc(var(--guided-rem) * 0.9375);
   --guided-serif: var(--font-pt-serif, "PT Serif", ui-serif, Georgia, serif);
 }
-/* On its own, the stage is the page. */
-:not(.aomi-guided-page) > .aomi-guided-stage {
-  position: relative;
-  isolation: isolate;
-  height: 100%;
-}
-
-/* The page takes the stage's colours. The gradient is the same sky without
-   its pearl, and stays when there is no WebGL. */
-.aui-chat-column.aomi-guided-page:has(> .aomi-guided-stage),
-:not(.aomi-guided-page) > .aomi-guided-stage {
-  --guided-ink: #fffcf6;
-  --guided-paper: #fffcf6;
-  --guided-deep: #335883;
-  --guided-mid: #436999;
-  --guided-warm: #9a7d86;
-}
-.aui-chat-column.aomi-guided-page:has(> .aomi-guided-stage[data-scene="plain"]),
-:not(.aomi-guided-page) > .aomi-guided-stage[data-scene="plain"] {
-  --guided-ink: #1c171d;
-  --guided-deep: #fdfcfa;
-  --guided-mid: #fdfcfa;
-  --guided-warm: #fdfcfa;
-}
-:not(.aomi-guided-page) > .aomi-guided-stage,
-.aui-chat-column.aomi-guided-page:has(> .aomi-guided-stage) {
-  background-color: var(--guided-mid);
-  background-image:
-    radial-gradient(
-      ellipse 40% 50% at 113% 108%,
-      var(--guided-warm),
-      transparent
-    ),
-    radial-gradient(
-      ellipse 95% 118% at 0% -5%,
-      var(--guided-deep),
-      var(--guided-mid)
-    );
-}
-
 .aomi-guided-canvas {
   position: absolute;
   inset: 0;
@@ -97,30 +57,20 @@
   display: block;
   width: 100%;
   height: 100%;
-  transition: opacity 0.9s;
 }
 .aomi-guided-canvas > canvas[hidden] {
   display: none;
 }
-.aomi-guided-page:has(> .aomi-guided-stage[data-scene="plain"])
-  > .aomi-guided-canvas
-  > canvas,
-.aomi-guided-stage[data-scene="plain"] > .aomi-guided-canvas > canvas {
-  opacity: 0;
-}
-
 /* The bar: see-through, on the same left edge as the words. */
 .aomi-guided-stage > header {
   padding-inline: var(--guided-side);
   color: var(--guided-ink);
 }
 .aomi-guided-stage > header button {
-  color: var(--guided-ink);
-}
-.aomi-guided-stage:not([data-scene="plain"]) > header button {
+  color: inherit;
   background: rgb(255 252 246 / 0.13);
 }
-.aomi-guided-stage:not([data-scene="plain"]) > header button:hover {
+.aomi-guided-stage > header button:hover {
   background: rgb(255 252 246 / 0.22);
 }
 @media (max-width: 480px) {
@@ -206,6 +156,11 @@
     opacity: 0;
     transform: translateY(0.5rem);
   }
+}
+
+/* What follows the dial lies on the pale planet. */
+.aomi-guided-stories + * {
+  color: #1c171d;
 }
 
 /* Stories on the dial */
@@ -352,15 +307,6 @@
     var(--guided-rem) * 16
   );
 }
-.aomi-guided-note {
-  margin: 0;
-  padding-bottom: calc(var(--guided-rem) * 0.75);
-  color: #1c171d;
-  font-size: var(--guided-rem);
-  font-weight: 500;
-  text-align: center;
-}
-
 /* The wait and the answer: every word on one left edge, the picture on the
    right. One under the other when there is no room for two. */
 .aomi-guided[data-layout="split"] {
@@ -379,11 +325,13 @@
   text-align: left;
   animation: none;
 }
-/* Outside a stage it stays inside its own column. */
+/* A saved answer in an ordinary chat stays inside its own column. */
 .aomi-guided[data-layout="split"]:not(.aomi-guided-stage *) {
   width: 100%;
   margin-inline: 0;
-  --guided-side: 0px;
+  --guided-ink: currentColor;
+  --guided-pad: 0px;
+  --guided-h1: clamp(1.75rem, 5.4cqi, 2.75rem);
 }
 .aomi-guided-split {
   flex: 1;
@@ -396,6 +344,13 @@
 .aomi-guided-split > :is(.aomi-guided-room, .aomi-guided-picture) {
   height: clamp(16rem, var(--guided-h) * 0.4, 26rem);
   margin: 1.5rem var(--guided-pad);
+}
+/* Its picture brings its own sky, because every line is white. */
+.aomi-guided-picture:not(.aomi-guided-stage *) {
+  padding: 1rem;
+  border-radius: 1.5rem;
+  background: linear-gradient(155deg, #335883, #436999);
+  color: #fffcf6;
 }
 @container (min-width: 1040px) {
   .aomi-guided-split {
@@ -422,7 +377,7 @@
     height: min(var(--guided-rem) * 44, 100% - var(--guided-rem) * 1.5);
     min-height: min(
       var(--guided-rem) * 44,
-      var(--guided-h) - var(--guided-rem) * 16
+      max(16rem, var(--guided-h) - var(--guided-rem) * 20)
     );
     margin: 0 0 calc(var(--guided-rem) * 1.5);
   }
@@ -486,24 +441,19 @@
 .aomi-guided-prose:not([data-prose]) li + li {
   margin-top: 0.375rem;
 }
-.aomi-guided[data-layout="split"] .aomi-guided-body {
+.aomi-guided-body {
+  display: flex;
+  flex-direction: column;
   align-items: flex-start;
+  width: 100%;
   max-width: calc(var(--guided-rem) * 33);
   margin-top: calc(var(--guided-rem) * 1.75);
   gap: 0.75rem;
   color: inherit;
 }
-.aomi-guided-next {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem calc(var(--guided-rem) * 1.5);
-}
 /* On blue, text and see-through buttons are white. Anything with a paper fill
    of its own keeps dark ink. */
-.aomi-guided-stage:not([data-scene="plain"])
-  .aomi-guided[data-layout="split"]
-  .aomi-guided-body {
+.aomi-guided-stage .aomi-guided[data-layout="split"] .aomi-guided-body {
   --aomi-fg: #fffcf6;
   --aomi-muted: #e7edf5;
   --aomi-muted-strong: #fffcf6;
@@ -536,31 +486,19 @@
 }
 
 /* The wait */
-.aomi-guided[data-kind="waiting"] .aomi-guided-headline {
-  font-size: clamp(
-    var(--guided-rem) * 1.5,
-    var(--guided-w) * 0.021,
-    var(--guided-rem) * 2
-  );
-  line-height: 1.16;
-  letter-spacing: -0.025em;
-}
 .aomi-guided-status {
   display: flex;
   align-items: center;
   gap: calc(var(--guided-rem) * 0.625);
-  margin: calc(var(--guided-rem) * 2) 0 0;
+  margin: 0;
   font-size: var(--guided-rem);
   line-height: 1.75;
-}
-.aomi-guided-status:first-child {
-  margin-top: 0;
 }
 .aomi-guided-status b {
   font-weight: 600;
 }
-.aomi-guided:not([data-stopped]) .aomi-guided-status b,
-.aomi-guided:not([data-stopped]) .aomi-guided-steps [data-state="running"] > b {
+.aomi-guided-status b,
+.aomi-guided-steps [data-state="running"] > b {
   animation: aomi-guided-shimmer 1.5s ease-in-out infinite;
 }
 @keyframes aomi-guided-shimmer {
@@ -622,41 +560,12 @@
   border-top-color: currentColor;
   animation: aomi-guided-turn 0.9s linear infinite;
 }
-.aomi-guided[data-stopped] .aomi-guided-steps [data-state="running"] {
-  opacity: 0.7;
-}
-.aomi-guided[data-stopped] .aomi-guided-steps [data-state="running"] i::after {
-  animation: none;
-  border-style: dashed;
-}
 @keyframes aomi-guided-turn {
   to {
     transform: rotate(1turn);
   }
 }
-.aomi-guided-finding {
-  padding: 0.125rem calc(var(--guided-rem) * 0.625);
-  border-radius: calc(var(--guided-rem) * 0.625);
-  background: rgb(255 252 246 / 0.14);
-  font-size: var(--guided-small);
-  line-height: calc(var(--guided-rem) * 1.625);
-  overflow-wrap: anywhere;
-  animation: aomi-guided-rise 0.45s both;
-}
-.aomi-guided-finding + .aomi-guided-finding {
-  animation-delay: 0.12s;
-}
-.aomi-guided-finding[data-figure] {
-  font-family: var(--font-geist-mono, monospace);
-  font-size: calc(var(--guided-rem) * 0.875);
-  font-weight: 500;
-  letter-spacing: -0.03em;
-}
-.aomi-guided-slow {
-  margin: calc(var(--guided-rem) * 1) 0 0;
-  font-size: var(--guided-small);
-}
-.aomi-guided[data-kind="waiting"] .aomi-guided-next {
+.aomi-guided-steps + .aomi-guided-link {
   margin-top: calc(var(--guided-rem) * 1.5);
 }
 
@@ -664,11 +573,9 @@
   .aomi-guided-in,
   .aomi-guided-status b,
   .aomi-guided-steps :is(li, li > b),
-  .aomi-guided-finding,
   .aomi-guided-steps [data-state="running"] i::after {
     animation: none !important;
   }
-  .aomi-guided-canvas > canvas,
   .aomi-guided-card span,
   .aomi-guided-act {
     transition: none;

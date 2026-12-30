@@ -9,32 +9,20 @@ import {
   type ReactNode,
 } from "react";
 import { StageCanvas } from "./canvas";
-import { Chrome, Pearl } from "./pearl";
-import { GuidedPicture } from "./picture";
-import type { GuidedVisual } from "./series";
 import { drawingOf } from "./drawing";
-import { Keyboard, keyPlace, PriceLine, type Key } from "./scene";
-import { GuidedWait, type GuidedWaitProps } from "./working";
+import { Pearl } from "./pearl";
+import { GuidedPicture } from "./picture";
+import { Keyboard, keyPlace, type Key } from "./scene";
+import type { GuidedVisual } from "./series";
 
-export { GuidedPicture, type GuidedPictureProps } from "./picture";
-export { GuidedStage, type GuidedStageProps } from "./stage";
-export {
-  GuidedStories,
-  type GuidedStoriesProps,
-  type GuidedStory,
-} from "./stories";
-export type { GuidedScene } from "./canvas";
-export type { GuidedVisual } from "./series";
-export type { GuidedStep } from "./working";
+export { GuidedStage } from "./stage";
+export { GuidedStories } from "./stories";
+export { GuidedWorking, type GuidedStep } from "./working";
 
 export type GuidedOutcomeProps = {
   status: "found" | "partial" | "blocked" | "failed";
   headline: string;
   facts: readonly string[];
-  /** What comes back for each 1 put in, such as 1.044. Drawn to scale as a
-   * white rim around the pearl. Only used when the status is "found" and the
-   * answer has no picture of its own. */
-  returns?: number;
   /** The checked data behind the answer. It gets a picture beside the words. */
   visual?: GuidedVisual;
   /** Details and actions. This component adds none of its own. */
@@ -57,90 +45,48 @@ export function GuidedOutcome({
   status,
   headline,
   facts,
-  returns,
   visual,
   children,
 }: GuidedOutcomeProps) {
   const staged = useContext(StageCanvas) !== undefined;
-  const rim =
-    status === "found" && returns !== undefined && returns > 1
-      ? Math.sqrt(Math.min(returns, 4)) - 1
-      : undefined;
   const id = useId();
-  if (visual || staged)
-    return (
-      <section
-        className="aomi-guided"
-        data-layout="split"
-        data-kind="outcome"
-        data-status={status}
-        aria-labelledby={id}
-      >
-        <div className="aomi-guided-split">
-          <div className="aomi-guided-words">
-            <h2
-              id={id}
-              className="aomi-guided-headline aomi-guided-in"
-              data-length={
-                headline.length > 90
-                  ? "longer"
-                  : headline.length > 60
-                    ? "long"
-                    : undefined
-              }
-            >
-              {headline}
-            </h2>
-            {facts.length > 0 && (
-              <ul
-                className="aomi-guided-prose aomi-guided-in"
-                data-prose={isProse(facts) || undefined}
-              >
-                {facts.map((fact, index) => (
-                  <li key={index}>{fact} </li>
-                ))}
-              </ul>
-            )}
-            <div className="aomi-guided-body">{children}</div>
-          </div>
-          <GuidedPicture visual={visual} />
-        </div>
-      </section>
-    );
   return (
     <section
       className="aomi-guided"
+      data-layout="split"
       data-kind="outcome"
       data-status={status}
       aria-labelledby={id}
     >
-      <h2
-        id={id}
-        className="aomi-guided-title"
-        data-length={lengthOf(headline)}
-      >
-        {headline}
-      </h2>
-      {/* The ring is what was asked. The pearl is how much of it was verified. */}
-      <div
-        className="aomi-guided-result"
-        data-rim={rim === undefined ? undefined : true}
-        style={{ "--guided-rim": rim } as CSSProperties}
-        aria-hidden="true"
-      >
-        <Pearl />
+      <div className="aomi-guided-split">
+        <div className="aomi-guided-words">
+          <h2
+            id={id}
+            className="aomi-guided-headline aomi-guided-in"
+            data-length={
+              headline.length > 90
+                ? "longer"
+                : headline.length > 60
+                  ? "long"
+                  : undefined
+            }
+          >
+            {headline}
+          </h2>
+          {facts.length > 0 && (
+            <ul
+              className="aomi-guided-prose aomi-guided-in"
+              data-prose={isProse(facts) || undefined}
+            >
+              {facts.map((fact, index) => (
+                <li key={index}>{fact} </li>
+              ))}
+            </ul>
+          )}
+          <div className="aomi-guided-body">{children}</div>
+        </div>
+        {(staged || visual) && <GuidedPicture visual={visual} />}
       </div>
-      {facts.length > 0 && (
-        <ul
-          className="aomi-guided-facts"
-          data-count={Math.min(facts.length, 3)}
-        >
-          {facts.map((fact, index) => (
-            <li key={index}>{fact}</li>
-          ))}
-        </ul>
-      )}
-      <div className="aomi-guided-body">{children}</div>
     </section>
   );
 }
@@ -163,18 +109,11 @@ export type GuidedChoiceOption = {
   description?: string;
   /** A percentage: 4.4 means 4.4%. */
   rate?: number;
-  /** The chance of this answer, as a percentage. Two choices that both have
-   * one, adding up to 100, become the two sides of a horizon. */
-  odds?: number;
-  /** Where the price goes if this happens. Only used with `history`. */
-  leads?: "down" | "flat" | "up";
 };
 
 export type GuidedChoiceProps = {
   question: string;
   choices: readonly GuidedChoiceOption[];
-  /** Real past prices, oldest first. Turns the page into a price line. */
-  history?: readonly number[];
   /** The answer already picked, when the page is part of a longer form. */
   selected?: string;
   /** The checked data that came with the question. */
@@ -208,33 +147,14 @@ function Rings({ share }: { share: number }) {
   );
 }
 
-type Picture = "rates" | "horizon" | "price" | "keys" | "list";
+type Picture = "rates" | "keys" | "list";
 
 /** The data that came with the choices decides the picture. Nothing is guessed
  * from the words. */
-function pictureFor(
-  choices: readonly GuidedChoiceOption[],
-  history?: readonly number[],
-): Picture {
+function pictureFor(choices: readonly GuidedChoiceOption[]): Picture {
   const few = choices.length > 1 && choices.length < 5;
   if (few && choices.every(({ rate }) => isRate(rate) && rate >= 0))
     return "rates";
-  if (
-    choices.length === 2 &&
-    choices.every(
-      ({ odds, label }) => isRate(odds) && odds >= 0 && label.length < 15,
-    ) &&
-    Math.abs(choices[0]!.odds! + choices[1]!.odds! - 100) < 1.5
-  )
-    return "horizon";
-  if (
-    choices.length > 1 &&
-    choices.length < 4 &&
-    history &&
-    history.length > 1 &&
-    history.every(Number.isFinite)
-  )
-    return "price";
   const fits = choices.every(({ label, description = "" }) =>
     description
       ? label.length < 31 && description.length < 45
@@ -273,40 +193,22 @@ function keysFor(choices: readonly GuidedChoiceOption[]) {
   return { gap: { i: last.i + 2, j: last.j }, keys };
 }
 
-/** The height that leaves `share` of a circle above it. */
-function horizonFor(share: number) {
-  const above = (h: number) =>
-    (Math.acos(h) - h * Math.sqrt(1 - h * h)) / Math.PI;
-  let low = -0.45;
-  let high = 0.45;
-  for (let i = 0; i < 24; i++) {
-    const h = (low + high) / 2;
-    if (above(h) > share) low = h;
-    else high = h;
-  }
-  return (low + high) / 2;
-}
-
 export function GuidedChoice({
   question,
   choices,
-  history,
   selected,
   visual,
   onPick,
   disabled,
 }: GuidedChoiceProps) {
   const id = useId();
-  const sky = useRef<HTMLDivElement>(null);
   const group = useRef<HTMLDivElement>(null);
   const [hovered, watch] = useActive();
   const active =
     hovered < 0 ? choices.findIndex(({ id }) => id === selected) : hovered;
-  const picture = pictureFor(choices, history);
+  const picture = pictureFor(choices);
   const highest = Math.max(...choices.map(({ rate }) => rate ?? 0));
   const board = picture === "keys" ? keysFor(choices) : undefined;
-  const horizon =
-    picture === "horizon" ? horizonFor(choices[0]!.odds! / 100) : undefined;
   return (
     <>
       {board && (
@@ -315,14 +217,6 @@ export function GuidedChoice({
           active={active}
           disabled={disabled}
           {...board}
-        />
-      )}
-      {picture === "price" && (
-        <PriceLine
-          anchor={sky}
-          active={active}
-          history={history!}
-          leads={choices.map(({ leads }) => leads)}
         />
       )}
       <section className="aomi-guided" data-kind={picture} aria-labelledby={id}>
@@ -334,33 +228,18 @@ export function GuidedChoice({
           {question}
         </h2>
         <QuestionPicture visual={visual} />
-        {picture === "price" && (
-          <div ref={sky} className="aomi-guided-sky" aria-hidden="true" />
-        )}
         <div
           ref={group}
           className="aomi-guided-options"
           data-wide={board?.keys[0]!.wide || undefined}
-          style={
-            {
-              "--guided-rows": choices.length,
-              "--guided-horizon":
-                horizon === undefined ? undefined : `${50 - 50 * horizon}%`,
-            } as CSSProperties
-          }
+          style={{ "--guided-rows": choices.length } as CSSProperties}
           role="group"
           aria-labelledby={id}
         >
-          {horizon !== undefined && <Chrome horizon={horizon} />}
           {choices.map((choice, index) => {
-            const { id: key, label, description, rate, odds } = choice;
+            const { id: key, label, description, rate } = choice;
             const place =
               board && keyPlace(board.keys[index]!.i, board.keys[index]!.j);
-            const figure = isRate(rate)
-              ? rate
-              : isRate(odds)
-                ? odds
-                : undefined;
             return (
               <button
                 key={key}
@@ -391,9 +270,9 @@ export function GuidedChoice({
                     </span>
                   )}
                 </span>{" "}
-                {figure !== undefined && (
+                {isRate(rate) && (
                   <span className="aomi-guided-option-rate">
-                    {formatRate(figure)}
+                    {formatRate(rate)}
                   </span>
                 )}
               </button>
@@ -405,29 +284,6 @@ export function GuidedChoice({
   );
 }
 
-export type GuidedWorkingProps = { source?: string } & GuidedWaitProps;
-
-/** Steps and a stage bring the page with the winding thread. Without either it
- * is one line under a ball. */
-export function GuidedWorking({ source, ...wait }: GuidedWorkingProps) {
-  const staged = useContext(StageCanvas) !== undefined;
-  if (staged || Object.values(wait).some((value) => value !== undefined))
-    return <GuidedWait source={source} {...wait} />;
-  return (
-    <section className="aomi-guided" data-kind="working">
-      <div className="aomi-guided-working" aria-hidden="true">
-        <span />
-        <span />
-        <span />
-        <Chrome horizon={0.12} />
-      </div>
-      <p className="aomi-guided-title" role="status">
-        {source ? `Checking ${source}` : "Looking it up"}
-      </p>
-    </section>
-  );
-}
-
 export type GuidedAmountProps = {
   question: string;
   value: string;
@@ -435,8 +291,6 @@ export type GuidedAmountProps = {
   min: string;
   max: string;
   decimals: number;
-  /** Amounts offered as one-tap buttons under the pearl. */
-  presets?: readonly string[];
   /** The checked data that came with the question. */
   visual?: GuidedVisual;
   onChange: (value: string) => void;
@@ -468,17 +322,7 @@ function amountAt(
 }
 
 export function GuidedAmount(props: GuidedAmountProps) {
-  const {
-    question,
-    value,
-    unit,
-    min,
-    max,
-    presets,
-    visual,
-    onChange,
-    disabled,
-  } = props;
+  const { question, value, unit, min, max, visual, onChange, disabled } = props;
   const id = useId();
   const area = useRef<HTMLDivElement>(null);
   const drag = useRef<{ from: number; share: number } | undefined>(undefined);
@@ -593,21 +437,6 @@ export function GuidedAmount(props: GuidedAmountProps) {
           </span>
         </div>
       </div>
-      {presets && presets.length > 0 && (
-        <div className="aomi-guided-presets" role="group" aria-labelledby={id}>
-          {presets.map((preset) => (
-            <button
-              key={preset}
-              type="button"
-              disabled={locked}
-              aria-pressed={known && Number(preset) === amount}
-              onClick={() => onChange(preset)}
-            >
-              {preset}
-            </button>
-          ))}
-        </div>
-      )}
     </section>
   );
 }

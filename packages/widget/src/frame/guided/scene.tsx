@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { paintCoral, paintPearl } from "./pearl";
+import { ball, stroke } from "./paint";
+import { paintPearl } from "./pearl";
 
 type Frame = {
   context: CanvasRenderingContext2D;
@@ -22,32 +23,22 @@ type Draw = (frame: Frame) => void;
 
 /** One picture behind the whole page. It draws around the page's own elements,
  * so the text and the buttons stay ordinary HTML. It moves itself up to
- * .aomi-guided-page, so it fills the page from anywhere inside it.
- *
- * With `band`, the canvas is only as tall as that element needs, with a quarter
- * to spare on each side. It glides when the element moves. */
-type PictureProps = { draw: Draw; band?: RefObject<HTMLElement | null> };
-const BAND = 1.5;
-
-function Scene({ draw, band }: PictureProps) {
+ * .aomi-guided-page, so it fills the page from anywhere inside it. */
+function Scene({ draw }: { draw: Draw }) {
   const [page, setPage] = useState<Element | null>(null);
   return (
     <span
       hidden
       ref={(node) => {
-        if (node)
-          setPage(
-            node.closest(".aomi-guided-page") ??
-              node.closest(".aomi-guided-stage"),
-          );
+        if (node) setPage(node.closest(".aomi-guided-page"));
       }}
     >
-      {page && createPortal(<Picture draw={draw} band={band} />, page)}
+      {page && createPortal(<Picture draw={draw} />, page)}
     </span>
   );
 }
 
-function Picture({ draw, band }: PictureProps) {
+function Picture({ draw }: { draw: Draw }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const latest = useRef(draw);
   useEffect(() => {
@@ -58,27 +49,12 @@ function Picture({ draw, band }: PictureProps) {
     const context = canvas?.getContext("2d");
     if (!canvas || !context) return;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const place: number[] = [];
     let last = 0;
     let request = 0;
     const paint = (now: number) => {
       request = requestAnimationFrame(paint);
       const passed = Math.min(0.06, (now - last) / 1000);
       const ease = still.matches || !last ? 1 : 1 - Math.exp(-passed * 7);
-      if (band) {
-        if (!band.current) return;
-        const box = band.current.getBoundingClientRect();
-        const top = canvas.parentElement!.getBoundingClientRect().y;
-        const [middle, tall] = follow(
-          place,
-          2,
-          (i) => (i ? box.height : box.y - top + box.height / 2),
-          ease,
-        ) as [number, number];
-        const reach = Math.round(tall * BAND);
-        canvas.style.height = `${reach}px`;
-        canvas.style.top = `${Math.round(middle - reach / 2)}px`;
-      }
       const width = canvas.clientWidth;
       const height = canvas.clientHeight;
       if (!width || !height) return;
@@ -110,25 +86,10 @@ function Picture({ draw, band }: PictureProps) {
     };
     request = requestAnimationFrame(paint);
     return () => cancelAnimationFrame(request);
-  }, [band]);
+  }, []);
   return <canvas ref={ref} aria-hidden="true" className="aomi-guided-scene" />;
 }
 
-const line = (context: Frame["context"], opacity: number, width = 1.3) => {
-  context.strokeStyle = `rgb(255 252 246 / ${Math.min(1, opacity)})`;
-  context.lineWidth = width;
-  context.stroke();
-};
-const ball = (
-  context: Frame["context"],
-  x: number,
-  y: number,
-  radius: number,
-  pearl = paintPearl(),
-) => {
-  if (pearl && radius > 0)
-    context.drawImage(pearl, x - radius, y - radius, 2 * radius, 2 * radius);
-};
 /** Moves each value towards its target and returns the list. */
 const follow = (
   values: number[],
@@ -147,125 +108,6 @@ type SceneProps = {
   /** The choice under the pointer or in focus. -1 for none. */
   active: number;
 };
-
-const STRANDS = [
-  [4.3, 0.4, 0.15, 1.1],
-  [5.4, 2.6, 0.6, 2],
-  [3.7, 4.6, 0.88, 0.85],
-  [4.8, 1.5, 0.37, 0.8],
-  [5.9, 3.5, 0.76, 1.2],
-] as const;
-
-/** One bundle of lines and one pearl for each story. */
-export function Stories({
-  anchor,
-  active,
-  count,
-}: SceneProps & { count: number }) {
-  const weight = useRef<number[]>([]);
-  return (
-    <Scene
-      band={anchor}
-      draw={({ context, width, height, time, ease }) => {
-        const middle = height / 2;
-        const tall = height / BAND;
-        const swing = tall * 0.36;
-        const shown = Math.min(count, STRANDS.length);
-        const seen = follow(
-          weight.current,
-          shown,
-          (i) => (active < 0 ? 1 : active === i ? 1.6 : 0.45),
-          ease,
-        );
-        for (let i = 0; i < shown; i++) {
-          const [speed, phase, along, size] = STRANDS[i]!;
-          const at = (x: number) =>
-            middle + Math.sin(x * speed + phase + time * 0.16) * swing;
-          for (let j = -2; j <= 2; j++) {
-            context.beginPath();
-            for (let x = -16; x <= width + 16; x += 16)
-              context.lineTo(
-                x,
-                at(x / width) +
-                  j *
-                    tall *
-                    0.034 *
-                    (1 + 0.8 * Math.sin((x / width) * 4 + i + time * 0.1)),
-              );
-            line(context, 0.5 * seen[i]!);
-          }
-          const x = along + 0.012 * Math.sin(time * 0.22 + i * 2);
-          ball(
-            context,
-            x * width,
-            at(x),
-            Math.min(tall * 0.11, 20) * size * (0.8 + 0.2 * seen[i]!),
-            i === 2 ? paintCoral() : undefined,
-          );
-        }
-      }}
-    />
-  );
-}
-
-/** The past on the left, now in the middle, what could happen on the right. */
-export function PriceLine({
-  anchor,
-  active,
-  history,
-  leads,
-}: SceneProps & {
-  history: readonly number[];
-  leads: readonly ("down" | "flat" | "up" | undefined)[];
-}) {
-  const state = useRef<number[]>([]);
-  return (
-    <Scene
-      band={anchor}
-      draw={({ context, width, height, time, ease }) => {
-        const tall = height / BAND;
-        const lead = leads[active];
-        const target = [
-          lead === "down" ? 0.28 : lead === "up" ? -0.28 : 0,
-          lead ? (lead === "flat" ? 0.05 : 0.2) : 0.46,
-        ];
-        const [middle, spread] = follow(
-          state.current,
-          2,
-          (i) => target[i]!,
-          ease,
-        );
-        const y = height / 2;
-        const now = width / 2;
-        const last = history[history.length - 1]!;
-        const range = Math.max(...history.map((v) => Math.abs(v - last))) || 1;
-        context.beginPath();
-        history.forEach((value, i) =>
-          context.lineTo(
-            -8 + ((now + 8) * i) / (history.length - 1),
-            y - ((value - last) / range) * tall * 0.42,
-          ),
-        );
-        line(context, 1, 2);
-        for (let i = 0; i < 21; i++) {
-          const side = i / 10 - 1;
-          context.beginPath();
-          for (let step = 0; step <= 50; step++) {
-            const f = step / 50;
-            context.lineTo(
-              now + (width + 8 - now) * f,
-              y +
-                (middle! + side * spread!) * f ** 1.4 * tall +
-                Math.sin(f * 7 + i * 1.9 + time * 0.5) * tall * 0.018 * f,
-            );
-          }
-          line(context, 0.5 + 0.3 * (1 - Math.abs(side)), 1.2);
-        }
-        ball(context, now, y, Math.min(24, tall * 0.1));
-      }}
-    />
-  );
-}
 
 /** Where a key sits on the board, in key widths from the middle. */
 export const keyPlace = (i: number, j: number) => ({
@@ -380,7 +222,7 @@ export function Keyboard({
           context.fillStyle = top;
           cap(x, y, units, 0.84, lift + 1);
           context.fill();
-          line(context, n >= 0 ? 0.9 : 0.3, 0.01);
+          stroke(context, n >= 0 ? 0.9 : 0.3, 0.01);
           if (n >= 0) buttons[n]!.style.translate = `0 ${-lift - 1}px`;
         };
         // An even number of long keys sits half a row off the middle.
@@ -423,6 +265,7 @@ export function Keyboard({
         const hole = keyPlace(gap.i, gap.j);
         ball(
           context,
+          paintPearl(),
           centre.x + hole.x * size,
           centre.y + hole.y * size - size * 0.22 + Math.sin(time * 0.8) * 4,
           size * 0.2,

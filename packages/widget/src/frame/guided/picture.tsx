@@ -3,11 +3,9 @@ import { useLayer } from "./canvas";
 import { formatReading, formatTime, type GuidedVisual } from "./series";
 import { drawingOf } from "./drawing";
 
-export type GuidedPictureProps = { visual?: GuidedVisual };
-
 /** The picture beside an answer. It keeps room for the canvas, which draws in
  * it, and puts the caption underneath. */
-export function GuidedPicture({ visual }: GuidedPictureProps) {
+export function GuidedPicture({ visual }: { visual?: GuidedVisual }) {
   const room = useRef<HTMLDivElement>(null);
   // A parent that renders again hands over an equal visual, not the same one.
   const key = JSON.stringify(visual);
@@ -32,7 +30,7 @@ export function GuidedPicture({ visual }: GuidedPictureProps) {
               <>
                 <b>{formatReading(reading)}</b>
                 <span>
-                  {reading.subject} · {reading.metric}
+                  {reading.subject} · {reading.metric.replaceAll("_", " ")}
                 </span>
                 <time dateTime={reading.asOf}>{formatTime(reading.asOf)}</time>
               </>

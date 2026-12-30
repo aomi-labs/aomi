@@ -8,10 +8,9 @@ import {
 import { createGuidedCanvas, StageCanvas, type GuidedScene } from "./canvas";
 import { bareDial } from "./dial";
 
-export type GuidedStageProps = {
+type GuidedStageProps = {
   children: ReactNode;
-  /** Which page is on. "plain" is white, with nothing behind it. */
-  scene?: GuidedScene;
+  scene: GuidedScene;
 };
 
 const useBeforePaint =
@@ -19,14 +18,13 @@ const useBeforePaint =
 
 /** The blue page: sky, grain, lines and one pearl on one canvas that lives as
  * long as the stage. Keep the same stage from page to page and the pearl
- * travels between them. Inside .aomi-guided-page the canvas covers that whole
- * page, so it also runs behind what stands next to the stage. */
-export function GuidedStage({ children, scene = "home" }: GuidedStageProps) {
+ * travels between them. The canvas covers the whole .aomi-guided-page. */
+export function GuidedStage({ children, scene }: GuidedStageProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [canvas] = useState(() => createGuidedCanvas({ sky: true }));
   useBeforePaint(() => {
     const stage = ref.current!;
-    const root = stage.closest<HTMLElement>(".aomi-guided-page") ?? stage;
+    const root = stage.closest<HTMLElement>(".aomi-guided-page")!;
     const measure = () => {
       stage.style.setProperty("--guided-width", `${root.clientWidth}px`);
       stage.style.setProperty("--guided-height", `${root.clientHeight}px`);

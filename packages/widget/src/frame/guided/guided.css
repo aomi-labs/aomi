@@ -1,81 +1,22 @@
 @import "./stage.css";
 
-/* Guided onboarding: one question or result per page, everything centred.
-   Put .aomi-guided-page on the container that holds the page and its composer.
-   data-light="0" to "3" is how pale the page is. It should only ever go up.
-   Keep the same element from step to step and the page pales smoothly. */
-@property --guided-deep {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: #38608f;
-}
-@property --guided-mid {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: #426b9d;
-}
-@property --guided-warm {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: #c29a9b;
-}
+/* Guided onboarding: one page at a time, on one blue sky.
+   Put .aomi-guided-page on the container that holds the stage. The gradient is
+   the same sky without its pearl, and stays when there is no WebGL. */
 .aomi-guided-page {
   --guided-ink: #fffcf6;
   --guided-paper: #fffcf6;
-  --guided-deep: #38608f;
-  --guided-mid: #426b9d;
-  --guided-warm: #c29a9b;
   position: relative;
   isolation: isolate;
   overflow: clip;
-  transition:
-    --guided-deep 1.2s,
-    --guided-mid 1.2s,
-    --guided-warm 1.2s;
   display: flex;
   flex-direction: column;
   min-height: 100%;
   color: var(--guided-ink);
-  background-color: var(--guided-mid);
+  background-color: #436999;
   background-image:
-    radial-gradient(
-      ellipse 44% 78% at 110% 84%,
-      var(--guided-warm),
-      transparent
-    ),
-    linear-gradient(155deg, var(--guided-deep), var(--guided-mid) 58%);
-}
-.aomi-guided-page[data-light="1"] {
-  --guided-ink: #18181b;
-  --guided-deep: #7899c2;
-  --guided-mid: #8aa8cd;
-  --guided-warm: #c9a9ae;
-}
-.aomi-guided-page[data-light="2"],
-.aomi-guided-page:has(.aui-exchange [data-guided-result]) {
-  --guided-ink: #18181b;
-  --guided-deep: #9bb4d5;
-  --guided-mid: #adc2de;
-  --guided-warm: #d3b7b9;
-}
-.aomi-guided-page[data-light="3"] {
-  --guided-ink: #18181b;
-  --guided-deep: #fdfdfc;
-  --guided-mid: #fdfdfc;
-  --guided-warm: #fdfdfc;
-}
-.aomi-guided-page[data-light="3"]::before {
-  opacity: 0;
-}
-.aomi-guided-page::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  opacity: 0.6;
-  mix-blend-mode: soft-light;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23g)'/%3E%3C/svg%3E");
+    radial-gradient(ellipse 40% 50% at 113% 108%, #9a7d86, transparent),
+    radial-gradient(ellipse 95% 118% at 0% -5%, #335883, #436999);
 }
 
 .aomi-guided-scene {
@@ -131,110 +72,6 @@
   border-radius: 50%;
   box-shadow: 0 0 clamp(1rem, 9vh, 6rem) 0.5vh rgb(255 252 246 / 0.4);
 }
-.aomi-guided-chrome {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-}
-/* The empty middle of the page, where the lines pass. */
-.aomi-guided-sky {
-  flex: 1 1 auto;
-  width: 100%;
-  min-height: clamp(8rem, 22vh, 16rem);
-  max-height: 20rem;
-}
-
-/* Result */
-.aomi-guided-result {
-  position: relative;
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: clamp(9rem, min(50cqi, 30vh), 21rem);
-  aspect-ratio: 1;
-}
-.aomi-guided-result::before {
-  content: "";
-  position: absolute;
-  inset: -4%;
-  border: 1.5px solid #fffcf6;
-  border-radius: 50%;
-}
-/* The rim is what you could add, to scale against what you put in. */
-.aomi-guided-result[data-rim]::before {
-  inset: calc(-4% - 50% * var(--guided-rim));
-  border-width: max(
-    1.5px,
-    calc(clamp(9rem, min(50cqi, 30vh), 21rem) / 2 * var(--guided-rim))
-  );
-}
-.aomi-guided-result[data-rim] {
-  margin-block: calc(
-    clamp(9rem, min(50cqi, 30vh), 21rem) / 2 * var(--guided-rim)
-  );
-}
-.aomi-guided[data-status="partial"] .aomi-guided-result .aomi-guided-pearl {
-  width: 66%;
-  height: 66%;
-}
-.aomi-guided:is([data-status="blocked"], [data-status="failed"])
-  .aomi-guided-result
-  .aomi-guided-pearl {
-  width: 26%;
-  height: 26%;
-}
-.aomi-guided[data-status="failed"] .aomi-guided-result::before {
-  border-style: dashed;
-}
-.aomi-guided-facts {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 0.75rem clamp(1.5rem, 5cqi, 3.5rem);
-  width: 100%;
-  max-width: 54rem;
-  font-size: clamp(1rem, 1.6cqi, 1.3125rem);
-  line-height: 1.45;
-  text-wrap: balance;
-  overflow-wrap: anywhere;
-}
-.aomi-guided-facts[data-count="1"] {
-  max-width: 34rem;
-}
-.aomi-guided-facts[data-count="3"] {
-  max-width: 34rem;
-}
-/* What sits here keeps its own colours. The page is pale blue in both themes,
-   so the shared text and button tokens stay on their light values. */
-.aomi-guided-body {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1rem;
-  width: 100%;
-  max-width: 46rem;
-  --aomi-bg: #fffcf6;
-  --aomi-raised: #fffcf6;
-  --aomi-surface: #f1f0ed;
-  --aomi-surface-2: #f1f0ed;
-  --aomi-border: #dcdad5;
-  --aomi-border-soft: #e8e3da;
-  --aomi-fg: #18181b;
-  --aomi-muted: #434a59;
-  --aomi-muted-strong: #343a47;
-  --aomi-hover: #edf2f9;
-  --aomi-action-primary: #18181b;
-  --aomi-action-primary-hover: #33333a;
-  --aomi-action-ink: #fffcf6;
-  --aomi-action-tonal: #fffcf6;
-  --aomi-action-tonal-hover: #edf2f9;
-  --aomi-action-tonal-ink: #18181b;
-  --aomi-action-ghost-hover: rgb(255 252 246 / 0.4);
-  color: var(--aomi-fg);
-}
-
 /* Choices */
 .aomi-guided-options {
   width: 100%;
@@ -357,101 +194,6 @@
   color: #343a47;
 }
 
-/* Choices on a price line */
-.aomi-guided[data-kind="price"] .aomi-guided-options {
-  max-width: none;
-  flex-direction: row;
-  justify-content: space-evenly;
-  gap: 0.5rem;
-  margin-block: 0 auto;
-  overflow: visible;
-  background: none;
-}
-.aomi-guided[data-kind="price"] .aomi-guided-option {
-  min-height: 3.25rem;
-  padding: 0.6em 1.4em;
-  gap: 0.75rem;
-  border: 1.5px solid rgb(255 252 246 / 0.7);
-  border-radius: 2.5rem;
-  background: rgb(36 68 107 / 0.35);
-  color: #fffcf6;
-  text-align: center;
-  transition:
-    background-color 0.2s,
-    color 0.2s;
-}
-.aomi-guided[data-kind="price"]
-  .aomi-guided-option:is(:hover, :focus-visible):enabled {
-  background: #fffcf6;
-  color: #18181b;
-}
-.aomi-guided[data-kind="price"] .aomi-guided-option:focus-visible {
-  outline-color: #fffcf6;
-  outline-offset: 3px;
-  border-radius: 2.5rem;
-}
-.aomi-guided[data-kind="price"] .aomi-guided-option-label {
-  font-family: var(--font-pt-serif, "PT Serif", ui-serif, Georgia, serif);
-  font-weight: 400;
-  font-size: clamp(1.0625rem, 2.5cqi, 2.25rem);
-  line-height: 1.15;
-}
-.aomi-guided[data-kind="price"] .aomi-guided-option-note {
-  color: inherit;
-}
-
-/* Two sides of one horizon */
-.aomi-guided[data-kind="horizon"] .aomi-guided-options {
-  position: relative;
-  display: block;
-  width: min(84cqi, 50vh, 32rem);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: none;
-  box-shadow: 0 0 9vh rgb(255 252 246 / 0.25);
-}
-.aomi-guided[data-kind="horizon"] .aomi-guided-chrome {
-  position: absolute;
-  inset: 0;
-}
-.aomi-guided[data-kind="horizon"] .aomi-guided-option {
-  position: absolute;
-  inset: 0 0 calc(100% - var(--guided-horizon));
-  min-height: 0;
-  padding: 7% 12% 2%;
-  flex-direction: column;
-  justify-content: center;
-  gap: 0.125rem;
-  border: 0;
-  border-radius: 0;
-  text-align: center;
-}
-.aomi-guided[data-kind="horizon"] .aomi-guided-option + .aomi-guided-option {
-  inset: var(--guided-horizon) 0 0;
-  padding: 2% 12% 12%;
-  color: #fffcf6;
-}
-.aomi-guided[data-kind="horizon"] .aomi-guided-option:hover:enabled {
-  background: rgb(255 252 246 / 0.14);
-}
-.aomi-guided[data-kind="horizon"] .aomi-guided-option:focus-visible {
-  outline-color: currentColor;
-  outline-offset: -8px;
-  border-radius: 1rem;
-}
-.aomi-guided[data-kind="horizon"] .aomi-guided-option-label {
-  font-family: var(--font-pt-serif, "PT Serif", ui-serif, Georgia, serif);
-  font-weight: 400;
-  font-size: clamp(1.625rem, min(6cqi, 6vh), 3.75rem);
-  line-height: 1.1;
-}
-.aomi-guided[data-kind="horizon"] .aomi-guided-option-note {
-  color: inherit;
-}
-.aomi-guided[data-kind="horizon"] .aomi-guided-option-rate {
-  font-weight: 600;
-}
-
 /* Choices with a rate */
 .aomi-guided[data-kind="rates"] .aomi-guided-options {
   max-width: none;
@@ -521,42 +263,6 @@
   scale: 1.35;
 }
 
-/* Looking something up */
-.aomi-guided[data-kind="working"] {
-  justify-content: center;
-}
-.aomi-guided-working {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: clamp(9rem, 30vh, 19rem);
-  aspect-ratio: 1;
-}
-.aomi-guided-working .aomi-guided-chrome {
-  width: 56%;
-  height: 56%;
-}
-/* Rings leave the ball for as long as the question is out. */
-.aomi-guided-working span {
-  position: absolute;
-  inset: 22%;
-  border: 1.3px solid #fffcf6;
-  border-radius: 50%;
-  animation: aomi-guided-send 4.8s linear infinite;
-}
-.aomi-guided-working span:nth-child(2) {
-  animation-delay: -1.6s;
-}
-.aomi-guided-working span:nth-child(3) {
-  animation-delay: -3.2s;
-}
-@keyframes aomi-guided-send {
-  to {
-    transform: scale(2.6);
-    opacity: 0;
-  }
-}
-
 /* Amount */
 .aomi-guided-amount {
   display: grid;
@@ -600,56 +306,11 @@
   letter-spacing: -0.02em;
   white-space: nowrap;
 }
-.aomi-guided-presets {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.375rem;
-}
-.aomi-guided-presets button {
-  appearance: none;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-size: 1.125rem;
-  min-height: 2.875rem;
-  padding: 0 1.375rem;
-  border-radius: 2rem;
-  cursor: pointer;
-}
-.aomi-guided-presets button:hover:enabled {
-  background: rgb(255 252 246 / 0.4);
-}
-.aomi-guided-presets button[aria-pressed="true"] {
-  background: #fffcf6;
-}
-.aomi-guided-presets button:focus-visible {
-  outline: 3px solid currentColor;
-}
-.aomi-guided-presets button:disabled {
-  cursor: default;
-  opacity: 0.6;
-}
-
-@container (min-width: 34rem) {
-  .aomi-guided-facts[data-count="2"] {
-    grid-template-columns: 1fr 1fr;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .aomi-guided,
-  .aomi-guided-scene,
-  .aomi-guided-working span {
+  .aomi-guided-scene {
     animation: none;
   }
-  .aomi-guided-working span:nth-child(2) {
-    scale: 1.45;
-  }
-  .aomi-guided-working span:nth-child(3) {
-    scale: 1.9;
-  }
-  .aomi-guided-page,
   .aomi-guided-option,
   .aomi-guided-amount-pearl,
   .aomi-guided-rings .aomi-guided-pearl {

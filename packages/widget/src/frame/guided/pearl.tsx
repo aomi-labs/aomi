@@ -11,19 +11,13 @@ export const blend = (a: Colour, b: Colour, f: number): Colour => [
   mix(a[1], b[1], f),
   mix(a[2], b[2], f),
 ];
-const smooth = (from: number, to: number, x: number) => {
-  const f = clamp((x - from) / (to - from));
-  return f * f * (3 - 2 * f);
-};
-
 /** One point of the pearl. x runs right and y runs down, both from -1 to 1. */
-function pearlAt(x: number, y: number, shiny = 1): Colour {
+function pearlAt(x: number, y: number): Colour {
   const z = Math.sqrt(Math.max(0, 1 - x * x - y * y));
   const light = clamp(0.62 + 0.79 * (-0.56 * x - 0.73 * y + 0.36 * z));
   const shine =
-    shiny *
-    (Math.exp(-(sq(x + 0.36) + sq(y + 0.54)) * 12) * 49 +
-      Math.exp(-(sq(x + 0.39) + sq(y + 0.54)) * 155) * 170);
+    Math.exp(-(sq(x + 0.36) + sq(y + 0.54)) * 12) * 49 +
+    Math.exp(-(sq(x + 0.39) + sq(y + 0.54)) * 155) * 170;
   const band = 0.5 + 0.5 * Math.sin(z * 12 + x * 3 + y * 4);
   const film = Math.sin(6 * z + 3 * y + 2 * x);
   const coral =
@@ -47,33 +41,6 @@ export const MID: Colour = [74, 116, 166];
 export const AIR: Colour = [143, 176, 210];
 export const WARM: Colour = [194, 156, 159];
 export const LIGHT: Colour = [251, 244, 234];
-const INK = blend([28, 23, 29], DEEP, 0.25);
-const HAZE = blend(MID, AIR, 0.3);
-
-/** One point of the chrome ball: sky, one bright line, sea. */
-function chromeAt(x: number, y: number, horizon: number): Colour {
-  const height = -y - horizon;
-  const up = height / (1 - horizon);
-  const down = -height / (1 + horizon);
-  let paint: Colour;
-  if (height > 0) {
-    paint = blend(
-      [255, 255, 255],
-      blend(WARM, LIGHT, 0.72),
-      smooth(0, 0.05, up),
-    );
-    paint = blend(paint, AIR, smooth(0.04, 0.2, up));
-    paint = blend(paint, HAZE, smooth(0.18, 0.55, up));
-    paint = blend(paint, INK, smooth(0.52, 1.05, up) * 0.35);
-  } else {
-    paint = blend(INK, blend(DEEP, MID, 0.25), smooth(0, 0.22, down));
-    paint = blend(paint, HAZE, smooth(0.2, 0.54, down));
-    paint = blend(paint, WARM, smooth(0.5, 0.9, down));
-    paint = blend(paint, LIGHT, smooth(0.86, 1.02, down));
-  }
-  return blend(paint, pearlAt(x, y, 0), 0.16);
-}
-
 function paintBall(
   size: number,
   colourAt: (x: number, y: number) => Colour,
@@ -98,18 +65,6 @@ function paintBall(
   return canvas;
 }
 
-/** The small warm bead. */
-function coralAt(x: number, y: number): Colour {
-  const z = Math.sqrt(Math.max(0, 1 - x * x - y * y));
-  const light = clamp(0.5 + 0.6 * (-0.56 * x - 0.73 * y + 0.36 * z));
-  const shine = Math.exp(-(sq(x + 0.36) + sq(y + 0.5)) * 9) * 0.5;
-  const body = blend([164, 104, 104], [226, 178, 170], light);
-  return blend(blend(body, LIGHT, shine), [240, 206, 198], sq(1 - z) * 0.6);
-}
-
-let coral: HTMLCanvasElement | undefined;
-export const paintCoral = () => (coral ??= paintBall(160, coralAt));
-
 /** The coral pearl that rides the dial. */
 function blushAt(x: number, y: number): Colour {
   const z = Math.sqrt(Math.max(0, 1 - x * x - y * y));
@@ -127,8 +82,7 @@ export const paintBlush = () => (blush ??= paintBall(220, blushAt));
 
 let pearl: HTMLCanvasElement | undefined;
 /** The Aomi pearl. Computed once per page, then copied. */
-export const paintPearl = () =>
-  (pearl ??= paintBall(440, (x, y) => pearlAt(x, y)));
+export const paintPearl = () => (pearl ??= paintBall(440, pearlAt));
 
 export function Pearl() {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -143,26 +97,6 @@ export function Pearl() {
       height={440}
       aria-hidden="true"
       className="aomi-guided-pearl"
-    />
-  );
-}
-
-/** horizon is the height of the bright line, from -1 (bottom) to 1 (top). */
-export function Chrome({ horizon }: { horizon: number }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const ball = paintBall(720, (x, y) => chromeAt(x, y, horizon));
-    const context = ref.current?.getContext("2d");
-    context?.clearRect(0, 0, 720, 720);
-    if (ball) context?.drawImage(ball, 0, 0);
-  }, [horizon]);
-  return (
-    <canvas
-      ref={ref}
-      width={720}
-      height={720}
-      aria-hidden="true"
-      className="aomi-guided-chrome"
     />
   );
 }

@@ -75,15 +75,12 @@ function newestInView(
   return best;
 }
 
-export type GuidedScene = "home" | "wait" | "result" | "plain";
+export type GuidedScene = "home" | "wait" | "result";
 const PALE: Record<GuidedScene, number> = {
   home: 0,
   wait: 0.02,
   result: 0.04,
-  plain: 0.04,
 };
-/** Long enough for the canvas to fade before drawing stops. */
-const FADE = 1000;
 
 /** The canvas behind a guided page. Pictures join it and leave it. With `sky`
  * it paints the whole background, without it only the picture. */
@@ -93,7 +90,6 @@ export function createGuidedCanvas({ sky: wantsSky }: { sky: boolean }) {
   let active: Entry | undefined;
   let idle: Layer | undefined;
   let scene: GuidedScene = "home";
-  let sceneAt = -Infinity;
   /** Goes up when something was drawn differently, so a still page redraws. */
   let version = 0;
   let snap = true;
@@ -113,7 +109,6 @@ export function createGuidedCanvas({ sky: wantsSky }: { sky: boolean }) {
       version++;
     },
     setScene(next: GuidedScene, bare?: Layer) {
-      if (next !== scene) sceneAt = performance.now();
       scene = next;
       idle = bare;
       version++;
@@ -154,7 +149,6 @@ export function createGuidedCanvas({ sky: wantsSky }: { sky: boolean }) {
         const page = holder.getBoundingClientRect();
         const { width, height } = page;
         if (!context || !width || !height) return;
-        if (scene === "plain" && now - sceneAt > FADE) return;
         const passed = Math.min(0.06, (now - last) / 1000);
         last = now;
         // Without WebGL there is no moving light, so the page rests too.

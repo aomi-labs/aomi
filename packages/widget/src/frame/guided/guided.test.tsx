@@ -1,0 +1,197 @@
+import { useState } from "react";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { placeOf, turnTo } from "./dial";
+import { drawingOf } from "./drawing";
+import { GuidedOutcome, GuidedStories, GuidedWorking } from "./index";
+import { seriesOf, type GuidedVisual, type Reading } from "./series";
+import { spread } from "./trail";
+
+beforeEach(() => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const reading = (value: string, hours = 0, unit = "pct"): Reading => ({
+  subject: "BTC",
+  metric: "funding_rate",
+  value,
+  unit,
+  asOf: new Date(Date.UTC(2026, 11, 1, hours)).toISOString(),
+  source: "fixture",
+  basis: "example",
+});
+const funding = (readings: Reading[]) =>
+  ({
+    relation: "series",
+    event: "funding",
+    caption: "Each blade is eight hours.",
+    rows: readings.map((value) => ({ role: "point", value })),
+  }) as GuidedVisual;
+
+const stories = ["First", "Second", "Third", "Fourth"].map((label) => ({
+  label,
+  prompt: `${label} question?`,
+}));
+function Dial({
+  onPick = () => {},
+  disabled = false,
+  count = 4,
+}: {
+  onPick?: (index: number) => void;
+  disabled?: boolean;
+  count?: number;
+}) {
+  const [index, setIndex] = useState(0);
+  return (
+    <GuidedStories
+      stories={stories.slice(0, count)}
+      index={index}
+      onIndex={setIndex}
+      onPick={onPick}
+      disabled={disabled}
+    />
+  );
+}
+const headline = () => screen.getByRole("heading").textContent;
+const question = (label: string) =>
+  screen.getByRole("button", { name: `${label}. ${label} question?` });
+
+it("turns the dial past both ends by keyboard and keeps focus on the question", () => {
+  render(<Dial />);
+  fireEvent.keyDown(question("First"), { key: "ArrowLeft" });
+  expect(headline()).toBe("Fourth");
+  expect(question("Fourth")).toHaveFocus();
+  fireEvent.keyDown(question("Fourth"), { key: "ArrowRight" });
+  expect(headline()).toBe("First");
+  fireEvent.keyDown(question("First"), { key: "ArrowRight", metaKey: true });
+  expect(headline()).toBe("First");
+});
+
+it("brings a neighbour to the top, and picks only the story on top", () => {
+  const onPick = vi.fn();
+  render(<Dial onPick={onPick} />);
+  const cards =
+    document.querySelectorAll<HTMLButtonElement>(".aomi-guided-card");
+  // Only the two beside the headline can be reached.
+  expect([...cards].map((card) => card.disabled)).toEqual([
+    true,
+    false,
+    true,
+    false,
+  ]);
+  fireEvent.click(cards[1]!);
+  expect(headline()).toBe("Second");
+  expect(onPick).not.toHaveBeenCalled();
+  fireEvent.click(question("Second"));
+  expect(onPick).toHaveBeenCalledExactlyOnceWith(1);
+});
+
+it("still turns while picking is off, and shows a single story alone", () => {
+  const { unmount } = render(<Dial disabled />);
+  expect(question("First")).toBeDisabled();
+  fireEvent.keyDown(screen.getByRole("heading"), { key: "ArrowRight" });
+  expect(headline()).toBe("Second");
+  unmount();
+  render(<Dial count={1} />);
+  fireEvent.keyDown(question("First"), { key: "ArrowRight" });
+  expect(headline()).toBe("First");
+  expect(screen.getAllByRole("button")).toHaveLength(1);
+});
+
+it("goes the short way round, and seats two stories on one side each", () => {
+  expect(turnTo(0, 0, 22, 23)).toBe(-1);
+  expect(turnTo(22, 22, 0, 23)).toBe(23);
+  expect(placeOf(0, 23, 23)).toBe(0);
+  expect(placeOf(22, 0, 23)).toBe(-1);
+  expect([placeOf(1, 0, 2), placeOf(0, 1, 2)]).toEqual([1, -1]);
+});
+
+it("names each step's state, and offers Stop only while it can stop", () => {
+  const onStop = vi.fn();
+  const { rerender } = render(<GuidedWorking steps={[]} onStop={onStop} />);
+  expect(screen.getByRole("status")).toHaveTextContent("Looking it up");
+  fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+  expect(onStop).toHaveBeenCalledOnce();
+  rerender(
+    <GuidedWorking
+      steps={[
+        { id: "a", label: "Funding", state: "done" },
+        { id: "b", label: "Price", state: "failed" },
+        { id: "c", label: "Orders", state: "running" },
+      ]}
+    />,
+  );
+  expect(screen.getByRole("status")).toHaveTextContent("Working");
+  expect(
+    screen.getAllByRole("listitem").map((step) => step.textContent),
+  ).toEqual(["FundingDone", "PriceFailed", "OrdersIn progress"]);
+  expect(screen.queryByRole("button")).toBeNull();
+});
+
+it("spaces steps that finish together, in order, on a thread that ends", () => {
+  const at = (seconds: number[]) =>
+    spread(
+      seconds.map((at, i) => ({ id: String(i), at, failed: false })),
+      2,
+    ).map((mark) => mark.at);
+  expect(at([5, 5, 5, 20])).toEqual([5, 7, 9, 20]);
+  expect(at([900])).toEqual([240]);
+});
+
+it("leaves the place of a missing reading empty", () => {
+  const series = seriesOf(
+    [0, 8, 24, 32].map((hours) => reading("0.01", hours)),
+  )!;
+  expect(series.blades.map(({ along }) => along)).toEqual([0, 0.25, 0.75, 1]);
+  expect(series.missing).toBe(1);
+});
+
+it("draws no series from mixed units or readings out of order", () => {
+  expect(seriesOf([reading("1"), reading("2", 8, "usd")])).toBeUndefined();
+  expect(seriesOf([reading("1", 8), reading("2")])).toBeUndefined();
+  expect(seriesOf([reading("1"), reading("", 8)])).toBeUndefined();
+});
+
+it("falls back to one reading without the caption, then to the pearl", () => {
+  const good = funding([reading("0.01"), reading("-0.02", 8)]);
+  expect(drawingOf(good)).toMatchObject({
+    name: "blades",
+    caption: "Each blade is eight hours.",
+  });
+  const latest = reading("-0.02", 8, "usd");
+  const mixed = drawingOf(funding([reading("0.01"), latest]));
+  expect(mixed).toMatchObject({ name: "single", reading: latest });
+  expect(mixed.caption).toBeUndefined();
+  expect(
+    drawingOf({ ...good, event: undefined } as GuidedVisual),
+  ).toMatchObject({ name: "single", reading: good.rows[1]!.value });
+  expect(drawingOf(undefined).name).toBe("pearl");
+});
+
+it("shows an answer with its reading, and nothing in place of missing data", () => {
+  const answer = (visual?: GuidedVisual) => (
+    <GuidedOutcome
+      status="found"
+      headline="Wait"
+      facts={["It fell."]}
+      visual={visual}
+    >
+      <button>Next</button>
+    </GuidedOutcome>
+  );
+  const single = {
+    relation: "single",
+    rows: [{ role: "value", value: reading("-1234.50", 0, "usd") }],
+  } as GuidedVisual;
+  const { rerender } = render(answer(single));
+  expect(screen.getByRole("figure")).toHaveTextContent(
+    "−$1,234.50BTC · funding rateDec 1, 12:00 AM UTC",
+  );
+  rerender(answer());
+  expect(screen.queryByRole("figure")).toBeNull();
+  expect(screen.getByRole("region", { name: "Wait" })).toHaveTextContent(
+    "It fell.",
+  );
+});

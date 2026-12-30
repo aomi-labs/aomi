@@ -8,43 +8,27 @@ export type GuidedStep = {
   id: string;
   label: string;
   state: "running" | "done" | "failed";
-  /** What the step found, such as "−0.012%". */
-  findings?: readonly string[];
 };
-export type GuidedWaitProps = {
-  question?: string;
-  steps?: readonly GuidedStep[];
-  stopped?: boolean;
-  slow?: boolean;
+type GuidedWorkingProps = {
+  steps: readonly GuidedStep[];
   /** When the question went out, in milliseconds since 1970. With it the page
    * shows how long it has been, and that stays right after a reload. */
   startedAt?: number;
   onStop?: () => void;
-  onAnswerNow?: () => void;
 };
 
-const isFigure = (text: string) =>
-  /^[−+$-]?[\d.]/.test(text) && text.length < 26;
 const STATE = { running: "In progress", done: "Done", failed: "Failed" };
 
 /** Steps seen finishing sit at the second they finished. Steps that were
  * already done when the page opened have no known second, so they are spread
  * over the thread that is there. */
-function useTrail(
-  steps: readonly GuidedStep[],
-  startedAt: number | undefined,
-  stopped: boolean,
-) {
+function useTrail(steps: readonly GuidedStep[], startedAt?: number) {
   const [opened] = useState(() => Date.now());
   const trail = useRef<Trail & { ends: Map<string, number>; lead: number }>(
     undefined,
   );
-  const stoppedAt = useRef<number>(undefined);
   const elapsed = () =>
-    Math.max(
-      0,
-      ((stoppedAt.current ?? Date.now()) - (startedAt ?? opened)) / 1000,
-    );
+    Math.max(0, (Date.now() - (startedAt ?? opened)) / 1000);
   const over = steps.filter(({ state }) => state !== "running");
   if (!trail.current) {
     const known = elapsed();
@@ -70,20 +54,18 @@ function useTrail(
       })
       .sort((a, b) => a.at - b.at);
   useLayoutEffect(() => {
-    stoppedAt.current = stopped ? (stoppedAt.current ?? Date.now()) : undefined;
     now.seconds = () => elapsed() + now.lead;
     now.marks = marks();
   });
   return now;
 }
 
-function Clock({ since, stopped }: { since: number; stopped: boolean }) {
+function Clock({ since }: { since: number }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    if (stopped) return;
     const tick = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(tick);
-  }, [stopped]);
+  }, []);
   const seconds = Math.max(0, Math.floor((now - since) / 1000));
   const minutes = Math.floor(seconds / 60);
   return (
@@ -93,92 +75,44 @@ function Clock({ since, stopped }: { since: number; stopped: boolean }) {
   );
 }
 
-export function GuidedWait({
-  question,
-  source,
-  steps = [],
-  stopped = false,
-  slow = false,
+/** What Aomi is doing while a question is out. */
+export function GuidedWorking({
+  steps,
   startedAt,
   onStop,
-  onAnswerNow,
-}: GuidedWaitProps & { source?: string }) {
+}: GuidedWorkingProps) {
   const id = useId();
   const room = useRef<HTMLDivElement>(null);
-  useLayer(room, waitingTrail(useTrail(steps, startedAt, stopped)));
-  const status = stopped
-    ? "Stopped"
-    : source
-      ? `Checking ${source}`
-      : question || steps.length
-        ? "Working"
-        : "Looking it up";
+  useLayer(room, waitingTrail(useTrail(steps, startedAt)));
   return (
     <section
       className="aomi-guided"
       data-layout="split"
       data-kind="waiting"
-      data-stopped={stopped || undefined}
       aria-labelledby={id}
     >
       <div className="aomi-guided-split">
         <div className="aomi-guided-words">
-          {question && (
-            <h2 className="aomi-guided-headline aomi-guided-in">{question}</h2>
-          )}
           <p className="aomi-guided-status">
             <AomiMark className="aomi-guided-mark" />
             <b id={id} role="status">
-              {status}
+              {steps.length ? "Working" : "Looking it up"}
             </b>
-            {startedAt !== undefined && (
-              <Clock since={startedAt} stopped={stopped} />
-            )}
+            {startedAt !== undefined && <Clock since={startedAt} />}
           </p>
           <ol className="aomi-guided-steps" aria-live="polite">
-            {steps.map(({ id, label, state, findings = [] }) => (
+            {steps.map(({ id, label, state }) => (
               <li key={id} data-state={state}>
                 <i aria-hidden="true">{state === "done" && <CheckIcon />}</i>
                 <b>{label}</b>
                 <span className="sr-only">{STATE[state]}</span>
-                {findings.map((finding, i) => (
-                  <span
-                    key={i}
-                    className="aomi-guided-finding"
-                    data-figure={isFigure(finding) || undefined}
-                  >
-                    {finding}
-                  </span>
-                ))}
               </li>
             ))}
           </ol>
-          {slow && !stopped && (
-            <p className="aomi-guided-slow aomi-guided-in" role="status">
-              This is taking longer than usual.
-            </p>
-          )}
-          {(onAnswerNow || onStop) && !stopped && (
-            <div className="aomi-guided-next">
-              {onAnswerNow && (
-                <button
-                  type="button"
-                  className="aomi-guided-act"
-                  onClick={onAnswerNow}
-                >
-                  Answer me now
-                </button>
-              )}
-              {onStop && (
-                <button
-                  type="button"
-                  className="aomi-guided-link"
-                  onClick={onStop}
-                >
-                  Stop
-                </button>
-              )}
-            </div>
+          {onStop && (
+            <button type="button" className="aomi-guided-link" onClick={onStop}>
+              Stop
+            </button>
           )}
         </div>
         <div ref={room} className="aomi-guided-room" aria-hidden="true" />
