@@ -25,7 +25,8 @@ import { portalContext } from "./context";
 const account = vi.hoisted(() => ({
   lookups: 0,
   accountOverride: null as string | null,
-  sessionFails: false,
+  /** How many of the next session lookups fail. */
+  failedLookups: 0,
   /** How long ago every session signed in; `null` leaves the creation time out. */
   sessionAgeMs: 0 as number | null,
 }));
@@ -35,7 +36,10 @@ vi.mock("../auth/server", async (importOriginal) => ({
     api: {
       getSession: async ({ headers }: { headers: Headers }) => {
         account.lookups += 1;
-        if (account.sessionFails) throw new Error("database unavailable");
+        if (account.failedLookups > 0) {
+          account.failedLookups -= 1;
+          throw new Error("database unavailable");
+        }
         const authorization = headers.get("authorization");
         const name = authorization
           ? authorization.slice("Bearer ".length)
@@ -323,7 +327,7 @@ beforeEach(() => {
   mcpReply = null;
   account.lookups = 0;
   account.accountOverride = null;
-  account.sessionFails = false;
+  account.failedLookups = 0;
   account.sessionAgeMs = 0;
   resetJwksCache();
   resetEdgeServices();
@@ -1763,13 +1767,31 @@ describe("portal surface: backend /api allowlist, payment and public routes", ()
   });
 
   it("fails closed as a server fault when the session store is down", async () => {
-    account.sessionFails = true;
+    account.failedLookups = Infinity;
     const response = await portal("/v1/agent/sessions", {
       headers: { cookie: "session=user" },
       origin: PORTAL,
     });
     expect(response.status).toBe(500);
     expect(seen).toHaveLength(0);
+  });
+
+  it("forwards a signature once when one session lookup fails", async () => {
+    account.failedLookups = 1;
+    const body = JSON.stringify({ kind: "signed", payloads: ["0xsigned"] });
+    const response = await portal(
+      "/api/commits/4073290d-69b2-4118-88a4-7907033f4831/manual",
+      {
+        method: "POST",
+        headers: { cookie: "session=user", "content-type": "application/json" },
+        body,
+        origin: PORTAL,
+      },
+    );
+    expect(response.status).toBe(200);
+    expect(account.lookups).toBe(2);
+    expect(seen).toHaveLength(1);
+    expect(seen[0].body).toBe(body);
   });
 });
 

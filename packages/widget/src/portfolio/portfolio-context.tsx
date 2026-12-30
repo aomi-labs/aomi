@@ -66,8 +66,6 @@ export type PortfolioContextValue = {
   wallets: PortfolioWalletInfo[];
   data: PortfolioResponse | null;
   status: PortfolioStatus;
-  /** A newer read is on its way while the last one shows. */
-  refreshing: boolean;
   /** A fresh read is still landing (its request, or its later stages). */
   updating: boolean;
   /** The last refresh failed; what was read before still shows. */
@@ -241,7 +239,6 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   const {
     data,
     status,
-    refreshing,
     updating,
     refreshFailed,
     canRefresh,
@@ -251,7 +248,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     chooseToken,
     forget,
   } = usePortfolioReads({
-    client: aomi.raw,
+    portfolio: aomi.portfolio,
     scope,
     addresses,
     open,
@@ -365,7 +362,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
 
   const inventory = useCallback(
     (query: PortfolioInventoryQuery, signal: AbortSignal) =>
-      aomi.raw.getPortfolioTokens(query, { signal }),
+      aomi.portfolio.tokens(query, { signal }),
     [aomi],
   );
   // Share in-flight reads. Limit retained charts and refresh stale prices.
@@ -380,7 +377,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       if (cached && cached.until > Date.now()) return cached.read;
       charts.delete(key);
       if (charts.size >= 32) charts.delete(charts.keys().next().value!);
-      const read = aomi.raw.getPriceHistory({ asset, span });
+      const read = aomi.portfolio.priceHistory({ asset, span });
       const entry = { read, until: Infinity };
       charts.set(key, entry);
       read.then(
@@ -437,7 +434,6 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       wallets,
       data,
       status: restoring ? "loading" : status,
-      refreshing,
       updating,
       refreshFailed,
       load,
@@ -464,7 +460,6 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       positions,
       refresh,
       refreshFailed,
-      refreshing,
       updating,
       restoring,
       status,

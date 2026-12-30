@@ -21,18 +21,15 @@ import { StatusPill } from "@/ui/aomi/status-pill";
 import { accountDisplayName } from "@/wallet/account-presentation";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
 
-import { Divider } from "./controls";
 import { SignsWithStrip } from "./signs-with";
+import { SignInWalletRow, WalletBand } from "./wallet-rows";
 import {
-  AppWalletRow,
-  LoginRow,
-  type ManagedWallet,
-  type WalletRowHandlers,
-} from "./wallet-rows";
-import { SignInWalletManage } from "./sign-in-wallet-manage";
-import { walletGroups, walletSections, type LoginGroup } from "./wallet-model";
+  SignInWalletManage,
+  type SignInWalletActions,
+} from "./sign-in-wallet-manage";
+import { signInWallets, walletGroups } from "./wallet-model";
 
-type AccountManagementProps = Omit<WalletRowHandlers, "pending"> & {
+type AccountManagementProps = SignInWalletActions & {
   user?: AomiUserRef;
   /** The plan, e.g. "Free", once known. */
   plan?: string;
@@ -48,8 +45,7 @@ type AccountManagementProps = Omit<WalletRowHandlers, "pending"> & {
   error?: string | null;
   onRenameAccount?: (displayName: string) => Promise<void>;
   onAddWallet?: () => void;
-  onSignOutProvider?: (group: LoginGroup) => void;
-  onRemoveLogin?: (identity: LinkedAuthAccount, group: LoginGroup) => void;
+  onVerify?: () => void;
   onSignOut?: () => void;
   onDeleteAccount?: () => Promise<void>;
   /** The agent wallets band at the bottom (signed-in accounts only). */
@@ -68,17 +64,17 @@ export function AccountManagement({
   error,
   onRenameAccount,
   onAddWallet,
-  onSignOutProvider,
-  onRemoveLogin,
+  onVerify,
   onSignOut,
   onDeleteAccount,
   agentWallets,
-  ...rowHandlers
+  ...actions
 }: AccountManagementProps) {
   const { rename, dialog } = useRenameDialog();
-  const [managing, setManaging] = useState<ManagedWallet | null>(null);
-  const { wallets, logins } = walletSections(rows, unlinked, signInMethods);
-  const handlers = { pending, onManage: setManaging, ...rowHandlers };
+  const [managing, setManaging] = useState<string | null>(null);
+  const own = signInWallets(rows, unlinked, signInMethods);
+  // By key, so the sheet follows its wallet and goes when it is removed.
+  const managed = own.find((wallet) => wallet.key === managing);
   const visibleName = accountDisplayName(user, displayEmailHint);
   const email = user?.email;
   const count = walletGroups(rows.filter((row) => row.linked)).length;
@@ -146,32 +142,27 @@ export function AccountManagement({
           }
         />
 
-        {wallets.length || logins.length || agentWallets ? (
+        {own.length || agentWallets ? (
           <div className={cn(listGroupClass, "@container")}>
             <SignsWithStrip
               rows={rows}
               disabled={pending !== null}
-              onActivate={rowHandlers.onActivate}
+              onActivate={actions.onActivate}
               onAddWallet={onAddWallet}
             />
-            {wallets.length || logins.length ? (
-              <>
-                <Divider title="Sign-in wallets" detail="You sign" />
-                <div className="divide-aomi-border divide-y">
-                  {wallets.map((own) => (
-                    <AppWalletRow key={own[0]!.key} rows={own} {...handlers} />
-                  ))}
-                  {logins.map((group) => (
-                    <LoginRow
-                      key={group.key}
-                      group={group}
-                      onSignOutProvider={onSignOutProvider}
-                      onRemoveLogin={onRemoveLogin}
-                      {...handlers}
-                    />
-                  ))}
-                </div>
-              </>
+            {own.length ? (
+              <div className="border-aomi-border border-t pb-1.5">
+                <WalletBand title="Sign-in wallets" />
+                {own.map((wallet) => (
+                  <SignInWalletRow
+                    key={wallet.key}
+                    wallet={wallet}
+                    pending={pending}
+                    onManage={({ key }) => setManaging(key)}
+                    onVerify={onVerify}
+                  />
+                ))}
+              </div>
             ) : null}
             {agentWallets}
           </div>
@@ -216,11 +207,12 @@ export function AccountManagement({
         </ListGroup>
       ) : null}
       {dialog}
-      {managing ? (
+      {managed ? (
         <SignInWalletManage
-          wallet={managing}
-          onRename={rowHandlers.onRename}
+          wallet={managed}
+          pending={pending !== null}
           onClose={() => setManaging(null)}
+          {...actions}
         />
       ) : null}
     </div>
