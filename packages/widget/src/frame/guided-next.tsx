@@ -1,3 +1,5 @@
+import { useMessage } from "@assistant-ui/react";
+import { useOptionalAomiRuntime } from "@aomi-labs/react";
 import { useReplySend } from "@/thread/reply-prompts";
 import { AomiButton } from "@/ui/aomi/button";
 import type { GuidedBlock } from "./guided-evidence";
@@ -19,11 +21,7 @@ const requests = {
   repay: "Check the outstanding loan and ask me how much to consider repaying.",
 } satisfies Record<Next["kind"], string>;
 
-const benefits: Record<string, string> = {
-  balances: "Check balances in your connected wallets.",
-  positions: "Check positions in your connected wallets.",
-  loans: "Check loans in your connected wallets.",
-};
+const checks = new Set(["balances", "positions", "loans"]);
 
 export function validNext(action: Next) {
   return (
@@ -39,14 +37,31 @@ export function validNext(action: Next) {
 export function GuidedNext({ action }: { action: Next }) {
   const guest = useOnboarding();
   const account = useRuntimeAccount();
+  const runtime = useOptionalAomiRuntime();
+  const turn = useMessage((s) => s.metadata?.custom?.aomiTurnId);
+  const thread = runtime?.currentThreadId;
   const send = useReplySend();
   if (!send) return null;
   if (action.gate === "sign_in") {
-    const benefit =
-      action.kind === "inspect" && Object.hasOwn(benefits, action.target)
-        ? benefits[action.target]
+    const target =
+      action.kind === "inspect" && checks.has(action.target)
+        ? action.target
         : undefined;
-    return <SignInOffer benefit={benefit} />;
+    if (!target || !thread || typeof turn !== "string" || !turn)
+      return <SignInOffer />;
+    return (
+      <SignInOffer
+        check={{
+          key: JSON.stringify([thread, turn, target]),
+          label: `Sign in and check my ${target}`,
+          request: `Read only: check my ${target} relevant to this question in authorized wallets. Explain any missing access. Don’t prepare, stage, sign or submit anything.`,
+          ready:
+            runtime?.isRemoteThread?.(thread) === true &&
+            !(runtime.threadListRevalidating ?? runtime.threadListLoading) &&
+            !runtime.threadListError,
+        }}
+      />
+    );
   }
   if (!guest && account?.kind !== "user") return null;
   const text =

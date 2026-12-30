@@ -330,7 +330,14 @@ the Markdown summary and invitation behavior.
 
 A structured result has one primary action. A guest action sends a fixed
 read-only follow-up on click, never the action's label, target or amount. A
-sign-in action uses the ordinary invitation and explicit Continue flow.
+sign-in action normally uses the ordinary invitation and explicit Continue flow.
+Only an `inspect` action for positions, loans or balances can offer “Sign in
+and check my …”. The picker shows the fixed read-only request before sign-in.
+This explicit tap authorizes one request on the original thread and reply after
+the picker verifies the account and the thread is restored. The permission
+expires after five minutes and is never persisted. Cancelling, changing
+threads or owners, and an unrelated login cannot trigger it. Without a verified
+handoff the user can still tap “Check now” after signing in.
 A trailing Markdown sign-in marker cannot add a second invitation. “Try another idea” returns to page zero in the same
 thread, even when the agent omitted follow-ups. Only the newest completed
 answer has active actions. Signing in never changes market limits.
@@ -378,7 +385,7 @@ above the marker offer alternatives. The frame ignores any label in the marker.
 Only the latest actionable reply can show the invitation. “Keep exploring”
 dismisses it for the current thread.
 
-Signing in sends nothing. The same reply can then show “Continue” alongside
+Ordinary sign-in sends nothing. The same reply can then show “Continue” alongside
 the full text of a fixed read-only request (`CONTINUE_REQUEST` in
 `frame/onboarding.tsx`). A click sends that request without adding agent text.
 The client sets `userState.ext.onboardingContinue` for that submission alone.

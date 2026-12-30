@@ -25,14 +25,17 @@ vi.mock("@/frame/runtime-account", () => ({
   useRuntimeAccount: () => state.account,
 }));
 const openPicker = vi.hoisted(() => vi.fn());
+const takeLogin = vi.hoisted(() => vi.fn(() => false));
 vi.mock("@/wallet/picker/wallet-picker-context", () => ({
-  useWalletPicker: () => ({ openPicker }),
+  useWalletPicker: () => ({ openPicker, takeLogin }),
 }));
 const state = vi.hoisted(() => ({
   account: { kind: "user", id: "u" },
   pendingActions: [] as unknown[],
   events: [] as unknown[],
   sendDisabled: false,
+  currentThreadId: "chat",
+  isRemoteThread: () => true,
 }));
 vi.mock("@aomi-labs/react", async (original) => ({
   ...(await original<typeof import("@aomi-labs/react")>()),
@@ -47,9 +50,7 @@ const onNew = vi.fn(async () => {});
 function Answer() {
   return (
     <MessagePrimitive.Root>
-      <ReplySendBlocked.Provider value={state.sendDisabled}>
-        <AssistantTurnParts />
-      </ReplySendBlocked.Provider>
+      <AssistantTurnParts />
     </MessagePrimitive.Root>
   );
 }
@@ -92,9 +93,11 @@ function Fixture({
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       <ThreadPrimitive.Root>
-        <ThreadPrimitive.Messages
-          components={{ UserMessage: () => null, AssistantMessage: Answer }}
-        />
+        <ReplySendBlocked.Provider value={state.sendDisabled}>
+          <ThreadPrimitive.Messages
+            components={{ UserMessage: () => null, AssistantMessage: Answer }}
+          />
+        </ReplySendBlocked.Provider>
       </ThreadPrimitive.Root>
     </AssistantRuntimeProvider>
   );
@@ -103,6 +106,7 @@ function Fixture({
 afterEach(() => {
   cleanup();
   onNew.mockClear();
+  takeLogin.mockReset();
   state.account = { kind: "user", id: "u" };
   state.pendingActions = [];
   state.events = [];
@@ -523,56 +527,90 @@ it("shows history without restoring an old primary action", async () => {
   expect(screen.queryByRole("button", { name: "See the terms" })).toBeNull();
 });
 
-it("requires explicit continuation on a gated result without a Markdown marker", async () => {
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
-  const gated = {
-    ...onboarding,
-    result: {
-      ...result,
-      action: {
-        ...result.action,
-        gate: "sign_in" as const,
-        kind: "inspect" as const,
-        target: "positions",
+it.each(["positions", "loans"])(
+  "continues only the selected %s read after verified login",
+  async (target) => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    const gated = {
+      ...onboarding,
+      result: {
+        ...result,
+        action: {
+          ...result.action,
+          gate: "sign_in" as const,
+          kind: "inspect" as const,
+          target,
+        },
       },
-    },
-  };
-  const guided = {
-    suggestions: [],
-    refresh: vi.fn(),
-    onAdvance: vi.fn(),
-    onInvite: vi.fn(),
-  };
-  const page = (guest: boolean) => (
-    <OnboardingContext.Provider value={guest ? guided : undefined}>
-      <Fixture source="More detail." onboarding={gated} />
-    </OnboardingContext.Provider>
-  );
-  state.account = { kind: "guest", id: "g" };
-  openPicker.mockClear();
-  const { rerender } = render(page(true));
-  expect(
-    await screen.findByText("Check positions in your connected wallets."),
-  ).toBeVisible();
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Sign in to continue" }),
-  );
-  expect(openPicker).toHaveBeenCalledExactlyOnceWith(undefined);
-  state.account = { kind: "user", id: "u" };
-  rerender(page(false));
-  const next = await screen.findByRole("button", { name: "Continue" });
-  expect(onNew).not.toHaveBeenCalled();
-  fireEvent.click(next);
-  await waitFor(() =>
-    expect(onNew).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        content: [{ type: "text", text: CONTINUE_REQUEST }],
-        runConfig: expect.objectContaining({
-          custom: { aomiOnboardingContinue: true },
+    };
+    const guided = {
+      suggestions: [],
+      refresh: vi.fn(),
+      onAdvance: vi.fn(),
+      onInvite: vi.fn(),
+    };
+    const page = (guest: boolean) => (
+      <OnboardingContext.Provider value={guest ? guided : undefined}>
+        <Fixture source="More detail." onboarding={gated} />
+      </OnboardingContext.Provider>
+    );
+    state.account = { kind: "guest", id: "g" };
+    openPicker.mockClear();
+    const { rerender } = render(page(true));
+    const button = await screen.findByRole("button", {
+      name: `Sign in and check my ${target}`,
+    });
+    fireEvent.click(button);
+    const key = JSON.stringify(["chat", "t", target]);
+    const options = openPicker.mock.calls[0]![0];
+    expect(options.continueKey).toBe(key);
+    expect(options.purpose.text).toContain(`Read only: check my ${target}`);
+    expect(options.purpose.text).not.toContain(LURE);
+    expect(onNew).not.toHaveBeenCalled();
+    state.account = { kind: "user", id: "u" };
+    state.sendDisabled = true;
+    rerender(page(false));
+    expect(takeLogin).not.toHaveBeenCalled();
+    state.sendDisabled = false;
+    takeLogin.mockReturnValueOnce(true);
+    rerender(page(false));
+    await waitFor(() =>
+      expect(onNew).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          content: [{ type: "text", text: options.purpose.text }],
+          runConfig: expect.objectContaining({
+            custom: { aomiOnboardingContinue: true },
+          }),
         }),
-      }),
-    ),
+      ),
+    );
+    expect(takeLogin).toHaveBeenCalledWith(key, "u");
+    rerender(page(false));
+    expect(onNew).toHaveBeenCalledOnce();
+  },
+);
+
+it("doesn't read from a restored result after ordinary sign-in", async () => {
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  render(
+    <Fixture
+      source="Details"
+      onboarding={{
+        ...onboarding,
+        result: {
+          ...result,
+          action: {
+            ...result.action,
+            kind: "inspect",
+            gate: "sign_in",
+            target: "balances",
+          },
+        },
+      }}
+    />,
   );
+  await screen.findByRole("button", { name: "Check now" });
+  expect(onNew).not.toHaveBeenCalled();
 });
 
 it("keeps the original answer when the target is missing", async () => {

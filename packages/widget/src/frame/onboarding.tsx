@@ -72,12 +72,14 @@ export function OnboardingHint() {
 export const CONTINUE_REQUEST =
   "Continue from my last question. Read only: check relevant balances or fresh quotes if needed. Ask if anything is unclear. Don’t prepare, stage, sign or submit anything.";
 
+type Check = { key: string; label: string; request: string; ready: boolean };
+
 export function SignInOffer({
   others = "",
-  benefit,
+  check,
 }: {
   others?: string;
-  benefit?: string;
+  check?: Check;
 }) {
   const mode = useOnboarding();
   const account = useRuntimeAccount();
@@ -85,40 +87,59 @@ export function SignInOffer({
   const blocked = useContext(ReplySendBlocked);
   const send = useReplySend();
   const [dismissed, dismiss] = useChatViewFlag("guest-invite-dismissed", false);
+  const { takeLogin } = useWalletPicker();
+  useEffect(() => {
+    if (
+      !mode &&
+      account?.kind === "user" &&
+      check?.ready &&
+      !dismissed &&
+      send &&
+      takeLogin?.(check.key, account.id)
+    )
+      send(check.request, "onboardingContinue");
+  }, [account, check, dismissed, mode, send, takeLogin]);
   if (!enabled || blocked || (!mode && account?.kind !== "user")) return null;
   const quiet = send && others ? <ReplyPrompts source={others} /> : null;
   if (dismissed) return mode ? quiet : null;
   if (!mode) {
-    if (!send) return null;
+    if (!send || (check && !check.ready)) return null;
     return (
       <div className="mt-4 flex flex-col items-start gap-2">
         <AomiButton
           variant="primary"
           className="h-10 px-5"
-          onClick={() => send(CONTINUE_REQUEST, "onboardingContinue")}
+          onClick={() =>
+            send(check?.request ?? CONTINUE_REQUEST, "onboardingContinue")
+          }
         >
-          Continue
+          {check ? "Check now" : "Continue"}
         </AomiButton>
-        <p className="type-meta text-aomi-muted">{CONTINUE_REQUEST}</p>
+        <p className="type-meta text-aomi-muted">
+          {check?.request ?? CONTINUE_REQUEST}
+        </p>
         {quiet}
       </div>
     );
   }
   return (
-    <>
-      {benefit && <p>{benefit}</p>}
-      <Invite onInvite={mode.onInvite} onDismiss={() => dismiss(true)}>
-        {quiet}
-      </Invite>
-    </>
+    <Invite
+      check={check}
+      onInvite={mode.onInvite}
+      onDismiss={() => dismiss(true)}
+    >
+      {quiet}
+    </Invite>
   );
 }
 
 export function Invite({
+  check,
   onInvite,
   onDismiss,
   children,
 }: {
+  check?: Check;
   onInvite: Onboarding["onInvite"];
   onDismiss?: () => void;
   /** Other ways forward. */
@@ -136,10 +157,17 @@ export function Invite({
         className="h-10 px-5"
         onClick={() => {
           onInvite("started");
-          openPicker(undefined);
+          openPicker(
+            check
+              ? {
+                  purpose: { text: check.request },
+                  continueKey: check.key,
+                }
+              : undefined,
+          );
         }}
       >
-        {onDismiss ? "Sign in to continue" : "Sign in"}
+        {check?.label ?? (onDismiss ? "Sign in to continue" : "Sign in")}
       </AomiButton>
       {children}
       {onDismiss && (

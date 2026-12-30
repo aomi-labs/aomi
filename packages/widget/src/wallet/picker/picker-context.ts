@@ -19,6 +19,8 @@ export function createSheetChannel() {
   const listeners = new Set<(request: SheetRequest) => void>();
   const closeListeners = new Set<() => void>();
   return {
+    /** The provider SDK opens outside the sheet. Only its local login can accept this handoff. */
+    providerLogin: undefined as ((userId: string) => void) | undefined,
     request(request: SheetRequest) {
       [...listeners].at(-1)?.(request);
     },

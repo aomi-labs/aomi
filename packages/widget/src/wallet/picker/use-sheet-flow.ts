@@ -29,7 +29,10 @@ import type {
   SheetState,
   SheetTarget,
 } from "./sheet-machine";
-import { WalletSignInOptionsContext } from "@/wallet/picker/picker-context";
+import {
+  useSheetChannel,
+  WalletSignInOptionsContext,
+} from "@/wallet/picker/picker-context";
 
 // External wallets answer a connect within seconds; a Solana adapter waits on
 // its own popup, which can take as long as the user does.
@@ -83,7 +86,9 @@ export function useSheetFlow(
   kit: AomiWalletKit,
   sheet: SheetState,
   dispatch: Dispatch<SheetEvent>,
+  afterLogin?: (userId: string) => void,
 ) {
+  const channel = useSheetChannel();
   const kitRef = useRef(kit);
   kitRef.current = kit;
   const sheetRef = useRef(sheet);
@@ -196,6 +201,21 @@ export function useSheetFlow(
           chainId: target.chainId,
           live,
         });
+        if (live() && afterLogin) {
+          // A cookie refresh from another tab does not prove this login.
+          const user = await waitFor((current) => {
+            if (current.accountStatus !== "ready" || !current.accountUser)
+              return;
+            return current.accountWallets?.some(
+              (wallet) =>
+                walletKey(wallet.family, wallet.address) ===
+                walletKey(target.family, target.address),
+            )
+              ? current.accountUser.id
+              : null;
+          }, 3000).catch(() => undefined);
+          if (live() && user) afterLogin(user);
+        }
         if (live()) close();
       } catch (cause) {
         if (!live()) return;
@@ -213,7 +233,7 @@ export function useSheetFlow(
         });
       }
     },
-    [close, dispatch, start],
+    [afterLogin, close, dispatch, start, waitFor],
   );
 
   /** Connect the app, then sign at once; an address already in the account just becomes Active. */
@@ -328,17 +348,20 @@ export function useSheetFlow(
       const live = start();
       setBusy(true);
       try {
+        if (channel) channel.providerLogin = afterLogin;
         await connect();
         // A merge offer for this login may already own the sheet.
         if (live()) close();
       } catch (cause) {
+        if (channel && channel.providerLogin === afterLogin)
+          channel.providerLogin = undefined;
         if (!live()) return;
         setBusy(false);
         if (!isExpectedWalletCancellation(cause))
           setError(errorText(cause, "Sign-in didn't open."));
       }
     },
-    [close, start],
+    [afterLogin, channel, close, start],
   );
 
   const runMerge = useCallback(
