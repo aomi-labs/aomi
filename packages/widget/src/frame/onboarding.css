@@ -213,16 +213,12 @@
 }
 .aui-guided-details > summary {
   cursor: pointer;
-  text-align: center;
   text-decoration: underline;
 }
 .aui-guided-details[open] {
   background: var(--aomi-bg);
   border-radius: 1rem;
   padding: 1rem;
-}
-.aomi-guided-body .aui-md > div {
-  justify-content: center;
 }
 .aomi-guided-body .aui-md {
   min-width: 0;
@@ -247,9 +243,6 @@
 }
 .aomi-guided-page .aomi-guided-title {
   font-size: clamp(1.5rem, min(5cqi, 5dvh), 4.5rem);
-}
-.aomi-guided-page .aomi-guided-body {
-  gap: 0.25rem;
 }
 .aui-paged:has(.aomi-guided) .aui-exchange {
   padding-block: 0;
@@ -307,9 +300,6 @@
 .aomi-guided-body .aui-guest-invite [role="group"],
 .aomi-guided-body:has(.aui-guest-invite) .aui-more-ideas {
   display: none;
-}
-.aomi-guided-body [role="group"] {
-  align-items: center;
 }
 .aomi-guided-page .aui-exchange:has(.aomi-guided) .aui-user-message-content {
   max-height: 4.5rem;
