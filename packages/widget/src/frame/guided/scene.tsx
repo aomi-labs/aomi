@@ -1,5 +1,5 @@
 import { useEffect, useRef, type RefObject } from "react";
-import { ball, css, smooth, stroke } from "./paint";
+import { ball, css, resize, smooth, stroke } from "./paint";
 import { blend, mix, paintPearl } from "./pearl";
 
 /** Where a key sits on the board, in key widths from the middle. */
@@ -56,9 +56,7 @@ export function Keyboard({
       last = now;
       const time = still.matches ? 6 : now / 1000;
       const scale = Math.min(2, window.devicePixelRatio || 1);
-      const pixels = [Math.round(width * scale), Math.round(height * scale)];
-      if (canvas.width !== pixels[0]) canvas.width = pixels[0]!;
-      if (canvas.height !== pixels[1]) canvas.height = pixels[1]!;
+      resize(canvas, Math.round(width * scale), Math.round(height * scale));
       context.setTransform(scale, 0, 0, scale, 0, 0);
       context.clearRect(0, 0, width, height);
       context.lineJoin = "bevel";

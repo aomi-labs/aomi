@@ -1,32 +1,17 @@
+import { resize } from "./paint";
 import { blend, DEEP, MID, WARM, type Colour } from "./pearl";
 
 /** The evening sky, its film grain and the one large pearl, in one pass. */
 const VERTEX = `#version 300 es
 void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0.,1.);}`;
 
-const FRAGMENT = `#version 300 es
-precision highp float;
-uniform vec2 size;    // pixels
-uniform vec3 pearl;   // x and y from the middle, then the radius, in units
-uniform float roll,time,dots;
-uniform vec3 deep,mid,warm,accent;
-out vec4 result;
-const vec3 GLOW=vec3(.30,.27,.27);
-float film=1.;
+/** Grain, and the pearl of pearlAt in pearl.tsx with colours that sway. */
+export const NACRE = `float film=1.;
 float sq(float x){return x*x;}
 float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
-vec2 turn(vec2 p,float a){float c=cos(a),s=sin(a);return vec2(c*p.x+s*p.y,c*p.y-s*p.x);}
-void lamp(inout vec3 c,vec3 col,vec2 uv,vec2 p,float r,float o){c=mix(c,col,o*(1.-smoothstep(0.,1.,length((uv-p)*vec2(1.,.8))/r)));}
-vec3 sky(vec2 uv){
-  vec3 c=mid;
-  lamp(c,deep,uv,vec2(.0,1.05),.95,.9);
-  lamp(c,mix(warm,mid,.10),uv,vec2(1.13,-.08),.42,.85);
-  lamp(c,accent,uv,vec2(1.16,-.10),.30,.7);
-  return c*vec3(.90,.905,.92);
-}
-// The same recipe as pearlAt in pearl.tsx. Here its colours sway slowly.
-vec3 pearlAt(vec2 e){
-  float x=e.x,y=-e.y,z=sqrt(max(0.,1.-dot(e,e))),d=.75*sin(time*.2);
+vec3 nacre(vec2 e,float drift){
+  film=.4;
+  float x=e.x,y=-e.y,z=sqrt(max(0.,1.-dot(e,e))),d=.75*sin(drift);
   float l=clamp(.62+.79*(-.56*x-.73*y+.36*z),0.,1.),b=.6*x+.8*y+.07*sin(d+x*2.);
   float shine=exp(-(sq(x+.36)+sq(y+.54))*12.),hot=exp(-(sq(x+.39)+sq(y+.54))*155.);
   float band=.5+.5*sin(z*12.+x*3.+y*4.+d),f=sin(6.*z+3.*y+2.*x-d*.7);
@@ -36,15 +21,35 @@ vec3 pearlAt(vec2 e){
   c=mix(c,vec3(.976,.808,.800),exp(-sq(b-.25)*19.)*.68);
   c=mix(c,vec3(.682,.859,.957),exp(-sq(y+.2-x*.34+.05*sin(d*.6))*29.)*.37);
   c=mix(c,vec3(1.,.945,.827),sq(1.-z)*.98);
-  return c+shine*.19+hot*.67+exp(-(sq(x-.68)+sq(y-.54))*90.)*.157;
+  return c+shine*.19+hot*.67;
+}`;
+
+const FRAGMENT = `#version 300 es
+precision highp float;
+uniform vec2 size;    // pixels
+uniform vec3 pearl;   // x and y from the middle, then the radius, in units
+uniform float roll,time,dots;
+uniform vec3 deep,mid,warm,accent;
+out vec4 result;
+const vec3 GLOW=vec3(.30,.27,.27);
+${NACRE}
+vec2 turn(vec2 p,float a){float c=cos(a),s=sin(a);return vec2(c*p.x+s*p.y,c*p.y-s*p.x);}
+void lamp(inout vec3 c,vec3 col,vec2 uv,vec2 p,float r,float o){c=mix(c,col,o*(1.-smoothstep(0.,1.,length((uv-p)*vec2(1.,.8))/r)));}
+vec3 sky(vec2 uv){
+  vec3 c=mid;
+  lamp(c,deep,uv,vec2(.0,1.05),.95,.9);
+  lamp(c,mix(warm,mid,.10),uv,vec2(1.13,-.08),.42,.85);
+  lamp(c,accent,uv,vec2(1.16,-.10),.30,.7);
+  return c*vec3(.90,.905,.92);
 }
+// The large pearl also has a warm second shine.
+vec3 pearlAt(vec2 e){return nacre(e,time*.2)+exp(-(sq(e.x-.68)+sq(e.y+.54))*90.)*.157;}
 void main(){
   float unit=min(size.y,size.x*.92);
   vec2 uv=gl_FragCoord.xy/size,p=(gl_FragCoord.xy-.5*size)/unit;
   vec3 c=sky(uv);
   float away=0.;
   if(pearl.z>.002){
-    film=.4;
     vec2 e=(p-pearl.xy)/pearl.z;
     float d=length(e),big=smoothstep(.55,.9,pearl.z),edge=fwidth(d)+1e-5;
     away=max(d-1.,0.);
@@ -131,8 +136,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
         );
       const w = Math.max(1, Math.round(width * scale));
       const h = Math.max(1, Math.round(height * scale));
-      if (canvas.width !== w) canvas.width = w;
-      if (canvas.height !== h) canvas.height = h;
+      resize(canvas, w, h);
       const unit = Math.min(height, width * 0.92);
       gl.viewport(0, 0, w, h);
       gl.uniform2f(size, w, h);

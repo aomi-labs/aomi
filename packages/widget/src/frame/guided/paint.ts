@@ -13,6 +13,16 @@ export const smooth = (x: number) => {
   return f * f * (3 - 2 * f);
 };
 
+/** Setting a canvas size also clears it, so only do it when it changes. */
+export function resize(
+  canvas: HTMLCanvasElement,
+  width: number,
+  height: number,
+) {
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+}
+
 export function circle(
   context: CanvasRenderingContext2D,
   x: number,

@@ -1,7 +1,7 @@
 import type { Layer, View } from "../canvas";
-import { css, smooth, WHITE } from "../paint";
+import { css, resize, smooth, WHITE } from "../paint";
 import { AIR, DEEP, LIGHT, MID, WARM, type Colour } from "../pearl";
-import { shaderProgram } from "../sky";
+import { NACRE, shaderProgram } from "../sky";
 import { measured, middle, noPearl, say, unitIn, type Draw } from "./measure";
 import { readingAt } from "../series";
 
@@ -20,25 +20,8 @@ uniform float unit;    // pixels in one unit
 uniform float value,time,lean,dots;
 out vec4 result;
 const vec3 DEEP=${vec(DEEP)},MID=${vec(MID)},AIR=${vec(AIR)},WARM=${vec(WARM)},ACCENT=${vec([201, 143, 136])},LIGHT=${vec(LIGHT)};
-float film=1.;
-float sq(float x){return x*x;}
-float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+${NACRE}
 float over(float d){float e=1./unit;return smoothstep(e,-e,d);}
-// The same recipe as pearlAt in sky.ts, without its warm second shine.
-vec3 pearl(vec2 e,float drift){
-  film=.4;
-  float x=e.x,y=-e.y,z=sqrt(max(0.,1.-dot(e,e))),d=.75*sin(drift);
-  float l=clamp(.62+.79*(-.56*x-.73*y+.36*z),0.,1.),b=.6*x+.8*y+.07*sin(d+x*2.);
-  float shine=exp(-(sq(x+.36)+sq(y+.54))*12.),hot=exp(-(sq(x+.39)+sq(y+.54))*155.);
-  float band=.5+.5*sin(z*12.+x*3.+y*4.+d),f=sin(6.*z+3.*y+2.*x-d*.7);
-  float caustic=exp(-sq(y-.65+x*.32+.05*sin(d*.8+x*2.))*28.)*(.4+.6*z);
-  vec3 c=vec3(49.+194.*l,82.+149.*l,139.+71.*l)/255.+vec3(17,18,29)/255.*band+vec3(21,-6,-13)/255.*f;
-  c=mix(c,vec3(1.,.620,.502),caustic*.82);
-  c=mix(c,vec3(.976,.808,.800),exp(-sq(b-.25)*19.)*.68);
-  c=mix(c,vec3(.682,.859,.957),exp(-sq(y+.2-x*.34+.05*sin(d*.6))*29.)*.37);
-  c=mix(c,vec3(1.,.945,.827),sq(1.-z)*.98);
-  return c+shine*.19+hot*.67;
-}
 // Sky above one bright line, sea below it.
 vec3 chrome(float y,float bend){
   float up=max(y,0.),dn=max(-y,0.);
@@ -80,7 +63,7 @@ vec4 picture(vec2 p){
     s=mix(s,chrome(y*1.5,.02+.05*u),.50);
     float rim=min((q.x*slope-abs(q.y))*.915,L-q.x);
     s+=LIGHT*(exp(-rim*90.)*.55+exp(-rim*16.)*.16);
-    s+=pearl(vec2(u*1.5-1.,w*.7),time*.2)*.14;
+    s+=nacre(vec2(u*1.5-1.,w*.7),time*.2)*.14;
     a=over(d*.915)*.96;c=vec4(mix(c.rgb,s,a),max(c.a,a));
   }
   return c;
@@ -142,8 +125,7 @@ function paintGlass(
   );
   const w = Math.round((right - left) * scale);
   const h = Math.round((bottom - top) * scale);
-  if (canvas.width !== w) canvas.width = w;
-  if (canvas.height !== h) canvas.height = h;
+  resize(canvas, w, h);
   gl.viewport(0, 0, w, h);
   gl.uniform2f(at.origin, (x - left) * scale, (bottom - y) * scale);
   gl.uniform1f(at.unit, unit * scale);

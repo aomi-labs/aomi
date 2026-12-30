@@ -7,7 +7,7 @@ import {
   type RefObject,
 } from "react";
 import { clamp, mix, paintPearl } from "./pearl";
-import { ball } from "./paint";
+import { ball, resize } from "./paint";
 import { createSky, type Sky } from "./sky";
 
 export type Box = { x: number; y: number; width: number; height: number };
@@ -296,9 +296,7 @@ export function createGuidedCanvas({ sky: wantsSky }: { sky: boolean }) {
           });
         }
 
-        const pixels = [Math.round(width * dense), Math.round(height * dense)];
-        if (art.width !== pixels[0]) art.width = pixels[0]!;
-        if (art.height !== pixels[1]) art.height = pixels[1]!;
+        resize(art, Math.round(width * dense), Math.round(height * dense));
         context.setTransform(dense, 0, 0, dense, 0, 0);
         context.clearRect(0, 0, width, height);
         context.lineCap = context.lineJoin = "round";
