@@ -153,7 +153,7 @@ function MovementRow({ change, chain }: { change: Movement; chain: string }) {
       </div>
       <p
         className={cn(
-          "max-w-[60%] truncate text-right text-lg font-medium tabular-nums",
+          "type-section-page max-w-[60%] truncate text-right font-medium tabular-nums",
           received ? "text-aomi-success" : "text-aomi-danger",
         )}
       >

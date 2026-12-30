@@ -75,7 +75,14 @@
       "get": {
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioUpdate"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -86,6 +93,63 @@
         ],
         "x-aomi-auth": [
           "optional_account"
+        ],
+        "parameters": [
+          {
+            "name": "wallets",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": ""
+            }
+          },
+          {
+            "name": "full",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "default": null
+            }
+          },
+          {
+            "name": "stored",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "default": null
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "confirmed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
         ]
       }
     },
@@ -93,7 +157,14 @@
       "get": {
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioPositionRead"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -104,6 +175,76 @@
         ],
         "x-aomi-auth": [
           "optional_account"
+        ],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fresh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "default": null
+            }
+          }
+        ]
+      }
+    },
+    "/v1/portfolio/position/details": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioPositionDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {},
+          {
+            "accountBearer": []
+          }
+        ],
+        "x-aomi-auth": [
+          "optional_account"
+        ],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "span",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "7d",
+                "30d",
+                "1y"
+              ]
+            }
+          }
         ]
       }
     },
@@ -111,7 +252,14 @@
       "get": {
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioInventory"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -122,6 +270,71 @@
         ],
         "x-aomi-auth": [
           "optional_account"
+        ],
+        "parameters": [
+          {
+            "name": "wallets",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "chain",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": ""
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "unverified",
+                "suspected_spam",
+                "hidden"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": ""
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "uint",
+              "minimum": 0,
+              "default": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint",
+              "minimum": 0
+            }
+          }
         ]
       }
     },
@@ -129,7 +342,14 @@
       "post": {
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioTokenChoiceSaved"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -139,18 +359,58 @@
         ],
         "x-aomi-auth": [
           "account"
-        ]
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PortfolioTokenPreference"
+              }
+            }
+          }
+        }
       }
     },
     "/v1/prices/history": {
       "get": {
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceHistoryResponse"
+                }
+              }
+            }
           }
         },
         "security": [],
-        "x-aomi-auth": []
+        "x-aomi-auth": [],
+        "parameters": [
+          {
+            "name": "asset",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "span",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "7d",
+                "30d",
+                "1y"
+              ]
+            }
+          }
+        ]
       }
     },
     "/metrics": {
@@ -2798,7 +3058,14 @@
       "get": {
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowList"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2813,7 +3080,14 @@
       "post": {
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Workflow"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2823,14 +3097,31 @@
         ],
         "x-aomi-auth": [
           "account"
-        ]
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowDraft"
+              }
+            }
+          }
+        }
       }
     },
     "/api/account/workflows/balance": {
       "get": {
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowBalance"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2840,6 +3131,24 @@
         ],
         "x-aomi-auth": [
           "account"
+        ],
+        "parameters": [
+          {
+            "name": "wallet",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "asset",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
         ]
       }
     },
@@ -2847,7 +3156,14 @@
       "get": {
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowRunRead"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2864,7 +3180,14 @@
       "get": {
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowStep"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2881,7 +3204,14 @@
       "post": {
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowStarted"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2898,7 +3228,14 @@
       "delete": {
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowRemoved"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2908,6 +3245,17 @@
         ],
         "x-aomi-auth": [
           "account"
+        ],
+        "parameters": [
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
         ]
       }
     },
@@ -2915,7 +3263,14 @@
       "post": {
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowStarted"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2925,14 +3280,31 @@
         ],
         "x-aomi-auth": [
           "account"
-        ]
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowBinding"
+              }
+            }
+          }
+        }
       }
     },
     "/api/account/workflows/{id}/schedule": {
       "post": {
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowStarted"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2942,14 +3314,31 @@
         ],
         "x-aomi-auth": [
           "account"
-        ]
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowSchedule"
+              }
+            }
+          }
+        }
       }
     },
     "/api/account/scheduled-intents/{id}/pause": {
       "post": {
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchedulePause"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2959,14 +3348,31 @@
         ],
         "x-aomi-auth": [
           "account"
-        ]
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SchedulePause"
+              }
+            }
+          }
+        }
       }
     },
     "/api/account/scheduled-intents": {
       "get": {
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListScheduledThreadsResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2976,6 +3382,44 @@
         ],
         "x-aomi-auth": [
           "account"
+        ],
+        "parameters": [
+          {
+            "name": "agent_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
         ]
       }
     },
@@ -2983,7 +3427,14 @@
       "get": {
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledThreadView"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2998,7 +3449,14 @@
       "delete": {
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteScheduledThreadResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -3015,7 +3473,14 @@
       "get": {
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledRuns"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -3025,6 +3490,20 @@
         ],
         "x-aomi-auth": [
           "account"
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
         ]
       }
     },
@@ -4441,24 +4920,6 @@
           "admin"
         ]
       }
-    },
-    "/v1/portfolio/position/details": {
-      "get": {
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {},
-          {
-            "accountBearer": []
-          }
-        ],
-        "x-aomi-auth": [
-          "optional_account"
-        ]
-      }
     }
   },
   "components": {
@@ -4492,6 +4953,2833 @@
       "platformBearer": {
         "type": "http",
         "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "WorkflowDraft": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "default": null
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "default": ""
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "One of `ICONS` or `package:<publisher/name>`. Without one the clients\nchoose."
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path",
+                "text"
+              ]
+            }
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "description": "Something in the folder that can be started: a script, or instructions\nfor an agent.",
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "file": {
+                  "type": "string"
+                },
+                "about": {
+                  "type": "string",
+                  "default": ""
+                },
+                "inputs": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "wallet",
+                          "token",
+                          "amount",
+                          "text",
+                          "chain",
+                          "number",
+                          "choice",
+                          "split"
+                        ]
+                      },
+                      "role": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "source",
+                          "recipient",
+                          "read",
+                          null
+                        ]
+                      },
+                      "asset": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "input": {
+                                    "type": "string"
+                                  }
+                                },
+                                "additionalProperties": false,
+                                "required": [
+                                  "input"
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "max": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "balanceOf": {
+                            "type": "object",
+                            "properties": {
+                              "input": {
+                                "type": "string"
+                              }
+                            },
+                            "additionalProperties": false,
+                            "required": [
+                              "input"
+                            ]
+                          }
+                        },
+                        "additionalProperties": false,
+                        "required": [
+                          "balanceOf"
+                        ]
+                      },
+                      "options": {
+                        "type": [
+                          "array",
+                          "null"
+                        ],
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "total": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "input": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": false,
+                        "required": [
+                          "input"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "name",
+                      "type"
+                    ]
+                  },
+                  "default": []
+                },
+                "packages": {
+                  "description": "What it uses. An agent starts with these, a script's are found by the\nchecker.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "default": []
+                },
+                "can_trade": {
+                  "description": "The author's word, which the host holds the run to: without it every\ntool only reads.",
+                  "type": "boolean",
+                  "default": false
+                },
+                "digests": {
+                  "description": "Saving always replaces these with the host's own releases.",
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "file"
+              ]
+            }
+          },
+          "updated_at": {
+            "type": "integer",
+            "format": "int64",
+            "default": 0
+          }
+        },
+        "required": [
+          "name",
+          "files",
+          "runs"
+        ]
+      },
+      "WorkflowBinding": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "run": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The run to start, `main` when absent."
+          },
+          "test": {
+            "type": "boolean",
+            "default": false
+          },
+          "request_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Repeat the same id on a retry, so one launch or schedule is created once."
+          },
+          "inputs": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {}
+          },
+          "automatic_signer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The wallet a Portal schedule signs with on its own. Without one a run\nthat can trade asks, whatever its inputs."
+          },
+          "trigger_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "recurrence_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "tz": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "condition": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "program": {
+                "type": "string"
+              },
+              "summary": {
+                "type": "string",
+                "description": "What the condition waits for, in words. The program is never shown."
+              },
+              "recurring": {
+                "type": "boolean",
+                "default": false
+              }
+            },
+            "required": [
+              "program",
+              "summary"
+            ]
+          }
+        },
+        "required": [
+          "version"
+        ]
+      },
+      "WorkflowSchedule": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "run": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The run to start, `main` when absent."
+          },
+          "test": {
+            "type": "boolean",
+            "default": false
+          },
+          "request_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Repeat the same id on a retry, so one launch or schedule is created once."
+          },
+          "inputs": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {}
+          },
+          "automatic_signer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The wallet a Portal schedule signs with on its own. Without one a run\nthat can trade asks, whatever its inputs."
+          },
+          "trigger_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "recurrence_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "tz": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "condition": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "program": {
+                "type": "string"
+              },
+              "summary": {
+                "type": "string",
+                "description": "What the condition waits for, in words. The program is never shown."
+              },
+              "recurring": {
+                "type": "boolean",
+                "default": false
+              }
+            },
+            "required": [
+              "program",
+              "summary"
+            ]
+          }
+        },
+        "required": [
+          "version"
+        ]
+      },
+      "PortfolioTokenPreference": {
+        "type": "object",
+        "properties": {
+          "chain": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "choice": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "hidden",
+              "not_spam",
+              null
+            ]
+          }
+        },
+        "required": [
+          "chain",
+          "address"
+        ]
+      },
+      "WorkflowList": {
+        "type": "object",
+        "properties": {
+          "workflows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Workflow"
+            }
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkflowRun"
+            }
+          }
+        },
+        "required": [
+          "workflows",
+          "runs"
+        ],
+        "description": "Saved definitions and run receipts go out as stored, an older shape too."
+      },
+      "Workflow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "default": null
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "default": null
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "default": ""
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "One of `ICONS` or `package:<publisher/name>`. Without one the clients\nchoose."
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkflowFile"
+            }
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkflowEntry"
+            }
+          },
+          "updated_at": {
+            "type": "integer",
+            "format": "int64",
+            "default": 0
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "name",
+          "description",
+          "files",
+          "runs",
+          "updated_at"
+        ]
+      },
+      "WorkflowFile": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "text"
+        ]
+      },
+      "WorkflowEntry": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          },
+          "about": {
+            "type": "string",
+            "default": ""
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkflowInput"
+            },
+            "default": []
+          },
+          "packages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What it uses. An agent starts with these, a script's are found by the\nchecker.",
+            "default": []
+          },
+          "can_trade": {
+            "type": "boolean",
+            "description": "The author's word, which the host holds the run to: without it every\ntool only reads.",
+            "default": false
+          },
+          "digests": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Saving always replaces these with the host's own releases."
+          }
+        },
+        "required": [
+          "name",
+          "file",
+          "about",
+          "inputs",
+          "packages",
+          "can_trade"
+        ],
+        "description": "Something in the folder that can be started: a script, or instructions\nfor an agent."
+      },
+      "WorkflowInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "wallet",
+              "token",
+              "amount",
+              "text",
+              "chain",
+              "number",
+              "choice",
+              "split"
+            ]
+          },
+          "role": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkflowWalletRole"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "asset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkflowAsset"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "max": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkflowMaximum"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "options": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "total": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkflowInputRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "type"
+        ]
+      },
+      "WorkflowWalletRole": {
+        "type": "string",
+        "enum": [
+          "source",
+          "recipient",
+          "read"
+        ]
+      },
+      "WorkflowAsset": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "$ref": "#/components/schemas/WorkflowInputRef"
+          }
+        ]
+      },
+      "WorkflowInputRef": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "input": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "input"
+        ]
+      },
+      "WorkflowMaximum": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "balanceOf": {
+            "$ref": "#/components/schemas/WorkflowInputRef"
+          }
+        },
+        "required": [
+          "balanceOf"
+        ]
+      },
+      "WorkflowRun": {
+        "type": "object",
+        "properties": {
+          "thread_id": {
+            "type": "string"
+          },
+          "job_id": {
+            "type": "string"
+          },
+          "parent_thread_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "staged_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkflowKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "test": {
+            "type": "boolean"
+          },
+          "test_result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkflowTestResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "workflow_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workflow_version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "workflow_run": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Which of the workflow's runs was started."
+          },
+          "name": {
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/WorkflowSource"
+          },
+          "inputs": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "permission": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkflowPermission"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null for a plain scheduled run, which follows the wallet's own signing\nmode."
+          },
+          "started_at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "last_active_at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "preparing_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RunStatus"
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "transactions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkflowTransaction"
+            }
+          },
+          "can_prepare_again": {
+            "type": "boolean",
+            "description": "The prior batch ended before any wallet or submission attempt."
+          },
+          "data": {
+            "description": "A script's bounded return value, only when one run is read."
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkflowStep"
+            }
+          }
+        },
+        "required": [
+          "thread_id",
+          "job_id",
+          "parent_thread_id",
+          "staged_count",
+          "kind",
+          "test",
+          "test_result",
+          "workflow_id",
+          "workflow_version",
+          "workflow_run",
+          "name",
+          "source",
+          "inputs",
+          "permission",
+          "started_at",
+          "last_active_at",
+          "preparing_at",
+          "status",
+          "summary",
+          "transactions",
+          "can_prepare_again",
+          "data",
+          "steps"
+        ],
+        "description": "One run of a workflow or schedule, with its steps and transactions."
+      },
+      "WorkflowKind": {
+        "type": "string",
+        "enum": [
+          "instructions",
+          "notify",
+          "script"
+        ]
+      },
+      "WorkflowTestResult": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "digests": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "tested_at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "runtime": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "completed_without_staging",
+              "simulation_passed",
+              "simulation_blocked",
+              "failed"
+            ]
+          },
+          "simulated_count": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0
+          },
+          "authority": {
+            "type": "string"
+          },
+          "permission": {
+            "$ref": "#/components/schemas/WorkflowPermission"
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "pinned": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/WorkflowPin"
+            },
+            "description": "Blocks or slots the simulator observed."
+          }
+        },
+        "required": [
+          "version",
+          "digests",
+          "tested_at",
+          "runtime",
+          "outcome",
+          "simulated_count",
+          "authority",
+          "permission",
+          "tools"
+        ],
+        "description": "What a test run proved."
+      },
+      "WorkflowPermission": {
+        "type": "string",
+        "enum": [
+          "read",
+          "ask",
+          "prepare",
+          "automatic"
+        ],
+        "description": "`Prepare` is a chat run: it stages and simulates for the parent chat,\nwhich commits. `Ask` holds detached transactions for approval."
+      },
+      "WorkflowPin": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "chain_id": {
+                "type": "integer",
+                "format": "uint64",
+                "minimum": 0
+              },
+              "block": {
+                "type": "integer",
+                "format": "uint64",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "chain_id",
+              "block"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "cluster": {
+                "type": "string"
+              },
+              "slot": {
+                "type": "integer",
+                "format": "uint64",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "cluster",
+              "slot"
+            ]
+          }
+        ]
+      },
+      "WorkflowSource": {
+        "type": "string",
+        "enum": [
+          "schedule",
+          "manual",
+          "chat"
+        ]
+      },
+      "RunStatus": {
+        "type": "string",
+        "enum": [
+          "processing",
+          "review",
+          "complete",
+          "failed",
+          "interrupted",
+          "superseded",
+          "needs_signature",
+          "awaiting_approval",
+          "confirming",
+          "confirmed",
+          "partial",
+          "rejected",
+          "expired"
+        ],
+        "description": "Where a run stands. The commits of a run decide it once it has any."
+      },
+      "WorkflowTransaction": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string"
+          },
+          "batch": {
+            "type": "string"
+          },
+          "chain": {
+            "type": "string"
+          },
+          "family": {
+            "type": "string",
+            "enum": [
+              "evm",
+              "svm"
+            ]
+          },
+          "signer": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "awaiting_approval",
+              "needs_signature",
+              "awaiting_broadcast",
+              "submitted",
+              "confirmed",
+              "rejected",
+              "failed",
+              "expired"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "expires_at": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "ref",
+          "batch",
+          "chain",
+          "family",
+          "signer",
+          "state",
+          "version",
+          "expires_at"
+        ]
+      },
+      "WorkflowStep": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0
+          },
+          "label": {
+            "type": "string"
+          },
+          "tool": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Absent from the oldest scheduled checks."
+          },
+          "tool_call_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_call_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "display": true,
+          "status": {
+            "type": "string"
+          },
+          "at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "label",
+          "status"
+        ],
+        "description": "A finished step, or a running one in the activity stream."
+      },
+      "WorkflowBalance": {
+        "type": "object",
+        "properties": {
+          "balance": {
+            "type": "string"
+          },
+          "decimals": {
+            "type": "integer",
+            "format": "uint8",
+            "minimum": 0,
+            "maximum": 255
+          },
+          "balance_raw": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "balance",
+          "decimals",
+          "balance_raw"
+        ]
+      },
+      "WorkflowRunRead": {
+        "type": "object",
+        "properties": {
+          "run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkflowRun"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "run"
+        ]
+      },
+      "WorkflowStarted": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "description": "The job a launch or schedule created, or the thread being prepared."
+      },
+      "WorkflowRemoved": {
+        "type": "object",
+        "properties": {
+          "removed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "removed"
+        ]
+      },
+      "SchedulePause": {
+        "type": "object",
+        "properties": {
+          "paused": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "paused"
+        ]
+      },
+      "ListScheduledThreadsResponse": {
+        "type": "object",
+        "properties": {
+          "scheduled_threads": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduledThreadView"
+            }
+          }
+        },
+        "required": [
+          "scheduled_threads"
+        ]
+      },
+      "ScheduledThreadView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The cron job id."
+          },
+          "user_id": {
+            "type": "string"
+          },
+          "root_thread_id": {
+            "type": "string",
+            "description": "The thread this schedule was created from."
+          },
+          "agent_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The agent the scheduled thread runs as; `None` for an unreadable input."
+          },
+          "intent": {
+            "type": "string"
+          },
+          "action_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkflowKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "inline_text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workflow_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workflow_version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "workflow_run": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "permission": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkflowPermission"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "inputs": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "condition_program": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "condition_recurring": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "last_error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "manual": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "cron",
+              "condition"
+            ]
+          },
+          "condition_summary": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_checked_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "When a condition was last checked, and the value it read."
+          },
+          "last_observed": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "trigger_at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "recurrence_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "last_run_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "retired": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "completed",
+              "expired",
+              "dead_lettered",
+              null
+            ]
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "next_run_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "last_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScheduledRun"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "updated_at": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "id",
+          "user_id",
+          "root_thread_id",
+          "agent_id",
+          "intent",
+          "manual",
+          "kind",
+          "condition_summary",
+          "last_checked_at",
+          "last_observed",
+          "trigger_at",
+          "recurrence_seconds",
+          "last_run_at",
+          "retired",
+          "paused",
+          "next_run_at",
+          "last_run",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "ScheduledRun": {
+        "type": "object",
+        "properties": {
+          "thread_id": {
+            "type": "string"
+          },
+          "started_at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "last_active_at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "processing",
+              "review",
+              "complete",
+              "failed",
+              "interrupted",
+              "superseded",
+              "needs_signature",
+              "awaiting_approval",
+              "confirming",
+              "confirmed",
+              "partial",
+              "rejected",
+              "expired",
+              "pending"
+            ],
+            "description": "Where a run stands. The commits of a run decide it once it has any."
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notify": {
+            "type": "boolean",
+            "description": "False when a script finished with nothing to tell. Failures and\ntransactions always notify."
+          },
+          "transaction_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The run's own transactions, and how many of them confirmed."
+          },
+          "confirmed_count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "thread_id",
+          "started_at",
+          "last_active_at",
+          "status",
+          "summary",
+          "notify",
+          "transaction_count",
+          "confirmed_count"
+        ]
+      },
+      "ScheduledRuns": {
+        "type": "object",
+        "properties": {
+          "runs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduledRun"
+            }
+          }
+        },
+        "required": [
+          "runs"
+        ]
+      },
+      "DeleteScheduledThreadResponse": {
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "deleted"
+        ]
+      },
+      "PortfolioUpdate": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/PortfolioResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "unchanged": {
+                "type": "boolean",
+                "const": true
+              },
+              "revision": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "unchanged",
+              "revision"
+            ],
+            "description": "The caller's `revision` still stands."
+          }
+        ]
+      },
+      "PortfolioResponse": {
+        "type": "object",
+        "properties": {
+          "wallets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WalletView"
+            }
+          },
+          "revision": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "wallets",
+          "revision"
+        ]
+      },
+      "WalletView": {
+        "type": "object",
+        "properties": {
+          "wallet": {
+            "type": "string"
+          },
+          "family": {
+            "$ref": "#/components/schemas/ChainKind"
+          },
+          "observation": {
+            "type": "object",
+            "properties": {
+              "revision": {
+                "type": "string"
+              },
+              "state": {
+                "$ref": "#/components/schemas/ObservationState"
+              },
+              "observed_at": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64",
+                "description": "Oldest known chain or row time, including retained and hidden rows."
+              },
+              "fresh_until": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64",
+                "description": "Consumers can age an unchanged poll locally."
+              }
+            },
+            "required": [
+              "revision",
+              "state",
+              "observed_at",
+              "fresh_until"
+            ],
+            "description": "Captured before response filtering, pagination or visibility choices.\nEvery agent reply has it, so its type says so.",
+            "default": null
+          },
+          "chains": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChainView"
+            }
+          },
+          "tokens": {
+            "$ref": "#/components/schemas/Tokens"
+          },
+          "packages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PackageView"
+            },
+            "description": "Positions grouped by package."
+          },
+          "total_usd": {
+            "type": "number",
+            "format": "double",
+            "description": "Priced holdings and positions, without a test network's."
+          },
+          "unpriced": {
+            "type": "integer",
+            "format": "uint",
+            "minimum": 0,
+            "description": "Positions or valued tokens left out of the total for want of a price."
+          },
+          "unpriced_debt": {
+            "type": "integer",
+            "format": "uint",
+            "minimum": 0,
+            "description": "Excluded positions with at least one unpriced debt.",
+            "default": 0
+          },
+          "updated_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Oldest valued holding or position observation, in Unix seconds."
+          }
+        },
+        "required": [
+          "wallet",
+          "family",
+          "observation",
+          "chains",
+          "tokens",
+          "packages",
+          "total_usd",
+          "unpriced",
+          "unpriced_debt",
+          "updated_at"
+        ],
+        "description": "One wallet's portfolio."
+      },
+      "ChainKind": {
+        "type": "string",
+        "enum": [
+          "evm",
+          "svm"
+        ],
+        "description": "A chain family, independent of any execution protocol or persistence model."
+      },
+      "ObservationState": {
+        "type": "string",
+        "enum": [
+          "fresh",
+          "partial",
+          "stale",
+          "unsupported",
+          "confirmed_zero"
+        ]
+      },
+      "ChainView": {
+        "type": "object",
+        "properties": {
+          "chain": {
+            "type": "string",
+            "description": "CAIP-2, or `service:<publisher>:<package>:<network>` for balances held\ninside a package's own service."
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/Coverage"
+          },
+          "balances_only": {
+            "type": "boolean",
+            "description": "Inventory completed, but this scan had no position readers.\nCombined coverage stays partial so missing positions never imply zero.",
+            "default": false
+          },
+          "unindexed": {
+            "type": "boolean",
+            "description": "Everything readable was read, but no token index serves this chain, so\nan unknown token may be missing. Coverage stays partial."
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "block": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0
+          },
+          "pages": {
+            "type": "integer",
+            "format": "uint",
+            "minimum": 0,
+            "description": "Discovery pages read this time."
+          },
+          "from": {
+            "type": "string",
+            "description": "Where the answer came from: this read, or what was stored."
+          },
+          "updated_at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "packages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PackageCoverage"
+            },
+            "description": "Each package that had something to read on this chain: whether its\nreader answered. Empty for a stored answer."
+          },
+          "stage": {
+            "$ref": "#/components/schemas/Stage",
+            "description": "Where this chain's running fresh read is; `done` when none runs."
+          },
+          "checking": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint",
+            "minimum": 0,
+            "description": "Held tokens still waiting for a check while the background stage\nruns."
+          },
+          "unverified_count": {
+            "type": "integer",
+            "format": "uint",
+            "minimum": 0,
+            "default": 0
+          },
+          "suspected_spam_count": {
+            "type": "integer",
+            "format": "uint",
+            "minimum": 0,
+            "default": 0
+          },
+          "hidden_count": {
+            "type": "integer",
+            "format": "uint",
+            "minimum": 0,
+            "default": 0
+          }
+        },
+        "required": [
+          "chain",
+          "coverage",
+          "balances_only",
+          "note",
+          "block",
+          "pages",
+          "from",
+          "updated_at",
+          "packages",
+          "stage",
+          "unverified_count",
+          "suspected_spam_count",
+          "hidden_count"
+        ],
+        "description": "One chain's read state."
+      },
+      "Coverage": {
+        "oneOf": [
+          {
+            "type": "string",
+            "const": "full",
+            "description": "Every page."
+          },
+          {
+            "type": "string",
+            "const": "partial",
+            "description": "Some pages (the rest continues later), or no inventory source: the\npage says the chain is partly read."
+          },
+          {
+            "type": "string",
+            "const": "unread",
+            "description": "Nothing read yet."
+          },
+          {
+            "type": "string",
+            "const": "failed",
+            "description": "The read failed; what is stored stands."
+          }
+        ],
+        "description": "How much of a chain a read saw."
+      },
+      "PackageCoverage": {
+        "type": "object",
+        "properties": {
+          "package": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The package's display name."
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/Coverage",
+            "description": "`full` (its reader answered) or `failed`."
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "package",
+          "name",
+          "coverage",
+          "note"
+        ],
+        "description": "One package's read on one chain."
+      },
+      "Stage": {
+        "type": "string",
+        "enum": [
+          "known",
+          "first_page",
+          "rest",
+          "done"
+        ],
+        "description": "The stage a chain's fresh read has reached. `known`: the known read\n(native, trusted tokens, stored positions) is running; `first_page`: it\nlanded and the first discovery page runs; `rest`: the background stage\n(later pages, contract checks, metadata) runs; `done`: no read runs."
+      },
+      "Tokens": {
+        "type": "object",
+        "properties": {
+          "valued": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TokenView"
+            }
+          },
+          "unverified": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TokenView"
+            }
+          },
+          "suspected_spam": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TokenView"
+            }
+          }
+        },
+        "required": [
+          "valued",
+          "unverified",
+          "suspected_spam"
+        ]
+      },
+      "TokenView": {
+        "type": "object",
+        "properties": {
+          "chain": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string",
+            "description": "Normal-form address, or `native`."
+          },
+          "group": {
+            "type": "string",
+            "description": "One asset across chains ([`group`]): `eth` for every native ETH,\n`usdc` for the issuer's USDC; `<caip2>/<address>` for a token the\nlist does not know."
+          },
+          "symbol": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The ticker a vouched token shows; else what it claims (data only)."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decimals": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint8",
+            "minimum": 0,
+            "maximum": 255
+          },
+          "raw": {
+            "type": "string"
+          },
+          "amount": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "usd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PriceView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updated_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Time the raw balance was read, independent of price time.",
+            "default": 0
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "chain",
+          "address",
+          "group",
+          "symbol",
+          "name",
+          "decimals",
+          "raw",
+          "amount",
+          "usd",
+          "price",
+          "updated_at",
+          "icon"
+        ],
+        "description": "One token balance."
+      },
+      "PriceView": {
+        "type": "object",
+        "properties": {
+          "usd": {
+            "type": "number",
+            "format": "double"
+          },
+          "source": {
+            "type": "string"
+          },
+          "basis": {
+            "type": "string"
+          },
+          "observed_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "change_24h": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Percent change over 24 h, from the same source."
+          }
+        },
+        "required": [
+          "usd",
+          "source",
+          "basis",
+          "observed_at",
+          "change_24h"
+        ],
+        "description": "A price as shown: its value, source, time and basis."
+      },
+      "PackageView": {
+        "type": "object",
+        "properties": {
+          "package": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The package's display name."
+          },
+          "positions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PositionView"
+            }
+          }
+        },
+        "required": [
+          "package",
+          "name",
+          "positions"
+        ],
+        "description": "One package's positions in one wallet."
+      },
+      "PositionView": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Opaque reader key, scoped to the owner and its chain or service."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A display name: the vault's or receipt's token name, a pair\n(`WETH / USDC pool`), the package's market name, a claim request."
+          },
+          "chain": {
+            "type": "string"
+          },
+          "package": {
+            "type": "string"
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The mark of a vault or receipt ([`position_icon`]): its share\ntoken's (`token:<id>`), else the package's (`package:<slug>`). A\nperp has its base asset's."
+          },
+          "part": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reader": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "contract": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "legs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegView"
+            }
+          },
+          "health": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Health"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Lending only."
+          },
+          "range": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Range"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "perp": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Perp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "basis": {
+            "type": "string",
+            "description": "`market` uses priced legs, `venue` the equity its venue states."
+          },
+          "source": {
+            "type": "string",
+            "description": "`chain` for chain reads alone, `api` when a reader also used HTTP."
+          },
+          "usd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Net value when the position and its prices are complete."
+          },
+          "known_usd": {
+            "type": "number",
+            "format": "double",
+            "description": "The priced part of the net value."
+          },
+          "block": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0
+          },
+          "updated_at": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "chain",
+          "package",
+          "icon",
+          "part",
+          "reader",
+          "kind",
+          "id",
+          "legs",
+          "health",
+          "basis",
+          "source",
+          "usd",
+          "known_usd",
+          "block",
+          "updated_at"
+        ],
+        "description": "One position."
+      },
+      "LegView": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string"
+          },
+          "asset": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The token's mark (`token:<id>`), as on [`TokenView`]."
+          },
+          "decimals": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint8",
+            "minimum": 0,
+            "maximum": 255
+          },
+          "raw": {
+            "type": "string"
+          },
+          "amount": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "usd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PriceView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "sign": {
+            "type": "integer",
+            "format": "int8",
+            "minimum": -128,
+            "maximum": 127,
+            "description": "Counted in the position's value: +1 an asset, -1 a debt, 0 a fact\n(total supply, a pool's whole reserve, the shares themselves)."
+          },
+          "state": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Claim positions: `ready` (claimable now) or `waiting`."
+          },
+          "request": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Claim positions: the request id (the position id)."
+          },
+          "since": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0,
+            "description": "Claim positions: when it was asked for, in Unix seconds."
+          },
+          "rate": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Lending: what the asset earns or costs in a year, as a fraction."
+          }
+        },
+        "required": [
+          "role",
+          "asset",
+          "symbol",
+          "icon",
+          "decimals",
+          "raw",
+          "amount",
+          "usd",
+          "price",
+          "sign",
+          "state",
+          "request"
+        ],
+        "description": "One leg as shown."
+      },
+      "Health": {
+        "type": "object",
+        "properties": {
+          "debt": {
+            "type": "boolean",
+            "description": "Whether it owes anything."
+          },
+          "debt_to_supply": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Debt over supply, when both are priced."
+          },
+          "factor": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "The protocol's own health factor, where its reader reports it\n(liquidation below 1)."
+          }
+        },
+        "required": [
+          "debt",
+          "debt_to_supply",
+          "factor"
+        ],
+        "description": "A lending position's health."
+      },
+      "Range": {
+        "type": "object",
+        "properties": {
+          "lower": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "upper": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "liquidity": {
+            "type": "string"
+          },
+          "current": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "bin_step_bps": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint16",
+            "minimum": 0,
+            "maximum": 65535,
+            "description": "Bins have an inclusive upper bound. Ticks are upper-exclusive."
+          },
+          "fee_ppm": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint32",
+            "minimum": 0,
+            "description": "The pool's fee on a trade, in millionths."
+          }
+        },
+        "required": [
+          "lower",
+          "upper",
+          "liquidity"
+        ],
+        "description": "A concentrated position's range."
+      },
+      "Perp": {
+        "type": "object",
+        "properties": {
+          "market": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The venue's name for it (`XAU/USD`), else the symbol of its token."
+          },
+          "side": {
+            "$ref": "#/components/schemas/Side"
+          },
+          "size": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "In the market's base asset."
+          },
+          "size_usd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "collateral_usd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "equity_usd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "unrealized_pnl_usd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "entry_usd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "mark_usd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "liquidation_usd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "margin_mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MarginMode"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether the collateral backs this trade alone or every trade."
+          },
+          "funding_day_usd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Funding a day at the current rate. Negative when the holder pays."
+          },
+          "funding_usd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Funding since the trade opened. Negative when the holder paid."
+          }
+        },
+        "required": [
+          "market",
+          "side",
+          "size",
+          "size_usd",
+          "collateral_usd",
+          "entry_usd",
+          "mark_usd",
+          "liquidation_usd"
+        ],
+        "description": "A perp's market and what is known of the position. Only equity counts\ntowards net worth."
+      },
+      "Side": {
+        "type": "string",
+        "enum": [
+          "long",
+          "short"
+        ]
+      },
+      "MarginMode": {
+        "type": "string",
+        "enum": [
+          "isolated",
+          "cross"
+        ]
+      },
+      "PortfolioInventory": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryRow"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "uint",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "rows",
+          "total"
+        ]
+      },
+      "InventoryRow": {
+        "type": "object",
+        "properties": {
+          "wallet": {
+            "type": "string"
+          },
+          "token": {
+            "$ref": "#/components/schemas/TokenView"
+          },
+          "choice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TokenChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "wallet",
+          "token",
+          "choice"
+        ]
+      },
+      "TokenChoice": {
+        "type": "string",
+        "enum": [
+          "hidden",
+          "not_spam"
+        ]
+      },
+      "PortfolioTokenChoiceSaved": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ]
+      },
+      "PortfolioPositionRead": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/PortfolioPositionResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "fresh": {
+                "$ref": "#/components/schemas/FreshPosition"
+              }
+            },
+            "required": [
+              "fresh"
+            ],
+            "description": "With `fresh=1`."
+          }
+        ]
+      },
+      "PortfolioPositionResponse": {
+        "type": "object",
+        "properties": {
+          "position": {
+            "$ref": "#/components/schemas/PositionView"
+          }
+        },
+        "required": [
+          "position"
+        ]
+      },
+      "FreshPosition": {
+        "type": "object",
+        "properties": {
+          "position": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PositionView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "balances": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Balance"
+            }
+          },
+          "block": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0
+          },
+          "read_at": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "position",
+          "balances",
+          "block",
+          "read_at"
+        ],
+        "description": "A position read fresh for an action, at one new block: the position as\nits reader returns it now (`None`: the reader no longer returns it) and\nthe wallet's spendable balances of its assets at that block."
+      },
+      "Balance": {
+        "type": "object",
+        "properties": {
+          "asset": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decimals": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint8",
+            "minimum": 0,
+            "maximum": 255
+          },
+          "raw": {
+            "type": "string"
+          },
+          "amount": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          }
+        },
+        "required": [
+          "asset",
+          "symbol",
+          "decimals",
+          "raw",
+          "amount"
+        ],
+        "description": "A spendable balance read at the action's block."
+      },
+      "PortfolioPositionDetails": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "span": {
+            "type": "string",
+            "enum": [
+              "7d",
+              "30d",
+              "1y"
+            ]
+          },
+          "details": {
+            "$ref": "#/components/schemas/Details"
+          }
+        },
+        "required": [
+          "key",
+          "span",
+          "details"
+        ]
+      },
+      "Details": {
+        "type": "object",
+        "properties": {
+          "yield": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Yield"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "size_usd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "available_usd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "fee": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "manager": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "backing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Backing"
+            }
+          }
+        }
+      },
+      "Yield": {
+        "type": "object",
+        "properties": {
+          "rate": {
+            "type": "number",
+            "format": "double",
+            "description": "A year at the pace of the last week."
+          },
+          "average": {
+            "type": "number",
+            "format": "double",
+            "description": "A year at the pace of the last 30 days, or since the first share."
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "format": "double"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "description": "`(unix seconds, yearly rate)`, oldest first."
+          }
+        },
+        "required": [
+          "rate",
+          "average",
+          "points"
+        ]
+      },
+      "Backing": {
+        "type": "object",
+        "properties": {
+          "asset": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "share": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "required": [
+          "asset",
+          "symbol",
+          "icon",
+          "share"
+        ]
+      },
+      "PriceHistoryResponse": {
+        "type": "object",
+        "properties": {
+          "asset": {
+            "type": "string"
+          },
+          "span": {
+            "type": "string",
+            "enum": [
+              "7d",
+              "30d",
+              "1y"
+            ]
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                {
+                  "type": "number",
+                  "format": "double"
+                }
+              ],
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "description": "`[unix seconds, usd]`, oldest first."
+          },
+          "source": {
+            "type": "string"
+          },
+          "fetched_at": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "asset",
+          "span",
+          "points",
+          "source",
+          "fetched_at"
+        ]
       }
     }
   }

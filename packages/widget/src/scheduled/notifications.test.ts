@@ -31,6 +31,8 @@ const run = {
   status: "needs_signature" as const,
   summary: null,
   notify: false,
+  transaction_count: 0,
+  confirmed_count: 0,
 };
 
 function listen(viewer = "alice") {

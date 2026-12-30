@@ -11,7 +11,7 @@ import {
   type WorkflowSchedule,
   walletRef,
 } from "@aomi-labs/client";
-import { useAomiRuntime } from "@aomi-labs/react";
+import { useAomi } from "@/account/transport";
 import { FlaskIcon, LightningIcon, ShieldCheckIcon } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
 import { AomiButton } from "@/ui/aomi/button";
@@ -80,7 +80,7 @@ export function Launch({
   ask: Ask;
   done: (id: string) => void;
 }) {
-  const { account } = useAomiRuntime();
+  const { workflows } = useAomi();
   const networks = useWorkflowNetworks();
   const { inputs, packages, can_trade: transactions } = run;
   const script = runKind(run) === "script";
@@ -251,8 +251,8 @@ export function Launch({
       const request = { ...binding, request_id: launch.current.id };
       const { id } =
         "condition" in request || "trigger_at" in request
-          ? await account.scheduleWorkflow(workflow.id, request)
-          : await account.runWorkflow(workflow.id, {
+          ? await workflows.schedules.create(workflow.id, request)
+          : await workflows.run(workflow.id, {
               ...request,
               ...(test && { test }),
             });

@@ -1,5 +1,9 @@
 import { expect, it } from "vitest";
-import type { ScheduledThreadView, WorkflowRun } from "@aomi-labs/client";
+import type {
+  ScheduledRun,
+  ScheduledThreadView,
+  WorkflowRun,
+} from "@aomi-labs/client";
 import {
   cadence,
   reading,
@@ -54,7 +58,7 @@ it("reads a check as a value only when it is one short number", () => {
     expect(reading(text)).toBeUndefined();
 });
 
-const run = (overrides: Partial<WorkflowRun>) =>
+const run = (overrides: Partial<ScheduledRun> & Partial<WorkflowRun>) =>
   ({
     job_id: "job",
     thread_id: "run",

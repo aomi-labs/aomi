@@ -318,7 +318,7 @@ function Title({
     return <PositionHeading position={position} names={names} />;
   return (
     <>
-      {name} <span className="text-aomi-muted text-base">{id}</span>
+      {name} <span className="type-body text-aomi-muted">{id}</span>
     </>
   );
 }

@@ -293,7 +293,7 @@ function PriceBand({
           <span
             key={i}
             className={cn(
-              "flex-1 rounded-[2px]",
+              "rounded-check flex-1",
               inside ? "bg-aomi-accent h-full" : "bg-aomi-surface-2 h-[42%]",
               inside && (center < at(spot) ? "opacity-80" : "opacity-45"),
             )}

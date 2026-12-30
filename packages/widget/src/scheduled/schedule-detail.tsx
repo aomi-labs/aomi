@@ -2,13 +2,14 @@
 
 import { Notice } from "@/ui/aomi/notice";
 import { useContext, useState, type ReactNode } from "react";
-import type {
-  ScheduledRun,
-  ScheduledThreadView,
-  Workflow,
-  WorkflowRun,
+import {
+  runActive,
+  type ScheduledThreadView,
+  type Workflow,
+  type WorkflowRun,
 } from "@aomi-labs/client";
-import { useAomiRuntime, useDisplayQuery } from "@aomi-labs/react";
+import { useDisplayQuery } from "@aomi-labs/react";
+import { useAomi } from "@/account/transport";
 import {
   CaretRightIcon,
   ChatCircleIcon,
@@ -38,12 +39,12 @@ import {
   packageChanged,
   permissionLabel,
   reading,
-  running,
   runOf,
   runResult,
   runState,
   runTitle,
   SHOWN,
+  type AnyRun,
 } from "./model";
 import { repeats } from "./plan";
 import { RecentRuns, RunRow, WaitingCard } from "./receipt";
@@ -75,9 +76,7 @@ function Value({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (
     <div className="min-w-0">
       <div className="type-meta text-aomi-muted">{label}</div>
-      <div className="mt-0.5 text-[20px] leading-7 font-semibold tracking-[-0.02em] tabular-nums">
-        {children}
-      </div>
+      <div className="type-section-page mt-0.5 tabular-nums">{children}</div>
     </div>
   );
 }
@@ -167,7 +166,7 @@ export function ScheduleDetail({
   const { refresh } = useContext(ScheduledContext)!;
   const open = useOpenWorkflows();
   const close = () => open("schedules");
-  const { account } = useAomiRuntime();
+  const { workflows } = useAomi();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [all, showAll] = useState(false);
@@ -180,11 +179,10 @@ export function ScheduleDetail({
       task.last_run?.status,
     ],
     staleTime: 0,
-    fetcher: async (signal) =>
-      (await account.listScheduledRuns(task.id, signal)).runs,
+    fetcher: (signal) => workflows.schedules.runs(task.id, { signal }),
   });
   // The runs list knows more of a recent run, such as its transactions.
-  const history: (ScheduledRun & Partial<WorkflowRun>)[] | undefined = (
+  const history: AnyRun[] | undefined = (
     data ?? (task.last_run ? [task.last_run] : undefined)
   )?.map((run) => ({
     ...run,
@@ -203,7 +201,7 @@ export function ScheduleDetail({
   const past = history?.filter((run) => run !== waiting);
   // A time schedule opens on what it last found.
   const latest = !condition ? past?.[0] : undefined;
-  const result = latest && !running(latest) && runResult(latest);
+  const result = latest && !runActive(latest) && runResult(latest);
   const earlier = result ? past!.slice(1) : past;
   const show = (run: { thread_id: string }) => open("runs", run.thread_id);
   const act = async (work: () => Promise<unknown>) => {
@@ -223,7 +221,9 @@ export function ScheduleDetail({
       variant={task.paused ? "primary" : "secondary"}
       busy={busy}
       onClick={() =>
-        void act(() => account.pauseScheduled(task.id, !task.paused))
+        void act(() =>
+          workflows.schedules[task.paused ? "resume" : "pause"](task.id),
+        )
       }
     >
       {task.paused ? (
@@ -275,7 +275,7 @@ export function ScheduleDetail({
           }
           remove={async () => {
             try {
-              if (!(await account.deleteScheduled(task.id)).deleted)
+              if (!(await workflows.schedules.remove(task.id)).deleted)
                 throw new Error();
             } catch {
               return "Couldn’t delete this schedule. Try again.";

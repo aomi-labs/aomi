@@ -8,7 +8,7 @@ import {
   type WorkflowEntry,
   type WorkflowInput,
 } from "@aomi-labs/client";
-import { useAomiRuntime } from "@aomi-labs/react";
+import { useAomi } from "@/account/transport";
 import { PlusIcon, XIcon } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
 import { AomiButton } from "@/ui/aomi/button";
@@ -95,7 +95,7 @@ export function Write({
   const [trades, setTrades] = useState(initial?.run.can_trade ?? false);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  const { account } = useAomiRuntime();
+  const { workflows } = useAomi();
   const save = async () => {
     if (busy) return;
     if (inputs.length > 24) {
@@ -157,7 +157,7 @@ export function Write({
     };
     try {
       done(
-        await account.saveWorkflow(
+        await workflows.save(
           item ? { ...draft, id: item.id, version: item.version } : draft,
         ),
       );

@@ -1,16 +1,26 @@
 import { normalizeWalletAddress } from "@/wallet/wallet-utils";
-import type {
-  ScheduledRun,
-  ScheduledThreadView,
-  Workflow,
-  WorkflowEntry,
-  WorkflowRun,
+import {
+  runActive,
+  runNeedsDecision,
+  type ScheduledRun,
+  type ScheduledThreadView,
+  type Workflow,
+  type WorkflowEntry,
+  type WorkflowRun,
 } from "@aomi-labs/client";
 import { STATES, type StateLabel } from "@/ui/aomi/states";
 import { formatDate, formatDuration, formatTime, plural } from "@/lib/format";
 import { runLabel } from "./inputs";
 
 const MAIN = "main";
+
+/** A run as a schedule's history lists it, or in full. */
+export type AnyRun = Pick<
+  ScheduledRun,
+  keyof ScheduledRun & keyof WorkflowRun
+> &
+  Partial<ScheduledRun> &
+  Partial<Omit<WorkflowRun, keyof ScheduledRun>>;
 
 /** How many past runs a popup lists before its "All" link. */
 export const SHOWN = 3;
@@ -49,22 +59,9 @@ export function matchesWalletAddress(address: string, value: string) {
   );
 }
 
-export function requiresDecision(run: ScheduledRun) {
-  return run.status === "needs_signature" || run.status === "awaiting_approval";
-}
-
 /** The run stops here until the person acts. */
-export const needsYou = (run: ScheduledRun & { test?: boolean }) =>
-  !run.test && (requiresDecision(run) || run.status === "review");
-
-/** Work is moving on its own. A run that waits for the person is not. */
-export function running(run: ScheduledRun) {
-  return (
-    run.status === "processing" ||
-    run.status === "pending" ||
-    run.status === "confirming"
-  );
-}
+export const needsYou = (run: AnyRun) =>
+  !run.test && (runNeedsDecision(run) || run.status === "review");
 
 /** The host stopped the schedule because a package it was saved with changed. */
 export const packageChanged = (task: ScheduledThreadView) =>
@@ -87,7 +84,7 @@ const states: Record<ScheduledRun["status"], StateLabel> = {
   interrupted: STATES.failed,
 };
 
-export function runState(r: ScheduledRun) {
+export function runState(r: Pick<ScheduledRun, "status">) {
   return states[r.status];
 }
 
@@ -108,15 +105,7 @@ export const sentence = (text: string) =>
 
 /** What a run found or how it ended, in one line. Nothing when its state
  * already says all there is. */
-export function runResult(
-  run: ScheduledRun &
-    Partial<
-      Pick<
-        WorkflowRun,
-        "transactions" | "can_prepare_again" | "permission" | "steps"
-      >
-    >,
-): string | undefined {
+export function runResult(run: AnyRun): string | undefined {
   const states = run.transactions?.map((tx) => tx.state);
   const count = states?.length ?? run.transaction_count ?? 0;
   const confirmed =
@@ -182,9 +171,12 @@ export const reading = (observed?: string | null) =>
     observed?.trim() ?? "",
   )?.[0];
 
-export function duration(run: ScheduledRun) {
-  return running(run) ||
-    requiresDecision(run) ||
+export function duration(
+  run: Pick<ScheduledRun, "status" | "started_at" | "last_active_at"> &
+    Partial<Pick<WorkflowRun, "preparing_at">>,
+) {
+  return runActive(run) ||
+    runNeedsDecision(run) ||
     run.status === "review" ||
     run.status === "superseded"
     ? "–"

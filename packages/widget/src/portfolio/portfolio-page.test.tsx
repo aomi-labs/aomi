@@ -10,9 +10,8 @@ import {
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { AomiClient, type PortfolioResponse } from "@aomi-labs/client";
+import { Aomi, type PortfolioResponse } from "@aomi-labs/client";
 import { portfolioView } from "./model";
-import { apiLoader } from "./source";
 import { holdings as response } from "@/test/holdings";
 import { emptyFixtureWallet, FIXTURE_WALLETS } from "@/test/portfolio";
 import type { PortfolioContextValue } from "./portfolio-context";
@@ -41,9 +40,10 @@ function ledger() {
 let api: Partial<PortfolioContextValue> = {};
 afterEach(() => {
   api = {};
+  busy = { refreshing: false, updating: false };
 });
 let data = response;
-let busy = { refreshing: false, updating: false };
+let busy = { updating: false };
 vi.mock("./portfolio-context", () => ({
   usePortfolio: (): Partial<PortfolioContextValue> => ({
     data,
@@ -265,24 +265,22 @@ describe("one lending market in two wallets", () => {
 });
 
 describe("portfolio header", () => {
-  it("keeps per-chain progress behind the balance details control", () => {
+  it("counts the networks read behind the balance details control", () => {
+    busy = { refreshing: true, updating: true };
     data = response;
     const page = render(<PortfolioPage />);
     data = reading;
     page.rerender(<PortfolioPage />);
     expect(screen.queryByTestId("portfolio-freshness")).toBeNull();
     click("Balance details");
-    expect(screen.getByTestId("portfolio-freshness").textContent).toBe(
-      "3 of 5 chains read",
+    expect(screen.getByRole("dialog")).toHaveFocus();
+    expect(screen.getByTestId("portfolio-freshness")).toHaveTextContent(
+      "3 of 5 networks",
     );
-    const details = screen.getByRole("dialog");
-    expect(details).toHaveFocus();
-    expect(within(details).queryByRole("tooltip")).toBeNull();
-    expect(within(details).queryByText("Optimism")).toBeNull();
-    fireEvent.click(screen.getByTestId("portfolio-freshness"));
-    expect(within(details).getByText("Optimism")).toBeVisible();
-    expect(within(details).getByText("Arbitrum")).toBeVisible();
-    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    const bar = screen.getByRole("progressbar", { name: "Networks read" });
+    expect(bar).toHaveAttribute("aria-valuenow", "3");
+    // What a running read has not reached yet is not a problem.
+    expect(screen.queryByTestId("portfolio-read-problem")).toBeNull();
   });
 
   it("keeps what is known on screen while chains are read", () => {
@@ -444,8 +442,6 @@ describe("portfolio header", () => {
     expect(screen.queryByText("Incomplete")).toBeNull();
     expect(screen.getByText(/with unpriced debt/)).toBeVisible();
     expect(screen.queryByText("$999,999.00")).toBeNull();
-    click("Balance details");
-    expect(screen.getByText(/Oldest price /)).toBeVisible();
   });
 
   it("filters both layouts and keeps the selected section on a layout change", () => {
@@ -631,7 +627,7 @@ describe("stored portfolio", () => {
       ),
       "utf8",
     );
-    const client = new AomiClient({
+    const { portfolio } = new Aomi({
       baseUrl: "https://offline.invalid",
       guest: false,
       fetch: async (input) => {
@@ -646,9 +642,7 @@ describe("stored portfolio", () => {
         });
       },
     });
-    const result = await apiLoader(client)(wallets, { stored: true });
-    if ("unchanged" in result) throw Error("missing snapshot");
-    data = result;
+    data = await portfolio.get({ wallets, stored: true });
     expect(data.wallets.map((w) => w.wallet)).toEqual(wallets);
     expect(data.revision).toBeTruthy();
   }
@@ -684,18 +678,6 @@ describe("stored portfolio", () => {
         "$160.00",
       );
       expect(opens("portfolio-positions")).toHaveLength(2);
-      expect(screen.queryByText(/data for/)).toBeNull();
-      click("Balance details");
-      if (state !== "fresh")
-        expect(
-          screen.getByText(
-            state === "partial"
-              ? "Partial data for Loan"
-              : "Stale data for Loan",
-          ),
-        ).toBeVisible();
-      else expect(screen.queryByText(/data for/)).toBeNull();
-      fireEvent.keyDown(document.activeElement!, { key: "Escape" });
       fireEvent.click(opens("portfolio-positions")[1]);
       const sheet = screen.getByTestId("portfolio-position-sheet");
       expect(sheet).toHaveTextContent(
@@ -716,12 +698,9 @@ describe("wallet observation coverage", () => {
   });
 
   it.each(["failed", "unread"] as const)(
-    "keeps prices and partial value without dating %s balances or leaking reader errors",
+    "keeps the total when every network %s, without leaking reader errors",
     (coverage) => {
       const wallet = response.wallets[0]!;
-      const now = wallet.chains[0]!.updated_at;
-      vi.useFakeTimers({ toFake: ["Date"] });
-      vi.setSystemTime(now * 1000);
       data = {
         wallets: [
           {
@@ -732,42 +711,22 @@ describe("wallet observation coverage", () => {
               updated_at: 0,
               stage: "done",
               note: "RPC response: invalid type",
-              packages: [
-                {
-                  package: "reader",
-                  name: "Reader",
-                  coverage: "failed",
-                  note: "ABI decode error",
-                },
-              ],
             })),
-            observation: {
-              revision: "partial",
-              state: "partial",
-              observed_at: now,
-              fresh_until: now + 60,
-            },
           },
         ],
       };
       api = { wallets: FIXTURE_WALLETS.slice(0, 1) };
       render(<PortfolioPage />);
-      expect(screen.queryByText(/data for/)).toBeNull();
       expect(screen.getByTestId("portfolio-total")).toHaveTextContent(
         "$31,710.58",
       );
       click("Balance details");
-      fireEvent.click(screen.getByTestId("portfolio-freshness"));
-      const dialog = screen.getByRole("dialog");
-      expect(dialog).toHaveTextContent("Partial data for MetaMask");
-      expect(dialog).toHaveTextContent("Oldest price");
-      expect(dialog).not.toHaveTextContent(
-        /Balances (just now|\d)|RPC response|ABI decode/,
+      expect(screen.getByTestId("portfolio-freshness")).toBeEmptyDOMElement();
+      expect(screen.getByRole("dialog")).not.toHaveTextContent("RPC response");
+      expect(screen.getByTestId("portfolio-read-problem")).toHaveTextContent(
+        /^\d networks/,
       );
-      expect(dialog).toHaveTextContent(
-        coverage === "failed" ? "Balances unavailable" : "Balances not read",
-      );
-      expect(dialog).toHaveTextContent("Reader · Position read failed");
+      expect(screen.getByRole("button", { name: "Retry" })).toBeVisible();
     },
   );
 
@@ -800,13 +759,16 @@ describe("wallet observation coverage", () => {
       };
       render(<PortfolioPage />);
       click("Balance details");
-      const dialog = screen.getByRole("dialog");
-      expect(dialog).toHaveTextContent("Balances 5 min ago");
-      expect(dialog).toHaveTextContent("Ethereum failed");
+      expect(screen.getByTestId("portfolio-freshness")).toHaveTextContent(
+        "5 min ago",
+      );
+      expect(screen.getByTestId("portfolio-read-problem")).toHaveTextContent(
+        "EthereumFrom 10 min ago",
+      );
     },
   );
 
-  it("retires a confirmed zero when an unchanged snapshot ages", () => {
+  it("keeps a confirmed zero as it ages, and says how old it is", () => {
     vi.useFakeTimers();
     vi.setSystemTime(1_800_000_000_000);
     const wallet = emptyFixtureWallet(response.wallets[0]!);
@@ -817,56 +779,18 @@ describe("wallet observation coverage", () => {
           chains: wallet.chains.map((chain) => ({
             ...chain,
             coverage: "full",
+            updated_at: 1_800_000_000,
           })),
-          observation: {
-            revision: "empty",
-            state: "confirmed_zero",
-            observed_at: 1_800_000_000,
-            fresh_until: 1_800_000_060,
-          },
         },
       ],
     };
     api = { wallets: FIXTURE_WALLETS.slice(0, 1) };
     render(<PortfolioPage />);
+    act(() => vi.advanceTimersByTime(121_000));
     expect(screen.getByTestId("portfolio-total")).toHaveTextContent("$0.00");
-    act(() => vi.advanceTimersByTime(61_000));
-    expect(screen.getByText("Holdings unavailable")).toBeVisible();
-    expect(screen.queryByTestId("portfolio-total")).toBeNull();
     fireEvent.click(screen.getByLabelText("Balance details"));
-    expect(screen.getByText("Stale data for MetaMask")).toBeVisible();
-  });
-
-  it("names the wallets of one problem on one line in Balance details", () => {
-    data = {
-      wallets: response.wallets.slice(0, 2).map((wallet) => ({
-        ...wallet,
-        observation: {
-          revision: "partial",
-          state: "partial",
-          observed_at: 1,
-          fresh_until: null,
-        },
-      })),
-    };
-    const names = FIXTURE_WALLETS.slice(0, 2).map((wallet) => wallet.name);
-    const view = render(<PortfolioPage />);
-    expect(screen.queryByText(/data for/)).toBeNull();
-    click("Balance details");
-    expect(screen.getByText(/data for/)).toHaveTextContent(
-      "Partial data for " + names.join(", "),
-    );
-    view.unmount();
-    api = {
-      wallets: FIXTURE_WALLETS.slice(0, 2).map((wallet) => ({
-        ...wallet,
-        name: "Rabby",
-      })),
-    };
-    render(<PortfolioPage />);
-    click("Balance details");
-    expect(screen.getByText(/data for/)).toHaveTextContent(
-      /^Partial data for Rabby 0x\S+, Rabby 0x\S+$/,
+    expect(screen.getByTestId("portfolio-freshness")).toHaveTextContent(
+      "2 min ago",
     );
   });
 });
@@ -1139,7 +1063,7 @@ const staged = (
 
 describe("a fresh read landing in stages", () => {
   beforeEach(() => {
-    busy = { refreshing: false, updating: false };
+    busy = { updating: false };
   });
 
   it("reveals controls with the first holdings and keeps them during discovery", () => {
@@ -1160,7 +1084,7 @@ describe("a fresh read landing in stages", () => {
     expectSkeleton();
     api = {};
     for (const stage of ["known", "first_page", "rest"] as const) {
-      busy = { refreshing: stage === "known", updating: true };
+      busy = { updating: true };
       data = staged(stage);
       page.rerender(<PortfolioPage />);
       expect(screen.queryByLabelText("Reading your wallets")).toBeNull();
@@ -1173,7 +1097,7 @@ describe("a fresh read landing in stages", () => {
   });
 
   it("shows cached positions even without tokens while a refresh is pending", () => {
-    busy = { refreshing: true, updating: true };
+    busy = { updating: true };
     data = {
       wallets: response.wallets.map((wallet) => ({
         ...emptyFixtureWallet(wallet),
@@ -1196,7 +1120,7 @@ describe("a fresh read landing in stages", () => {
   });
 
   it("shows skeletons for a new wallet until its read settles", () => {
-    busy = { refreshing: true, updating: true };
+    busy = { updating: true };
     data = staged("known", undefined, true);
     render(<PortfolioPage />);
     expect(screen.getByLabelText("Reading your wallets")).toBeTruthy();
@@ -1212,28 +1136,28 @@ describe("a fresh read landing in stages", () => {
     expect(screen.getByLabelText("Reading your wallets")).toBeTruthy();
     cleanup();
     // Stages done, nothing held: the empty state, no skeleton.
-    busy = { refreshing: false, updating: false };
+    busy = { updating: false };
     render(<PortfolioPage />);
     expect(screen.queryByLabelText("Reading your wallets")).toBeNull();
   });
 
-  it("keeps the total with Updating… and counts the tokens still checked", () => {
+  it("keeps the total and says Updating once every network answered", () => {
     data = response;
     const page = render(<PortfolioPage />);
-    busy = { refreshing: false, updating: true };
+    busy = { updating: true };
     data = staged("rest", 3);
     page.rerender(<PortfolioPage />);
-    expect(screen.queryByTestId("portfolio-freshness")).toBeNull();
     click("Balance details");
     expect(screen.getByTestId("portfolio-freshness")).toHaveTextContent(
-      "Ethereum partly read",
+      "Updating",
     );
-    fireEvent.click(screen.getByTestId("portfolio-freshness"));
-    expect(screen.getByText("Checking 3 more tokens…")).toBeVisible();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(screen.queryByTestId("portfolio-read-problem")).toBeNull();
     expect(screen.getByText("$1,453.11")).toBeTruthy();
   });
 
   it("marks chains whose first stages run as still reading", () => {
+    busy = { refreshing: false, updating: true };
     data = {
       wallets: staged("rest").wallets.map((wallet) => ({
         ...wallet,
@@ -1247,8 +1171,7 @@ describe("a fresh read landing in stages", () => {
     render(<PortfolioPage />);
     click("Balance details");
     expect(screen.getByTestId("portfolio-freshness")).toHaveTextContent(
-      "4 of 5 chains read",
+      "4 of 5 networks",
     );
-    expect(screen.queryByTestId("portfolio-checking")).toBeNull();
   });
 });

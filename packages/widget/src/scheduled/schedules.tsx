@@ -1,7 +1,11 @@
 "use client";
 
 import { useContext } from "react";
-import type { ScheduledThreadView, Workflow } from "@aomi-labs/client";
+import {
+  runNeedsDecision,
+  type ScheduledThreadView,
+  type Workflow,
+} from "@aomi-labs/client";
 import {
   CalendarBlankIcon,
   CheckCircleIcon,

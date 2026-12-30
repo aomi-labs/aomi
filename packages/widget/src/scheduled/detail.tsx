@@ -6,7 +6,7 @@ import {
   type Workflow,
   type WorkflowRun,
 } from "@aomi-labs/client";
-import { useAomiRuntime } from "@aomi-labs/react";
+import { useAomi } from "@/account/transport";
 import { Fragment, useState } from "react";
 import type { MenuItem } from "@/account/account-management/controls";
 import {
@@ -54,7 +54,7 @@ export function RemoveWorkflow({
   items: MenuItem[];
   onRemoved: () => void;
 }) {
-  const { account } = useAomiRuntime();
+  const { workflows } = useAomi();
   return (
     <RemovalMenu
       subject="Workflow"
@@ -67,7 +67,7 @@ export function RemoveWorkflow({
       }
       remove={async () => {
         try {
-          const { removed } = await account.removeWorkflow(
+          const { removed } = await workflows.remove(
             workflow.id,
             workflow.version,
           );

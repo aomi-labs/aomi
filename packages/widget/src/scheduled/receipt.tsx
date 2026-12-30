@@ -1,11 +1,12 @@
 "use client";
 import { Notice } from "@/ui/aomi/notice";
 import { lazy, Suspense, useEffect, useState } from "react";
-import type {
-  ScheduledRun,
-  ScheduledThreadView,
-  Workflow,
-  WorkflowRun,
+import {
+  runNeedsDecision,
+  type ScheduledRun,
+  type ScheduledThreadView,
+  type Workflow,
+  type WorkflowRun,
 } from "@aomi-labs/client";
 import { TextMessagePartProvider } from "@assistant-ui/react";
 import { MarkdownText } from "@/thread/markdown-text";
@@ -19,7 +20,6 @@ import { State } from "./ledger";
 import {
   cadence,
   fullTime,
-  requiresDecision,
   retryOf,
   runName,
   runOf,
@@ -28,6 +28,7 @@ import {
   runTitle,
   sentence,
   shortTime,
+  type AnyRun,
 } from "./model";
 import type { Ask } from "./ask";
 import {
@@ -65,7 +66,7 @@ export function Report({
           reply
           replyTools={(run.steps ?? []).map((step, i) => ({
             type: "tool-call",
-            toolName: step.tool,
+            toolName: step.tool ?? "",
             toolCallId: step.tool_call_id ?? String(step.index ?? i),
             display: step.display ?? undefined,
           }))}
@@ -104,7 +105,7 @@ export function WaitingCard({
   run,
   select,
 }: {
-  run: ScheduledRun & Partial<WorkflowRun>;
+  run: AnyRun;
   select: () => void;
 }) {
   const { count, expiry } = useReviewExpiry(run);
@@ -132,7 +133,7 @@ export function RunRow({
   current,
   select,
 }: {
-  run: ScheduledRun;
+  run: AnyRun;
   /** Which of the workflow's runs it was. */
   name?: string;
   current?: boolean;
@@ -160,7 +161,7 @@ export function RunRow({
 }
 
 /** Every recent run of one workflow or schedule, to search and open. */
-export function RecentRuns<Run extends ScheduledRun>({
+export function RecentRuns<Run extends AnyRun>({
   title,
   runs,
   workflow,
@@ -171,7 +172,7 @@ export function RecentRuns<Run extends ScheduledRun>({
   close,
 }: {
   title: string;
-  runs: (Run & Pick<Partial<WorkflowRun>, "workflow_run">)[];
+  runs: Run[];
   workflow?: Workflow;
   current?: string;
   depth?: number;
@@ -301,7 +302,7 @@ export function Receipt({
     );
   const review =
     !run?.test && !!run?.transactions?.length && run.permission !== "read";
-  const waiting = review && requiresDecision(run);
+  const waiting = review && runNeedsDecision(run);
   const stopped = run?.status === "failed" || run?.status === "interrupted";
   const declined = run?.status === "expired" || run?.status === "rejected";
   // It may have prepared something nobody has seen.

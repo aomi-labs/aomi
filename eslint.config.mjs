@@ -18,6 +18,7 @@ const oneAomi = {
     "apps/*/src/**/*.{ts,tsx}",
     "packages/widget/src/**/*.{ts,tsx}",
     "packages/react/src/**/*.{ts,tsx}",
+    "packages/cli/src/**/*.{ts,tsx}",
   ],
   ignores: ["**/*.test.{ts,tsx}", "**/test/**"],
   rules: {
@@ -31,6 +32,12 @@ const oneAomi = {
         selector:
           "CallExpression[callee.property.name='request'][callee.object.property.name='raw']",
         message: "Call the Aomi namespace for this route, not `raw.request`.",
+      },
+      {
+        selector:
+          "CallExpression[callee.property.name='requestResponse']:matches([arguments.1.type='Literal'], [arguments.1.type='TemplateLiteral'])",
+        message:
+          "Call the Aomi namespace for this route, not `requestResponse`.",
       },
       ...[
         ...fetchOf("callee.name='fetch'"),

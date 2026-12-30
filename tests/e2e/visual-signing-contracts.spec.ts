@@ -56,7 +56,7 @@ test("signed-in chat, account, settings, and usage surfaces match visual contrac
   // The agent wallets band sits at the bottom, with no balances on its rows.
   await expect(
     accountSettings.locator(
-      '[data-agent-wallet] [aria-label="Actions for Trading"]',
+      '[data-agent-wallet] [aria-label^="Manage Trading"]',
     ),
   ).toBeVisible();
   await expect(accountSettings.getByText("$412.80")).toHaveCount(0);

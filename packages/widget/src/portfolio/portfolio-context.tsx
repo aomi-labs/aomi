@@ -67,8 +67,6 @@ export type PortfolioContextValue = {
   wallets: PortfolioWalletInfo[];
   data: PortfolioResponse | null;
   status: PortfolioStatus;
-  /** A newer read is on its way while the last one shows. */
-  refreshing: boolean;
   /** A fresh read is still landing (its request, or its later stages). */
   updating: boolean;
   /** The last refresh failed; what was read before still shows. */
@@ -270,7 +268,6 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   const {
     data,
     status,
-    refreshing,
     updating,
     refreshFailed,
     canRefresh,
@@ -280,7 +277,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     chooseToken,
     forget,
   } = usePortfolioReads({
-    client: aomi.raw,
+    portfolio: aomi.portfolio,
     scope,
     addresses,
     open,
@@ -394,20 +391,19 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
 
   const inventory = useCallback(
     (query: PortfolioInventoryQuery, signal: AbortSignal) =>
-      aomi.raw.getPortfolioTokens(query, { signal }),
+      aomi.portfolio.tokens(query, { signal }),
     [aomi],
   );
   const history = useMemo(
     () =>
-      sharedReads((asset, span) => aomi.raw.getPriceHistory({ asset, span })),
+      sharedReads((asset, span) =>
+        aomi.portfolio.priceHistory({ asset, span }),
+      ),
     [aomi],
   );
   const details = useMemo(
     () =>
-      sharedReads(async (key, span) => {
-        const read = await aomi.raw.getPortfolioPositionDetails({ key, span });
-        return read.details;
-      }),
+      sharedReads((key, span) => aomi.portfolio.positionDetails({ key, span })),
     [aomi],
   );
 
@@ -453,7 +449,6 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       wallets,
       data,
       status: restoring ? "loading" : status,
-      refreshing,
       updating,
       refreshFailed,
       load,
@@ -482,7 +477,6 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       positions,
       refresh,
       refreshFailed,
-      refreshing,
       updating,
       restoring,
       status,
