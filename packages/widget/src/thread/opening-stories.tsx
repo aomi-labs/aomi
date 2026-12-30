@@ -6,6 +6,7 @@ import { useThreadSafety } from "@/controls/safety-select";
 import { useComposerControl } from "@/frame/aomi-frame";
 import { GuidedChoice, GuidedStories } from "@/frame/guided";
 import { ideaMessage, type Onboarding } from "@/frame/onboarding";
+import { HELP_REQUEST } from "./guided-question";
 import { AomiButton } from "@/ui/aomi/button";
 
 // Ways in that need no news. Tapping one fills the composer so the person can
@@ -109,9 +110,7 @@ export function OpeningStories({
           onPick={(choice) =>
             void send(
               story,
-              choice === "help"
-                ? "Help me decide. Explain the case for and against with sources, then ask for my view."
-                : `My view: ${choice}`,
+              choice === "help" ? HELP_REQUEST : `My view: ${choice}`,
             )
           }
         />

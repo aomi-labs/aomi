@@ -15,6 +15,7 @@ import { projectAssistantMessages } from "@aomi-labs/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ReplySendBlocked } from "./reply-prompts";
 import { AssistantTurnParts } from "./assistant-turn-parts";
+import { fixedRequestLabel } from "@/frame/guided-next";
 import {
   ExploreIdeas,
   OnboardingContext,
@@ -569,6 +570,8 @@ it("shows one structured primary action, suppresses the legacy invitation and on
   expect(onNew).not.toHaveBeenCalled();
   fireEvent.click(primary);
   await expectContinuation(explore + readOnly);
+  // The next page shows this button's words as the question.
+  expect(fixedRequestLabel(explore + readOnly)).toBe("Explore alternatives");
 });
 
 it.each<[string | undefined, string, string | undefined]>([
@@ -619,6 +622,7 @@ it.each<[string | undefined, string, string | undefined]>([
       : explore;
     fireEvent.click(primary);
     await expectContinuation(request + readOnly);
+    expect(fixedRequestLabel(request + readOnly)).toBe(name);
   },
 );
 

@@ -3,33 +3,33 @@
 .aomi-guided[data-kind="trace"] {
   flex: none;
 }
-/* The first line starts where the result needs it, and new steps grow down. */
-.aomi-guided-words.aomi-guided-trace {
-  grid-area: 1 / 1 / -1 / 2;
-  align-self: start;
-}
-/* The room the folded first line takes above the answer, so the page is as
-   tall before it as after it. */
-.aomi-guided:has(
-  > .aomi-guided-split > .aomi-guided-trace + .aomi-guided-room
-) {
-  margin-bottom: 2.5rem;
-}
-/* Without an answer below, the place Stop had stays free too. */
-[data-kind="trace"] .aomi-guided-trace:has(+ .aomi-guided-room) {
-  padding-bottom: calc(var(--guided-rem) * 3);
-}
-/* A long trace scrolls. The track stays in view beside it. */
 @container (min-width: 1040px) {
-  .aomi-guided-trace + .aomi-guided-room {
-    position: sticky;
-    top: 0;
-    align-self: start;
-    height: min(
-      var(--guided-rem) * 44,
-      max(16rem, var(--guided-h) - var(--guided-rem) * 20)
+  .aomi-guided-page .aui-exchange .aomi-guided[data-kind="outcome"] {
+    padding-top: 2.5rem;
+  }
+}
+/* Beside the pearl a long trace scrolls under its first line, so the question,
+   Stop and the pearl stay where they are. The space comes from working.tsx. */
+@container (min-width: 1040px) {
+  .aomi-guided-trace :has(> .aui-working-trace-body) {
+    max-height: max(12rem, var(--guided-trace-room, 100vh) - 7rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    --above: black;
+    --below: black;
+    mask-image: linear-gradient(
+      var(--above),
+      black 1.25rem,
+      black calc(100% - 1.75rem),
+      var(--below)
     );
-    min-height: 0;
+  }
+  .aomi-guided-trace :has(> .aui-working-trace-body)[data-above] {
+    --above: transparent;
+  }
+  .aomi-guided-trace :has(> .aui-working-trace-body)[data-below] {
+    --below: transparent;
   }
 }
 

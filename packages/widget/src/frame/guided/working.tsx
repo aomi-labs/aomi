@@ -1,4 +1,11 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { useLayer } from "./canvas";
 import { waitingTrail, type Mark, type Trail } from "./trail";
 
@@ -21,6 +28,7 @@ function useTrail(steps: readonly GuidedStep[], startedAt?: number) {
     trail.current = {
       seconds: elapsed,
       marks: [],
+      settled: 0,
       tip: seed,
       grown: new Map(steps.map(({ id }) => [id, 1])),
       ends: new Map(
@@ -48,8 +56,71 @@ function useTrail(steps: readonly GuidedStep[], startedAt?: number) {
 /** The thread and its pearls. It is only on the page while Aomi works. */
 function Track(props: { steps: readonly GuidedStep[]; startedAt?: number }) {
   const room = useRef<HTMLDivElement>(null);
-  useLayer(room, waitingTrail(useTrail(props.steps, props.startedAt)));
+  const trail = useTrail(props.steps, props.startedAt);
+  trail.beside = () => room.current?.previousElementSibling;
+  useLayer(room, waitingTrail(trail));
   return <div ref={room} className="aomi-guided-room" aria-hidden="true" />;
+}
+
+/** Beside the pearl, a long trace scrolls in the space between the question and
+ * the message box, and follows new steps until the reader moves it. */
+function useTraceRoom(words: RefObject<HTMLDivElement | null>, live: boolean) {
+  const working = useRef(live);
+  working.current = live;
+  useEffect(() => {
+    const box = words.current!;
+    const page = box.closest<HTMLElement>(".aui-thread-viewport");
+    if (!page || typeof ResizeObserver === "undefined") return;
+    let body: Element | null = null;
+    let list: HTMLElement | null = null;
+    let last = 0;
+    let follow = true;
+    const edges = () => {
+      if (!list) return;
+      const { scrollTop, scrollHeight, clientHeight } = list;
+      const left = scrollHeight - clientHeight - scrollTop;
+      if (left < 4) follow = true;
+      else if (scrollTop < last) follow = false;
+      last = scrollTop;
+      list.toggleAttribute("data-above", scrollTop > 4);
+      list.toggleAttribute("data-below", left > 4);
+    };
+    const fit = () => {
+      // The list comes with the first step.
+      const now = box.querySelector(".aui-working-trace-body");
+      if (now !== body) {
+        list?.removeEventListener("scroll", edges);
+        body = now;
+        list = now?.parentElement ?? null;
+        list?.addEventListener("scroll", edges, { passive: true });
+        if (now) sizes.observe(now);
+      }
+      const top =
+        box.getBoundingClientRect().top -
+        page.getBoundingClientRect().top +
+        page.scrollTop;
+      box.style.setProperty(
+        "--guided-trace-room",
+        `${page.clientHeight - top}px`,
+      );
+      if (list && follow && working.current) list.scrollTop = list.scrollHeight;
+      edges();
+    };
+    // Opening a step is reading: what was pressed stays where it is.
+    const read = (event: Event) => {
+      if ((event.target as Element).closest("button[aria-expanded]"))
+        follow = false;
+    };
+    const sizes = new ResizeObserver(fit);
+    for (const element of [page, box, box.closest(".aui-exchange")])
+      if (element) sizes.observe(element);
+    box.addEventListener("click", read, true);
+    return () => {
+      sizes.disconnect();
+      list?.removeEventListener("scroll", edges);
+      box.removeEventListener("click", read, true);
+    };
+  }, [words]);
 }
 
 /** The trace of an answer, in the words column. While Aomi works, the track
@@ -57,7 +128,6 @@ function Track(props: { steps: readonly GuidedStep[]; startedAt?: number }) {
  * trace stays the same element from the wait to the result. */
 export function GuidedWorking({
   live,
-  alone = false,
   steps,
   startedAt,
   stopping = false,
@@ -65,8 +135,6 @@ export function GuidedWorking({
   children,
 }: {
   live: boolean;
-  /** No answer follows, so the trace keeps the page it had. */
-  alone?: boolean;
   steps: readonly GuidedStep[];
   /** When the question went out, in milliseconds since 1970. */
   startedAt?: number;
@@ -74,6 +142,8 @@ export function GuidedWorking({
   onStop?: () => void;
   children: ReactNode;
 }) {
+  const words = useRef<HTMLDivElement>(null);
+  useTraceRoom(words, live);
   return (
     <section
       className="aomi-guided"
@@ -85,7 +155,7 @@ export function GuidedWorking({
         {live && "Aomi is working"}
       </p>
       <div className="aomi-guided-split">
-        <div className="aomi-guided-words aomi-guided-trace">
+        <div ref={words} className="aomi-guided-words aomi-guided-trace">
           {children}
           {live && onStop && (
             <button
@@ -98,11 +168,7 @@ export function GuidedWorking({
             </button>
           )}
         </div>
-        {live ? (
-          <Track steps={steps} startedAt={startedAt} />
-        ) : (
-          alone && <div className="aomi-guided-room" aria-hidden="true" />
-        )}
+        {live && <Track steps={steps} startedAt={startedAt} />}
       </div>
     </section>
   );

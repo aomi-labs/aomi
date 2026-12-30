@@ -480,13 +480,25 @@ after the first and on an opened story. It goes one page back and sends nothing.
 Guest mode hides the sidebar, regular toolbar and activity panel. The logo,
 sign-in button and composer stay in place as the visitor moves through the
 thread. A horizontal swipe or the left and right arrow keys step through
-history outside text entry and interactive controls. Up to three earlier
-exchanges can appear above the current one. Full-page guided controls hide
-them to keep the current step in focus.
+history outside text entry and interactive controls. One page shows one
+exchange.
+
+The visitor's question is the page's heading, on one left edge with Back, the
+trace and the answer. It keeps its place from the wait to the result, a stop, a
+failure, a pending question and a reload. Copy and Edit sit behind it and show
+under the pointer or keyboard focus, always on touch. A question sent from a
+story shows the story and its figure as a note.
+When one of our buttons sent a fixed request, a guest reads the button's words
+instead (`fixedRequestLabel` in `frame/guided-next.tsx`). Only the exact request
+text counts, and the answer that offered the button supplies its name, so it
+works after a reload. The sent and stored text stay the same, and Edit is not
+offered. Ordinary chat shows the text as it was sent.
 
 While Aomi works, a guest sees the ordinary `WorkingTrace` in the words column
 of `GuidedWorking` (`frame/guided/working.tsx`), beside a track with one pearl per
-finished step. The same trace folds above the answer. For a guest a step opens
+finished step. Beside few words the pearl stands close and level with them, and
+settles in the middle of its room as the trace grows. A long trace scrolls under
+its first line. The same trace folds above the answer. For a guest a step opens
 only to fields the host decoded, never to raw arguments or results.
 
 `GuidedStage` (`frame/guided/stage.tsx`) keeps the sky and pearl on screen

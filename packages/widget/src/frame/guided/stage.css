@@ -30,7 +30,7 @@
     var(--guided-w) * 0.05,
     var(--guided-rem) * 6
   );
-  /* The left edge that the logo and every line of an answer share. */
+  /* The left edge of the bar. A page of the talk has its own, further in. */
   --guided-side: max(
     var(--guided-pad),
     var(--guided-w) / 2 - var(--guided-rem) * 44
@@ -66,19 +66,9 @@
   padding-inline: var(--guided-side);
   color: var(--guided-ink);
 }
-.aomi-guided-stage > header button {
-  color: inherit;
-  background: color-mix(in srgb, var(--guided-white) 13%, transparent);
-}
-.aomi-guided-stage > header button:hover {
-  background: color-mix(in srgb, var(--guided-white) 22%, transparent);
-}
 @media (max-width: 480px) {
   .aomi-guided-stage > header {
     padding-inline: 0.5rem;
-  }
-  .aomi-guided-stage > header > div:has(button) > :first-child {
-    display: none;
   }
 }
 
@@ -351,37 +341,6 @@
   );
   color: var(--guided-white);
 }
-@container (min-width: 1040px) {
-  .aomi-guided-split {
-    display: grid;
-    grid-template-columns:
-      minmax(0, calc(var(--guided-rem) * 38))
-      minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) auto minmax(0, 1.15fr);
-    column-gap: clamp(
-      var(--guided-rem) * 2.5,
-      var(--guided-w) * 0.05,
-      var(--guided-rem) * 6
-    );
-    padding-inline: var(--guided-side);
-  }
-  .aomi-guided-words {
-    grid-area: 2 / 1;
-    width: 100%;
-    margin: 0;
-  }
-  .aomi-guided-split > :is(.aomi-guided-room, .aomi-guided-picture) {
-    grid-area: 1 / 2 / -1 / 3;
-    align-self: center;
-    height: min(var(--guided-rem) * 44, 100% - var(--guided-rem) * 1.5);
-    min-height: min(
-      var(--guided-rem) * 44,
-      max(16rem, var(--guided-h) - var(--guided-rem) * 20)
-    );
-    margin: 0 0 calc(var(--guided-rem) * 1.5);
-  }
-}
-
 /* The picture */
 .aomi-guided-picture {
   display: grid;
@@ -509,7 +468,6 @@
 .aomi-guided-stage
   :is(.aui-history, .aui-exchange)
   :is(
-    .aui-user-message-content,
     .aui-edit-composer-root,
     .aui-composer-root,
     .aui-guided-details[open],
@@ -574,22 +532,170 @@
   .aui-message-error-root[role="alert"] {
   color: var(--guided-danger);
 }
-/* Copy, run again and the time start where the answer's words start. */
+/* One page of the talk. The question, its trace, the answer and Back share one
+   left edge, and the pearl stands close beside them. The page starts at the
+   top, so the question stays where it is while the rest comes and goes. */
 .aomi-guided-stage
-  .aui-assistant-message-root:has(.aomi-guided)
-  .aui-assistant-message-footer {
-  width: var(--guided-w);
-  margin-inline: calc((100% - var(--guided-w)) / 2);
-  padding-inline: max(
+  :is(.aui-guided-back, .aui-exchange, .aomi-guided[data-layout="split"]) {
+  --guided-column: calc(var(--guided-rem) * 33);
+  --guided-side: max(
     var(--guided-pad),
     var(--guided-w) / 2 - var(--guided-rem) * 23.75
   );
+  --guided-lead: calc(var(--guided-rem) * 0.75);
+}
+.aomi-guided-stage .aui-history {
+  display: none;
+}
+.aomi-guided-stage .aui-exchange {
+  position: relative;
+  width: var(--guided-w);
+  margin-inline: calc((100% - var(--guided-w)) / 2);
+  padding-block: var(--guided-lead) 1.5rem;
+}
+.aomi-guided-stage .aui-exchange > .aui-user-message-root {
+  margin-bottom: 0.75rem;
+}
+.aomi-guided-stage .aui-exchange > * {
+  display: block;
+  width: 100%;
+  max-width: none;
+  margin-block: 0;
+  padding: 0 var(--guided-side);
+}
+.aomi-guided-stage .aui-exchange .aui-assistant-message-row {
+  padding: 0;
+}
+.aomi-guided-stage .aui-exchange .aui-assistant-message-row > svg {
+  display: none;
+}
+.aomi-guided-stage
+  .aui-exchange
+  :is(
+    .aui-working-answer:not(:has(.aomi-guided)),
+    .aui-message-error-root,
+    .aui-edit-composer-root
+  ) {
+  max-width: calc(var(--guided-rem) * 42);
+  margin-left: 0;
+}
+.aomi-guided-stage .aui-exchange .aui-working-answer:not(:has(.aomi-guided)) {
+  margin-top: 0.75rem;
+}
+
+/* The question */
+.aomi-guided-stage .aui-exchange .aui-user-message-content-wrapper {
+  justify-self: start;
+  width: fit-content;
+  max-width: min(var(--guided-column) - 2rem, 100% - 4.25rem);
+}
+.aomi-guided-stage .aui-exchange .aui-user-message-content {
+  max-width: var(--guided-column);
+  max-height: max(8rem, var(--guided-h) * 0.25);
+  padding: 0;
+  border-radius: 0;
+  overflow-y: auto;
+  background: none;
+  font-size: calc(var(--guided-rem) * 1.25);
+  font-weight: 600;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+.aomi-guided-stage .aui-exchange :has(> .aui-user-message-content) {
+  justify-content: flex-start;
+}
+.aui-question-note {
+  margin: 0.25rem 0 0;
+  font-size: calc(var(--guided-rem) * 0.875);
+  font-weight: 450;
+}
+.aui-question-note a {
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+}
+/* Copy and edit stand behind the question for the pointer and the keyboard. */
+.aomi-guided-stage .aui-user-action-bar-wrapper {
+  top: 0;
+  left: 100%;
+  padding: 0 0 0 0.5rem;
+  translate: none;
+}
+.aomi-guided-stage .aui-user-action-bar-root {
+  flex-direction: row;
+}
+@media (hover: hover) and (pointer: fine) {
+  .aomi-guided-stage .aui-user-action-bar-root {
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .aomi-guided-stage
+    .aui-user-message-root:is(:hover, :focus-within)
+    .aui-user-action-bar-root {
+    opacity: 1;
+  }
+}
+.aomi-guided-stage .aui-user-action-bar-root button:focus-visible {
+  outline: 2px solid var(--guided-white);
+  outline-offset: -2px;
+}
+
+/* One column: question, trace, pearl, answer. */
+.aomi-guided-stage .aomi-guided[data-layout="split"] {
+  container-type: normal;
+}
+.aomi-guided-stage .aomi-guided-split {
+  display: flex;
+  flex-direction: column;
+}
+.aomi-guided-stage .aomi-guided-split > .aomi-guided-picture {
+  order: -1;
+}
+.aomi-guided-stage
+  .aomi-guided-split
+  > :is(.aomi-guided-room, [data-picture="pearl"]) {
+  height: clamp(11rem, var(--guided-h) * 0.26, 20rem);
+  margin-block: 0.5rem 1rem;
 }
 @container (min-width: 1040px) {
   .aomi-guided-stage
-    .aui-assistant-message-root:has(.aomi-guided)
-    .aui-assistant-message-footer {
+    :is(.aui-guided-back, .aui-exchange, .aomi-guided[data-layout="split"]) {
+    --guided-side: max(
+      var(--guided-pad),
+      var(--guided-w) / 2 - var(--guided-rem) * 32
+    );
+    --guided-lead: clamp(
+      var(--guided-rem) * 1.5,
+      (var(--guided-h) - var(--guided-rem) * 43) / 3,
+      var(--guided-rem) * 12
+    );
+  }
+  .aomi-guided-stage .aomi-guided-split {
     padding-inline: var(--guided-side);
+  }
+  .aomi-guided-stage .aomi-guided-words {
+    width: var(--guided-column);
+    margin: 0;
+  }
+  /* The pearl's room belongs to the page, not to the trace or the answer. So
+     the pearl stays while one gives way to the other. */
+  .aomi-guided-stage
+    .aui-exchange
+    :is(.aui-assistant-message-root, .aui-assistant-message-row) {
+    position: static;
+  }
+  .aomi-guided-stage
+    .aomi-guided-split
+    > :is(.aomi-guided-room, .aomi-guided-picture) {
+    position: absolute;
+    top: calc(var(--guided-lead) + var(--guided-rem) * 1.25);
+    left: calc(var(--guided-side) + var(--guided-column));
+    right: var(--guided-side);
+    height: clamp(
+      16rem,
+      var(--guided-h) - var(--guided-rem) * 26,
+      var(--guided-rem) * 36
+    );
+    margin: 0;
   }
 }
 

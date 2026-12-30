@@ -284,10 +284,6 @@ it.each([
   view.next([...WAIT, state], state);
   expect(trace()).toBe(before);
   expect(head()).toHaveTextContent(label);
-  // The track is gone and its space is not, so the trace stays in its place.
-  expect(
-    document.querySelector("[data-kind=trace] .aomi-guided-room"),
-  ).toBeTruthy();
   expect(head()).toHaveAttribute("aria-expanded", "true");
   expect(room()).toBeNull();
   expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();

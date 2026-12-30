@@ -5,7 +5,8 @@ import { placeOf, turnTo } from "./dial";
 import { drawingOf } from "./pictures";
 import { GuidedOutcome, GuidedStories, GuidedWorking } from "./index";
 import { seriesOf, type GuidedVisual, type Reading } from "./series";
-import { spread } from "./trail";
+import type { Box, View } from "./canvas";
+import { spread, waitingTrail } from "./trail";
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", () => ({ matches: true }));
@@ -143,6 +144,41 @@ it("spaces steps that finish together, in order, on a thread that ends", () => {
     ).map((mark) => mark.at);
   expect(at([5, 5, 5, 20])).toEqual([5, 7, 9, 20]);
   expect(at([900])).toEqual([240]);
+});
+
+it("starts the pearl beside a few words and never pulls it back", () => {
+  const words = document.createElement("div");
+  let height = 150;
+  const room: Box = { x: 736, y: 200, width: 496, height: 432 };
+  const { rest } = waitingTrail({
+    seconds: () => 1,
+    marks: [],
+    beside: () => words,
+    settled: 0,
+    tip: 0,
+    grown: new Map(),
+  });
+  const at = (tall: number) => {
+    height = tall;
+    return rest(
+      {
+        width: 1440,
+        height: 850,
+        rem: 16,
+        box: () => ({ x: 208, y: 230, width: 528, height }),
+      } as unknown as View,
+      room,
+    );
+  };
+  const first = at(150);
+  // Clear of the words' column, and level with them.
+  expect(first.x - first.r).toBeGreaterThan(room.x);
+  expect(first.x).toBeLessThan(room.x + room.width / 2 - 100);
+  expect(first.y - first.r).toBeGreaterThan(230);
+  expect(first.y).toBeLessThan(room.y + room.height / 2 - 50);
+  const grown = at(500);
+  expect([grown.x, grown.y]).toEqual([984, 416]);
+  expect(at(150)).toEqual(grown);
 });
 
 it("leaves the place of a missing reading empty", () => {

@@ -578,7 +578,6 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
         <GuidedWorking
           key={row.current.id}
           live={live && isLast && !waiting}
-          alone={!live && !answerParts.length}
           steps={finishedSteps(traceItems)}
           startedAt={startedAtMs}
           stopping={runtime?.isStopping}

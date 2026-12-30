@@ -526,7 +526,7 @@ export const WorkingTrace: FC<{
                 }
                 onBlurCapture={() => setKeyboardInside(false)}
                 className={cn(
-                  "flex flex-col gap-3",
+                  "aui-working-trace-body flex flex-col gap-3",
                   // Two 28 px rows in a row carry their own air.
                   segments[0]?.kind === "text" ? "pt-3" : "pt-2",
                 )}

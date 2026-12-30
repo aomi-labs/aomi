@@ -118,6 +118,7 @@ import { requestWalletPickerOpen } from "@/wallet/picker/wallet-picker-context";
 import { useFrameNavigation } from "@/frame/navigation";
 import { GuidedStage } from "@/frame/guided";
 import { QuestionContext } from "@/frame/guided-evidence";
+import { GuidedQuestionText, useRequestLabel } from "./guided-question";
 import { OpeningStories, questionOf } from "./opening-stories";
 import {
   GuidedQuestionSlot,
@@ -287,8 +288,7 @@ function PagedTranscript({
     () => conversationPages(messages, runtime?.events ?? []),
     [messages, runtime?.events],
   );
-  // Keep the dial position when Back remounts it. New ideas rotates
-  // the batch underneath that position.
+  // Keep the dial position when Back remounts it.
   const [story, setStory] = useState(0);
   const [preview, setPreview] = useState<Onboarding["suggestions"][number]>();
   // A new batch may have replaced this story while the visitor was reading.
@@ -1370,6 +1370,8 @@ const MessageTime: FC = () => {
 const UserMessage: FC = () => {
   const content = useRef<HTMLDivElement>(null);
   const scope = useAomiDisplayCache()?.scope;
+  const guided = useOnboarding() !== undefined;
+  const label = useRequestLabel();
   const isEmpty = useMessage((state) => state.content.length === 0);
   const sendFailure = useMessage((state) => {
     const custom = state.metadata?.custom as
@@ -1392,19 +1394,27 @@ const UserMessage: FC = () => {
             ref={content}
             onCopy={(event) => copySelection(event, scope)}
             className="aui-user-message-content bg-aomi-surface text-aomi-fg rounded-shell type-body px-[15px] py-[11px] [overflow-wrap:anywhere]"
+            {...(guided && { role: "heading", "aria-level": 2 })}
           >
             {isEmpty ? (
               <LoadingLine className="aui-user-message-content-skeleton h-4 w-28 rounded-full" />
             ) : (
-              <MessagePrimitive.Parts
-                components={{ Text: CapabilityMessageText }}
-              />
+              (label ?? (
+                <MessagePrimitive.Parts
+                  components={{
+                    Text: guided ? GuidedQuestionText : CapabilityMessageText,
+                  }}
+                />
+              ))
             )}
           </div>
           {!isEmpty && (
             <div className="aui-user-action-bar-wrapper absolute top-1/2 left-0 -translate-x-full -translate-y-1/2 pr-2">
               <UserActionBar
                 copy={() => copyMessage(content.current!, scope)}
+                // A button's request is not the visitor's to rewrite.
+                editable={!label}
+                present={guided}
               />
             </div>
           )}
@@ -1423,7 +1433,12 @@ const UserMessage: FC = () => {
   );
 };
 
-const UserActionBar: FC<{ copy: () => Promise<void> }> = ({ copy }) => {
+const UserActionBar: FC<{
+  copy: () => Promise<void>;
+  editable: boolean;
+  /** On the page for the keyboard too, not only under the pointer. */
+  present: boolean;
+}> = ({ copy, editable, present }) => {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -1434,7 +1449,7 @@ const UserActionBar: FC<{ copy: () => Promise<void> }> = ({ copy }) => {
   return (
     <ActionBarPrimitive.Root
       hideWhenRunning
-      autohide={touchActions ? "never" : "always"}
+      autohide={touchActions || present ? "never" : "always"}
       className="aui-user-action-bar-root flex flex-col items-end"
     >
       <AomiButton
@@ -1451,17 +1466,19 @@ const UserActionBar: FC<{ copy: () => Promise<void> }> = ({ copy }) => {
       >
         <CopiedIcon copied={copied} />
       </AomiButton>
-      <ActionBarPrimitive.Edit asChild>
-        <AomiButton
-          variant="ghost"
-          size="icon"
-          className="aui-button-icon aui-user-action-edit text-aomi-muted hover:text-aomi-fg rounded-control size-7 p-0 transition-colors hover:bg-transparent"
-          aria-label="Edit"
-          data-testid={testIds.editMessage}
-        >
-          <PencilSimpleIcon className="size-3.5" />
-        </AomiButton>
-      </ActionBarPrimitive.Edit>
+      {editable && (
+        <ActionBarPrimitive.Edit asChild>
+          <AomiButton
+            variant="ghost"
+            size="icon"
+            className="aui-button-icon aui-user-action-edit text-aomi-muted hover:text-aomi-fg rounded-control size-7 p-0 transition-colors hover:bg-transparent"
+            aria-label="Edit"
+            data-testid={testIds.editMessage}
+          >
+            <PencilSimpleIcon className="size-3.5" />
+          </AomiButton>
+        </ActionBarPrimitive.Edit>
+      )}
     </ActionBarPrimitive.Root>
   );
 };
