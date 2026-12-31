@@ -191,7 +191,14 @@ export function RequestCard({
   let body: ReactNode = task && <LastReading task={task} />;
   let facts: ReactNode;
 
-  if (needsYou(run) && !lapsed) {
+  if (request.check_wallet) {
+    title = "Check your wallet.";
+    detail = "Check the wallet and service activity to see what went through.";
+    if (task && !task.retired && !newer)
+      detail += task.paused
+        ? " Resume the schedule only if you want another request."
+        : " To allow another request, pause the schedule and then resume it.";
+  } else if (needsYou(run) && !lapsed) {
     if (!previous) return null;
     title = fresh ? `New price at ${clockTime(request.reading.at)}.` : still;
     detail = `This one replaces the ${clockTime(previous.at)} request.`;
@@ -205,10 +212,6 @@ export function RequestCard({
         </span>
       </OpenCard>
     );
-  } else if (request.check_wallet) {
-    title = "Check your wallet.";
-    detail =
-      "It may have sent some of this. Look at its activity before you try again.";
   } else if (run.status === "confirmed") {
     // Only a later check says whether it helped. Never the simulation.
     if (!after) return null;

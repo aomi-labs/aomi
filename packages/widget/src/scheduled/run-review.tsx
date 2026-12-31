@@ -153,7 +153,7 @@ function Batch({
         view.state !== "expired"),
   );
   const passed = usePassed(Math.min(...requests.map((tx) => tx.expires_at)));
-  const lapsed = waiting && passed && !asked;
+  const lapsed = state === "ready" && waiting && passed && !asked;
   const reportLapsed = useRef(onLapsed);
   reportLapsed.current = onLapsed;
   useEffect(() => reportLapsed.current(lapsed), [lapsed]);

@@ -2359,14 +2359,47 @@ it("puts Get a new price in Approve's place once the price expires on screen", a
   expect(screen.queryByText("Get a new price")).toBeNull();
   expect(screen.getByText(/^This one replaces the/)).toBeVisible();
   fireEvent.click(review);
-  expect(screen.getByText("Get a new price")).toBeVisible();
+  expect(screen.getByText("Get a new price")).toBeDisabled();
+  expect(screen.getByText("Reject")).toBeEnabled();
   expect(screen.getByText(/^The price expired\./)).toBeVisible();
+});
+
+it("explains a renewal refused by the server", async () => {
+  openRequest({});
+  await openRun();
+  await screen.findByText("Get a new price");
   aomi.workflows.schedules.renew.mockRejectedValue(
     new AomiApiError(409, "request_live", ""),
   );
   fireEvent.click(screen.getByText("Get a new price"));
   expect(await screen.findByRole("alert")).toHaveTextContent(/Try again/);
 });
+
+it.each([
+  ["confirming", ["submitted"]],
+  ["rejected", ["expired", "rejected"]],
+] as const)(
+  "keeps the wallet review and a safe exit for an unresolved %s run",
+  async (status, states) => {
+    openRequest({
+      status,
+      transactions: states.map((state) => ({ state })),
+      request: { check_wallet: true, can_renew: false, next_request_at: null },
+    });
+    await openRun();
+    expect(await screen.findByText("Check your wallet.")).toBeVisible();
+    expect(
+      screen.getByText(/pause the schedule and then resume/),
+    ).toBeVisible();
+    expect(screen.getByText("Wallet review")).toBeVisible();
+    expect(screen.queryByText(/nothing was sent/i)).toBeNull();
+    expect(screen.queryByText("Get a new price")).toBeNull();
+    aomi.workflows.schedules.runs.mockResolvedValue([]);
+    fireEvent.click(screen.getByText("View schedule"));
+    expect(await screen.findByText("Pause")).toBeVisible();
+    expect(aomi.workflows.schedules.renew).not.toHaveBeenCalled();
+  },
+);
 
 it("rejects an expired request", async () => {
   openRequest({});

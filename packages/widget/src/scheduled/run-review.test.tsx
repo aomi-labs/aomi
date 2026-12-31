@@ -72,6 +72,14 @@ it("takes Approve away when the price expires", async () => {
   expect(onLapsed).toHaveBeenLastCalledWith(true);
 });
 
+it("does not report expiry while the wallet attempt is unverified", async () => {
+  const onLapsed = vi.fn();
+  get.mockReturnValue(new Promise(() => {}));
+  render(<RunReview run={run} close={() => {}} onLapsed={onLapsed} />);
+  await act(async () => vi.advanceTimersByTime(61_000));
+  expect(onLapsed).not.toHaveBeenCalledWith(true);
+});
+
 it("keeps the review of a wallet that was already asked", async () => {
   const onLapsed = vi.fn();
   await review({ ...commit, wallet_attempt: { attempt_id: "a" } }, onLapsed);

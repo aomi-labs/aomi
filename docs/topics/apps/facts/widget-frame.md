@@ -125,7 +125,9 @@ React chat widget and for first-party host composition.
   trade above the review. When its price expires, "Get a new price" takes
   Approve's place and opens the replacement in the same popup, so the numbers
   under a button never change. A wallet that was already asked keeps its
-  review. A closed request says whether its condition still holds, from a later
+  review. Renewal stays disabled until the server allows it. For an unknown
+  wallet or service outcome, the owner can check activity and open the schedule
+  to pause and resume it explicitly before another request. A closed request says whether its condition still holds, from a later
   reading and never from the simulation. A run list shows one row per danger,
   with "updated N times". Without `request` a run reads as any other.
 - A condition's value shows the time it was read (`last_reading_at`), not the

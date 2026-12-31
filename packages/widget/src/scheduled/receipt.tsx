@@ -325,7 +325,7 @@ export function Receipt({
   const review =
     !run?.test && !!run?.transactions?.length && run.permission !== "read";
   const pending = review && runNeedsDecision(run);
-  const lapsed = pending && !!request && passed;
+  const lapsed = pending && !!request && !request.check_wallet && passed;
   const waiting = pending && !lapsed;
   const stopped = run?.status === "failed" || run?.status === "interrupted";
   const declined = run?.status === "expired" || run?.status === "rejected";
@@ -345,7 +345,8 @@ export function Receipt({
   const retry = run && !request && retryOf(run, tasks);
   const partial = run?.status === "partial";
   const expired = lapsed || run?.status === "expired";
-  const renewable = !!request && (lapsed || request.can_renew);
+  const renewable =
+    request && !request.check_wallet && (lapsed || request.can_renew);
   // Its card says it all, unless a wallet may have sent something.
   const closed = !!request && !pending && declined && !request.check_wallet;
   const main = run && !live && !failed;
@@ -413,7 +414,7 @@ export function Receipt({
             <AomiButton
               variant={run?.status === "rejected" ? "secondary" : "primary"}
               busy={renewal.busy === "renew"}
-              disabled={!!renewal.busy}
+              disabled={!!renewal.busy || !request.can_renew}
               onClick={() => void renewal.act("renew")}
             >
               Get a new price
@@ -421,6 +422,14 @@ export function Receipt({
           </>
         ) : main ? (
           <>
+            {request?.check_wallet &&
+              request.task &&
+              !request.task.retired &&
+              !request.newer && (
+                <AomiButton onClick={() => open("schedules", request.task!.id)}>
+                  View schedule
+                </AomiButton>
+              )}
             {again && (
               <AomiButton onClick={again}>
                 <PlayIcon className="size-4" /> Run again

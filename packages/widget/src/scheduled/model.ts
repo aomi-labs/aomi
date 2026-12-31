@@ -129,6 +129,7 @@ export function runResult(run: AnyRun): string | undefined {
         ? `${confirmed} of ${plural(count, "transaction")} confirmed`
         : undefined;
     case "confirming":
+      if (run.request?.check_wallet) return "Check your wallet";
       return count > 1
         ? `${confirmed} of ${count} transactions confirmed`
         : undefined;
@@ -164,7 +165,7 @@ export function runResult(run: AnyRun): string | undefined {
     case "superseded":
       return "Replaced, paused or cancelled";
     case "rejected":
-      return undefined;
+      return run.request?.check_wallet ? "Check your wallet" : undefined;
     default:
       return summary;
   }
