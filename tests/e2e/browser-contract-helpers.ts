@@ -128,6 +128,7 @@ export async function signInThroughUi(
     pageOrigin: string;
     challengeOrigin: string;
     privateKeys?: string[];
+    rabbyPrivateKey?: string;
     svmSecretKey?: string;
     rejectSignatures?: boolean;
     navigate?: boolean;
@@ -141,6 +142,7 @@ export async function signInThroughUi(
     family: input.family,
     pageOrigin: input.pageOrigin,
     evmPrivateKeys: input.privateKeys,
+    rabbyPrivateKey: input.rabbyPrivateKey,
     svmSecretKey: input.svmSecretKey,
     rejectSignatures: input.rejectSignatures,
   });

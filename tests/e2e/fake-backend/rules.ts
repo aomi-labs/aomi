@@ -400,7 +400,7 @@ export class FakeWalletRules {
       title: paused
         ? "Wallet paused"
         : over
-          ? `${plain(over.used + Number(trade.amount) - Number(over.limit.amount))} ${symbolOf(over.limit.token)} over ${over.place} limit`
+          ? `${plain(over.used + Number(trade.amount) - Number(over.limit.amount))} ${symbolOf(over.limit.token)} over ${over.place === "Everywhere" ? "your" : over.place} limit`
           : reasons.length
             ? "address" in trade.to
               ? "New address"

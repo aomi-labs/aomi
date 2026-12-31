@@ -137,6 +137,8 @@ async function installWallet(
     pageOrigin: string;
     chainId?: number;
     evmPrivateKeys?: string[];
+    /** A second browser wallet, Rabby, with this key. */
+    rabbyPrivateKey?: string;
     svmSecretKey?: string;
     rejectSignatures?: boolean;
   },
@@ -149,6 +151,10 @@ async function installWallet(
       : [svmAccount(options.svmSecretKey)];
   if (accounts.length === 0) throw new Error("Wallet fixture has no accounts");
   const address = accounts[0].address;
+  const rabby =
+    options.rabbyPrivateKey && family === "evm"
+      ? evmAccount(options.rabbyPrivateKey)
+      : undefined;
   const blocked: string[] = [];
   let signatures = 0;
 
@@ -194,8 +200,9 @@ async function installWallet(
       }
       signatures++;
       if (family === "evm" && request.kind === "evm-sign") {
-        const signer = accounts.find((candidate) =>
-          message.toLowerCase().includes(candidate.address.toLowerCase()),
+        const signer = [...accounts, ...(rabby ? [rabby] : [])].find(
+          (candidate) =>
+            message.toLowerCase().includes(candidate.address.toLowerCase()),
         );
         if (!signer) throw new Error("Sign-in challenge address mismatch");
         return (signer as ReturnType<typeof evmAccount>).signMessage({
@@ -217,7 +224,7 @@ async function installWallet(
   );
 
   await page.addInitScript(
-    ({ family, addresses, chainId }) => {
+    ({ family, addresses: own, rabbyAddress, chainId }) => {
       type WalletBridge = (request: {
         kind: string;
         message?: string;
@@ -225,23 +232,32 @@ async function installWallet(
       }) => Promise<unknown>;
       const bridge = (window as unknown as { __aomiHostedWallet: WalletBridge })
         .__aomiHostedWallet;
-      const storageKey = `__aomi_browser_contract_wallet_${family}`;
-      const rememberedAddress = (() => {
-        try {
-          return window.sessionStorage.getItem(storageKey);
-        } catch {
-          return null;
-        }
-      })();
-      const rememberAddress = (value: string | null) => {
-        try {
-          if (value) window.sessionStorage.setItem(storageKey, value);
-          else window.sessionStorage.removeItem(storageKey);
-        } catch {
-          // An opaque initial document has no storage; the real page does.
-        }
+      const memory = (key: string) => {
+        const storageKey = `__aomi_browser_contract_wallet_${key}`;
+        const rememberedAddress = (() => {
+          try {
+            return window.sessionStorage.getItem(storageKey);
+          } catch {
+            return null;
+          }
+        })();
+        const rememberAddress = (value: string | null) => {
+          try {
+            if (value) window.sessionStorage.setItem(storageKey, value);
+            else window.sessionStorage.removeItem(storageKey);
+          } catch {
+            // An opaque initial document has no storage; the real page does.
+          }
+        };
+        return { rememberedAddress, rememberAddress };
       };
-      if (family === "evm") {
+      const installEvm = (
+        addresses: string[],
+        key: string,
+        info: { uuid: string; name: string; rdns: string },
+      ) => {
+        const { rememberedAddress, rememberAddress } = memory(key);
+        const main = info.name === "MetaMask";
         const listeners = new Map<string, Set<(...args: unknown[]) => void>>();
         let activeIndex = Math.max(
           0,
@@ -252,7 +268,7 @@ async function installWallet(
         const emit = (name: string, value: unknown) =>
           listeners.get(name)?.forEach((listener) => listener(value));
         const provider = {
-          isMetaMask: true,
+          ...(main ? { isMetaMask: true } : { isRabby: true }),
           isConnected: () => connected,
           on(name: string, listener: (...args: unknown[]) => void) {
             const set = listeners.get(name) ?? new Set();
@@ -314,34 +330,34 @@ async function installWallet(
             return bridge({ kind: "blocked", method });
           },
         };
-        Object.defineProperty(window, "ethereum", {
-          configurable: true,
-          value: provider,
-        });
-        Object.defineProperty(window, "__aomiWalletFixtureSwitch", {
-          configurable: true,
-          value: (index: number) => {
-            if (
-              !Number.isInteger(index) ||
-              index < 0 ||
-              index >= addresses.length
-            )
-              throw new Error("Wallet fixture account index is out of range");
-            activeIndex = index;
-            connected = true;
-            rememberAddress(activeAddress());
-            emit("accountsChanged", [activeAddress()]);
-          },
-        });
+        if (main) {
+          Object.defineProperty(window, "ethereum", {
+            configurable: true,
+            value: provider,
+          });
+          Object.defineProperty(window, "__aomiWalletFixtureSwitch", {
+            configurable: true,
+            value: (index: number) => {
+              if (
+                !Number.isInteger(index) ||
+                index < 0 ||
+                index >= addresses.length
+              )
+                throw new Error("Wallet fixture account index is out of range");
+              activeIndex = index;
+              connected = true;
+              rememberAddress(activeAddress());
+              emit("accountsChanged", [activeAddress()]);
+            },
+          });
+        }
         const announce = () =>
           window.dispatchEvent(
             new CustomEvent("eip6963:announceProvider", {
               detail: {
                 info: {
-                  uuid: "a0b1c2d3-e4f5-4678-9000-000000000001",
-                  name: "MetaMask",
+                  ...info,
                   icon: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4=",
-                  rdns: "io.metamask",
                 },
                 provider,
               },
@@ -349,10 +365,24 @@ async function installWallet(
           );
         window.addEventListener("eip6963:requestProvider", announce);
         announce();
+      };
+      if (family === "evm") {
+        installEvm(own, "evm", {
+          uuid: "a0b1c2d3-e4f5-4678-9000-000000000001",
+          name: "MetaMask",
+          rdns: "io.metamask",
+        });
+        if (rabbyAddress)
+          installEvm([rabbyAddress], "evm-rabby", {
+            uuid: "a0b1c2d3-e4f5-4678-9000-000000000002",
+            name: "Rabby Wallet",
+            rdns: "io.rabby",
+          });
         return;
       }
 
-      const address = addresses[0];
+      const { rememberedAddress, rememberAddress } = memory(family);
+      const address = own[0];
       const publicKey = Uint8Array.from(addressBytes(address));
       const account = Object.freeze({
         address,
@@ -450,7 +480,12 @@ async function installWallet(
         return out;
       }
     },
-    { family, addresses: accounts.map((account) => account.address), chainId },
+    {
+      family,
+      addresses: accounts.map((account) => account.address),
+      rabbyAddress: rabby?.address,
+      chainId,
+    },
   );
 
   return {

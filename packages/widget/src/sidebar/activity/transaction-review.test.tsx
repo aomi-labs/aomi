@@ -619,7 +619,7 @@ describe("TransactionReview labels", () => {
     show(safe(), {
       rules: judged({
         verdict: "ask",
-        title: "20 USDC over Everywhere limit",
+        title: "20 USDC over your limit",
         checks: [
           { ...aave("0.03", true), limit: "all", name: "Everywhere" },
           aave("0.03", true),
