@@ -96,7 +96,7 @@ export function HistoryTools({
             menuTriggerClass(),
             focusRing,
             value.aomi &&
-              "bg-aomi-action-tonal text-aomi-action-tonal-ink hover:bg-aomi-action-tonal-hover",
+              "bg-aomi-action-primary text-aomi-action-ink hover:bg-aomi-action-primary-hover",
           )}
         >
           <AomiMark size={13} />

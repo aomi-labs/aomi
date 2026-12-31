@@ -368,9 +368,9 @@ export function TransactionCard({
   ];
   return (
     <div data-testid="transaction-card">
-      <div className="flex items-center gap-2">
+      <div className="flex items-start gap-2">
         <TransactionMark tx={tx} className="size-5 shrink-0" />
-        <span className="type-row min-w-0 flex-1 truncate" title={tx.title}>
+        <span className="type-row min-w-0 flex-1 text-balance break-words">
           {tx.title}
         </span>
         <span className="shrink-0">
