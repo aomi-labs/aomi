@@ -65,14 +65,15 @@ test("a rate-limited guest sign-in shows why the message was not sent and keeps 
   await widget.input.fill("rate limited draft");
   await widget.send.click();
 
-  await expect(page.getByText("Too many requests")).toBeVisible();
+  // A toast in ordinary chat, a line under the message box in onboarding.
+  const refusal = page.getByText(
+    /Too many guest sessions were started from your network/,
+  );
+  await expect(refusal).toBeVisible();
   // Toasts close after 6 s; this one must outlast that, because nothing else
   // on the page says the message was not sent.
   await page.waitForTimeout(7_000);
-  await expect(page.getByText("Too many requests")).toBeVisible();
-  await expect(
-    page.getByText(/Too many guest sessions were started from your network/),
-  ).toBeVisible();
+  await expect(refusal).toBeVisible();
   await expect(widget.input).toHaveText("rate limited draft");
   await expect(widget.userMessages).toHaveCount(0);
   await expect(widget.input).toBeEditable();

@@ -9,6 +9,11 @@ import { DURATION, still } from "@/ui/aomi/motion";
 import { ModalCloseButton } from "@/ui/aomi/modal-shell";
 import { NotificationIcon } from "@/ui/notification-icon";
 import { useWidgetOverlay } from "@/ui/widget-scope";
+import { useOnboarding } from "./onboarding";
+
+/** Says why a message was not sent, until one is. Guests read it under the
+ * message box instead. */
+export const staysUp = ({ duration }: Notification) => duration === Infinity;
 
 const EASE = [0.2, 0.8, 0.2, 1] as const;
 
@@ -16,11 +21,14 @@ const EASE = [0.2, 0.8, 0.2, 1] as const;
  * at one or tab into it. */
 export function NotificationToaster() {
   const { notifications, dismissNotification } = useNotification();
+  const guest = Boolean(useOnboarding());
   const overlay = useWidgetOverlay();
   const [paused, setPaused] = useState(false);
   const [used, setUsed] = useState(false);
   const visible = notifications.filter(
-    (notification) => notification.kind !== "payment_required",
+    (notification) =>
+      notification.kind !== "payment_required" &&
+      !(guest && staysUp(notification)),
   );
   if (visible.length && !used) setUsed(true);
   // The server has no overlay, so the first render must have no toasts either.
