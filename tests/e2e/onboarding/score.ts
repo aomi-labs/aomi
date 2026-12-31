@@ -131,6 +131,99 @@ function closingActions(text: string) {
   return { body: paragraphs.join("\n\n"), offeredSignIn, prompts };
 }
 
+/** The contract reads that back a supply rate. One row per market, from the
+ * constants in product-mono's aomi/crates/core/src/onboarding/rates.rs. */
+const AAVE_RESERVE = "0x35ea6a75000000000000000000000000"; // getReserveData(address)
+const RATE_READS: {
+  subject: string;
+  chain: number;
+  to: string;
+  input: string;
+  /** Compound's rate takes a utilization, which must itself have been read. */
+  utilization?: string;
+}[] = [
+  {
+    subject: "Base USDC/Aave",
+    chain: 8453,
+    to: "0xa238dd80c259a72e81d7e4664a9801593f98d1c5",
+    input: AAVE_RESERVE + "833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  },
+  {
+    subject: "Ethereum USDC/Aave",
+    chain: 1,
+    to: "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2",
+    input: AAVE_RESERVE + "a0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+  },
+  {
+    subject: "Ethereum USDT/Aave",
+    chain: 1,
+    to: "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2",
+    input: AAVE_RESERVE + "dac17f958d2ee523a2206206994597c13d831ec7",
+  },
+  {
+    subject: "Base USDC/Compound",
+    chain: 8453,
+    to: "0xb125e6687d4313864e53df431d5425969c15eb2f",
+    input: "0xd955759d", // getSupplyRate(uint256)
+    utilization: "0x7eb71131", // getUtilization()
+  },
+];
+
+type Json = Record<string, any>;
+
+/** What a tool itself returned in this chat. A child's result or a failed one
+ * never counts. */
+const resultsOf = (evidence: readonly Evidence[], tool: string): Json[] =>
+  evidence.flatMap(({ tool: name, task, result }) =>
+    name === tool &&
+    !task &&
+    result &&
+    typeof result === "object" &&
+    !("error" in result)
+      ? [result]
+      : [],
+  );
+
+/** Whether the contract behind this rate was read at the block it names. Only
+ * the sent transaction counts, never the model's alias or arguments. */
+function rateWasRead(
+  { subject, source }: { subject: string; source: string },
+  evidence: readonly Evidence[],
+) {
+  const market = RATE_READS.find((row) => row.subject === subject);
+  const [, network, block] =
+    /^evm_call:\S+ at (?:(\w+) )?block (\d+)$/.exec(source) ?? [];
+  if (!market || !block || (network && !subject.startsWith(`${network} `)))
+    return false;
+  const reads = resultsOf(evidence, "evm_call").filter(
+    ({ success, served_block, tx, result }) =>
+      success === true &&
+      served_block === Number(block) &&
+      tx?.chain_id === market.chain &&
+      String(tx.to).toLowerCase() === market.to &&
+      /^0x[0-9a-f]+$/i.test(result),
+  );
+  const sent = (input: string) =>
+    reads.filter(({ tx }) => String(tx.input).toLowerCase() === input);
+  if (!market.utilization) return sent(market.input).length > 0;
+  return sent(market.utilization).some(
+    ({ result }) =>
+      result.length === 66 &&
+      sent(market.input + result.slice(2).toLowerCase()).length > 0,
+  );
+}
+
+/** A Solana quote has no `estimate`. It must be for the exact pair on offer. */
+const quotesSolanaPair = (
+  { input_token: from, output_token: to, expected_output: output }: Json,
+  target: string,
+) =>
+  from?.verified === true &&
+  to?.verified === true &&
+  typeof output?.raw === "string" &&
+  /^0*[1-9]\d*$/.test(output.raw) &&
+  target === `solana:mainnet-beta/${from.mint}→${to.mint}`;
+
 /** A valid block still needs a reviewer to check the original goal, source
  * and next step. A missing optional visual is fine. A broken supplied
  * relationship must not earn credit for the widget's fallback. */
@@ -202,20 +295,18 @@ export function blockProblem(
     kind === "lend" &&
     !Object.values(block.evidence ?? {}).some(
       (e) =>
-        e?.subject === target && e.metric === "net_apy" && e.basis === "read",
+        e?.subject === target &&
+        ((e.metric === "net_apy" && e.basis === "read") ||
+          (e.metric === "supply_apy" &&
+            e.basis === "derived" &&
+            rateWasRead(e, evidence))),
     )
   )
     return "missing lending target";
   if (
     kind === "swap" &&
-    !evidence.some(
-      (e) =>
-        e.tool === "swap_quote" &&
-        !e.task &&
-        e.result &&
-        typeof e.result === "object" &&
-        !("error" in e.result) &&
-        "estimate" in e.result,
+    !resultsOf(evidence, "swap_quote").some(
+      (quote) => "estimate" in quote || quotesSolanaPair(quote, target),
     )
   )
     return "missing swap quote";

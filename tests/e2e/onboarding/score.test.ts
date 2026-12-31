@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { GuidedBlock } from "../../../packages/widget/src/frame/guided-evidence";
+import replayed from "./replayed-readings.json";
 import {
   assess,
   blockProblem,
@@ -7,6 +9,7 @@ import {
   reviewReply,
   taskEvidence,
   verdict,
+  type Evidence,
 } from "./score";
 
 test("no automated verdict is a pass", () => {
@@ -308,4 +311,179 @@ test("questions and replies resolve local references and independent sides of on
   );
   assert(blockProblem({ ...question, evidence: { yes, no: yes } }, "question"));
   assert(blockProblem(question, "reply"));
+});
+
+// Real tool results, trimmed. The blocks replay them with copy written for
+// tests, so they say nothing about what a model would answer.
+const { aave, utilization, compound, solanaQuote } = replayed.reads;
+const blocks = replayed.replayedBlocks as unknown as Record<
+  "aave" | "compound" | "solana",
+  GuidedBlock
+>;
+const NO_RATE = "missing lending target";
+const NO_QUOTE = "missing swap quote";
+const task = { call: "batch:1", agent: "child", truncated: false };
+/** The same read with some of its result, or of its transaction, replaced. */
+const changed = (read: Evidence, result: object, tx?: object): Evidence => {
+  const was = read.result as { tx?: object };
+  return {
+    ...read,
+    result: { ...was, ...(tx && { tx: { ...was.tx, ...tx } }), ...result },
+  };
+};
+/** The block with its offer, and the reading behind it, about another subject. */
+const about = (block: GuidedBlock, subject: string, source?: string) => {
+  const copy = structuredClone(block);
+  const was = copy.result!.action.target;
+  copy.result!.action.target = subject;
+  for (const row of Object.values(copy.evidence!))
+    if (row.subject === was)
+      Object.assign(row, { subject, ...(source && { source }) });
+  return copy;
+};
+
+test("a vault rate only backs an offer for that vault", () => {
+  const vault = (address: string) =>
+    `eip155:1/0xdAC17F958D2ee523a2206206994597C13D831ec7/${address}`;
+  const steakhouse = vault("0xbEef047a543E45807105E51A8BBEFCc5950fcfBa");
+  const block = about(blocks.aave, steakhouse, "morpho_vault_overview:t_vault");
+  for (const row of Object.values(block.evidence!))
+    if (row.subject === steakhouse)
+      Object.assign(row, { metric: "net_apy", basis: "read" });
+  assert.equal(blockProblem(block, "reply"), undefined);
+  block.result!.action.target = vault(
+    "0xbeef003C68896c7D2c3c60d363e8d71a49Ab2bf9",
+  );
+  assert.equal(blockProblem(block, "reply"), NO_RATE);
+});
+
+test("a derived supply rate passes with the contract read behind it", () => {
+  assert.equal(blockProblem(blocks.aave, "reply", [aave]), undefined);
+  assert.equal(
+    blockProblem(blocks.compound, "reply", [utilization, compound]),
+    undefined,
+  );
+  for (const [subject, asset] of [
+    ["Ethereum USDC/Aave", "a0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"],
+    ["Ethereum USDT/Aave", "dac17f958d2ee523a2206206994597c13d831ec7"],
+  ] as const) {
+    // The backend also writes the block without the network's name.
+    const block = about(blocks.aave, subject, "evm_call:t_1 at block 77353795");
+    const tx = {
+      chain_id: 1,
+      to: "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2",
+      input: `0x35ea6a75000000000000000000000000${asset}`,
+    };
+    assert.equal(
+      blockProblem(block, "reply", [changed(aave, {}, tx)]),
+      undefined,
+    );
+    assert.equal(blockProblem(block, "reply", [aave]), NO_RATE);
+  }
+});
+
+test("a derived supply rate fails without exactly that contract read", () => {
+  const word = (n: number) => n.toString(16).padStart(64, "0");
+  const otherAsset = `0x35ea6a75${word(1)}`;
+  const cases: [string, GuidedBlock, Evidence[]][] = [
+    ["no evidence", blocks.aave, []],
+    ["wrong chain", blocks.aave, [changed(aave, {}, { chain_id: 1 })]],
+    [
+      "wrong contract",
+      blocks.aave,
+      [changed(aave, {}, { to: compound.result.tx.to })],
+    ],
+    ["wrong asset", blocks.aave, [changed(aave, {}, { input: otherAsset })]],
+    ["different block", blocks.aave, [changed(aave, { served_block: 1 })]],
+    ["failed read", blocks.aave, [changed(aave, { success: false })]],
+    ["error", blocks.aave, [changed(aave, { error: "reverted" })]],
+    ["child read", blocks.aave, [{ ...aave, task }]],
+    ["Compound reads for Aave", blocks.aave, [utilization, compound]],
+    ["Aave read for Compound", blocks.compound, [aave]],
+    [
+      "unlisted venue",
+      about(blocks.aave, "Base USDC/Morpho"),
+      [aave, utilization, compound],
+    ],
+    [
+      "another network in the source",
+      about(
+        blocks.aave,
+        "Base USDC/Aave",
+        "evm_call:t_1 at Ethereum block 77353795",
+      ),
+      [aave],
+    ],
+    ["no utilization", blocks.compound, [compound]],
+    ["no supply rate", blocks.compound, [utilization]],
+    [
+      "utilization mismatch",
+      blocks.compound,
+      [changed(utilization, { result: `0x${word(1)}` }), compound],
+    ],
+    [
+      "utilization at another block",
+      blocks.compound,
+      [changed(utilization, { served_block: 77353797 }), compound],
+    ],
+    [
+      "utilization of another market",
+      blocks.compound,
+      [changed(utilization, {}, { to: aave.result.tx.to }), compound],
+    ],
+    [
+      "utilization from a child",
+      blocks.compound,
+      [{ ...utilization, task }, compound],
+    ],
+  ];
+  for (const [name, block, evidence] of cases)
+    assert.equal(blockProblem(block, "reply", evidence), NO_RATE, name);
+  // The model's own words for the call prove nothing.
+  const claimed = {
+    ...changed(aave, {}, { to: compound.result.tx.to }),
+    input: { to: "aomi/aave.pool", arguments: ["aomi/aave.usdc"] },
+  };
+  assert.equal(blockProblem(blocks.aave, "reply", [claimed]), NO_RATE);
+});
+
+test("a Solana quote backs only its own verified pair", () => {
+  const { input_token: usdc, output_token: nvdax } = solanaQuote.result;
+  assert.equal(blockProblem(blocks.solana, "reply", [solanaQuote]), undefined);
+  const target = (from: string, to: string, net = "solana:mainnet-beta") =>
+    about(blocks.solana, `${net}/${from}→${to}`);
+  const cases: [string, GuidedBlock, Evidence][] = [
+    ...(["input_token", "output_token"] as const).map(
+      (side): [string, GuidedBlock, Evidence] => [
+        `unverified ${side}`,
+        blocks.solana,
+        changed(solanaQuote, {
+          [side]: { ...solanaQuote.result[side], verified: false },
+        }),
+      ],
+    ),
+    ...["0", "00", "-1", "1.5", "", 36699294].map(
+      (raw): [string, GuidedBlock, Evidence] => [
+        `raw ${JSON.stringify(raw)}`,
+        blocks.solana,
+        changed(solanaQuote, { expected_output: { raw } }),
+      ],
+    ),
+    ["error", blocks.solana, changed(solanaQuote, { error: "no route" })],
+    ["child quote", blocks.solana, { ...solanaQuote, task }],
+    ["reversed", target(nvdax.mint, usdc.mint), solanaQuote],
+    [
+      "another token",
+      target(usdc.mint, "So11111111111111111111111111111111111111112"),
+      solanaQuote,
+    ],
+    [
+      "another cluster",
+      target(usdc.mint, nvdax.mint, "solana:devnet"),
+      solanaQuote,
+    ],
+  ];
+  for (const [name, block, quote] of cases)
+    assert.equal(blockProblem(block, "reply", [quote]), NO_QUOTE, name);
+  assert.equal(blockProblem(blocks.solana, "reply"), NO_QUOTE);
 });

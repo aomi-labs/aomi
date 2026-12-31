@@ -1,0 +1,212 @@
+{
+  "about": "Trimmed real tool results and replayed final blocks. The block copy was written for tests. It is not model output.",
+  "reads": {
+    "aave": {
+      "tool": "evm_call",
+      "at": "2026-12-30T20:05:34.000Z",
+      "input": {},
+      "result": {
+        "success": true,
+        "result": "0x100000000000000000000003e800db5858000b9f76c003e8850629041e780000000000000000000000000000000000000000000003bf6a112c3ce42a0c8c43630000000000000000000000000000000000000000001e3956999ac704ebdc8fdd000000000000000000000000000000000000000003f227aaae09ba3d8ad97ea100000000000000000000000000000000000000000026dadb1c09eaaf7fddb5e00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006b35640d00000000000000000000000000000000000000000000000000000000000000040000000000000000000000004e65fe4dba92790696d040ac24aa414708f5c0ab000000000000000000000000aed3b56fea82e809665f02acbcdec0816c75f4d900000000000000000000000059dca05b6c26dbd64b5381374aaac5cd05644c2800000000000000000000000086ab1c62a8bf868e1b3e1ab87d587aba6fbcbdc5000000000000000000000000000000000000000000000000000000003333f4f300000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "served_block": 77353795,
+        "tx": {
+          "chain_id": 8453,
+          "to": "0xa238dd80c259a72e81d7e4664a9801593f98d1c5",
+          "input": "0x35ea6a75000000000000000000000000833589fcd6edb6e08f4c7c32d4f71b54bda02913"
+        }
+      }
+    },
+    "utilization": {
+      "tool": "evm_call",
+      "at": "2026-12-30T20:05:35.000Z",
+      "input": {},
+      "result": {
+        "success": true,
+        "result": "0x0000000000000000000000000000000000000000000000000b47af3f04a63ba6",
+        "served_block": 77353798,
+        "tx": {
+          "chain_id": 8453,
+          "to": "0xb125e6687d4313864e53df431d5425969c15eb2f",
+          "input": "0x7eb71131"
+        }
+      }
+    },
+    "compound": {
+      "tool": "evm_call",
+      "at": "2026-12-30T20:05:39.000Z",
+      "input": {},
+      "result": {
+        "success": true,
+        "result": "0x00000000000000000000000000000000000000000000000000000000374e1e04",
+        "served_block": 77353798,
+        "tx": {
+          "chain_id": 8453,
+          "to": "0xb125e6687d4313864e53df431d5425969c15eb2f",
+          "input": "0xd955759d0000000000000000000000000000000000000000000000000b47af3f04a63ba6"
+        }
+      }
+    },
+    "solanaQuote": {
+      "tool": "swap_quote",
+      "at": "2026-12-30T20:08:25.000Z",
+      "input": {},
+      "result": {
+        "source": "indicative",
+        "route": ["Dynamic Swap"],
+        "input": {
+          "display": "50 USDC",
+          "raw": "50000000"
+        },
+        "expected_output": {
+          "display": "0.36802789 NVDAx",
+          "raw": "36699294"
+        },
+        "input_token": {
+          "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+          "symbol": "USDC",
+          "verified": true
+        },
+        "output_token": {
+          "mint": "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh",
+          "symbol": "NVDAx",
+          "verified": true
+        }
+      }
+    }
+  },
+  "replayedBlocks": {
+    "aave": {
+      "facts": [
+        {
+          "text": "Read the market"
+        },
+        {
+          "text": "Rates may change"
+        }
+      ],
+      "evidence": {
+        "t_338e7d8704#/result": {
+          "subject": "Base USDC/Compound",
+          "metric": "supply_apy",
+          "value": "2.97",
+          "unit": "apy_pct",
+          "asOf": "2026-12-30T20:05:39.000Z",
+          "source": "evm_call:t_338e7d8704 at Base block 77353798",
+          "basis": "derived"
+        },
+        "t_d43d69b991#/result": {
+          "subject": "Base USDC/Aave",
+          "metric": "supply_apy",
+          "value": "3.72",
+          "unit": "apy_pct",
+          "asOf": "2026-12-30T20:05:34.000Z",
+          "source": "evm_call:t_d43d69b991 at Base block 77353795",
+          "basis": "derived"
+        }
+      },
+      "visual": {
+        "relation": "comparison",
+        "event": "rates",
+        "refs": {
+          "chosen": "t_d43d69b991#/result",
+          "other": "t_338e7d8704#/result"
+        }
+      },
+      "result": {
+        "status": "found",
+        "headline": "Compare the evidence",
+        "action": {
+          "kind": "lend",
+          "label": "Check lending options",
+          "target": "Base USDC/Aave",
+          "gate": "guest"
+        }
+      }
+    },
+    "compound": {
+      "facts": [
+        {
+          "text": "Read the market"
+        },
+        {
+          "text": "Rates may change"
+        }
+      ],
+      "evidence": {
+        "t_338e7d8704#/result": {
+          "subject": "Base USDC/Compound",
+          "metric": "supply_apy",
+          "value": "2.97",
+          "unit": "apy_pct",
+          "asOf": "2026-12-30T20:05:39.000Z",
+          "source": "evm_call:t_338e7d8704 at Base block 77353798",
+          "basis": "derived"
+        },
+        "t_d43d69b991#/result": {
+          "subject": "Base USDC/Aave",
+          "metric": "supply_apy",
+          "value": "3.72",
+          "unit": "apy_pct",
+          "asOf": "2026-12-30T20:05:34.000Z",
+          "source": "evm_call:t_d43d69b991 at Base block 77353795",
+          "basis": "derived"
+        }
+      },
+      "visual": {
+        "relation": "comparison",
+        "event": "rates",
+        "refs": {
+          "chosen": "t_338e7d8704#/result",
+          "other": "t_d43d69b991#/result"
+        }
+      },
+      "result": {
+        "status": "found",
+        "headline": "Compare the evidence",
+        "action": {
+          "kind": "lend",
+          "label": "Check lending options",
+          "target": "Base USDC/Compound",
+          "gate": "guest"
+        }
+      }
+    },
+    "solana": {
+      "facts": [
+        {
+          "text": "Read the market"
+        },
+        {
+          "text": "Rates may change"
+        }
+      ],
+      "evidence": {
+        "t_d6e5313e30#/expected_output/raw": {
+          "subject": "USDC → NVDAx on Solana",
+          "metric": "estimated_output",
+          "value": "0.36802789",
+          "unit": "tokens",
+          "asOf": "2026-12-30T20:08:25.000Z",
+          "source": "swap_quote:t_d6e5313e30",
+          "basis": "estimate"
+        }
+      },
+      "visual": {
+        "relation": "single",
+        "refs": {
+          "value": "t_d6e5313e30#/expected_output/raw"
+        }
+      },
+      "result": {
+        "status": "found",
+        "headline": "Compare the evidence",
+        "action": {
+          "kind": "swap",
+          "label": "Check a fresh quote",
+          "target": "solana:mainnet-beta/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v→Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh",
+          "gate": "guest"
+        }
+      }
+    }
+  }
+}
