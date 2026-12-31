@@ -19,6 +19,7 @@
     { "path": "packages/widget/src/ui/aomi/menu.tsx", "rules": ["text-named"], "reason": "iOS 16 px: text-base below md, or iOS zooms into the field." },
     { "path": "packages/widget/src/ui/aomi/search-field.tsx", "rules": ["text-named"], "reason": "iOS 16 px: text-base below md, or iOS zooms into the field." },
     { "path": "packages/widget/src/ui/aomi/form-field.tsx", "rules": ["text-named"], "reason": "iOS 16 px: text-base below md, or iOS zooms into the field." },
+    { "path": "packages/widget/src/account/rules/rule-form.tsx", "rules": ["text-named"], "reason": "iOS 16 px: text-base below md, or iOS zooms into the field." },
     { "path": "packages/widget/src/thread/markdown-text.tsx", "rules": ["text-px"], "reason": "Inline code is 0.85em so it scales with the heading or paragraph around it." },
     { "path": "packages/widget/src/thread/working-trace.tsx", "rules": ["duration-arbitrary", "shadow-arbitrary"], "reason": "Trace choreography (420 ms) and local stacking: the sticky step header fades the rows under it with a page-coloured shadow." }
   ]

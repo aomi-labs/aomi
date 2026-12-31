@@ -312,27 +312,19 @@ export type AccountNonce = {
 // @public
 export class AccountRulesTransport {
     constructor(requestResponse: RequestResponse$2);
-    allow(agentWalletId: string, allow: AomiRule, limits: readonly AomiRuleLimitUse[]): Promise<AomiRulesChangeResult>;
-    approveChange(changeId: string): Promise<AomiWalletRules>;
-    catalog(options?: {
-        signal?: AbortSignal;
-    }): Promise<AomiRuleCatalog>;
-    change(agentWalletId: string, request: AomiRulesChangeRequest, options?: {
-        signal?: AbortSignal;
-    }): Promise<AomiRulesChangeResult>;
-    declineChange(changeId: string): Promise<AomiWalletRules>;
-    get(agentWalletId: string, options?: {
-        signal?: AbortSignal;
-    }): Promise<AomiWalletRules>;
-    getChange(changeId: string, options?: {
-        signal?: AbortSignal;
-    }): Promise<AomiRuleChange>;
-    history(agentWalletId: string, options?: {
-        signal?: AbortSignal;
-    }): Promise<AomiRuleHistoryLine[]>;
-    propose(agentWalletId: string, proposal: AomiRulesProposal): Promise<AomiRulesChangeResult>;
-    remove(held: AomiWalletRules, id: string): Promise<AomiRulesChangeResult>;
-    save(held: AomiWalletRules, rule: AomiRule): Promise<AomiRulesChangeResult>;
+    answerChange(changeId: string, answer: "approve" | "decline"): Promise<AomiRulesResult>;
+    catalog(options?: Signal): Promise<AomiRuleCatalog>;
+    changes(walletId: string, input?: Signal & {
+        before?: string;
+    }): Promise<AomiRuleChanges>;
+    // (undocumented)
+    get(walletId: string, options?: Signal): Promise<AomiRules>;
+    getChange(changeId: string, options?: Signal): Promise<AomiRuleChange>;
+    preview(walletId: string, draft: AomiRulesDraft, options?: Signal): Promise<AomiRulesPreview>;
+    propose(walletId: string, input: AomiRulesDraft & {
+        note?: string;
+    }, options?: Signal): Promise<AomiRulesResult>;
+    save(walletId: string, draft: AomiRulesDraft, options?: Signal): Promise<AomiRulesResult>;
 }
 
 // @public (undocumented)
@@ -617,9 +609,6 @@ export type AgentWalletId = Id<"agent-wallet">;
 
 // @public
 export const ALCHEMY_CHAIN_SLUGS: Record<number, string>;
-
-// @public
-export function allowLabel(ask: AomiRuleAsk, symbol?: string): string | null;
 
 // @public
 export class Aomi {
@@ -1774,40 +1763,61 @@ export interface AomiRequestOptions {
 export type AomiRequestQueryValue = string | number | boolean | readonly (string | number | boolean)[] | null | undefined;
 
 // @public
-export type AomiRule = {
-    id?: string;
-    action?: AomiRuleAction;
-    token?: string;
-    limit?: {
-        amount: string;
-        per: AomiRulePer;
-    };
-    place: AomiRulePlace;
-    chains?: string[];
-    name?: string;
-    until?: number;
-    since?: number;
-    symbol?: string;
+export type AomiRuleAccess = "run" | "ask";
+
+// @public
+export type AomiRuleAccessCover = {
+    value: AomiRuleAccess;
+    text: string;
+    on_chain: string[];
+    waiting: string[];
+    you_sign: string[];
 };
 
 // @public (undocumented)
 export type AomiRuleAction = (typeof RULE_ACTIONS)[number];
 
-// @public
-export type AomiRuleAsk = AomiCommitRules["asks"][number];
+// @public (undocumented)
+export type AomiRuleAddressCover = RuleRowCover & {
+    address: string;
+};
+
+// @public (undocumented)
+export type AomiRuleAppCover = RuleRowCover & {
+    app: string;
+    name: string;
+};
 
 // @public
 export type AomiRuleCatalog = {
     apps: AomiRuleCatalogApp[];
     tokens: AomiRuleCatalogToken[];
+    chains: AomiRuleCatalogChain[];
 };
 
 // @public (undocumented)
 export type AomiRuleCatalogApp = {
     id: string;
-    label: string;
+    name: string;
+    icon: string | null;
     chains: string[];
     actions: AomiRuleAction[];
+    markets: AomiRuleCatalogMarket[];
+    protectable: string[];
+};
+
+// @public (undocumented)
+export type AomiRuleCatalogChain = {
+    id: string;
+    name: string;
+    protectable: boolean;
+};
+
+// @public (undocumented)
+export type AomiRuleCatalogMarket = {
+    id: string;
+    name: string;
+    chains: string[];
 };
 
 // @public (undocumented)
@@ -1819,87 +1829,141 @@ export type AomiRuleCatalogToken = {
     chains: string[];
 };
 
-// @public
+// @public (undocumented)
 export type AomiRuleChange = {
     id: string;
-    agent_wallet_id: string;
-    wallet_name: string;
+    wallet: {
+        id: string;
+        name: string;
+    };
+    state: "waiting" | "applied" | "declined" | "expired" | "replaced";
+    by: {
+        kind: "owner" | "agent";
+        name: string;
+    };
+    note: string | null;
+    base: number;
+    made_at: number;
+    expires_at: number | null;
+    decided_at: number | null;
     lines: AomiRuleChangeLine[];
-    state: (typeof CHANGE_STATES)[number];
-    proposed_by: string;
-    expires_at: number;
+    sign: AomiRuleSignature[];
 };
 
 // @public
 export type AomiRuleChangeLine = {
     text: string;
-    loosens: boolean;
-    before: AomiRule | null;
-    after: AomiRule | null;
+    was: string | null;
+    looser: boolean;
 };
 
 // @public
-export type AomiRuleHistoryLine = {
-    at: number;
+export type AomiRuleChanges = {
+    changes: AomiRuleChange[];
+    next: string | null;
+};
+
+// @public
+export type AomiRuleCheck = AomiCommitRules["checks"][number];
+
+// @public
+export type AomiRuleCoverage = {
+    everywhere: AomiRuleLimitCover[];
+    apps: AomiRuleAppCover[];
+    addresses: AomiRuleAddressCover[];
+    other_apps: AomiRuleAccessCover;
+    unread: string[];
+};
+
+// @public
+export type AomiRuleEntry<Limit = AomiRuleLimit> = {
+    who: string;
+    name?: string;
+    chains: string[];
+    access: AomiRuleAccess;
+    limits: Limit[];
+};
+
+// @public
+export type AomiRuleLimit = {
+    id: string;
     action: AomiRuleAction;
+    token: string;
     amount: string;
-    symbol: string;
-    place: string;
-    chain: string;
-    held: boolean;
+    per: AomiRulePer;
+    position?: string;
+    since: number;
+};
+
+// @public (undocumented)
+export type AomiRuleLimitCover = {
+    id: string;
+    text: string;
+    used?: string;
+    left?: string;
+    on_chain: string[];
+    waiting: string[];
 };
 
 // @public
-export type AomiRuleLimitUse = AomiCommitRules["limits"][number];
+export type AomiRuleLimitDraft = Omit<AomiRuleLimit, "id" | "since"> & {
+    id?: string;
+};
 
 // @public
 export type AomiRulePer = (typeof RULE_PERS)[number];
 
 // @public
 export type AomiRulePlace = {
-    kind: "any_app";
+    kind: "everywhere";
 } | {
-    kind: "app";
-    id: string;
-}
-/** `id` is a Portfolio position's key without its wallet segment. */
-| {
-    kind: "position";
-    app: string;
-    id: string;
-    label: string;
-} | {
-    kind: "address";
-    address: string;
-} | {
-    kind: "any_address";
+    kind: "app" | "address";
+    who: string;
 };
 
 // @public
-export type AomiRulesChangeRequest = {
-    revision?: number;
-    rules?: AomiRule[];
-};
+export type AomiRuleReason = AomiCommitRules["reasons"][number];
 
-// @public
-export type AomiRulesChangeResult = {
-    status: "applied" | "waiting" | "unchanged";
+// @public (undocumented)
+export type AomiRules = {
+    wallet: {
+        id: string;
+        name: string;
+        standing: "active" | "paused" | "archived";
+    };
+    revision: number;
     rules: AomiWalletRules;
+    coverage: AomiRuleCoverage;
+    waiting: AomiRuleChange | null;
+    read_at: Record<string, number>;
 };
 
 // @public
-export type AomiRulesProposal = {
-    set?: AomiRule[];
-    remove?: string[];
+export type AomiRulesDraft = {
+    revision: number;
+    rules: AomiWalletRules<AomiRuleLimitDraft>;
 };
 
 // @public
-export type AomiRuleView = {
-    rule: AomiRule;
-    label: string;
-    sentence: string;
-    used: string;
-    held: string;
+export type AomiRuleSignature = {
+    chain: string;
+    part: "spending" | "apps" | "roles";
+    text: string;
+};
+
+// @public
+export type AomiRulesPreview = {
+    direction: "same" | "tighter" | "looser" | "both";
+    lines: AomiRuleChangeLine[];
+    notes: string[];
+    sign: AomiRuleSignature[];
+};
+
+// @public
+export type AomiRulesResult = {
+    status: "applied" | "waiting" | "unchanged";
+    rules: AomiRules;
+    sign: AomiRuleSignature[];
 };
 
 // @public
@@ -1990,14 +2054,11 @@ export type AomiWalletErrorCode = (typeof WALLET_ERROR_CODES)[keyof typeof WALLE
 export type AomiWalletFamily = "evm" | "svm";
 
 // @public (undocumented)
-export type AomiWalletRules = {
-    agent_wallet_id: string;
-    wallet_name: string;
-    revision: number;
-    rules: AomiRuleView[];
-    stopped_until: number | null;
-    pending: AomiRuleChange | null;
-    ask_mode?: AomiAskMode;
+export type AomiWalletRules<Limit = AomiRuleLimit> = {
+    everywhere: Limit[];
+    apps: AomiRuleEntry<Limit>[];
+    addresses: AomiRuleEntry<Limit>[];
+    other_apps: AomiRuleAccess;
 };
 
 // @public
@@ -2215,9 +2276,6 @@ export const arcTestnet: {
     serializers?: viem.ChainSerializers<undefined, viem.TransactionSerializable> | undefined;
     verifyHash?: ((client: viem.Client, parameters: viem.VerifyHashActionParameters) => Promise<viem.VerifyHashActionReturnType>) | undefined;
 };
-
-// @public
-export function askName(rules: AomiCommitRules, ask: AomiRuleAsk): string;
 
 // @public
 export const asksConsent: (row: AomiPackage) => boolean;
@@ -3206,10 +3264,12 @@ export function isUnboundWalletError(error: unknown): boolean;
 export function isWalletAttemptUnanswered(view: CommitView, recovery?: CommitRecoveryRecord): boolean;
 
 // @public
-export function limitName(input: Pick<AomiRuleLimitUse, "label">): {
-    place: string;
-    name: string;
-};
+export function limitPlace(input: AomiWalletRules<{
+    id?: string;
+}>, id: string): AomiRulePlace | null;
+
+// @public
+export function limitUse(limit: Pick<AomiRuleLimit, "amount">, input: Pick<AomiRuleLimitCover, "used">): number | null;
 
 // @public (undocumented)
 export type LinkBot = {
@@ -3988,11 +4048,23 @@ export const RULE_ACTIONS: readonly ["spend", "take_out", "borrow", "send"];
 
 // @public (undocumented)
 export const RULE_ERROR_CODES: {
-    readonly walletNotFound: "agent_wallet_not_found";
-    readonly changeNotFound: "rules_change_not_found";
-    readonly changeNotOpen: "rules_change_not_open";
     readonly changed: "rules_changed";
-    readonly changePending: "rules_change_pending";
+    readonly unchanged: "rules_unchanged";
+    readonly changeNotFound: "rule_change_not_found";
+    readonly changeNotOpen: "rule_change_not_open";
+    readonly changeExpired: "rule_change_expired";
+    readonly walletNotFound: "wallet_not_found";
+    readonly walletArchived: "wallet_archived";
+    readonly tooMany: "rules_too_many";
+    readonly twice: "rules_twice";
+    readonly action: "rules_action_place_mismatch";
+    readonly amount: "rules_amount_invalid";
+    readonly token: "rules_token_missing";
+    readonly position: "rules_position_place_mismatch";
+    readonly chain: "rules_chain_invalid";
+    readonly address: "rules_address_invalid";
+    readonly addressChain: "rules_address_chain_mismatch";
+    readonly name: "rules_name_too_long";
 };
 
 // @public (undocumented)
@@ -4002,7 +4074,7 @@ export const RULE_PERS: readonly ["transaction", "day", "week", "total"];
 export const ruleChangePath: (id: string) => string;
 
 // @public
-export function ruleUse(view: Pick<AomiRuleView, "rule" | "used">): number | null;
+export function rulesDraft(input: Pick<AomiRules, "revision" | "rules">): AomiRulesDraft;
 
 // @public
 export const runActive: (input: Pick<ScheduledRun, "status">) => boolean;
@@ -4974,12 +5046,6 @@ export function wildcardFamily(chain: string): "evm" | "svm" | undefined;
 
 // @public
 export function withBrowserSessionTransition<T>(transition: () => Promise<T>): Promise<T>;
-
-// @public
-export const withoutRule: (rules: readonly AomiRule[], id: string) => AomiRule[];
-
-// @public
-export function withRule(rules: readonly AomiRule[], rule: AomiRule): AomiRule[];
 
 // @public
 export type Workflow = Backend$1["Workflow"];

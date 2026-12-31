@@ -17,7 +17,7 @@ import type { AomiConnectionWalletsUpdate } from '@aomi-labs/client';
 import { AomiPackage } from '@aomi-labs/client';
 import type { AomiPublicPackage } from '@aomi-labs/client';
 import { AomiRuleChange } from '@aomi-labs/client';
-import { AomiWalletRules } from '@aomi-labs/client';
+import { AomiRules } from '@aomi-labs/client';
 import type { ButtonHTMLAttributes } from 'react';
 import { CapabilityHint } from '@aomi-labs/client';
 import { CapabilityKind } from '@aomi-labs/client';
@@ -691,9 +691,8 @@ export function requestWalletPickerOpen(): void;
 export function RuleChangeCard(input: {
     change: AomiRuleChange;
     client: RulesClient;
-    onDecided: (rules: AomiWalletRules, outcome: "approved" | "declined") => void;
+    onDecided: (rules: AomiRules, outcome: "approved" | "declined") => void;
     onStale: () => void;
-    inChat?: boolean;
     className?: string;
 }): JSX.Element;
 
@@ -705,6 +704,8 @@ export type RuleChangePanelProps = {
     client: RulesClient;
     changeId: string;
     onClose: () => void;
+    backdrop?: boolean;
+    onDecided?: (rules: AomiRules) => void;
 };
 
 // @public

@@ -460,6 +460,9 @@ export function Switch(input: Omit<ComponentProps<"button">, "onChange"> & {
     onCheckedChange: (checked: boolean) => void;
 }): JSX.Element;
 
+// @public
+export function timeUntil(unixSeconds: number, now?: number): string | null;
+
 export { tokenChainLabel }
 
 // @public
