@@ -45,13 +45,16 @@ type Failure = {
   retry?: "preview" | "confirm";
 };
 
+/** `official`: Aomi's own bot asked, which sends the account's alerts. */
+type Preview = TelegramLinkPreview & { official?: boolean };
+
 type PanelState =
   | { step: "loading" }
-  | { step: "preview"; preview: TelegramLinkPreview }
-  | { step: "linking"; preview: TelegramLinkPreview }
-  | { step: "linked"; result: TelegramLinkResult; preview: TelegramLinkPreview }
+  | { step: "preview"; preview: Preview }
+  | { step: "linking"; preview: Preview }
+  | { step: "linked"; result: TelegramLinkResult; preview: Preview }
   | { step: "cancelled" }
-  | { step: "error"; failure: Failure; preview?: TelegramLinkPreview };
+  | { step: "error"; failure: Failure; preview?: Preview };
 
 const INVALID = "This link was already used or isn't valid.";
 const IN_PROGRESS = "Already connecting.";
@@ -169,12 +172,26 @@ export function TelegramLinkPanel({
     if (!code) return () => undefined;
     let stale = false;
     setState({ step: "loading" });
-    client.account.link.previewLink("telegram", code).then(
-      (preview) => {
+    Promise.all([
+      client.account.link.previewLink("telegram", code),
+      // Only decides the words and the default. Without it, any bot's.
+      client.account.alerts.get().catch(() => undefined),
+    ]).then(
+      ([preview, alerts]) => {
         if (stale) return;
         setState(
           preview.provider === "telegram"
-            ? { step: "preview", preview }
+            ? {
+                step: "preview",
+                preview: {
+                  ...preview,
+                  official:
+                    !!alerts?.available &&
+                    !!alerts.bot_username &&
+                    botOf(preview)?.slice(1).toLowerCase() ===
+                      alerts.bot_username.toLowerCase(),
+                },
+              }
             : { step: "error", failure: { message: INVALID } },
         );
       },
@@ -192,7 +209,7 @@ export function TelegramLinkPanel({
   }, [client, code]);
   useEffect(load, [load]);
 
-  const confirm = async (preview: TelegramLinkPreview | undefined) => {
+  const confirm = async (preview: Preview | undefined) => {
     if (!code || !preview) return;
     setState({ step: "linking", preview });
     setSlow(false);
@@ -258,8 +275,9 @@ export function TelegramLinkPanel({
       : pending
         ? {
             title: `Connect Telegram${handle ? ` ${handle}` : ""}?`,
-            description:
-              "Aomi bots will use this account and its agent wallet.",
+            description: preview?.official
+              ? "The Aomi bot will send your alerts and approval requests."
+              : "Aomi bots will use this account and its agent wallet.",
           }
         : state.step === "linked"
           ? {
@@ -311,7 +329,14 @@ export function TelegramLinkPanel({
                   <ConsentWallets
                     client={client}
                     connectionKey={`telegram:${state.preview.identity.linked_from.bot_id}`}
-                    name={state.preview.identity.linked_from.label}
+                    name={
+                      state.preview.official
+                        ? "Telegram"
+                        : state.preview.identity.linked_from.label
+                    }
+                    startAskMode={
+                      state.preview.official ? "ask_client" : undefined
+                    }
                     onChange={askModes.onChange}
                   />
                 ) : null}

@@ -5,8 +5,9 @@ import { SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
 import { useState, type ReactNode } from "react";
 import { ArrowSquareOutIcon } from "@/icons/ui-icons";
 import type { AomiConnectionKind } from "@aomi-labs/client";
-import { aomiButton } from "@/ui/aomi/button";
+import { AomiButton, aomiButton } from "@/ui/aomi/button";
 import { SheetStack } from "@/ui/aomi/sheet-stack";
+import { Notice } from "@/ui/aomi/notice";
 import { ListGroup } from "@/ui/aomi/list-group";
 import { SectionHeader } from "@/ui/aomi/section-header";
 import {
@@ -14,6 +15,7 @@ import {
   FootnoteLink,
   SheetFootnote,
 } from "@/wallet/picker/sheet-parts";
+import { approvesWhere, useAlerts } from "./use-alerts";
 import { ConnectionMark } from "./connection-mark";
 import { CopyButton } from "@/ui/aomi/copy-button";
 
@@ -93,6 +95,7 @@ function GuideLink({ href, children }: { href: string; children: ReactNode }) {
  */
 export function ConnectAppSheet({ onClose }: { onClose: () => void }) {
   const [app, setAgent] = useState<Agent | null>(null);
+  const { alerts, busy, error, connect } = useAlerts();
   const back = (
     <FootnoteLink onClick={() => setAgent(null)}>
       Choose another app
@@ -170,9 +173,28 @@ export function ConnectAppSheet({ onClose }: { onClose: () => void }) {
               title: "Connect Telegram",
               description: "Send /link to any Aomi bot.",
               body: (
-                <p className="type-control text-center">
-                  The bot sends you a button back here to confirm.
-                </p>
+                <>
+                  <p className="type-control text-center">
+                    The bot sends you a button back here to confirm.
+                  </p>
+                  {alerts && !alerts.connected && (
+                    <>
+                      <AomiButton
+                        size="lg"
+                        className="w-full"
+                        busy={busy}
+                        onClick={() => void connect()}
+                      >
+                        Get alerts from the Aomi bot
+                        <ArrowSquareOutIcon />
+                      </AomiButton>
+                      <p className="type-meta text-aomi-muted text-center empty:hidden">
+                        {approvesWhere(alerts)}
+                      </p>
+                    </>
+                  )}
+                  {error && <Notice>{error}</Notice>}
+                </>
               ),
               footnote: back,
             }

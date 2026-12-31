@@ -161,6 +161,29 @@ describe("TelegramLinkPanel", () => {
     expect(screen.getByRole("button", { name: "Connect" })).toBeTruthy();
   });
 
+  it("connects Aomi's own bot to approve in Telegram by default", async () => {
+    const calls = await renderPanel({
+      preview: () => Response.json(preview),
+      confirm: () => Response.json(linked),
+      alerts: () =>
+        Response.json({ available: true, bot_username: "hooditbot" }),
+      "agent-wallets": () =>
+        Response.json({ pause_all: false, wallets: [agentWallet] }),
+    });
+    expect(
+      screen.getByText(
+        "The Aomi bot will send your alerts and approval requests.",
+      ),
+    ).toBeTruthy();
+    expect(
+      await screen.findByRole("button", { name: "Trading: Ask in Telegram" }),
+    ).toBeTruthy();
+    await click("Connect");
+    expect(calls.at(-1)?.body).toEqual({
+      wallets: [{ id: "g-trading", ask_mode: "ask_client" }],
+    });
+  });
+
   it("leaves out lines that change nothing", async () => {
     await renderPanel({
       preview: () =>

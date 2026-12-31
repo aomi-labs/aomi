@@ -8,6 +8,8 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountOverviewFixture } from "@/test/account-overview-fixture";
+import { ApprovalAuthorityContext } from "@/commit/approval-authority";
+import { TellsYou } from "./alerts-row";
 import { ConnectAppSheet } from "./connect-app-sheet";
 import { ConnectionsSettings } from "./connections-settings";
 
@@ -124,9 +126,11 @@ const agentWallets = [
   ]),
 ];
 
+let alerts: Record<string, unknown> | undefined;
 let calls: { method: string; path: string; body: unknown }[] = [];
 beforeEach(() => {
   calls = [];
+  alerts = undefined;
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -136,6 +140,14 @@ beforeEach(() => {
         path,
         body: init?.body ? JSON.parse(String(init.body)) : undefined,
       });
+      if (path.startsWith("/v1/account/alerts")) {
+        if (!alerts) return Response.json({}, { status: 404 });
+        if (init?.method === "POST")
+          return Response.json({ url: "https://t.me/aomi_bot?start=a" });
+        if (init?.method === "PATCH")
+          alerts = { ...alerts, ...JSON.parse(String(init.body)) };
+        return Response.json(alerts);
+      }
       return Response.json(
         path === "/v1/account/connections"
           ? { connections }
@@ -397,6 +409,123 @@ describe("Connections tab", () => {
     expect(
       await screen.findByRole("alertdialog", { name: "Disconnect Claude?" }),
     ).toBeInTheDocument();
+  });
+
+  const openTelegram = async () => {
+    await renderTab();
+    fireEvent.click(within(menuOf("Telegram")).getByText("Manage"));
+    return within(await screen.findByRole("dialog"));
+  };
+  const official = {
+    available: true,
+    bot_username: "aomi_bot",
+    connected: true,
+    reachable: true,
+    level: "all",
+  };
+
+  it("sets which alerts the Aomi bot sends", async () => {
+    alerts = official;
+    const sheet = await openTelegram();
+    fireEvent.click(await sheet.findByRole("button", { name: "Alerts" }));
+    await act(async () =>
+      fireEvent.click(await screen.findByText("Approvals only")),
+    );
+    expect(writes().at(-1)).toMatchObject({
+      method: "PATCH",
+      path: "/v1/account/alerts",
+      body: { level: "approvals" },
+    });
+    expect(sheet.queryByText("Can’t reach you")).toBeNull();
+  });
+
+  it("says when the bot can't reach you and opens it again", async () => {
+    alerts = { ...official, reachable: false };
+    const tab = { location: { href: "" }, opener: {}, close: vi.fn() };
+    vi.spyOn(window, "open").mockReturnValue(tab as never);
+    const sheet = await openTelegram();
+    expect(await sheet.findByText("Can’t reach you")).toBeVisible();
+    await act(async () => fireEvent.click(sheet.getByText("Open Telegram")));
+    expect(tab.location.href).toBe("https://t.me/aomi_bot?start=a");
+    expect(tab.opener).toBeNull();
+  });
+
+  it("shows what Telegram can approve before connecting, then waits for Start", async () => {
+    alerts = {
+      ...official,
+      connected: false,
+      level: "off",
+      wallets: [
+        { id: "w1", name: "Trading", approve_in: "telegram" },
+        { id: "w2", name: "Browser wallet", approve_in: "aomi" },
+      ],
+    };
+    const tab = { location: { href: "" }, opener: {}, close: vi.fn() };
+    vi.spyOn(window, "open").mockReturnValue(tab as never);
+    const sheet = await openTelegram();
+    const line = "Trading asks in Telegram, other wallets in Aomi.";
+    expect(await sheet.findByText(line)).toBeVisible();
+    vi.useFakeTimers();
+    try {
+      await act(async () => fireEvent.click(sheet.getByText("Connect")));
+      alerts = { ...alerts, connected: true, level: "all" };
+      await act(async () => void (await vi.advanceTimersByTimeAsync(3_100)));
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(await sheet.findByRole("button", { name: "Alerts" })).toBeVisible();
+    expect(sheet.queryByText(line)).toBeNull();
+  });
+
+  it.each([
+    ["no official bot", { ...official, available: false }],
+    ["an older server", undefined],
+  ])("says nothing of alerts with %s", async (_, state) => {
+    alerts = state;
+    const sheet = await openTelegram();
+    expect(sheet.queryByText("Alerts")).toBeNull();
+  });
+
+  it("offers a white-label widget no alerts", async () => {
+    alerts = official;
+    vi.spyOn(Date, "now").mockReturnValue(NOW);
+    render(
+      <ApprovalAuthorityContext.Provider value={false}>
+        <ConnectionsSettings active />
+      </ApprovalAuthorityContext.Provider>,
+      { wrapper: AccountOverviewFixture },
+    );
+    await screen.findByText("Claude");
+    expect(calls.some(({ path }) => path.includes("alerts"))).toBe(false);
+  });
+
+  it.each([
+    ["Telegram", official, false],
+    [
+      "In Aomi · Add Telegram",
+      { ...official, connected: false, level: "off" },
+      true,
+    ],
+    ["In Aomi", { ...official, level: "off" }, false],
+    ["In Aomi · Add Telegram", { ...official, reachable: false }, true],
+  ])("Review schedule says %s", async (text, state, offered) => {
+    alerts = state;
+    render(<TellsYou />, { wrapper: AccountOverviewFixture });
+    expect(
+      (await screen.findByText("Tells you")).parentElement,
+    ).toHaveTextContent(new RegExp(`^Tells you\\s*${text}$`));
+    expect(!!screen.queryByText("Add Telegram")).toBe(offered);
+  });
+
+  it("says that alerts stop with Telegram", async () => {
+    alerts = official;
+    await renderTab();
+    fireEvent.click(
+      within(menuOf("Telegram")).getByText("Disconnect Telegram"),
+    );
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(
+      "Alerts stop, and every bot stops using this account. Your workflows keep running.",
+    );
   });
 
   it("disconnects Telegram after a confirm", async () => {

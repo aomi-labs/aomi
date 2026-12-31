@@ -13,6 +13,11 @@ export type {
   WorkflowBinding,
   WorkflowSchedule,
 } from "./account/scheduled";
+export type {
+  AomiAlertLevel,
+  AomiAlertWallet,
+  AomiAlerts,
+} from "./account/alerts";
 export { AomiClient, secretNamesFrom } from "./client";
 export {
   AccountCreditsTransport,
