@@ -102,7 +102,7 @@ describe("TransactionReview labels", () => {
         onApproveAll: vi.fn(),
       },
     );
-    expect(screen.getAllByText(/quote expired/i)).toHaveLength(1);
+    expect(screen.getAllByText(/expired/i)).toHaveLength(1);
     expect(screen.getByRole("button", { name: "Reject request" })).toHaveClass(
       "bg-aomi-action-danger-bg",
     );

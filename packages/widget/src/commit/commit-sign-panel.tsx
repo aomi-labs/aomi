@@ -1,6 +1,5 @@
 "use client";
 
-import { cn } from "@/lib/cn";
 import {
   lazy,
   Suspense,
@@ -10,12 +9,13 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { ClockIcon, PaperPlaneTiltIcon, WalletIcon } from "@/icons/ui-icons";
+import { PaperPlaneTiltIcon, WalletIcon } from "@/icons/ui-icons";
 import {
   CommitStaleError,
   isAomiError,
   isMessageCommit,
   isTerminalCommit,
+  normalizeSolanaCluster,
   projectCommitLifecycle,
   verifiedMessageAction,
   type AomiAccountConnection,
@@ -25,7 +25,8 @@ import {
 } from "@aomi-labs/client";
 import { useDisplayQuery } from "@aomi-labs/react";
 import { AomiButton, aomiButton } from "@/ui/aomi/button";
-import { AomiSheet, SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
+import { SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
+import { SheetStack } from "@/ui/aomi/sheet-stack";
 import { BrandMark } from "@/wallet/picker/sheet-parts";
 import { useAomiWalletKit } from "@/wallet/context";
 import { walletKey } from "@/wallet/wallet-utils";
@@ -46,9 +47,10 @@ import {
 } from "@/sidebar/activity/presentation";
 import { StatusPill } from "@/ui/aomi/status-pill";
 import { CommitTransactions, commitTransactions } from "./commit-transactions";
+import { networkFee, noTokensMoved, reverted, Settlement } from "./settlement";
 import { sharedNetwork } from "@/sidebar/activity/transactions";
 import { SectionHeader } from "@/ui/aomi/section-header";
-import { ago } from "@/lib/format";
+import { ago, plural } from "@/lib/format";
 import { STATES } from "@/ui/aomi/states";
 
 const CommitApprovePanel = lazy(() =>
@@ -401,6 +403,7 @@ export function CommitSignPanel({
               handle={handle}
               review={review}
               history={terminal}
+              network={message}
             />
           )}
           {!terminal && (
@@ -442,53 +445,80 @@ export function CommitSignPanel({
       </a>
     ) : null;
 
+  // The chain the batch settled on. An action signed for a service has none.
+  const chain = message
+    ? undefined
+    : family === "evm"
+      ? "eip155:" + view.chain_ref
+      : normalizeSolanaCluster(view.chain_ref);
   const done = (
     title: string,
     description: ReactNode,
-    icon: ReactNode,
-    action: ReactNode,
+    body: ReactNode,
+    primary = false,
   ) => (
-    <AomiSheet backdrop={false}>
+    <SheetStack depth={1} backdrop={false}>
       <SheetHeader title={title} description={description} onClose={onClose} />
       <div
         data-commit-ref={handle.ref}
         data-commit-state={view.state}
-        className={cn(sheetBody, "items-center")}
+        className={sheetBody}
       >
-        {icon}
-        {action}
+        {body}
+        {backButton(primary)}
       </div>
-    </AomiSheet>
+    </SheetStack>
   );
 
+  const said = (...lines: (string | false | undefined)[]) =>
+    lines.filter(Boolean).join(" ");
+  // As the panel's History: one line each, with its state and explorer link.
+  // A row's hover fill reaches into the space around the list.
+  const rows = review && (
+    <div className="-my-2">
+      <CommitTransactions
+        handle={handle}
+        review={review}
+        history={!message || Boolean(verifiedMessageAction(review))}
+      />
+    </div>
+  );
+  const members = handle.batch;
+  const landed = members.filter((member) => member.state === "confirmed");
+  const settlement = chain && (landed.length > 0 || members.some(reverted)) && (
+    <Settlement dense batch={members} chain={chain} />
+  );
   if (settled.confirmed)
     return done(
       message ? "Message signed" : STATES.confirmed.label,
       goBack,
-      review ? (
-        // As the panel's History: a confirmed line that opens the explorer.
-        <CommitTransactions
-          handle={handle}
-          review={review}
-          history={!message || Boolean(verifiedMessageAction(review))}
-        />
-      ) : (
-        <StatusPill tone="success" dot>
-          {outcome.label}
-        </StatusPill>
-      ),
-      backButton(true),
+      <>
+        {rows ?? (
+          <StatusPill tone="success" dot className="self-start">
+            {outcome.label}
+          </StatusPill>
+        )}
+        {settlement}
+      </>,
+      true,
     );
   // The wallet was asked: what it did may still land.
-  const asked = handle.members.some((member) => member.view.wallet_attempt);
-  if (settled.failed?.state === "expired")
+  const asked = members.some(
+    (member) => member.state === "expired" && member.wallet_attempt,
+  );
+  if (
+    terminal &&
+    (asked || (settled.failed?.state === "expired" && !landed.length))
+  )
     return done(
       (asked ? STATES.unknown : STATES.expired).label,
       asked
         ? "It may have sent this. Look at its activity before you ask again."
-        : (goBack ?? "Nothing was signed. Ask again in the chat."),
-      <ClockIcon className="text-aomi-muted size-12" />,
-      backButton(false),
+        : said("Nothing was signed.", goBack ?? "Ask again in the chat."),
+      <>
+        {rows}
+        {settlement}
+      </>,
     );
   if (allSent)
     return done(
@@ -498,22 +528,40 @@ export function CommitSignPanel({
         {review && !unavailable ? (
           <CommitTransactions handle={handle} review={review} />
         ) : null}
-        <p role="status" className="type-meta text-aomi-muted">
+        <p role="status" className="type-meta text-aomi-muted text-center">
           {STATES.confirming.label}
         </p>
       </>,
-      backButton(false),
     );
-  const refused = refusedSigned(settled.failed?.failure_code);
-  if (terminal)
+  if (terminal) {
+    const refused = refusedSigned(settled.failed?.failure_code);
+    const failed = !message && settled.failed?.state === "failed";
     return done(
-      refused ? "Nothing was sent" : outcome.label,
-      refused ?? goBack,
-      null,
-      backButton(false),
+      landed.length
+        ? `${landed.length} of ${plural(members.length, "transaction")} confirmed`
+        : refused
+          ? "Nothing was sent"
+          : failed
+            ? "Transaction failed"
+            : outcome.label,
+      said(
+        !landed.length && refused,
+        !refused && noTokensMoved(members) && "No tokens moved.",
+        !refused &&
+          failed &&
+          noTokensMoved(members) &&
+          networkFee(members) &&
+          "You only paid the network fee.",
+        goBack,
+      ),
+      <>
+        {rows}
+        {settlement}
+      </>,
     );
+  }
   return (
-    <AomiSheet backdrop={false}>
+    <SheetStack depth={0} backdrop={false}>
       <SheetHeader
         title={
           unavailable
@@ -531,6 +579,6 @@ export function CommitSignPanel({
         onClose={onClose}
       />
       {request}
-    </AomiSheet>
+    </SheetStack>
   );
 }

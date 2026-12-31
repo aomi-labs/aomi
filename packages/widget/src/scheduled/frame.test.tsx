@@ -9,10 +9,11 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import type {
-  Event,
-  SpawnedThreadCompletedEvent,
-  WorkflowEntry,
+import {
+  AomiWorkflowRuns,
+  type Event,
+  type SpawnedThreadCompletedEvent,
+  type WorkflowEntry,
 } from "@aomi-labs/client";
 import { projectAssistantMessages } from "@aomi-labs/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -93,23 +94,32 @@ const runtime = vi.hoisted(() => ({
   refreshThread: vi.fn(async () => {}),
   account: {
     wallets: { agentWallets: vi.fn() },
-    listScheduled: vi.fn(),
-    listWorkflows: vi.fn(),
-    getWorkflowRun: vi.fn(),
-    prepareWorkflowRun: vi.fn(),
-    workflowBalance: vi.fn(),
-    streamWorkflowRun: vi.fn(),
-    saveWorkflow: vi.fn(),
-    removeWorkflow: vi.fn(),
-    scheduleWorkflow: vi.fn(),
-    runWorkflow: vi.fn(),
-    listScheduledRuns: vi.fn(),
-    deleteScheduled: vi.fn(),
   },
 }));
 vi.mock("./run-review", () => ({ RunReview: () => <div>Wallet review</div> }));
 const searchTokens = vi.hoisted(() => vi.fn());
-const aomi = vi.hoisted(() => ({ raw: { searchTokens } }));
+const aomi = vi.hoisted(() => ({
+  raw: { searchTokens },
+  workflows: {
+    list: vi.fn(),
+    save: vi.fn(),
+    remove: vi.fn(),
+    balance: vi.fn(),
+    run: vi.fn(),
+    runs: {
+      prepare: vi.fn(),
+      get: vi.fn(),
+      follow: vi.fn(),
+    },
+    schedules: {
+      list: vi.fn(),
+      runs: vi.fn(),
+      create: vi.fn(),
+      remove: vi.fn(),
+      pause: vi.fn(),
+    },
+  },
+}));
 vi.mock("@aomi-labs/react", async () => ({
   ...(await vi.importActual("@aomi-labs/react")),
   useAomiRuntime: () => runtime,
@@ -184,8 +194,12 @@ const job = {
 };
 beforeEach(() => {
   runtime.client = new QueryClient();
-  runtime.account.getWorkflowRun.mockResolvedValue({ run: null });
-  runtime.account.listWorkflows.mockResolvedValue({ workflows: [], runs: [] });
+  aomi.workflows.runs.get.mockResolvedValue(null);
+  // The SDK's own `follow` over this test's `get`.
+  aomi.workflows.runs.follow.mockImplementation((id, options) =>
+    AomiWorkflowRuns.prototype.follow.call(aomi.workflows.runs, id, options),
+  );
+  aomi.workflows.list.mockResolvedValue({ workflows: [], runs: [] });
 });
 
 afterEach(() => {
@@ -201,9 +215,7 @@ it("keeps the bell off if the browser reports a grant but blocks delivery", asyn
   const requestPermission = vi.fn(async () => "granted");
   vi.stubGlobal("Notification", { permission: "denied", requestPermission });
   try {
-    runtime.account.listScheduled.mockResolvedValue({
-      scheduled_threads: [job],
-    });
+    aomi.workflows.schedules.list.mockResolvedValue([job]);
     render(
       <ScheduledProvider viewer="alice">
         <Nav />
@@ -254,19 +266,19 @@ it("notifies once per settled scheduled run, even in a hidden tab, and opens it"
   vi.stubGlobal("Notification", FakeNotification);
   const now = 42;
   const list = (...runs: Record<string, unknown>[]) =>
-    runtime.account.listScheduled.mockResolvedValue({
-      scheduled_threads: runs.map((last, i) => ({
+    aomi.workflows.schedules.list.mockResolvedValue(
+      runs.map((last, i) => ({
         ...job,
         id: `job-${i}`,
         root_thread_id: "another-chat",
         intent: `Job ${i}`,
         last_run: { ...run, thread_id: `run-${i}`, ...last },
       })),
-    });
+    );
   const poll = async () => {
-    const calls = runtime.account.listScheduled.mock.calls.length;
+    const calls = aomi.workflows.schedules.list.mock.calls.length;
     vi.advanceTimersByTime(30_000);
-    expect(runtime.account.listScheduled.mock.calls.length).toBe(calls + 1);
+    expect(aomi.workflows.schedules.list.mock.calls.length).toBe(calls + 1);
     await act(() => new Promise((settled) => setTimeout(settled, 20)));
   };
   try {
@@ -311,10 +323,9 @@ it("notifies once per settled scheduled run, even in a hidden tab, and opens it"
     ]);
     act(() => shown[0]!.onclick!());
     await waitFor(() =>
-      expect(runtime.account.getWorkflowRun).toHaveBeenCalledWith(
-        "run-0",
-        expect.any(AbortSignal),
-      ),
+      expect(aomi.workflows.runs.get).toHaveBeenCalledWith("run-0", {
+        signal: expect.any(AbortSignal),
+      }),
     );
   } finally {
     vi.unstubAllGlobals();
@@ -323,7 +334,7 @@ it("notifies once per settled scheduled run, even in a hidden tab, and opens it"
 });
 
 it("keeps Scheduled available before sign-in and clears private data on sign-out", async () => {
-  runtime.account.listScheduled.mockResolvedValue({ scheduled_threads: [job] });
+  aomi.workflows.schedules.list.mockResolvedValue([job]);
   const frame = (viewer?: string) => (
     <ScheduledProvider viewer={viewer}>
       <Nav />
@@ -333,8 +344,8 @@ it("keeps Scheduled available before sign-in and clears private data on sign-out
   fireEvent.click(screen.getByText("Tasks"));
   fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
   expect(openPicker).toHaveBeenCalledOnce();
-  expect(runtime.account.listScheduled).not.toHaveBeenCalled();
-  expect(runtime.account.listScheduledRuns).not.toHaveBeenCalled();
+  expect(aomi.workflows.schedules.list).not.toHaveBeenCalled();
+  expect(aomi.workflows.schedules.runs).not.toHaveBeenCalled();
   rerender(frame("alice"));
   fireEvent.click(await screen.findByText("Scheduled"));
   expect(await screen.findByText("Track price")).toBeTruthy();
@@ -365,11 +376,9 @@ it("refreshes idle chats, marks reports seen per viewer and deletes only on conf
       retired: "expired",
     },
   ];
-  runtime.account.listScheduled.mockImplementation(async () => ({
-    scheduled_threads: [...tasks],
-  }));
-  runtime.account.listScheduledRuns.mockResolvedValue({ runs: [run] });
-  runtime.account.deleteScheduled.mockImplementation(async () => {
+  aomi.workflows.schedules.list.mockImplementation(async () => [...tasks]);
+  aomi.workflows.schedules.runs.mockResolvedValue([run]);
+  aomi.workflows.schedules.remove.mockImplementation(async () => {
     tasks.shift();
     return { deleted: true };
   });
@@ -387,8 +396,11 @@ it("refreshes idle chats, marks reports seen per viewer and deletes only on conf
   expect(screen.queryByText("Expired watch")).toBeNull();
   expect(screen.getByText("SOL is at or below $150")).toBeTruthy();
   fireEvent.click(screen.getByText("Alert on SOL"));
-  expect(screen.getByText("When SOL is at or below $150")).toBeTruthy();
-  expect(screen.getByText("Review your SOL position.")).toBeTruthy();
+  const alert = within(screen.getByRole("dialog"));
+  expect(alert.getByText("Tells you when")).toBeTruthy();
+  expect(alert.getByText("SOL is at or below $150")).toBeTruthy();
+  fireEvent.click(alert.getByRole("button", { name: "View message" }));
+  expect(alert.getByText("Review your SOL position.")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Edit with Aomi" })).toBeTruthy();
   fireEvent.click(screen.getAllByRole("button", { name: "Close" }).at(-1)!);
   fireEvent.click(screen.getByLabelText("Filter schedules"));
@@ -407,16 +419,17 @@ it("refreshes idle chats, marks reports seen per viewer and deletes only on conf
   fireEvent.click(
     await screen.findByRole("menuitem", { name: "Delete schedule" }),
   );
-  expect(runtime.account.deleteScheduled).not.toHaveBeenCalled();
+  expect(aomi.workflows.schedules.remove).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText("Delete"));
   await waitFor(() => expect(screen.getByText("Tasks 1")).toBeTruthy());
-  expect(runtime.account.deleteScheduled).toHaveBeenCalledWith("job");
+  expect(aomi.workflows.schedules.remove).toHaveBeenCalledWith("job");
 });
 
 it("opens a report outside the recent list, and says so once it is gone", async () => {
-  runtime.account.listScheduled.mockResolvedValue({ scheduled_threads: [] });
-  runtime.account.getWorkflowRun.mockResolvedValueOnce({
-    run: { ...sampleRun, summary: "Final answer" },
+  aomi.workflows.schedules.list.mockResolvedValue([]);
+  aomi.workflows.runs.get.mockResolvedValueOnce({
+    ...sampleRun,
+    summary: "Final answer",
   });
   const report = {
     type: "spawned_thread_completed" as const,
@@ -440,10 +453,9 @@ it("opens a report outside the recent list, and says so once it is gone", async 
   expect(screen.getByText("Failed")).toBeTruthy();
   fireEvent.click(screen.getByText("Open report"));
   expect(await screen.findByText("Final answer")).toBeTruthy();
-  expect(runtime.account.getWorkflowRun).toHaveBeenLastCalledWith(
-    "child",
-    expect.any(AbortSignal),
-  );
+  expect(aomi.workflows.runs.get).toHaveBeenLastCalledWith("child", {
+    signal: expect.any(AbortSignal),
+  });
   fireEvent.click(screen.getAllByRole("button", { name: "Close" })[0]!);
   fireEvent.click(screen.getByText("Open report"));
   expect(
@@ -452,8 +464,8 @@ it("opens a report outside the recent list, and says so once it is gone", async 
 });
 
 it("refreshes on card mount and waits for a new task before declaring it missing", async () => {
-  const list = runtime.account.listScheduled;
-  list.mockResolvedValue({ scheduled_threads: [] });
+  const list = aomi.workflows.schedules.list;
+  list.mockResolvedValue([]);
   const result = {
     status: "spawned",
     cron_job_id: "job",
@@ -467,9 +479,7 @@ it("refreshes on card mount and waits for a new task before declaring it missing
   );
   const { rerender } = render(frame(false));
   await screen.findByText("Tasks 0");
-  const pending = Promise.withResolvers<{
-    scheduled_threads: (typeof job)[];
-  }>();
+  const pending = Promise.withResolvers<(typeof job)[]>();
   list.mockReturnValue(pending.promise);
   list.mockClear();
   rerender(frame(true));
@@ -479,7 +489,7 @@ it("refreshes on card mount and waits for a new task before declaring it missing
   expect(
     screen.queryByText("This schedule is no longer available."),
   ).toBeNull();
-  pending.resolve({ scheduled_threads: [job] });
+  pending.resolve([job]);
   expect(
     await screen.findByRole("button", { name: "Schedule actions" }),
   ).toBeTruthy();
@@ -529,26 +539,22 @@ it("recovers a durable completed report on origin chat reload and opens its run"
     report,
   ];
   runtime.events = history;
-  runtime.account.listScheduled.mockResolvedValue({
-    scheduled_threads: [
-      {
-        ...job,
-        last_run: {
-          thread_id: "child-reloaded",
-          started_at: 35,
-          last_active_at: 40,
-          status: "complete",
-          summary: "ETH crossed $4,000",
-        },
+  aomi.workflows.schedules.list.mockResolvedValue([
+    {
+      ...job,
+      last_run: {
+        thread_id: "child-reloaded",
+        started_at: 35,
+        last_active_at: 40,
+        status: "complete",
+        summary: "ETH crossed $4,000",
       },
-    ],
-  });
-  runtime.account.getWorkflowRun.mockResolvedValue({
-    run: {
-      ...sampleRun,
-      thread_id: "child-reloaded",
-      summary: "ETH is at $4,012.",
     },
+  ]);
+  aomi.workflows.runs.get.mockResolvedValue({
+    ...sampleRun,
+    thread_id: "child-reloaded",
+    summary: "ETH is at $4,012.",
   });
 
   const projected = projectAssistantMessages(history);
@@ -573,7 +579,7 @@ it("recovers a durable completed report on origin chat reload and opens its run"
 
   expect(screen.getByText("Done")).toBeTruthy();
   expect(screen.getByText("ETH crossed $4,000")).toBeTruthy();
-  await waitFor(() => expect(runtime.account.listScheduled).toHaveBeenCalled());
+  await waitFor(() => expect(aomi.workflows.schedules.list).toHaveBeenCalled());
   expect(runtime.refreshThread).not.toHaveBeenCalled();
 
   fireEvent.click(screen.getByText("Open report"));
@@ -581,8 +587,8 @@ it("recovers a durable completed report on origin chat reload and opens its run"
 });
 
 it("refreshes after a schedule tool completes without a reference in the reply", async () => {
-  const list = runtime.account.listScheduled;
-  list.mockResolvedValue({ scheduled_threads: [] });
+  const list = aomi.workflows.schedules.list;
+  list.mockResolvedValue([]);
   const frame = () => (
     <ScheduledProvider viewer="alice">
       <Nav />
@@ -590,7 +596,7 @@ it("refreshes after a schedule tool completes without a reference in the reply",
   );
   const { rerender } = render(frame());
   await screen.findByText("Tasks 0");
-  list.mockResolvedValue({ scheduled_threads: [{ ...job, last_run: null }] });
+  list.mockResolvedValue([{ ...job, last_run: null }]);
   runtime.events = [
     {
       type: "tool_complete",
@@ -626,9 +632,7 @@ it("counts an in-flight final attempt as active, keeps polling, and does not tre
       summary: null,
     },
   };
-  runtime.account.listScheduled.mockResolvedValue({
-    scheduled_threads: [inFlightTask],
-  });
+  aomi.workflows.schedules.list.mockResolvedValue([inFlightTask]);
 
   render(
     <ScheduledProvider viewer="alice">
@@ -640,10 +644,10 @@ it("counts an in-flight final attempt as active, keeps polling, and does not tre
   expect(screen.queryByText(/unread/)).toBeNull();
   expect(runtime.refreshThread).not.toHaveBeenCalled();
 
-  const callsBeforeTick = runtime.account.listScheduled.mock.calls.length;
+  const callsBeforeTick = aomi.workflows.schedules.list.mock.calls.length;
   vi.advanceTimersByTime(6_000);
   await waitFor(() =>
-    expect(runtime.account.listScheduled.mock.calls.length).toBeGreaterThan(
+    expect(aomi.workflows.schedules.list.mock.calls.length).toBeGreaterThan(
       callsBeforeTick,
     ),
   );
@@ -651,7 +655,6 @@ it("counts an in-flight final attempt as active, keeps polling, and does not tre
   fireEvent.click(navButton);
   fireEvent.click(await screen.findByText("Scheduled"));
   expect(screen.getByText("Run final attempt")).toBeTruthy();
-  expect(screen.getByText("Working")).toBeTruthy();
   expect(screen.queryByText("Failed")).toBeNull();
 
   fireEvent.click(screen.getByLabelText("Filter schedules"));
@@ -684,8 +687,8 @@ function openWorkflows(
   item: Record<string, unknown> = workflow,
   tasks: unknown[] = [],
 ) {
-  runtime.account.listScheduled.mockResolvedValue({ scheduled_threads: tasks });
-  runtime.account.listWorkflows.mockResolvedValue({
+  aomi.workflows.schedules.list.mockResolvedValue(tasks);
+  aomi.workflows.list.mockResolvedValue({
     workflows: [item],
     runs: [],
   });
@@ -710,8 +713,8 @@ const sampleRun = {
   permission: "read",
 };
 function openReceipt(...runs: Record<string, unknown>[]) {
-  runtime.account.listScheduled.mockResolvedValue({ scheduled_threads: [] });
-  runtime.account.listWorkflows.mockResolvedValue({
+  aomi.workflows.schedules.list.mockResolvedValue([]);
+  aomi.workflows.list.mockResolvedValue({
     workflows: [workflow],
     runs,
   });
@@ -749,7 +752,7 @@ it("finds another saved report by reading within the same minute", async () => {
   });
   fireEvent.click(history.getByText("Done"));
   expect(await screen.findByText("Health factor 1.42")).toBeVisible();
-  expect(runtime.account.runWorkflow).not.toHaveBeenCalled();
+  expect(aomi.workflows.run).not.toHaveBeenCalled();
 });
 
 it("opens only an unsent question for a partly confirmed batch", async () => {
@@ -763,9 +766,7 @@ it("opens only an unsent question for a partly confirmed batch", async () => {
       transactions: [{ state: "confirmed" }, { state: "expired" }],
     });
     fireEvent.click(await screen.findByText(workflow.name));
-    expect(
-      await screen.findByText(/1 of 2 transactions confirmed/),
-    ).toBeVisible();
+    expect(await screen.findByText("Wallet review")).toBeVisible();
     expect(screen.queryByText("Run again")).toBeNull();
     fireEvent.click(screen.getByText("Ask about remaining steps"));
     await waitFor(() =>
@@ -777,7 +778,7 @@ it("opens only an unsent question for a partly confirmed batch", async () => {
         }),
       ),
     );
-    expect(runtime.account.runWorkflow).not.toHaveBeenCalled();
+    expect(aomi.workflows.run).not.toHaveBeenCalled();
   } finally {
     stop();
   }
@@ -796,13 +797,13 @@ it.each([true, false])(
     fireEvent.click(await screen.findByText(workflow.name));
     await screen.findByText("Wallet review");
     expect(!!screen.queryByText("Run again")).toBe(can_prepare_again);
-    expect(runtime.account.runWorkflow).not.toHaveBeenCalled();
+    expect(aomi.workflows.run).not.toHaveBeenCalled();
   },
 );
 
 it("creates private instructions manually from the Workflows menu", async () => {
   openWorkflows();
-  runtime.account.saveWorkflow.mockResolvedValue({
+  aomi.workflows.save.mockResolvedValue({
     ...workflow,
     name: "Check debt",
   });
@@ -816,7 +817,7 @@ it("creates private instructions manually from the Workflows menu", async () => 
   });
   fireEvent.click(screen.getByText("Save"));
   await waitFor(() =>
-    expect(runtime.account.saveWorkflow).toHaveBeenCalledWith({
+    expect(aomi.workflows.save).toHaveBeenCalledWith({
       name: "Check debt",
       description: "Summarize my debt",
       files: [{ path: "main.md", text: "Summarize my debt" }],
@@ -828,8 +829,8 @@ it("creates private instructions manually from the Workflows menu", async () => 
 
 it("opens a pinned run in the same sheet without an extra confirmation", async () => {
   openWorkflows();
-  runtime.account.runWorkflow.mockImplementation(async () => {
-    runtime.account.listWorkflows.mockResolvedValue({
+  aomi.workflows.run.mockImplementation(async () => {
+    aomi.workflows.list.mockResolvedValue({
       workflows: [workflow],
       runs: [
         {
@@ -863,10 +864,10 @@ it("opens a pinned run in the same sheet without an extra confirmation", async (
   fireEvent.click(await screen.findByText("Run now"));
   const dialog = screen.getByRole("dialog");
   expect(screen.queryByText("Review")).toBeNull();
-  expect(runtime.account.runWorkflow).not.toHaveBeenCalled();
+  expect(aomi.workflows.run).not.toHaveBeenCalled();
   fireEvent.click(await screen.findByText("Run report"));
   await waitFor(() =>
-    expect(runtime.account.runWorkflow).toHaveBeenCalledWith(workflow.id, {
+    expect(aomi.workflows.run).toHaveBeenCalledWith(workflow.id, {
       request_id: expect.any(String),
       version: 2,
       run: "main",
@@ -896,7 +897,7 @@ it("asks Aomi for a condition in a tagged chat, without raw ids", async () => {
         }),
       ),
     );
-    expect(runtime.account.scheduleWorkflow).not.toHaveBeenCalled();
+    expect(aomi.workflows.schedules.create).not.toHaveBeenCalled();
   } finally {
     stop();
   }
@@ -923,13 +924,16 @@ it("keeps the approved revision visible after editing a scheduled workflow", asy
   openWorkflows(workflow, [{ ...conditionJob, workflow_version: 1 }]);
   fireEvent.click(await screen.findByText("Scheduled"));
   fireEvent.click(await screen.findByText(conditionJob.intent));
-  expect(await screen.findByText(/Uses v1, the latest is v2/)).toBeTruthy();
+  expect(await screen.findByText(/v1, the latest is v2/)).toBeTruthy();
   fireEvent.click(
     within(screen.getByRole("dialog")).getByRole("button", {
       name: workflow.name,
     }),
   );
-  expect(await screen.findByText(/Instructions · v2/)).toBeTruthy();
+  // The workflow's own page is its latest version.
+  expect(
+    await within(screen.getByRole("dialog")).findByText(/v2$/),
+  ).toBeTruthy();
 });
 
 it("reuses a condition only for the version and input values it was written for", async () => {
@@ -948,7 +952,7 @@ it("reuses a condition only for the version and input values it was written for"
     },
     [conditionJob, { ...conditionJob, id: "old", workflow_version: 1 }],
   );
-  runtime.account.scheduleWorkflow
+  aomi.workflows.schedules.create
     .mockRejectedValueOnce(new Error("lost response"))
     .mockResolvedValue({ id: "new-watch" });
   fireEvent.click(await screen.findByText(workflow.name));
@@ -964,7 +968,7 @@ it("reuses a condition only for the version and input values it was written for"
   enter("amount", "100");
   enter("note", "w_123");
   fireEvent.click(screen.getByText("Review"));
-  expect(runtime.account.scheduleWorkflow).not.toHaveBeenCalled();
+  expect(aomi.workflows.schedules.create).not.toHaveBeenCalled();
   expect(screen.getByText("When Balance is positive")).toBeTruthy();
   expect(screen.getByRole("button", { name: "View code" })).toHaveAttribute(
     "aria-expanded",
@@ -976,12 +980,12 @@ it("reuses a condition only for the version and input values it was written for"
   await screen.findByRole("alert");
   fireEvent.click(screen.getByText("Save schedule"));
   await waitFor(() =>
-    expect(runtime.account.scheduleWorkflow).toHaveBeenCalledTimes(2),
+    expect(aomi.workflows.schedules.create).toHaveBeenCalledTimes(2),
   );
-  const [first, retry] = runtime.account.scheduleWorkflow.mock.calls;
+  const [first, retry] = aomi.workflows.schedules.create.mock.calls;
   expect(retry).toEqual(first);
   await waitFor(() =>
-    expect(runtime.account.scheduleWorkflow).toHaveBeenCalledWith(workflow.id, {
+    expect(aomi.workflows.schedules.create).toHaveBeenCalledWith(workflow.id, {
       version: 2,
       run: "main",
       inputs: { amount: "100", note: "w_123" },
@@ -997,7 +1001,7 @@ it("reuses a condition only for the version and input values it was written for"
 
 it("says why a schedule stopped, and keeps it open when a later poll fails", async () => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
-  runtime.account.listScheduledRuns.mockResolvedValue({ runs: [] });
+  aomi.workflows.schedules.runs.mockResolvedValue([]);
   const paused = {
     ...conditionJob,
     paused: true,
@@ -1010,7 +1014,9 @@ it("says why a schedule stopped, and keeps it open when a later poll fails", asy
   const reason =
     "Paused because a package it uses was updated. Review and save it again.";
   expect(screen.getByRole("alert")).toHaveTextContent(reason);
-  expect(screen.getByText("When Balance is positive")).toBeVisible();
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.getByText("Starts when")).toBeVisible();
+  expect(dialog.getByText("Balance is positive")).toBeVisible();
   expect(screen.getByText("Every time this becomes true")).toBeVisible();
   expect(screen.getByRole("button", { name: "View code" })).toHaveAttribute(
     "aria-expanded",
@@ -1018,7 +1024,7 @@ it("says why a schedule stopped, and keeps it open when a later poll fails", asy
   );
   expect(screen.getByText("Review with Aomi")).toBeVisible();
   const failed = vi.fn(async () => Promise.reject(new Error("offline")));
-  runtime.account.listScheduled.mockImplementation(failed);
+  aomi.workflows.schedules.list.mockImplementation(failed);
   vi.advanceTimersByTime(30_000);
   await waitFor(() => expect(failed).toHaveBeenCalled());
   await act(() => new Promise((settled) => setTimeout(settled, 50)));
@@ -1026,22 +1032,34 @@ it("says why a schedule stopped, and keeps it open when a later poll fails", asy
 });
 
 it("opens the transaction a schedule is waiting on", async () => {
-  const waiting = { ...run, status: "needs_signature" };
+  const waiting = {
+    ...run,
+    status: "needs_signature",
+    summary: "Supplies 100 USDC",
+  };
   const calm = { ...run, thread_id: "earlier", summary: "All good" };
-  runtime.account.listScheduledRuns.mockResolvedValue({
-    runs: [waiting, calm],
-  });
+  aomi.workflows.schedules.runs.mockResolvedValue([waiting, calm]);
   openWorkflows(workflow, [{ ...conditionJob, last_run: waiting }]);
   fireEvent.click(await screen.findByText("Scheduled"));
   fireEvent.click(await screen.findByText(conditionJob.intent));
   expect(screen.queryByText("Prepare")).toBeNull();
-  fireEvent.click(await screen.findByText("Review transaction"));
+  expect(await screen.findByText("All good")).toBeVisible();
+  fireEvent.click(screen.getByText("Supplies 100 USDC"));
   await waitFor(() =>
-    expect(runtime.account.getWorkflowRun).toHaveBeenCalledWith(
-      run.thread_id,
-      expect.any(AbortSignal),
-    ),
+    expect(aomi.workflows.runs.get).toHaveBeenCalledWith(run.thread_id, {
+      signal: expect.any(AbortSignal),
+    }),
   );
+});
+
+it("catches the run list up when another page is opened from a run", async () => {
+  openReceipt({ ...sampleRun, status: "needs_signature" });
+  fireEvent.click(await screen.findByText(workflow.name));
+  await screen.findByRole("dialog");
+  aomi.workflows.list.mockClear();
+  // Not the sheet's own close: the page changes under it, as with Back.
+  fireEvent.click(screen.getByText(/^Tasks/));
+  await waitFor(() => expect(aomi.workflows.list).toHaveBeenCalledOnce());
 });
 
 it.each([
@@ -1054,9 +1072,9 @@ it.each([
     openReceipt({ ...sampleRun, status });
     fireEvent.click(screen.getByText("Tasks"));
     await screen.findByText("Last run");
-    runtime.account.listWorkflows.mockClear();
+    aomi.workflows.list.mockClear();
     vi.advanceTimersByTime(3_500);
-    expect(runtime.account.listWorkflows).toHaveBeenCalledTimes(polls);
+    expect(aomi.workflows.list).toHaveBeenCalledTimes(polls);
   },
 );
 
@@ -1088,7 +1106,7 @@ it("opens only actionable runs in To sign and skips test runs", async () => {
     transactions: [{ state: "needs_signature", expires_at: 3000000000 }],
   };
   openReceipt(waiting, { ...waiting, thread_id: "trial", test: true });
-  runtime.account.getWorkflowRun.mockResolvedValue({ run: waiting });
+  aomi.workflows.runs.get.mockResolvedValue(waiting);
   fireEvent.click(screen.getByText(/^Tasks/));
   const queue = within(await screen.findByRole("region", { name: "To sign" }));
   expect(queue.getByRole("button")).toHaveTextContent("1 request");
@@ -1097,8 +1115,8 @@ it("opens only actionable runs in To sign and skips test runs", async () => {
     within(screen.getByRole("region", { name: "To sign" })).getByRole("button"),
   );
   await screen.findByText("Wallet review");
-  expect(runtime.account.runWorkflow).not.toHaveBeenCalled();
-  expect(runtime.account.prepareWorkflowRun).not.toHaveBeenCalled();
+  expect(aomi.workflows.run).not.toHaveBeenCalled();
+  expect(aomi.workflows.runs.prepare).not.toHaveBeenCalled();
 });
 
 it("starts a workflow from its row, through the same launch step", async () => {
@@ -1107,7 +1125,7 @@ it("starts a workflow from its row, through the same launch step", async () => {
     await screen.findByRole("button", { name: "Run " + workflow.name }),
   );
   expect(await screen.findByText("Run report")).toBeVisible();
-  expect(runtime.account.runWorkflow).not.toHaveBeenCalled();
+  expect(aomi.workflows.run).not.toHaveBeenCalled();
 });
 
 it("keeps script source out of Saved rows", async () => {
@@ -1143,7 +1161,7 @@ it("opens a new chat with Workflow tagged for agent composition", async () => {
         }),
       ),
     );
-    expect(runtime.account.saveWorkflow).not.toHaveBeenCalled();
+    expect(aomi.workflows.save).not.toHaveBeenCalled();
   } finally {
     stop();
   }
@@ -1155,8 +1173,8 @@ it.each([
 ] as const)(
   "shows where the sample was simulated for %j",
   async (pin, chain, at) => {
-    runtime.account.listScheduled.mockResolvedValue({ scheduled_threads: [] });
-    runtime.account.listWorkflows.mockResolvedValue({
+    aomi.workflows.schedules.list.mockResolvedValue([]);
+    aomi.workflows.list.mockResolvedValue({
       workflows: [],
       runs: [
         {
@@ -1186,8 +1204,8 @@ it.each([
 
 it("resolves a chat job id to the right receipt without switching threads", async () => {
   runtime.walletRows = [tradingWallet];
-  runtime.account.listScheduled.mockResolvedValue({ scheduled_threads: [] });
-  runtime.account.listWorkflows.mockResolvedValue({
+  aomi.workflows.schedules.list.mockResolvedValue([]);
+  aomi.workflows.list.mockResolvedValue({
     workflows: [],
     runs: [
       {
@@ -1290,7 +1308,7 @@ it("offers only an active Instant signer for the package in the script and keeps
       },
     ],
   });
-  runtime.account.scheduleWorkflow.mockResolvedValue({ id: "daily" });
+  aomi.workflows.schedules.create.mockResolvedValue({ id: "daily" });
   openWorkflows({
     ...workflow,
     ...script,
@@ -1308,7 +1326,7 @@ it("offers only an active Instant signer for the package in the script and keeps
   expect(screen.queryByText(/delegation:agent/)).toBeNull();
   fireEvent.click(await screen.findByText("Enable and save"));
   await waitFor(() =>
-    expect(runtime.account.scheduleWorkflow).toHaveBeenCalledWith(
+    expect(aomi.workflows.schedules.create).toHaveBeenCalledWith(
       workflow.id,
       expect.objectContaining({
         automatic_signer: "delegation:agent-id",
@@ -1352,7 +1370,7 @@ it.each(["Time", "Condition"])(
         },
       ],
     });
-    runtime.account.scheduleWorkflow.mockResolvedValue({ id: "daily" });
+    aomi.workflows.schedules.create.mockResolvedValue({ id: "daily" });
     const watch = {
       ...conditionJob,
       condition_program: "return tools.isFunded(inputs.wallet)",
@@ -1390,12 +1408,12 @@ it.each(["Time", "Condition"])(
     fireEvent.click(screen.getByRole("button", { name: "Signing wallet" }));
     fireEvent.click(await screen.findByText("Trading wallet"));
     fireEvent.click(screen.getByText("Review"));
-    expect(runtime.account.scheduleWorkflow).not.toHaveBeenCalled();
+    expect(aomi.workflows.schedules.create).not.toHaveBeenCalled();
     expect(screen.getByText(/Trading wallet/)).toBeVisible();
     expect(screen.getByText(/Savings/)).toBeVisible();
     fireEvent.click(await screen.findByText("Enable and save"));
     await waitFor(() =>
-      expect(runtime.account.scheduleWorkflow).toHaveBeenCalledWith(
+      expect(aomi.workflows.schedules.create).toHaveBeenCalledWith(
         workflow.id,
         expect.objectContaining({
           version: 2,
@@ -1478,7 +1496,7 @@ it("names an amount's token only from the version a schedule uses", async () => 
 
 it("confirms removal of the inspected version and explains what happens to schedules and receipts", async () => {
   const onRemoved = vi.fn();
-  runtime.account.removeWorkflow.mockResolvedValue({ removed: true });
+  aomi.workflows.remove.mockResolvedValue({ removed: true });
   render(
     <RemoveWorkflow items={[]} workflow={workflow} onRemoved={onRemoved} />,
   );
@@ -1490,21 +1508,21 @@ it("confirms removal of the inspected version and explains what happens to sched
     /cancels its schedules.*Past runs stay/,
   );
   fireEvent.click(screen.getByText("Cancel"));
-  expect(runtime.account.removeWorkflow).not.toHaveBeenCalled();
+  expect(aomi.workflows.remove).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Workflow actions" }));
   fireEvent.click(
     await screen.findByRole("menuitem", { name: "Delete workflow" }),
   );
   fireEvent.click(screen.getByText("Delete"));
   await waitFor(() => expect(onRemoved).toHaveBeenCalledOnce());
-  expect(runtime.account.removeWorkflow).toHaveBeenCalledWith(
+  expect(aomi.workflows.remove).toHaveBeenCalledWith(
     workflow.id,
     workflow.version,
   );
 });
 
 it("allows approval without a wallet input on instruction workflows", async () => {
-  runtime.account.scheduleWorkflow.mockResolvedValue({ id: "job" });
+  aomi.workflows.schedules.create.mockResolvedValue({ id: "job" });
   openWorkflows({ ...workflow, runs: [{ ...mainRun, can_trade: true }] });
   fireEvent.click(await screen.findByText(workflow.name));
   fireEvent.click(await screen.findByRole("button", { name: "Schedule" }));
@@ -1513,12 +1531,12 @@ it("allows approval without a wallet input on instruction workflows", async () =
   expect(runtime.account.wallets.agentWallets).not.toHaveBeenCalled();
   fireEvent.click(await screen.findByText("Save schedule"));
   await waitFor(() =>
-    expect(runtime.account.scheduleWorkflow).toHaveBeenCalledWith(
+    expect(aomi.workflows.schedules.create).toHaveBeenCalledWith(
       workflow.id,
       expect.objectContaining({ run: "main", inputs: {} }),
     ),
   );
-  expect(runtime.account.scheduleWorkflow.mock.calls[0][1]).not.toHaveProperty(
+  expect(aomi.workflows.schedules.create.mock.calls[0][1]).not.toHaveProperty(
     "automatic_signer",
   );
 });
@@ -1535,7 +1553,7 @@ it("keeps source and destination independent when running from the button", asyn
     capability: i ? "read" : "write",
     family: "evm",
   }));
-  runtime.account.runWorkflow.mockResolvedValue({ id: "run" });
+  aomi.workflows.run.mockResolvedValue({ id: "run" });
   openWorkflows({
     ...workflow,
     runs: [
@@ -1561,7 +1579,7 @@ it("keeps source and destination independent when running from the button", asyn
   expect(screen.queryByText("Ask first")).toBeNull();
   fireEvent.click(screen.getByText("Prepare transactions"));
   await waitFor(() =>
-    expect(runtime.account.runWorkflow).toHaveBeenCalledWith(workflow.id, {
+    expect(aomi.workflows.run).toHaveBeenCalledWith(workflow.id, {
       request_id: expect.any(String),
       version: 2,
       run: "main",
@@ -1586,7 +1604,7 @@ it("only binds registry deployments on the chosen network and clears the token w
       },
     ],
   });
-  runtime.account.runWorkflow.mockResolvedValue({ id: "job" });
+  aomi.workflows.run.mockResolvedValue({ id: "job" });
   openWorkflows({
     ...workflow,
     runs: [
@@ -1636,7 +1654,7 @@ it("only binds registry deployments on the chosen network and clears the token w
   expect(screen.getByRole("dialog")).toBe(dialog);
   fireEvent.click(screen.getByText("Run report"));
   await waitFor(() =>
-    expect(runtime.account.runWorkflow).toHaveBeenCalledWith(workflow.id, {
+    expect(aomi.workflows.run).toHaveBeenCalledWith(workflow.id, {
       request_id: expect.any(String),
       version: 2,
       run: "main",
@@ -1680,21 +1698,19 @@ it("groups token deployments, binds only the selected network and preserves it w
     "USDC on Base",
   );
   expect(screen.getByRole("dialog")).toBe(dialog);
-  expect(runtime.account.runWorkflow).not.toHaveBeenCalled();
+  expect(aomi.workflows.run).not.toHaveBeenCalled();
 });
 
 it("reuses a lost launch key but never reuses a test key to prepare a live batch", async () => {
   openWorkflows({ ...workflow, ...script });
-  runtime.account.runWorkflow.mockRejectedValue(new Error("lost response"));
+  aomi.workflows.run.mockRejectedValue(new Error("lost response"));
   fireEvent.click(await screen.findByText(workflow.name));
   fireEvent.click(await screen.findByText("Run now"));
   for (const action of ["Test only", "Test only", "Prepare transactions"]) {
     fireEvent.click(await screen.findByText(action));
     await screen.findByRole("alert");
   }
-  const [a, b, c] = runtime.account.runWorkflow.mock.calls.map(
-    ([, binding]) => binding,
-  );
+  const [a, b, c] = aomi.workflows.run.mock.calls.map(([, binding]) => binding);
   expect(a).toMatchObject({
     test: true,
     request_id: expect.any(String),
@@ -1752,7 +1768,7 @@ it("keeps script details accessible and distinguishes scheduled amounts on two n
   fireEvent.click(await screen.findByText("Trading"));
   expect(await screen.findByText("USDC · Base")).toBeVisible();
   expect(await screen.findByText("USDC · Ethereum")).toBeVisible();
-  expect(runtime.account.workflowBalance).not.toHaveBeenCalled();
+  expect(aomi.workflows.balance).not.toHaveBeenCalled();
 });
 
 it("uses the bound wallet only for a capped amount and submits exact decimals with a split and choice", async () => {
@@ -1770,12 +1786,12 @@ it("uses the bound wallet only for a capped amount and submits exact decimals wi
       },
     ],
   });
-  runtime.account.workflowBalance.mockResolvedValue({
+  aomi.workflows.balance.mockResolvedValue({
     balance: "96.124748",
     balance_raw: "96124748",
     decimals: 6,
   });
-  runtime.account.runWorkflow.mockResolvedValue({ id: "job" });
+  aomi.workflows.run.mockResolvedValue({ id: "job" });
   openWorkflows({
     ...workflow,
     ...script,
@@ -1804,16 +1820,14 @@ it("uses the bound wallet only for a capped amount and submits exact decimals wi
   });
   fireEvent.click(await screen.findByText(workflow.name));
   fireEvent.click(await screen.findByText("Run now"));
-  expect(runtime.account.workflowBalance).not.toHaveBeenCalled();
+  expect(aomi.workflows.balance).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "source" }));
   fireEvent.click(await screen.findByText("Trading"));
   const slider = await screen.findByLabelText("Deposit slider");
-  expect(runtime.account.workflowBalance).toHaveBeenCalledTimes(1);
-  expect(runtime.account.workflowBalance).toHaveBeenCalledWith(
-    "w_5",
-    asset,
-    expect.any(AbortSignal),
-  );
+  expect(aomi.workflows.balance).toHaveBeenCalledTimes(1);
+  expect(aomi.workflows.balance).toHaveBeenCalledWith("w_5", asset, {
+    signal: expect.any(AbortSignal),
+  });
   fireEvent.change(slider, { target: { value: "50" } });
   expect(screen.queryByLabelText("Target slider")).toBeNull();
   fireEvent.change(screen.getByRole("textbox", { name: /^target$/i }), {
@@ -1827,7 +1841,7 @@ it("uses the bound wallet only for a capped amount and submits exact decimals wi
   fireEvent.click(screen.getByRole("button", { name: "Yes" }));
   fireEvent.click(screen.getByText("Test only"));
   await waitFor(() =>
-    expect(runtime.account.runWorkflow).toHaveBeenCalledWith(
+    expect(aomi.workflows.run).toHaveBeenCalledWith(
       workflow.id,
       expect.objectContaining({
         test: true,
@@ -1856,19 +1870,17 @@ it("prepares a waiting run on demand, stays on that receipt, and recovers a lost
     summary: "Ready to review.",
     steps: [],
   };
-  runtime.account.listScheduled.mockResolvedValue({ scheduled_threads: [] });
-  runtime.account.listWorkflows.mockResolvedValue({
+  aomi.workflows.schedules.list.mockResolvedValue([]);
+  aomi.workflows.list.mockResolvedValue({
     workflows: [],
     runs: [waiting],
   });
-  runtime.account.prepareWorkflowRun.mockRejectedValueOnce(
-    new Error("lost response"),
-  );
-  runtime.account.getWorkflowRun.mockImplementation(async () => ({
-    run: runtime.account.prepareWorkflowRun.mock.calls.length
+  aomi.workflows.runs.prepare.mockRejectedValueOnce(new Error("lost response"));
+  aomi.workflows.runs.get.mockImplementation(async () =>
+    aomi.workflows.runs.prepare.mock.calls.length
       ? { ...waiting, status: "complete", summary: "No deposit needed." }
       : waiting,
-  }));
+  );
   render(
     <ScheduledProvider viewer="alice">
       <WorkflowLink kind="run" value="queue-id" />
@@ -1879,13 +1891,13 @@ it("prepares a waiting run on demand, stays on that receipt, and recovers a lost
   const open = await screen.findByRole("button", {
     name: "Prepare transactions",
   });
-  expect(runtime.account.prepareWorkflowRun).not.toHaveBeenCalled();
+  expect(aomi.workflows.runs.prepare).not.toHaveBeenCalled();
   fireEvent.click(open);
   expect(await screen.findByText("No deposit needed.")).toBeVisible();
-  expect(runtime.account.prepareWorkflowRun).toHaveBeenCalledExactlyOnceWith(
+  expect(aomi.workflows.runs.prepare).toHaveBeenCalledExactlyOnceWith(
     run.thread_id,
   );
-  expect(runtime.account.runWorkflow).not.toHaveBeenCalled();
+  expect(aomi.workflows.run).not.toHaveBeenCalled();
 });
 
 it("keeps the correct balance and instruction references through a field rename", async () => {
@@ -1911,7 +1923,7 @@ it("keeps the correct balance and instruction references through a field rename"
     runs: [{ ...mainRun, inputs }],
   };
   openWorkflows(item);
-  runtime.account.saveWorkflow.mockResolvedValue(item);
+  aomi.workflows.save.mockResolvedValue(item);
   fireEvent.click(await screen.findByText(workflow.name));
   fireEvent.click(screen.getByRole("button", { name: "Workflow actions" }));
   fireEvent.click(
@@ -1931,7 +1943,7 @@ it("keeps the correct balance and instruction references through a field rename"
   ).toBeVisible();
   fireEvent.click(screen.getByText("Save"));
   await waitFor(() =>
-    expect(runtime.account.saveWorkflow).toHaveBeenCalledWith(
+    expect(aomi.workflows.save).toHaveBeenCalledWith(
       expect.objectContaining({
         description: workflow.description,
         runs: [
@@ -1956,18 +1968,20 @@ it.each([
   ["confirmed", "Confirmed"],
   ["interrupted", "Failed"],
 ] as const)(
-  "shows %s consistently in Scheduled and its history",
+  "shows %s on the run, not on its schedule",
   async (status, label) => {
     const latest = { ...run, status };
-    runtime.account.listScheduledRuns.mockResolvedValue({ runs: [latest] });
+    aomi.workflows.schedules.runs.mockResolvedValue([latest]);
     openWorkflows(workflow, [{ ...job, last_run: latest }]);
     fireEvent.click(await screen.findByText("Scheduled"));
-    expect(await screen.findByText(label)).toBeVisible();
+    const row = await screen.findByText(job.intent);
     expect(screen.queryByText("Done")).toBeNull();
-    fireEvent.click(await screen.findByText(job.intent));
-    await waitFor(() =>
-      expect(screen.getAllByText(label).length).toBeGreaterThan(1),
-    );
+    // A run to sign also stands above the list.
+    if (label !== "To sign") expect(screen.queryByText(label)).toBeNull();
+    fireEvent.click(row);
+    const dialog = within(screen.getByRole("dialog"));
+    expect(await dialog.findByText(label)).toBeVisible();
+    expect(dialog.getByText("Scheduled")).toBeVisible();
     expect(screen.queryByText("needs_signature")).toBeNull();
   },
 );
@@ -1994,7 +2008,7 @@ const treasury = {
 };
 
 it("lists several runs on the workflow's page and binds the chosen one", async () => {
-  runtime.account.runWorkflow.mockResolvedValue({ id: "job" });
+  aomi.workflows.run.mockResolvedValue({ id: "job" });
   openWorkflows(treasury, [
     { ...conditionJob, workflow_run: "main" },
     { ...conditionJob, id: "hedge", workflow_run: "hedge-sol" },
@@ -2003,11 +2017,13 @@ it("lists several runs on the workflow's page and binds the chosen one", async (
   expect(screen.queryByRole("button", { name: /^Run / })).toBeNull();
   fireEvent.click(row);
   const page = within(screen.getByRole("dialog"));
-  expect(await page.findByText(/2 runs · v2/)).toBeVisible();
+  expect(await page.findByText(/2 runs/)).toBeVisible();
   expect(page.queryByText("Run now")).toBeNull();
-  expect(page.getByText("Prepares the SOL short")).toBeVisible();
-  expect(page.getByText("Prepares transactions")).toBeVisible();
-  expect(page.getByText("Report, read only")).toBeVisible();
+  expect(
+    page.getByText("Prepares the SOL short. Prepares transactions."),
+  ).toBeVisible();
+  expect(page.getByText(/Read only\.$/)).toBeVisible();
+  // Its schedules name their run.
   expect(page.getByText(/^Main · /)).toBeVisible();
   fireEvent.click(page.getByRole("button", { name: "Schedule Hedge sol" }));
   // The other run's condition reads that run's inputs.
@@ -2017,7 +2033,7 @@ it("lists several runs on the workflow's page and binds the chosen one", async (
   fireEvent.click(await page.findByRole("button", { name: "Run Hedge sol" }));
   fireEvent.click(await screen.findByText("Prepare transactions"));
   await waitFor(() =>
-    expect(runtime.account.runWorkflow).toHaveBeenCalledWith(treasury.id, {
+    expect(aomi.workflows.run).toHaveBeenCalledWith(treasury.id, {
       request_id: expect.any(String),
       version: 2,
       run: "hedge-sol",
@@ -2039,7 +2055,7 @@ it("shows one file of a workflow at a time", async () => {
 
 it("edits one instructions run and keeps the rest of its workflow", async () => {
   openWorkflows(treasury);
-  runtime.account.saveWorkflow.mockResolvedValue(treasury);
+  aomi.workflows.save.mockResolvedValue(treasury);
   fireEvent.click(await screen.findByText(treasury.name));
   fireEvent.click(screen.getByRole("button", { name: "Workflow actions" }));
   fireEvent.click(await screen.findByRole("menuitem", { name: "Edit Main" }));
@@ -2048,7 +2064,7 @@ it("edits one instructions run and keeps the rest of its workflow", async () => 
   });
   fireEvent.click(screen.getByText("Save"));
   await waitFor(() =>
-    expect(runtime.account.saveWorkflow).toHaveBeenCalledWith({
+    expect(aomi.workflows.save).toHaveBeenCalledWith({
       id: treasury.id,
       version: treasury.version,
       name: treasury.name,
@@ -2073,35 +2089,137 @@ it("names a schedule's run only when its workflow has several", async () => {
   expect(await screen.findByText("Treasury")).toBeVisible();
 });
 
-it("names the schedule once and opens a long prompt with Show all", async () => {
-  // jsdom has no layout: a clamped paragraph is 60px of 200.
-  vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(200);
-  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(60);
-  try {
-    const prompt =
-      "Check every stablecoin position and report the best market.";
-    runtime.account.listScheduledRuns.mockResolvedValue({ runs: [] });
-    openWorkflows(workflow, [
+it("names the schedule once and keeps its prompt in a closed row", async () => {
+  const prompt = "Check every stablecoin position and report the best market.";
+  aomi.workflows.schedules.runs.mockResolvedValue([]);
+  openWorkflows(workflow, [
+    {
+      ...job,
+      last_run: null,
+      inline_text: prompt,
+      recurrence_seconds: 300,
+      trigger_at: 10,
+    },
+  ]);
+  fireEvent.click(await screen.findByText("Scheduled"));
+  fireEvent.click(await screen.findByText("Track price"));
+  const dialog = within(screen.getByRole("dialog", { name: "Track price" }));
+  expect(dialog.getByText("Every 5 minutes")).toBeVisible();
+  expect(dialog.queryByText(prompt)).toBeNull();
+  fireEvent.click(dialog.getByRole("button", { name: "View instructions" }));
+  expect(dialog.getByText(prompt)).toBeVisible();
+});
+
+const loan = { ...workflow, name: "Loan health" };
+const nightly = {
+  ...job,
+  intent: loan.name,
+  workflow_id: loan.id,
+  workflow_version: loan.version,
+  workflow_run: "main",
+  recurrence_seconds: 86_400,
+  trigger_at: 10,
+  next_run_at: 4_000_000_000,
+};
+
+it("shows a schedule's own status and its latest result, then the runs before it", async () => {
+  const failed = {
+    ...run,
+    thread_id: "newest",
+    status: "failed",
+    summary: "Couldn’t read Aave",
+  };
+  aomi.workflows.schedules.runs.mockResolvedValue([failed, run]);
+  openWorkflows(loan, [{ ...nightly, last_run: failed }]);
+  fireEvent.click(await screen.findByText("Scheduled"));
+  fireEvent.click(await screen.findByText(loan.name));
+  const dialog = within(screen.getByRole("dialog"));
+  expect(await dialog.findByText("Earlier runs")).toBeVisible();
+  expect(dialog.getByText("Latest result")).toBeVisible();
+  // Its last run failed; the schedule itself is fine.
+  expect(dialog.getByText("Scheduled")).toBeVisible();
+  fireEvent.click(dialog.getByText("Couldn’t read Aave"));
+  await waitFor(() =>
+    expect(aomi.workflows.runs.get).toHaveBeenCalledWith("newest", {
+      signal: expect.any(AbortSignal),
+    }),
+  );
+});
+
+it("pauses a schedule from its footer", async () => {
+  aomi.workflows.schedules.runs.mockResolvedValue([]);
+  aomi.workflows.schedules.pause.mockResolvedValue({ paused: true });
+  openWorkflows(loan, [nightly]);
+  fireEvent.click(await screen.findByText("Scheduled"));
+  fireEvent.click(await screen.findByText(loan.name));
+  fireEvent.click(await screen.findByRole("button", { name: "Pause" }));
+  await waitFor(() =>
+    expect(aomi.workflows.schedules.pause).toHaveBeenCalledWith("job"),
+  );
+});
+
+it("says why a scheduled run failed and when it runs again by itself", async () => {
+  aomi.workflows.schedules.list.mockResolvedValue([nightly]);
+  aomi.workflows.list.mockResolvedValue({
+    workflows: [loan],
+    runs: [
       {
-        ...job,
-        last_run: null,
-        inline_text: prompt,
-        recurrence_seconds: 300,
-        trigger_at: 10,
+        ...sampleRun,
+        name: loan.name,
+        source: "schedule",
+        status: "failed",
+        summary: "Couldn’t read Aave on Base",
       },
-    ]);
-    fireEvent.click(await screen.findByText("Scheduled"));
-    fireEvent.click(await screen.findByText("Track price"));
-    const dialog = within(screen.getByRole("dialog", { name: "Track price" }));
-    expect(dialog.getByText("Every 5 minutes")).toBeVisible();
-    expect(dialog.queryByText("Starts")).toBeNull();
-    const text = dialog.getByText(prompt);
-    expect(text).toHaveClass("line-clamp-3", "font-normal");
-    fireEvent.click(dialog.getByRole("button", { name: "Show all" }));
-    expect(text).not.toHaveClass("line-clamp-3");
-    fireEvent.click(dialog.getByRole("button", { name: "Show less" }));
-    expect(text).toHaveClass("line-clamp-3");
-  } finally {
-    vi.restoreAllMocks();
-  }
+    ],
+  });
+  render(
+    <ScheduledProvider viewer="alice">
+      <WorkflowLink kind="run" value="job" />
+      <Nav />
+    </ScheduledProvider>,
+  );
+  fireEvent.click(await screen.findByText(loan.name));
+  expect(await screen.findByText("Couldn’t read Aave on Base.")).toBeVisible();
+  expect(screen.getByText("Runs again by itself")).toBeVisible();
+  expect(screen.getByText("Run again")).toBeVisible();
+});
+
+it("puts the run to sign above the workflow's schedule and recent runs", async () => {
+  aomi.workflows.schedules.list.mockResolvedValue([]);
+  aomi.workflows.list.mockResolvedValue({
+    workflows: [workflow],
+    runs: [
+      {
+        ...sampleRun,
+        thread_id: "to-sign",
+        permission: "ask",
+        status: "needs_signature",
+        summary: "Supplies 100 USDC to Aave",
+        transactions: [{ state: "needs_signature", expires_at: 4_000_000_000 }],
+      },
+      {
+        ...sampleRun,
+        permission: "ask",
+        status: "partial",
+        summary: "Supplies 90 USDC",
+        transactions: [{ state: "confirmed" }, { state: "failed" }],
+      },
+    ],
+  });
+  render(
+    <ScheduledProvider viewer="alice">
+      <Nav />
+    </ScheduledProvider>,
+  );
+  fireEvent.click(screen.getByText(/^Tasks/));
+  fireEvent.click(
+    (await screen.findAllByText(workflow.name)).at(-1)!.closest("button")!,
+  );
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(dialog.getByText(workflow.description)).toBeVisible();
+  const card = dialog.getByText("Supplies 100 USDC to Aave");
+  const row = dialog.getByText("1 of 2 transactions confirmed");
+  expect(
+    card.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
 });

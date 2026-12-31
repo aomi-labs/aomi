@@ -1,5 +1,9 @@
 # @aomi-labs/cli
 
+## 3.2.6
+
+- `aomi tx` shows the network fee of a settled transaction, also when it was reverted.
+
 ## 3.2.5
 
 - `aomi build guide` prints the guide an AI agent follows to build a package. It ships with the CLI, so its commands and fields always match.

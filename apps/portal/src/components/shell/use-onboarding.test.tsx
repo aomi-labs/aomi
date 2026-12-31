@@ -11,7 +11,7 @@ afterEach(() => {
 
 it("only requests public ideas for opted-in guests and clears them after login", async () => {
   history.replaceState({}, "", "/?onboarding=1");
-  const suggestions = Array.from({ length: 6 }, (_, i) => ({
+  const suggestions = Array.from({ length: 23 }, (_, i) => ({
     label: String(i),
     prompt: String(i),
   }));
@@ -29,14 +29,17 @@ it("only requests public ideas for opted-in guests and clears them after login",
   expect(fetch).not.toHaveBeenCalled();
   hook.rerender({ guest: true, signedIn: false });
   await waitFor(() =>
-    expect(hook.result.current?.suggestions).toEqual(suggestions.slice(0, 3)),
+    expect(hook.result.current?.suggestions).toEqual(suggestions),
   );
   expect(fetch).toHaveBeenCalledWith(
     location.origin + "/api/onboarding",
     expect.objectContaining({ credentials: "omit" }),
   );
   act(() => hook.result.current?.refresh());
-  expect(hook.result.current?.suggestions).toEqual(suggestions.slice(3));
+  expect(hook.result.current?.suggestions).toEqual([
+    ...suggestions.slice(3),
+    ...suggestions.slice(0, 3),
+  ]);
   expect(fetch).toHaveBeenCalledTimes(1);
   hook.rerender({ guest: false, signedIn: true });
   expect(hook.result.current).toBeUndefined();
@@ -58,4 +61,61 @@ it("keeps the composer available on an expired opening", async () => {
   await act(async () => {});
   expect(hook.result.current?.suggestions).toEqual([]);
   hook.unmount();
+});
+
+it("waits for a batch another visitor started, then shows it", async () => {
+  vi.useFakeTimers();
+  try {
+    const suggestions = [
+      {
+        label: "News",
+        prompt: "Which way?",
+        url: "https://news.example/story",
+      },
+    ];
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockImplementation(async () =>
+        Response.json({
+          suggestions,
+          expiresAt: new Date(Date.now() + 900_000).toISOString(),
+        }),
+      );
+    vi.stubGlobal("fetch", fetch);
+    const hook = renderHook(() => usePortalOnboarding(true, false));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(hook.result.current).toMatchObject({
+      suggestions: [],
+      loading: true,
+    });
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    expect(hook.result.current).toMatchObject({ suggestions, loading: false });
+    // Expired figures leave the page and a fresh batch replaces them.
+    await act(() => vi.advanceTimersByTimeAsync(900_000));
+    expect(fetch).toHaveBeenCalledTimes(3);
+    hook.unmount();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("stops asking when no batch arrives and asks again on request", async () => {
+  vi.useFakeTimers();
+  try {
+    const fetch = vi.fn(async () => new Response(null, { status: 503 }));
+    vi.stubGlobal("fetch", fetch);
+    const hook = renderHook(() => usePortalOnboarding(true, false));
+    for (let i = 0; i < 20; i++)
+      await act(() => vi.advanceTimersByTimeAsync(20_000));
+    // The last try comes after a failed batch stops holding new ones off.
+    expect(fetch).toHaveBeenCalledTimes(16);
+    expect(hook.result.current?.loading).toBe(false);
+    act(() => hook.result.current?.refresh());
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(fetch).toHaveBeenCalledTimes(17);
+    hook.unmount();
+  } finally {
+    vi.useRealTimers();
+  }
 });

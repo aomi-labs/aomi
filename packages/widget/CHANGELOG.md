@@ -1,5 +1,23 @@
 # @aomi-labs/widget
 
+## 6.0.69
+
+- Rework the token and position popups. Each starts with what the holding is worth and what it earns or costs, then shows what matters for its kind: a vault's yield over time and what it lends against, a loan's health and rates, a pool's price range, a claim's dates, a trade's funding. The perp calculator is gone.
+- Rework the workflow, schedule and run popups. A workflow's description sits under its title, with the run that waits for you, its schedules and its last runs below. Runs say what they found or why they failed, and a schedule shows its last and next check and its latest result.
+- Say the outcome first after signing: what was sent and received, the network fee your wallet paid, and that no tokens moved when that is certain.
+- Show the icon Aomi picked for a workflow.
+
+## 6.0.68
+
+- Give wallet buttons stable test IDs by network family and provider so changing a label or badge keeps sign-in journeys working.
+
+## 6.0.67
+
+- List every wallet in Settings › Account the same way, on one line: its name, what it is, whether it is connected or signed in, and its address on EVM and SVM. A green dot marks the address Aomi uses, a grey one the rest. Clicking a wallet opens Manage, which now holds connecting, signing out and removing it; the "…" menu is gone.
+- Pick the wallet Aomi uses from the strip at the top. Its list lines up, shows each address and the step a wallet needs first, and gains a search past six wallets.
+- Make Receive smaller, with network logos instead of names, and keep its size when switching between EVM and SVM. In dark mode its QR code sits on white, which more scanners can read.
+- Show the account's real connections under "Who can use it" for an exchange's trading key. Old sign-ins showed there by their raw id.
+
 ## 6.0.66
 
 - Show the agent a chat is locked to with its own logo or round mark, first in the composer. The generic window icon is gone, in the "@" list and in sent messages too. An empty chat opens with the agent's mark and name and invites a message to it.

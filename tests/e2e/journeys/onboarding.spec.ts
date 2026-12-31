@@ -1,10 +1,11 @@
 import type { UserInputActionRequest } from "../../../packages/client/src/agent/types";
+import type { EventBody } from "../fake-backend/protocol";
 import type { Page } from "@playwright/test";
 import { test as base, expect } from "../journey-fixture";
 import { WidgetPage } from "../pom/widget";
 import { signOutThroughUi } from "../browser-contract-helpers";
 import { fixtureKeys } from "../fixture-wallets";
-import { installBrowserWallet } from "../hosted-wallet-fixture";
+import { installBrowserWallet, walletChoice } from "../hosted-wallet-fixture";
 import { holdingsRead } from "../fake-backend/scenarios";
 
 const suggestions = [
@@ -22,13 +23,24 @@ const suggestions = [
   source: "CoinGecko · 14:32 UTC",
 }));
 
+/** What tapping a card sends: the question, then what the card shows. */
+const sent = (card: (typeof suggestions)[number] & { url?: string }) =>
+  [
+    card.prompt,
+    ...(card.url ? [`Story: “${card.label}” ${card.url}`] : []),
+    `Figure: ${card.context} · ${card.source}`,
+  ].join("\n\n");
+
+function declineCookies() {
+  if (window.self !== window.top) return;
+  localStorage.setItem("aomi-cookie-consent", "declined");
+}
+
 const test = base.extend({
   widget: async ({ page, agent: _agent }, use) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.addInitScript(() =>
-      localStorage.setItem("aomi-cookie-consent", "declined"),
-    );
+    await page.addInitScript(declineCookies);
     await page.route("**/api/onboarding*", async (route) => {
       await route.fulfill({
         json: {
@@ -48,6 +60,23 @@ const test = base.extend({
     expect(errors).toEqual([]);
   },
 });
+
+async function showStory(
+  widget: WidgetPage,
+  card: (typeof suggestions)[number],
+) {
+  const { page } = widget;
+  await page.route("**/api/onboarding*", (route) =>
+    route.fulfill({
+      json: {
+        suggestions: [card],
+        expiresAt: new Date(Date.now() + 900_000).toISOString(),
+      },
+    }),
+  );
+  await page.reload();
+  await widget.ready();
+}
 
 function button(page: Page, name: string) {
   return page.getByRole("button", { name, exact: true });
@@ -70,9 +99,7 @@ test("onboarding opens at /start for a new browser, once", async ({ page }) => {
   expect(
     await (await page.request.get("/api/auth/get-session")).json(),
   ).toBeNull();
-  await page.addInitScript(() =>
-    localStorage.setItem("aomi-cookie-consent", "declined"),
-  );
+  await page.addInitScript(declineCookies);
   await page.route("**/api/onboarding*", (route) =>
     route.fulfill({ status: 503 }),
   );
@@ -108,45 +135,34 @@ test("onboarding opens at /start for a new browser, once", async ({ page }) => {
   await expect(paged).toHaveCount(0);
 });
 
-test("refreshing ideas keeps the same guest, selecting one and following up advance once", async ({
+test("turning the stories keeps the same guest, selecting one and following up advance once", async ({
   widget,
   agent,
   page,
 }) => {
-  const visible = async () =>
-    (
-      await Promise.all(
-        suggestions.map(async (s) =>
-          (await button(page, s.label).isVisible()) ? s.label : null,
-        ),
-      )
-    ).filter(Boolean);
-  await expect.poll(visible).toHaveLength(3);
-  await expect(
-    page.getByRole("heading", { name: "What’s on your mind this week?" }),
-  ).toBeVisible();
-  await expect(button(page, suggestions[0]!.label)).toContainText(
+  const headline = page.locator(".aomi-guided-headline");
+  const pick = page.locator(".aomi-guided-act");
+  await expect(headline).toHaveText(suggestions[0]!.label);
+  await expect(page.locator(".aomi-guided-meta")).toContainText(
     "ETH −3.21% · 24h",
   );
-  await expect(
-    page
-      .locator(".aui-chat-column header")
-      .getByRole("button", { name: "Sign in" }),
-  ).toBeVisible();
-  await expect(page.locator(".aomi-tape")).toHaveCount(0);
-  const initial = await visible();
-  await button(page, "New ideas").click();
-  await expect.poll(visible).not.toEqual(initial);
-  await expect.poll(visible).toHaveLength(3);
+  await expect(button(page, "Sign in")).toBeVisible();
+  for (const story of suggestions) {
+    await expect(headline).toHaveText(story.label);
+    await expect(pick).toHaveText(story.prompt);
+    await pick.press("ArrowRight");
+  }
+  await expect(headline).toHaveText(suggestions[0]!.label);
+  await expect(pick).toBeVisible();
   expect(agent.starts()).toHaveLength(0);
   await hold(page);
-  const label = (await visible())[0]!;
-  const prompt = suggestions.find((s) => s.label === label)!.prompt;
+  const label = await headline.innerText();
+  const prompt = sent(suggestions.find((s) => s.label === label)!);
   agent.replies.set(
     prompt,
     "Here is an example.\n\n{{prompt:Compare options}}",
   );
-  await button(page, label).click();
+  await pick.click();
   await at(page, 1);
   await page.locator("body").press("ArrowLeft");
   await at(page, 0, 2);
@@ -166,6 +182,58 @@ test("refreshing ideas keeps the same guest, selecting one and following up adva
     true,
   ]);
   expect(agent.sessions()).toHaveLength(1);
+});
+
+test("the first view travels only in the guest’s visible message", async ({
+  widget,
+  agent,
+  page,
+}) => {
+  const story = {
+    ...suggestions[0]!,
+    prompt: "Where does ETH go next?",
+    url: "https://news.example/eth",
+  };
+  const card = {
+    ...story,
+    askView: true,
+    prompt: story.prompt + " Ask my view first, then help me decide.",
+  };
+  await showStory(widget, card);
+  await button(page, story.label + ". " + story.prompt).click();
+  await expect(button(page, "Bearish")).toBeVisible();
+  expect(agent.starts()).toHaveLength(0);
+  await button(page, "Bearish").click();
+  await expect.poll(() => agent.starts().length).toBe(1);
+  const [turn] = agent.starts();
+  expect(turn!.message).toBe(sent(story) + "\n\nMy view: Bearish");
+  expect(turn!.userState?.ext?.onboarding).toBe(true);
+  expect(turn!.userState?.ext).not.toHaveProperty("askView");
+});
+
+test("business topics only fill the composer and leave the guest in control", async ({
+  widget,
+  agent,
+  page,
+}) => {
+  await widget.input.click();
+  await button(page, "More questions").click();
+  await button(page, "More questions").click();
+  await expect(button(page, "More questions")).toHaveCount(0);
+  for (const topic of [
+    "Can I try a small perp?",
+    "Check a prediction market",
+    "Compare lending rates",
+    "Get a spot quote",
+  ]) {
+    await button(page, topic).click();
+    await expect(widget.input).toHaveText(topic);
+    // The picked question leaves the list, so one more page shows the rest.
+    await widget.input.click();
+    await button(page, "More questions").click();
+  }
+  await expect(widget.input).toHaveText("Get a spot quote");
+  expect(agent.starts()).toHaveLength(0);
 });
 
 test("interactive price chart, allocation and route use the chat renderers", async ({
@@ -188,7 +256,9 @@ Example prices.`,
   const slider = widget.replies.getByRole("slider");
   await expect(slider).toBeVisible();
   await hold(page);
-  await expect(page.locator(".aomi-curves")).toHaveCSS("opacity", "0.22");
+  await expect(
+    page.locator('[data-scene="result"] figure[data-reply-chart="line"]'),
+  ).toBeInViewport();
   await slider.press("Home");
   await expect(slider).toHaveAttribute("aria-valuetext", /2,810/);
   await at(page, 1);
@@ -208,7 +278,7 @@ Example allocation.`,
     .filter({ hasText: "USDC" });
   await expect(slice).toContainText("25%");
   await hold(page);
-  await expect(page.locator(".aomi-orbits")).toHaveCSS("opacity", "0.13");
+  await expect(slice).toBeInViewport();
   await widget.activate(slice);
   await expect(slice).toHaveAttribute("data-active", "true");
   await at(page, 2);
@@ -232,7 +302,7 @@ Illustrative swap only.`,
     widget.replies.getByLabel("Illustrative flow").locator("[data-flow-node]"),
   ).toHaveCount(2);
   await at(page, 3);
-  await expect(page.locator(".aomi-links")).toHaveCSS("opacity", "0.22");
+  await expect(widget.replies.getByLabel("Illustrative flow")).toBeVisible();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
@@ -287,26 +357,7 @@ test("a tool update and a three-field question advance only when the answer is s
   };
   agent.appendTurnEvents(id, [
     { ...holdingsRead, type: "tool_complete", result: {} },
-    {
-      type: "message",
-      sender: "agent",
-      content: "",
-      tool_call_id: request.call_id,
-      tool_name: "ask_user",
-      tool_arguments: {},
-      tool_result: ["ask_user", JSON.stringify(request)],
-    },
-    {
-      type: "action",
-      id: "ask-preferences",
-      revision: 1,
-      state: "pending",
-      request,
-      result: null,
-      created_at: Math.floor(Date.now() / 1000),
-      expires_at: null,
-    },
-    { type: "turn_state_changed", state: "awaiting_action" },
+    ...ask(request, "ask-preferences"),
   ]);
   await button(page, "Base").click();
   await hold(page);
@@ -359,10 +410,8 @@ test("guests can go past five turns, revisit history and restore the active thre
     await widget.sendAndSettle(prompt);
     await at(page, i + 1);
   }
-  // Earlier exchanges stay above the newest one, and the keys step through them.
-  await expect(
-    widget.replies.filter({ hasText: "Fake reply: Change to Base" }),
-  ).toBeAttached();
+  // One exchange to a page, and the keys step through them.
+  await expect(widget.replies).toHaveCount(1);
   await widget.input.blur();
   await page.locator("body").press("ArrowLeft");
   await at(page, 5, 7);
@@ -381,6 +430,259 @@ test("guests can go past five turns, revisit history and restore the active thre
   expect(agent.sessions()).toHaveLength(1);
   expect(agent.starts()).toHaveLength(6);
 });
+
+/** An `ask_user` pause as the backend sends it. */
+function ask(
+  request: UserInputActionRequest,
+  id = request.call_id,
+): EventBody[] {
+  return [
+    {
+      type: "message",
+      sender: "agent",
+      content: "",
+      tool_call_id: request.call_id,
+      tool_name: "ask_user",
+      tool_arguments: {},
+      tool_result: ["ask_user", JSON.stringify(request)],
+    },
+    {
+      type: "action",
+      id,
+      revision: 1,
+      state: "pending",
+      request,
+      result: null,
+      created_at: Math.floor(Date.now() / 1000),
+      expires_at: null,
+    },
+    { type: "turn_state_changed", state: "awaiting_action" },
+  ];
+}
+
+function question(
+  id: string,
+  label: string,
+  options: readonly (readonly [string, string, string?])[],
+) {
+  return ask({
+    type: "user_input",
+    kind: "form",
+    call_id: id,
+    title: "Your view",
+    fields: [
+      {
+        name: "answer",
+        label,
+        field_type: "select",
+        required: true,
+        options: options.map(([id, label, description]) => ({
+          id,
+          label,
+          ...(description && { description }),
+        })),
+      },
+    ],
+  });
+}
+
+test("a guest can explore a card, ask for help and open sign-in from a plain reply", async ({
+  widget,
+  agent,
+  page,
+}) => {
+  const card = {
+    ...suggestions[0]!,
+    prompt: "[wallets] Dip or drop?",
+    url: "https://news.example/eth",
+  };
+  await page.unroute("**/api/onboarding*");
+  await showStory(widget, card);
+
+  const views = [
+    ["dip", "A dip", "$2,810 now"],
+    ["drop", "More to fall", "−3.21% today"],
+    ["help", "Help me decide"],
+  ] as const;
+  agent.afterAnswer.set("view", [
+    { type: "message", sender: "agent", content: "Both sides, with sources." },
+    ...question("view-again", "Dip or drop?", views),
+  ]);
+  agent.afterAnswer.set(
+    "view-again",
+    question("size", "How much?", [
+      ["10", "$10"],
+      ["25", "$25"],
+      ["help", "Help me decide"],
+    ]),
+  );
+  agent.afterAnswer.set("size", [
+    {
+      type: "message",
+      sender: "agent",
+      content:
+        "For a $17.35 sale, fees matter. Sign in to check your balance before deciding.\n\n{{offer_sign_in}}",
+    },
+    { type: "turn_state_changed", state: "complete" },
+  ]);
+
+  const story = page.getByRole("link", {
+    name: `Read the story: ${card.label}`,
+  });
+  await expect(story).toBeVisible();
+  await expect(story).toHaveAttribute("href", card.url);
+  // The card sends what it shows, and nothing the visitor cannot see.
+  await button(page, `${card.label}. ${card.prompt}`).click();
+  await expect(widget.stop).toBeVisible();
+  expect(agent.starts().map(({ message }) => message)).toEqual([sent(card)]);
+  const thread = agent.sessions()[0]!.id;
+  agent.appendTurnEvents(thread, question("view", "Dip or drop?", views));
+
+  await button(page, "Help me decide").click();
+  await button(page, "Continue").click();
+  await expect(widget.messageList).toContainText("Both sides, with sources.");
+  await page.getByRole("button", { name: /^More to fall/ }).click();
+  await button(page, "Continue").click();
+  await expect(page.getByRole("button", { name: /^\$25/ })).toBeVisible();
+  await page
+    .getByPlaceholder("Or write your own answer…")
+    .or(page.getByRole("textbox").last())
+    .first()
+    .fill("$17.35");
+  await button(page, "Continue").click();
+  const reply = "For a $17.35 sale, fees matter.";
+  await expect(widget.messageList).toContainText(reply);
+  await expect(widget.messageList).not.toContainText("{{offer_sign_in}}");
+  await hold(page);
+  expect(
+    agent
+      .events(thread)
+      .flatMap((event) =>
+        event.type === "action" && event.result ? [event.result] : [],
+      ),
+  ).toEqual([
+    { status: "user_input", value: { answer: "help" } },
+    { status: "user_input", value: { answer: "drop" } },
+    { status: "user_input", value: { answer: { reply: "$17.35" } } },
+  ]);
+
+  // Opening the picker sends and prepares nothing.
+  const before = agent.log.length;
+  await button(page, "Sign in to continue").click();
+  const picker = page.getByRole("dialog", { name: "Sign in to Aomi" });
+  await expect(picker).toBeVisible();
+  await expect(picker).not.toContainText("$17.35");
+  await page.keyboard.press("Escape");
+  await expect(picker).toBeHidden();
+  await expect(widget.messageList).toContainText(reply);
+  expect(agent.requestsSince(before, "chat.start")).toHaveLength(0);
+  expect(agent.requestsSince(before, "chat.action")).toHaveLength(0);
+  expect(agent.sessions().map(({ id }) => id)).toEqual([thread]);
+  await hold(page);
+});
+
+for (const waiting of [false, true])
+  test(`another question ${waiting ? "leaves the pending one unanswered" : "never joins the running turn"}`, async ({
+    widget,
+    agent,
+    page,
+  }) => {
+    await widget.submit("[wallets] Dip or drop?");
+    await expect(widget.stop).toBeVisible();
+    const thread = agent.sessions()[0]!.id;
+    if (waiting) {
+      agent.appendTurnEvents(
+        thread,
+        question("view", "Which way?", [
+          ["dip", "A dip"],
+          ["drop", "More to fall"],
+        ]),
+      );
+      await expect(button(page, "Skip")).toBeVisible();
+    }
+    await at(page, 1);
+    await widget.input.click();
+    await button(page, "How does staking SOL work?").click();
+    await expect(widget.input).toHaveText("How does staking SOL work?");
+    const mark = agent.mark();
+    await button(page, "Send message").click();
+    await expect(
+      widget.replies.filter({
+        hasText: "Fake reply: How does staking SOL work?",
+      }),
+    ).toBeVisible();
+    await at(page, 2);
+    await expect(button(page, "Skip")).toHaveCount(0);
+    expect(
+      agent
+        .requestsSince(mark)
+        .map(({ route }) => route)
+        .filter((route) => /^chat\.(start|interrupt|action)$/.test(route)),
+    ).toEqual(["chat.interrupt", "chat.start"]);
+    const [first] = agent
+      .events(thread)
+      .flatMap((event) => (event.turn_id ? [event.turn_id] : []));
+    const old = agent.events(thread).filter((e) => e.turn_id === first);
+    expect(
+      old.filter((e) => e.type === "message" && e.sender === "user"),
+    ).toHaveLength(1);
+    expect(old.at(-1)).toMatchObject({ state: "interrupted" });
+    expect(agent.starts()).toHaveLength(2);
+  });
+
+for (const [width, height] of [
+  [1440, 850],
+  [1366, 768],
+  [390, 844],
+] as const)
+  test(`a waiting question fits above the message box at ${width}x${height}`, async ({
+    widget,
+    agent,
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await widget.submit("[wallets] Dip or drop?");
+    await expect(widget.stop).toBeVisible();
+    agent.appendTurnEvents(agent.sessions()[0]!.id, [
+      {
+        type: "message",
+        sender: "agent",
+        message_key: "note",
+        content: "I will compare the last week first.",
+      },
+      ...question("view", "Is this a dip, or more to fall?", [
+        ["dip", "A dip", "$2,810 now"],
+        ["drop", "More to fall", "−3.21% today"],
+        ["flat", "It stays where it is", "+0.02% this hour"],
+      ]),
+    ]);
+    const head = widget.trace.getByRole("button", { name: "Working time" });
+    await expect(head).toContainText("Waiting for your input");
+    await expect(head).toHaveAttribute("aria-expanded", "false");
+    const box = await page
+      .getByTestId("aomi-composer")
+      .evaluate((node) => node.getBoundingClientRect().top);
+    for (const name of [
+      /^A dip/,
+      /^More to fall/,
+      /^It stays/,
+      "Help me decide",
+      "Skip",
+      "Continue",
+    ]) {
+      const choice = page.getByRole("button", { name });
+      await expect(choice).toBeInViewport({ ratio: 1 });
+      expect(
+        await choice.evaluate((node) => node.getBoundingClientRect().bottom),
+      ).toBeLessThanOrEqual(box);
+    }
+    await head.click();
+    await expect(head).toHaveAttribute("aria-expanded", "true");
+    await head.click();
+    await page.getByRole("button", { name: /^It stays/ }).click();
+    await button(page, "Continue").click();
+    await expect(button(page, "Skip")).toHaveCount(0);
+  });
 
 const invitation = "Sign in to connect a wallet.\n\n{{offer_sign_in}}";
 
@@ -424,6 +726,251 @@ test("a saved guided thread reopens guided and New chat exits", async ({
   expect(agent.starts()).toHaveLength(1);
 });
 
+test("q04 BTC funding draws on replay and one guest tap starts one read", async ({
+  page,
+  widget,
+  agent,
+  guestOwner,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  // [wallets] holds the fake turn open for appendTurnEvents. No wallet is installed.
+  const prompt = "[wallets] Everyone is shorting BTC. Are they right?";
+  await widget.submit(prompt);
+  await expect(widget.stop).toBeVisible();
+  const thread = agent.sessions()[0]!.id;
+  // Fixed q04 readings, in the host's displayed percent units.
+  const points = ["-0.0022", "-0.0031", "-0.004"].map((value, i) => ({
+    id: `t_149ba69207#/funding/${i}/fundingRate`,
+    reading: {
+      subject: "BTC",
+      metric: "funding_rate",
+      unit: "pct",
+      value,
+      asOf: `2026-12-30T${10 + i}:00:00.000Z`,
+      source: "hyperliquid_funding:t_149ba69207",
+      basis: "read" as const,
+    },
+  }));
+  const headline = "Crowded shorts do not prove BTC is headed lower";
+  agent.appendTurnEvents(thread, [
+    { ...holdingsRead, type: "tool_complete", result: {} },
+    {
+      type: "message",
+      sender: "agent",
+      message_key: "funding-answer",
+      content:
+        "Short positioning is a sentiment indicator—not proof of direction.",
+      onboarding: {
+        facts: [
+          {
+            text: "Shorts are crowded while BTC has fallen only slightly, so positioning is not confirmation of a breakdown",
+          },
+          {
+            text: "Negative funding means shorts are paying longs, increasing the risk of a squeeze if selling stalls",
+          },
+        ],
+        evidence: Object.fromEntries(
+          points.map(({ id, reading }) => [id, reading]),
+        ),
+        visual: {
+          relation: "series",
+          event: "funding",
+          refs: { points: points.map(({ id }) => id) },
+        },
+        result: {
+          status: "partial",
+          headline,
+          action: {
+            kind: "explore",
+            target: "conversation",
+            gate: "guest",
+            label: "Explore alternatives",
+          },
+        },
+      },
+    },
+    { type: "turn_state_changed", state: "complete" },
+  ]);
+
+  const result = page.locator('[data-guided-result="partial"]');
+  const chart = result.locator('[data-picture="blades"]').getByRole("img");
+  const checkPicture = async () => {
+    await at(page, 1);
+    await expect(result.getByRole("heading", { name: headline })).toBeVisible();
+    await expect(chart).toBeInViewport();
+    await expect(chart).toHaveAccessibleName(
+      /BTC, funding_rate: 3 readings .*−0\.004%/,
+    );
+    await expect
+      .poll(() =>
+        chart.evaluate((room) => {
+          // The last canvas holds the artwork, separate from the sky.
+          const art = document.querySelector<HTMLCanvasElement>(
+            ".aomi-guided-canvas canvas:last-child",
+          );
+          if (!art || !art.width || !art.height) return false;
+          const box = art.getBoundingClientRect();
+          const area = room.getBoundingClientRect();
+          if (!box.width || !box.height || !area.width || !area.height)
+            return false;
+          const x = art.width / box.width;
+          const y = art.height / box.height;
+          const pixels = art
+            .getContext("2d")!
+            .getImageData(
+              (area.left - box.left) * x,
+              (area.top - box.top) * y,
+              area.width * x,
+              area.height * y,
+            );
+          return pixels.data.some((v, i) => i % 4 === 3 && v > 0);
+        }),
+      )
+      .toBe(true);
+  };
+  await checkPicture();
+  await page.reload();
+  await widget.ready();
+  await guestOwner.assertOwnerAfterReload();
+  await checkPicture();
+  await result.getByText("View readings").click();
+  const rows = result.locator('[data-event="funding"] [data-role="point"]');
+  await expect(rows).toHaveCount(points.length);
+  for (const [i, { reading }] of points.entries()) {
+    await expect(rows.nth(i)).toContainText(reading.value + " pct");
+    await expect(rows.nth(i).locator("time")).toHaveAttribute(
+      "datetime",
+      reading.asOf,
+    );
+  }
+  expect(agent.starts()).toHaveLength(1);
+  const mark = agent.mark();
+  await button(page, "Explore alternatives").click();
+  await at(page, 2);
+  await expect(widget.stop).toBeHidden();
+  expect(agent.starts().map(({ message }) => message)).toEqual([
+    prompt,
+    "Explore the next step for my original question and explain any limits. Read only. Ask before changing my goal. Don’t prepare, sign or submit anything.",
+  ]);
+  expect(agent.starts()[1]?.userState?.ext?.onboardingContinue).toBe(true);
+  expect(agent.requestsSince(mark, "chat.start")).toHaveLength(1);
+  expect(agent.requestsSince(0, "chat.action")).toHaveLength(0);
+  expect(agent.sessions().map(({ id }) => id)).toEqual([thread]);
+});
+
+/** A request that a button sent shows the button's words, and only copies. */
+async function expectRequestLabel(widget: WidgetPage, label: string) {
+  const message = widget.userMessages.last();
+  await expect(message).toHaveText(label);
+  await message.hover();
+  await expect(
+    message.getByRole("button", { name: "Copy message" }),
+  ).toBeVisible();
+  await expect(message.getByRole("button", { name: "Edit" })).toHaveCount(0);
+}
+
+async function openAndCancelLoanCheck(
+  page: Page,
+  widget: WidgetPage,
+  agent: import("../fake-backend/backend").FakeAgentBackend,
+) {
+  await widget.submit("[wallets] Check my loans");
+  await expect(widget.stop).toBeVisible();
+  const thread = agent.sessions()[0]!.id;
+  agent.appendTurnEvents(thread, [
+    { ...holdingsRead, type: "tool_complete", result: {} },
+    {
+      type: "message",
+      sender: "agent",
+      message_key: "loan-answer",
+      content: "Check balances before deciding how much to repay.",
+      onboarding: {
+        facts: [
+          { text: "Loan balances depend on the wallet." },
+          { text: "Interest changes over time." },
+        ],
+        result: {
+          status: "partial",
+          headline: "Check your outstanding balance",
+          action: {
+            kind: "inspect",
+            target: "loans",
+            gate: "sign_in",
+            label: "Sign in to continue",
+          },
+        },
+      },
+    },
+    { type: "turn_state_changed", state: "complete" },
+  ]);
+  const check = button(page, "Sign in and check my loans");
+  const dialog = page.getByRole("dialog", { name: "Sign in to Aomi" });
+  await check.click();
+  await expect(dialog).toContainText("Read only: check my loans");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  expect(agent.starts()).toHaveLength(1);
+  return { check, dialog, thread };
+}
+
+test("a guest can cancel a loan check and open regular sign-in without a read", async ({
+  page,
+  widget,
+  agent,
+}) => {
+  const { check, dialog, thread } = await openAndCancelLoanCheck(
+    page,
+    widget,
+    agent,
+  );
+  const before = agent.log.length;
+  await button(page, "Sign in").click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog).not.toContainText("Read only: check my loans");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await page.reload();
+  await widget.ready();
+  await expect(check).toBeVisible();
+  expect(agent.requestsSince(before, "chat.start")).toHaveLength(0);
+  expect(agent.requestsSince(before, "chat.action")).toHaveLength(0);
+  expect(agent.sessions().map((session) => session.id)).toEqual([thread]);
+});
+
+test("sign in and check my loans runs exactly one read in this thread", async ({
+  page,
+  portal,
+  widget,
+  agent,
+}) => {
+  await installBrowserWallet(page, {
+    family: "evm",
+    pageOrigin: portal,
+    evmPrivateKeys: [fixtureKeys.evm[0]!],
+  });
+  await page.reload();
+  await widget.ready();
+  const { check, dialog, thread } = await openAndCancelLoanCheck(
+    page,
+    widget,
+    agent,
+  );
+  await check.click();
+  await dialog.getByRole("button", { name: /^MetaMask\b/ }).click();
+  await expect.poll(() => agent.starts().length).toBe(2);
+  const read = agent.starts()[1]!;
+  expect(read.message).toContain("Read only: check my loans");
+  expect(read.userState?.ext?.onboardingContinue).toBe(true);
+  expect(read.userState?.ext?.onboarding).not.toBe(true);
+  expect(agent.sessions().map((session) => session.id)).toEqual([thread]);
+  await expectRequestLabel(widget, "Sign in and check my loans");
+  await page.reload();
+  await widget.ready();
+  await expect(widget.userMessages).toHaveCount(2);
+  await expectRequestLabel(widget, "Sign in and check my loans");
+  expect(agent.starts()).toHaveLength(2);
+});
+
 test("wallet login returns the same thread to vertical chat without replaying the guest turn", async ({
   page,
   portal,
@@ -452,7 +999,7 @@ test("wallet login returns the same thread to vertical chat without replaying th
   await hold(page);
   await page
     .getByRole("dialog", { name: "Sign in to Aomi" })
-    .getByRole("button", { name: /^MetaMask\b/ })
+    .getByTestId(walletChoice.evm)
     .click();
   expect((await verify).status()).toBe(200);
   expect(wallet.signatureCount).toBe(1);
@@ -460,11 +1007,38 @@ test("wallet login returns the same thread to vertical chat without replaying th
   await expect(widget.userMessages).toHaveText("Connect my wallet");
   await expect(widget.replies).not.toContainText("{{offer_sign_in}}");
   await hold(page);
-  await widget.sendAndSettle("What changed?");
+  const resume = widget.replies.getByRole("button", {
+    name: "Continue",
+    exact: true,
+  });
+  await expect(resume).toBeVisible();
+  expect(agent.starts()).toHaveLength(1);
+  await resume.click();
+  await expect.poll(() => agent.starts().length).toBe(2);
+  expect(agent.starts()[1]?.message).toContain("Read only:");
+  expect(agent.starts()[1]?.userState?.ext?.onboardingContinue).toBe(true);
+  expect(agent.starts()[1]?.message).not.toContain("Connect my wallet");
   await hold(page);
   expect(agent.sessions()).toHaveLength(1);
   expect(agent.starts()).toHaveLength(2);
   expect(agent.starts()[1]?.userState?.ext?.onboarding).not.toBe(true);
+  await expect(widget.userMessages).toHaveCount(2);
+  await expectRequestLabel(widget, "Continue");
+  await page.reload();
+  await widget.ready();
+  await expect(widget.userMessages).toHaveCount(2);
+  await expectRequestLabel(widget, "Continue");
+  // Close to our request, but a person wrote it.
+  const own = "Continue from my last question. Read only: check my balances.";
+  agent.replies.set(own, "Checked.");
+  await widget.submit(own);
+  await expect(widget.replies.last()).toContainText("Checked.");
+  await expect(widget.userMessages.last()).toHaveText(own);
+  await widget.userMessages.last().hover();
+  await expect(
+    widget.userMessages.last().getByRole("button", { name: "Edit" }),
+  ).toBeVisible();
+  expect(agent.starts()).toHaveLength(3);
 
   // The account menu is in the desktop sidebar. Watch a second tab without
   // focusing or reloading it, so only a session invalidation can update it.
@@ -482,7 +1056,7 @@ test("wallet login returns the same thread to vertical chat without replaying th
         await expect(tab).toHaveURL(portal + "/");
         await expect(tab.locator("[data-page][data-pages]")).toHaveCount(0);
       }
-      expect(agent.starts()).toHaveLength(2);
+      expect(agent.starts()).toHaveLength(3);
     } finally {
       await other.close();
     }
@@ -601,4 +1175,145 @@ test("long replies scroll inside the exchange and preserve the composer", async 
   }
   await expect(widget.input).toHaveText("Unsent follow-up");
   expect(agent.starts()).toHaveLength(1);
+});
+
+test("guided result and guest exit", async ({ widget, agent, page }, info) => {
+  const question = "[wallets] Bearish on XRP, $5 without leverage";
+  const headline = "Check your existing XRP exposure";
+  const risk = "The quoted market tracks a different outcome.";
+  const follow = "See XRP price";
+  await widget.submit(question);
+  await expect(widget.stop).toBeVisible();
+  agent.appendTurnEvents(agent.sessions()[0]!.id, [
+    { ...holdingsRead, type: "tool_complete", result: {} },
+    {
+      type: "message",
+      sender: "agent",
+      message_key: "exposure-answer",
+      content: `Source and time for this example.\n\n{{prompt:${follow}}}`,
+      onboarding: {
+        facts: [
+          { text: "No matching market was verified for $5." },
+          { text: risk },
+        ],
+        result: {
+          status: "partial",
+          headline,
+          action: {
+            kind: "inspect",
+            target: "conversation",
+            gate: "sign_in",
+            label: "Sign in to continue",
+          },
+        },
+      },
+    },
+    { type: "turn_state_changed", state: "complete" },
+  ]);
+  await at(page, 1);
+  const result = page.locator('[data-guided-result="partial"]');
+  await expect(result.getByRole("heading", { name: headline })).toBeVisible();
+  await expect(result.getByText(risk)).toBeVisible();
+  await expect(button(page, "Sign in to continue")).toBeVisible();
+  await expect(button(page, "Retry")).toHaveCount(0);
+  for (const [width, height] of [
+    [1366, 768],
+    [390, 844],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    const signIn = button(page, "Sign in to continue");
+    // Known: on a phone a structured result with a picture is taller than the
+    // page, so this button starts below the fold. It must be in reach by
+    // scrolling, and clear of the message box.
+    if (width < 500) await signIn.scrollIntoViewIfNeeded();
+    await expect(signIn).toBeInViewport({ ratio: 1 });
+    const box = await page.getByTestId("aomi-composer").boundingBox();
+    const placed = await signIn.boundingBox();
+    expect(placed!.y + placed!.height).toBeLessThanOrEqual(box!.y);
+    await expect
+      .poll(() =>
+        result.evaluate((node) => {
+          // The result spans the stage beyond the inset chat column.
+          const { left, right } = node.getBoundingClientRect();
+          return Math.max(
+            node.scrollWidth - node.clientWidth,
+            -left,
+            right - document.documentElement.clientWidth,
+          );
+        }),
+      )
+      .toBeLessThanOrEqual(1);
+    if (process.env.ONBOARDING_CAPTURE === "1")
+      await page.screenshot({ path: info.outputPath(`partial-${width}.png`) });
+  }
+  await result.getByText("View details and sources").click();
+  await expect(
+    result.getByText("Source and time for this example."),
+  ).toBeVisible();
+  await button(page, "Keep exploring").click();
+  await expect(button(page, follow)).toBeVisible();
+  await button(page, "Try another idea").click();
+  await at(page, 0, 2);
+  await button(page, "Latest").click();
+  await at(page, 1);
+  await expect(button(page, "Sign in to continue")).toHaveCount(0);
+  expect(agent.starts().map((s) => s.message)).toEqual([question]);
+});
+
+test("the opening scene moves with the guest's motion preference", async ({
+  widget,
+  page,
+}, info) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const scene = page.locator(".aomi-guided-canvas canvas").last();
+  await expect(scene).toBeVisible();
+  await expect(page.locator(".aomi-guided-act")).toHaveText(
+    suggestions[0]!.prompt,
+  );
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  // The dial rests once it is in place. The sky behind it is what moves.
+  const frames = () =>
+    scene.evaluate(async (canvas: HTMLCanvasElement) => {
+      const probe = document.createElement("canvas");
+      probe.width = 180;
+      probe.height = 80;
+      const ctx = probe.getContext("2d")!;
+      const layers = [...canvas.parentElement!.querySelectorAll("canvas")];
+      // WebGL keeps its picture only until the end of the frame.
+      const frame = (shown: HTMLCanvasElement[]) =>
+        new Promise<Uint8ClampedArray>((resolve) =>
+          requestAnimationFrame(() => {
+            ctx.clearRect(0, 0, probe.width, probe.height);
+            for (const layer of shown)
+              ctx.drawImage(layer, 0, 0, probe.width, probe.height);
+            resolve(ctx.getImageData(0, 0, probe.width, probe.height).data);
+          }),
+        );
+      const art = await frame([canvas]);
+      const a = await frame(layers);
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      const b = await frame(layers);
+      return {
+        painted: art.some((value, i) => i % 4 === 3 && value > 0),
+        moving: a.some((value, i) => value !== b[i]),
+      };
+    });
+  await expect.poll(frames).toEqual({ painted: true, moving: true });
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(widget.input).toBeInViewport();
+    await expect(scene).toBeInViewport();
+    await expect
+      .poll(() => scene.evaluate((node) => node.clientWidth))
+      .toBeGreaterThanOrEqual(width - 2);
+    if (process.env.ONBOARDING_CAPTURE === "1") {
+      await hold(page);
+      await page.screenshot({ path: info.outputPath("sky-" + width + ".png") });
+    }
+  }
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(frames).toEqual({ painted: true, moving: false });
 });

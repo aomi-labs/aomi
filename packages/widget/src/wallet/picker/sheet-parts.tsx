@@ -54,6 +54,7 @@ export function BrandMark({
 
 /** One clickable row in a `ListGroup`. */
 export function ChoiceRow({
+  testId,
   leading,
   title,
   description,
@@ -62,6 +63,7 @@ export function ChoiceRow({
   onClick,
   onPointerEnter,
 }: {
+  testId?: string;
   leading?: ReactNode;
   title: ReactNode;
   description?: ReactNode;
@@ -74,6 +76,7 @@ export function ChoiceRow({
   return (
     <button
       type="button"
+      data-testid={testId}
       disabled={disabled}
       onClick={onClick}
       onPointerEnter={onPointerEnter}

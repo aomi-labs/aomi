@@ -88,8 +88,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function Viewport() {
-  const scroll = useChatScroll(false);
+function Viewport({ paged }: { paged: boolean }) {
+  const scroll = useChatScroll(false, false, paged);
   return (
     <ThreadPrimitive.Root>
       <ThreadPrimitive.Viewport
@@ -107,6 +107,7 @@ function Fixture({
   running = false,
   ready = true,
   sent = false,
+  paged = false,
 }: {
   store: ChatViewStore;
   id?: string;
@@ -114,6 +115,8 @@ function Fixture({
   ready?: boolean;
   /** The reader has just sent a message. */
   sent?: boolean;
+  /** Each exchange has a page of its own. */
+  paged?: boolean;
 }) {
   const view = useMemo(() => ({ store, threadId: id }), [store, id]);
   const messages: ThreadMessageLike[] = [
@@ -138,7 +141,7 @@ function Fixture({
   return (
     <ChatViewContext.Provider value={view}>
       <AssistantRuntimeProvider runtime={runtime}>
-        <Viewport key={id} />
+        <Viewport key={id} paged={paged} />
       </AssistantRuntimeProvider>
     </ChatViewContext.Provider>
   );
@@ -175,6 +178,13 @@ describe("saved scroll with the native assistant viewport", () => {
     height = 2500;
     resize();
     expect(viewport().scrollTop).toBe(100);
+  });
+
+  it("opens a page of its own at its question", async () => {
+    const store = createChatViewStore();
+    const view = render(<Fixture store={store} paged />);
+    await frames();
+    expect(view.getByTestId("viewport").scrollTop).toBe(0);
   });
 
   it("restores after the transcript gains its initial layout", async () => {

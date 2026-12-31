@@ -17,6 +17,8 @@ import type { AomiActiveWallet } from "../account/wallets";
  * before an assistant message key.
  */
 export type SendOptions = {
+  /** Request a read-only Portal continuation for this turn only. */
+  onboardingContinue?: true;
   /** Enabled publisher/name packages to activate before the turn's first model request. */
   packages?: readonly string[];
   regenerate?: string;

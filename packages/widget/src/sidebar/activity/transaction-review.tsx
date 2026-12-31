@@ -407,8 +407,6 @@ export function TransactionReview({
         ) : null}
         {message && expired ? (
           <p role="status">Request expired. Ask for a fresh one.</p>
-        ) : !message && expiresAt !== undefined ? (
-          <QuoteExpiry key={review.id} expiresAt={expiresAt} className="mt-3" />
         ) : null}
         {/* The exact signed payload: rows summarize it, they never replace it
           (a long message's text row is cut short). Essential leaves it out
@@ -611,6 +609,9 @@ export function TransactionReview({
               </AomiButton>
             ))}
         </footer>
+        {!message && expiresAt !== undefined ? (
+          <QuoteExpiry key={review.id} expiresAt={expiresAt} />
+        ) : null}
       </div>
     </section>
   );

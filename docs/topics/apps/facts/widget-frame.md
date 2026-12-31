@@ -82,30 +82,41 @@ React chat widget and for first-party host composition.
 - Portfolio filters can search individual positions, protocols, wallets,
   tokens and chains. Workflow token inputs group catalog results by asset
   and require a specific deployment. Changing the network clears the token.
-- Rows and popups carry the logo of the workflow's first package, else of its
+- Rows and popups carry the icon Aomi picked for the workflow (a listed glyph or
+  a package it uses), else the logo of its first package, else of its
   main token, else an icon per kind. Templates follow saved workflows. New workflow offers chat or writing by hand.
 - Workflow popups share one layout (`scheduled/dialog.tsx`): everything sits
   on the same left and right edge, facts are one ruled table, and long or
   technical text (instructions, scripts, code, steps) is in closed rows at the
-  end. A workflow popup leads with its description, never its instructions. A
-  menu switches between the files of a workflow that has several.
+  end. A workflow's description sits under its title. The popup then shows the
+  run that waits for the person, its schedules and its last three runs. All
+  opens the full list. A menu switches between the files of a workflow that
+  has several.
+- A run row says what the run found, or how its transactions ended, with its
+  time and status (`runResult` in `scheduled/model.ts`). A failed run says why.
 - A wallet's logo keeps its brand colour when it stands alone in a row and
   takes the text colour inside a sentence. Token, chain and package marks
   always take the text colour.
 - A confirm opened from a popup slides up inside that popup's card
   (`SheetCardContext`). Elsewhere it is its own dialog.
 - A schedule popup is titled with the schedule's name. The cadence sits beside
-  the status; a condition states its plain summary first. Then it says what the
-  schedule does, a prompt cut to three lines with Show all, and its last and
-  next check. An older
-  condition without a summary reads “When its saved condition is met”.
-  Condition code sits behind View code. A failed refresh keeps the data on
+  the schedule's own status, which is never its last run's. A time schedule
+  shows its next and last run and the latest result. A condition shows its
+  plain summary with its last and next check. What the check read is large only
+  when it is one short number with a unit; other text is a plain line. An older
+  condition without a summary reads “Its saved condition is met”.
+  Condition code sits behind View code, a prompt behind View instructions.
+  Pause and Resume are footer buttons. A failed refresh keeps the data on
   screen.
 - Conditions are prepared in chat and reviewed before saving. The New
   schedule form sets times only. Scheduling sends one `request_id` per
   review, so a retry reuses the first schedule.
 - A run receipt with transactions leads with each transaction, what moved, the
-  wallet, network and fee. The report behind it was written before signing, so
+  wallet, network and fee. The fee is the `network_fee` the wallet itself paid,
+  each transaction once; a sponsored or unreported one shows none. “No tokens
+  moved” appears only when every transaction was reverted, never sent, or only
+  approved something (`noTokensMoved` in `commit/settlement.tsx`). A failed
+  run offers Run again, and says when its schedule starts it again by itself. The report behind it was written before signing, so
   it sits in a closed row named for that. Steps and run details follow. The
   full list is not polled while a receipt is open. Known wallet references display their
   wallet names.
@@ -137,8 +148,9 @@ React chat widget and for first-party host composition.
   holdings. Cached tokens or positions appear immediately with the filters
   and total, even if a chain is partial. An empty cache can also reveal the
   first holdings from a poll before the fresh request finishes. During
-  discovery the page polls the stored revision every 1.5 seconds while open, keeping
-  known holdings until the replacement arrives. Manual refresh has a 30-second
+  discovery `aomi.portfolio.refresh` polls the stored revision every 1.5 seconds until
+  every chain is done, also after the page closes. Known holdings stay until the
+  replacement arrives. Manual refresh has a 30-second
   cooldown. A confirmed transaction triggers a fresh read even during cooldown.
   Signed-in users keep watched addresses in account-scoped widget storage.
 - When the API supplies a wallet observation, Balance details names the stale,
@@ -172,13 +184,11 @@ React chat widget and for first-party host composition.
   it a value. The dust tab uses the priced rows already loaded.
 - Portfolio also labels networks from the package catalog, including Gnosis
   and Unichain. A portfolio network does not imply wallet signing support.
-- From 768px token and position sheets show two columns and no tabs, except
-  Overview and What if on a perpetual. The price chart fills its column, and
-  a position's technical facts sit behind More details. Below that they use tabs and default to
-  Holdings except for ranges and quoted perpetual trades. For multiple wallets, the
-  first view shows each wallet's share. A selected or sole wallet shows
-  the split under By network. Shares use listed dollar values and are omitted
-  for missing prices, negative balances or a zero total.
+- Token and position sheets have no tabs. From 768px they show two columns,
+  below that one column with the same content. A fact the API does not send
+  hides its row, tile or chart. Wallets and chains appear only where the
+  asset is held, with a share bar only for several. Shares use listed dollar
+  values and are omitted for missing prices, negative balances or a zero total.
 - An exchange is one more chain (`service:<publisher>:<package>:<network>`)
   in the same lists, filters and sheets, shown only when a wallet holds
   something there. Its USDC joins the USDC held elsewhere and its trades are
@@ -187,43 +197,39 @@ React chat widget and for first-party host composition.
   total, share or history. One line under the total says so when there are any.
 - Tokens join by the API's asset group across wallets and chains. A wallet
   selection includes all its networks in the current filters. Chain rows
-  show balances and shares. Details lists sources, counts and copyable
-  contract addresses by network. Price requests `GET /v1/prices/history`
-  on first opening.
+  show balances and shares. Contract addresses are copyable by network. Price
+  requests `GET /v1/prices/history` on first opening. The day's change in
+  dollars comes from the value and its percentage. The 30-day low, high and
+  distance below the high always come from the 30-day history.
 - Cards and Ledger combine matching lending markets, vaults, pool shares,
   receipts and stakes across wallets on the same chain. Requests, NFTs and
-  trades stay separate. Assets groups nonzero balances by role. A single
-  position shows its assets directly below its chain in Holdings. Pool fees
-  appear as Claimable rows with each token’s icon, amount and symbol.
-  The position total includes the fees’ dollar value. Lending
-  positions with debt and a reported health factor or debt ratio also have
-  a Health tab. Its health scale marks 1.00 as the liquidation threshold.
-  The marker stops at 2.50+, and the number above it keeps the reported
-  value to two decimal places. Both use the same risk colors as the summary.
-  Debt / supply appears when both sides have prices.
-- Concentrated positions with range data open on Range. Without it, they
-  open on Holdings. Range shows the price band, the move to each bound
-  and the token mix by priced value excluding fees. A reported
+  trades stay separate. Pool fees appear as claimable amounts and count in
+  the position total. Rates join across wallets weighted by value.
+- Lending with debt shows a health scale that marks 1.00 as the liquidation
+  threshold and stops at 3.00+; the number keeps the reported value. Debt /
+  supply appears when both sides have prices. Interest over a year appears
+  only when every asset reports its rate. "Liquidated at" appears only for
+  one supplied asset that is not a stablecoin, debt that is all stablecoins
+  (within 3% of $1) and a health factor above 1: the price divided by it.
+- Vaults, stakes and receipts with a yield read
+  `GET /v1/portfolio/position/details` when opened, once per position and
+  span, for the yield history, fee, curator and lending markets. Shares do
+  not count in the total, only the underlying does.
+- Concentrated positions with range data show the price band, the move to
+  each bound and the token mix by priced value excluding fees. A reported
   current tick or bin enables the marker. The upper tick is exclusive and
-  the upper bin is inclusive. Prices use both decimals and preserve pool order,
-  even when one side has a zero balance. A tick gives an approximate price.
-- Vault Holdings shows shares and the amount per share for a single
-  underlying asset. Only the underlying contributes to the total.
+  the upper bin is inclusive. Prices use both decimals; a tick gives an
+  approximate price. Under each bound stands the one token the position
+  becomes beyond it.
+- Requests list what is ready and what still waits, with the date it was
+  asked for when the API states it.
 - A perpetual trade's market, side and size come from the API, not from its
-  legs. One with a dollar size or collateral opens on Overview. A missing
-  price or amount shows a dash, and nothing is derived from it. The direction
-  badge shows size divided by collateral. The API sets the position value to
-  the quoted equity and excludes the individual legs from net worth. Net
-  P&L is equity less posted collateral, with the percentage relative to
-  collateral. Liquidation distance is measured from the mark price.
-  The underlying token symbol remains in Details alongside the read source,
-  block and chain coverage when available.
-- What if estimates a single perpetual trade’s linear P&L change from its
-  signed underlying quantity times the change in mark price. Quantity already
-  reflects leverage. The slider changes no holdings, equity or drafts. It
-  excludes fees, funding and liquidation. Estimates require a priced position,
-  full chain coverage, no reported reader failure, a valid quantity and mark,
-  and a position update within the portfolio’s one-minute freshness window.
+  legs. The direction badge shows size divided by collateral. The API sets
+  the position value to the quoted equity and excludes the individual legs
+  from net worth. Net P&L is equity less posted collateral, with the
+  percentage relative to collateral. Liquidation distance is measured from
+  the mark price. Positive funding was received, negative was paid. Free on
+  exchange is the USDC the same wallet holds there.
 - All, Tokens and Positions filter both layouts. Filter holdings combines
   token, protocol, wallet and chain choices. Wallet and chain mirror the header.
   Token and protocol narrow the lists and their subtotals. Matching positions
@@ -237,8 +243,8 @@ React chat widget and for first-party host composition.
   tokens. Picking a market adds one position tag for all its holdings.
   A wallet tag narrows the selection to that holder.
 - Token and position actions open editable chat drafts. Select a wallet in
-  Holdings or the wallet filter to tag it with the asset. Inside a sheet, the
-  wallet label returns to the same row in Holdings. Group actions include
+  the sheet's list or the wallet filter to tag it with the asset. The wallet
+  label returns to the whole list. Group actions include
   all eligible linked holdings without adding wallet tags. Linked wallets
   can draft while disconnected. Watched addresses support read-only questions.
   The composer checks linkage again on send. Signing still requires the
@@ -336,7 +342,7 @@ hosts while reusing the same presentation and interaction implementation.
 - [auth/facts/wallet-kit.md](../../auth/facts/wallet-kit.md)
 - [apps/facts/app-surfaces.md](../../apps/facts/app-surfaces.md)
 
-The sign page links broadcast transaction hashes to supported explorers while confirmation is pending and after it is indexed. It shows **Retrying…** while an approved hosted commit reports a signing failure. A paymaster failure identifies gas sponsorship as the blocked step.
+The sign page links broadcast transaction hashes to supported explorers while confirmation is pending and after it is indexed. It shows **Retrying…** while an approved hosted commit reports a signing failure. A paymaster failure identifies gas sponsorship as the blocked step. Its result names the outcome (“1 of 2 transactions confirmed” for a batch that stopped), then each transaction with its state and explorer link, what moved, the wallet and the network fee once.
 
 When a wallet rule refuses an approval, the parked-commit card shows the rule's message. If the refusal carries `rule.allow`, the card offers **Allow this**, which files that change on the owner's rules route (`aomi.account.policy.change`) and opens Settings, where the owner approves it; otherwise it offers **Open wallet settings**.
 
@@ -374,41 +380,153 @@ stay on the same page. Paging projects the existing assistant-ui messages and
 action history. Back and forward never send a message. The composer remains
 available when suggestions fail.
 
-Portal fetches public opportunities from `GET /api/onboarding` without
-credentials. The edge reads Kalshi decision contracts, CoinGecko spot moves
-and Hyperliquid funding. It builds versioned templates with sourced, expiring
-instances, choices for a view, dollar sizes and a review request for each
-side. The prediction template requires two-sided Friday quotes or all five
-outcomes of one Fed decision. It rejects insufficient displayed depth and
-near-close contracts. Spot and perpetual prices give market context only.
-The signed-in review still has to verify account-specific terms.
+Simple single-choice questions and bounded amounts use the guided page.
+Their exact drafts and responses still belong to the question dock. The
+question can carry facts and readings on its user-input request. They stay
+with that revision and reappear on its history page. The result page reads
+the optional `onboarding` block from the completed assistant message. Both
+paths resolve evidence within their own block. Only complete role sets drive a
+relationship, with single readings or the pearl as fallbacks. Readings keep
+their original units, times and sources in a disclosure. An invalid summary
+leaves the ordinary answer available. Messages without a block keep their
+ordinary Markdown and the `{{offer_sign_in}}` invitation.
 
-New ideas rotates the 15-minute batch by three. Each complete group includes
-one prediction, one spot and one isolated perpetual opportunity. Missing
-feeds leave cells empty. The card selection establishes neither suitability
-nor permission to transact. Free-form chat remains available.
+A structured result has one primary action. A guest action sends a fixed
+read-only follow-up on click, never the action's label, target or amount.
+A verified swap or lending option can invite sign-in for an account-specific
+next step. After sign-in, “Continue” shows the same swap or lending request
+and sends it only on click.
+Only an `inspect` action for positions, loans or balances can offer “Sign in
+and check my …”. The picker shows the fixed read-only request before sign-in.
+This explicit tap authorizes one request on the original thread and reply after
+the picker verifies the account and the thread is restored. The permission
+expires after five minutes and is never persisted. Cancelling, changing
+threads or owners, and an unrelated login cannot trigger it. Without a verified
+handoff the user can still tap “Check now” after signing in.
+A trailing Markdown sign-in marker cannot add a second invitation. “Try another idea” returns to page zero in the same
+thread, even when the agent omitted follow-ups. Only the newest completed
+answer has active actions. Signing in never changes market limits.
 
-The frame sets `userState.ext.onboarding` for guest turns. A completed answer
-may end with a separate `{{offer_sign_in}}` paragraph to offer the wallet
-picker. `{{offer_sign_in:Lend my $372}}` names the button, and up to two prompt
-lines above it become the quiet alternatives. Only the latest actionable reply
-can show the invitation. Dismissal is scoped to the current thread. Read after
-sign-in, a named button sends its label as a normal message.
+Portal fetches public ideas from `GET /api/onboarding` without credentials.
+When no batch is cached, Edge signs in its own guest and sends one ordinary
+turn to `aomi/main` through `/v1/agent/chat`. The agent words a
+question and points at a story, a tool, an asset and a field. Edge prints the
+story's own headline and the figure (`apps/edge/src/portal/opening-cards.ts`). It takes the value, unit,
+source and time from the one record that names the asset, in a successful
+result the host attributes to a package. Tool arguments, web pages and
+`run_code` never back a figure. A bare rate is
+shown as the host printed it, with its sign, precision and period, or not at all.
+The time is the source's own. A result without one backs no card. The story must be a search result from the last two days
+about the same asset. A card that fails any of this is dropped.
 
-A reply may carry one `~~~plan` block of up to three `label | figure | note`
-lines. The page draws them as cards, and the sign-in sheet repeats them.
-Neither the hint nor the marker authorizes an action. The service owns the guest allowance. There is no page-count gate.
+A batch lasts up to 30 minutes per location and ends before its oldest figure
+turns an hour old. While one is researched, or for up to five minutes after
+one fails, others get 503 with `retry-after`. The page asks again every 20
+seconds for that long.
+`OPENING_LIMIT` bounds starts. The dial shows the whole batch. A new
+batch arrives by itself when the old one ends. It waits until the visitor has stopped turning the
+dial, and takes the same places. A card links to its story. The panel also lists editable starters for
+perpetuals, prediction markets, lending and spot. While stories load or after they
+fail, the same dial holds the starters under one title, with a short line on how
+the stories are doing and “Try again” once they have failed. Selecting a starter
+fills the composer without sending a request.
 
-Guest mode hides the sidebar and regular toolbar. The logo, sign-in button and
-composer stay in place as the foreground moves. Up to three earlier exchanges
-stay above the current one. There are no stage labels, page totals or final
-scene. A horizontal swipe or the left and right arrow keys step through history
-outside text entry and interactive controls.
-The background names the asset, then adds the visitor's figure and a chart from
-the price history or the plan's yearly rate (`frame/onboarding-scene.ts`). A bet
-draws its two endings to scale, a leveraged trade its entry and any stated
-liquidation price, and a transfer the two networks it joins. It stays abstract
-until a figure exists, and fades behind the reading column.
-A wallet that `portfolio_read` read for a guest is watched in memory, so forms
-and the background show its public balances. The activity panel is not mounted.
-Reduced motion disables the ambient transitions and page slides.
+For a neutral price direction question the opening agent can request a local
+first question with `askView: true`. Edge appends “Ask my view first, then help me
+decide.” to the linked story’s question. On an empty guided thread, the widget
+shows the question without that invitation. Back sends nothing. Choosing a
+view, asking for Help or skipping sends one visible message with the question,
+story, figure and response, omitting the invitation. Free text remains
+independent. Other cards send their question and sources directly. Only the
+visitor chooses a direction and amount. The marker stays on the page and
+never enters the session. A quote still requires a fresh venue read.
+
+The frame sets `userState.ext.onboarding` for guest turns. If an account adds
+a useful next step, a completed answer may end with a separate
+`{{offer_sign_in}}` paragraph. “Sign in to continue” opens the wallet picker
+even when the conversation contains no amount or quote. Up to two prompt lines
+above the marker offer alternatives. The frame ignores any label in the marker.
+Only the latest actionable reply can show the invitation. “Keep exploring”
+dismisses it for the current thread.
+
+Ordinary sign-in sends nothing. A Markdown invitation can then show “Continue” alongside
+the full text of a fixed read-only request (`CONTINUE_REQUEST` in
+`frame/onboarding.tsx`). A click sends that request without adding agent text.
+The client sets `userState.ext.onboardingContinue` for that submission alone.
+It cannot steer a running turn or fall back to a normal composer send on failure.
+A guest's `select` question gets
+"Help me decide" from the question dock when the agent left it out.
+A later choice replaces the dock’s Help request. A typed answer replaces
+the agent’s Help option and preserves any ordinary choice as context.
+The marker grants no permissions. The service owns the guest allowance. There is no page-count gate.
+
+The guest composer (`composer/guest-questions.tsx`) is one pill with an arrow and
+no placeholder, except where a pending question has its own. A click or Tab into
+it opens a panel of other questions above it: the loaded stories, then the
+starters. It leaves out the story on the page and questions already asked, and
+“More questions” comes last. It goes away once every question is shown. “Try again”
+is the last row only after stories failed to load. A new batch arrives with the
+panel open and the typed text kept. The
+panel scrolls inside and stays clear of the story above it. Focus moved by the page does not open it. A choice,
+sending, Escape or focus elsewhere closes it. Where the open panel would cut the
+stories beside the headline, they fade until it closes.
+
+A picked question only fills the composer. It stays a new question, edited or
+not, until it is sent or dropped. It never answers a pending question or joins
+running research. Sending it stops an open turn, waits for that turn to end, then
+starts a turn of its own in the same chat. If Stop fails, nothing is sent. The
+person’s earlier words are set aside and the X brings them back. Typed text still
+answers the pending question or follows up on the running turn.
+
+The line under the pill is the copyright notice. Its year comes from the
+visitor’s clock, so server HTML leaves the text out. It is small and
+grey on the first page’s pearl and pale on the blue pages, quiet on purpose, and hides on screens under 34rem high.
+
+An arrow named “Back” sits above the words, on their left edge, on every page
+after the first and on an opened story. It goes one page back and sends nothing.
+“Latest” beside it returns to the newest page. On the first page it stands alone.
+
+Guest mode hides the sidebar, regular toolbar and activity panel. The logo,
+sign-in button and composer stay in place as the visitor moves through the
+thread. A horizontal swipe or the left and right arrow keys step through
+history outside text entry and interactive controls. One page shows one
+exchange.
+
+The visitor's question is the page's heading, on one left edge with Back, the
+trace and the answer. It keeps its place from the wait to the result, a stop, a
+failure, a pending question and a reload. Copy and Edit sit behind it and show
+under the pointer or keyboard focus, always on touch. A question sent from a
+story shows the story and its figure as a note.
+When one of our buttons sent a fixed request, a guest reads the button's words
+instead, and still does after signing in (`fixedRequestLabel` in
+`frame/guided-next.tsx`). Only the exact request text counts, and the answer that
+offered the button supplies its name, so it works after a reload. A read that
+waited for a sign-in is named “Continue”, like the button that sends it. The sent
+and stored text stay the same, and Edit is not offered. Text a person wrote shows
+as it was sent.
+
+While Aomi works, a guest sees the ordinary `WorkingTrace` in the words column
+of `GuidedWorking` (`frame/guided/working.tsx`), beside a track with one pearl per
+finished step. Beside few words the pearl stands close and level with them, and
+settles in the middle of its room as the trace grows. A long trace scrolls under
+its first line. In one column the pearl gets smaller to stay above the message
+box, and leaves when there is no room (`keepClear` in `frame/guided/canvas.ts`).
+The same trace folds to that line when a guest is asked
+something, and for the answer even while the guest reads a step. Focus inside
+moves to the line, which opens the trace again. For a guest a step opens
+only to fields the host decoded, never to raw arguments or results.
+
+On a wide page a pending question goes on in the words column, with its hint and
+buttons, and the choices stand where an answer has its picture. On a narrow page
+they share one column and `useRoomLeft` (`frame/guided/index.tsx`) sizes the
+choices to the height above the message box. If the smallest still do not fit,
+the page starts scrolled to the choices and buttons. The pearl among the keys
+fades before it reaches the message box, and the copyright line is hidden while
+keys are drawn.
+
+`GuidedStage` (`frame/guided/stage.tsx`) keeps the sky and pearl on screen
+across the story dial, waiting screen, questions and results. With reduced
+motion, the canvas switches scenes in one frame. Guided illustrations use
+structured readings. Interactive charts in replies still use the shared
+chat renderers. When `portfolio_read` reads a public wallet for a guest,
+the widget watches it in memory to enrich form options.

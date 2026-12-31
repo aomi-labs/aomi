@@ -12,12 +12,12 @@ import { ConfirmDialog } from "@/ui/aomi/confirm-dialog";
 /** A popup's ⋯ menu, with removal behind one confirmation. */
 export function RemovalMenu({
   subject,
-  items,
+  items = [],
   description,
   remove,
 }: {
   subject: string;
-  items: MenuItem[];
+  items?: MenuItem[];
   description: ReactNode;
   /** Resolves with a message when nothing was removed. */
   remove: () => Promise<string | undefined>;

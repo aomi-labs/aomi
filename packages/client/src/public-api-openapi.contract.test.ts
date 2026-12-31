@@ -126,7 +126,9 @@ describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
       ].post,
     ];
     for (const operation of operations) {
-      expect(operation.security).toEqual([{ aomiOAuth: ["aomi:act"] }]);
+      // Reading a commit needs read; moving one needs execute.
+      const scope = "requestBody" in operation ? "aomi:execute" : "aomi:read";
+      expect(operation.security).toEqual([{ aomiOAuth: [scope] }]);
       expect(operation.parameters).toContainEqual(
         expect.objectContaining({
           name: "x-thread-id",

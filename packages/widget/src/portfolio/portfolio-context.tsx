@@ -13,6 +13,7 @@ import {
 import {
   chainService,
   type Event,
+  type PortfolioDetails,
   type PortfolioResponse,
   type PortfolioInventoryQuery,
   type PortfolioInventory,
@@ -66,8 +67,6 @@ export type PortfolioContextValue = {
   wallets: PortfolioWalletInfo[];
   data: PortfolioResponse | null;
   status: PortfolioStatus;
-  /** A newer read is on its way while the last one shows. */
-  refreshing: boolean;
   /** A fresh read is still landing (its request, or its later stages). */
   updating: boolean;
   /** The last refresh failed; what was read before still shows. */
@@ -103,7 +102,35 @@ export type PortfolioContextValue = {
     asset: string,
     span: PriceHistorySpan,
   ) => Promise<PriceHistoryResponse>;
+  /** The slower facts of one position, by its key. */
+  details: (key: string, span: PriceHistorySpan) => Promise<PortfolioDetails>;
 };
+
+/** Shares in-flight reads, limits how many are kept and rereads stale ones. */
+function sharedReads<T>(
+  fetch: (id: string, span: PriceHistorySpan) => Promise<T>,
+) {
+  const reads = new Map<string, { read: Promise<T>; until: number }>();
+  return (id: string, span: PriceHistorySpan) => {
+    const key = id + "|" + span;
+    const cached = reads.get(key);
+    if (cached && cached.until > Date.now()) return cached.read;
+    reads.delete(key);
+    if (reads.size >= 32) reads.delete(reads.keys().next().value!);
+    const read = fetch(id, span);
+    const entry = { read, until: Infinity };
+    reads.set(key, entry);
+    read.then(
+      () => {
+        entry.until = Date.now() + 5 * 60_000;
+      },
+      () => {
+        if (reads.get(key) === entry) reads.delete(key);
+      },
+    );
+    return read;
+  };
+}
 
 const PortfolioContext = createContext<PortfolioContextValue | null>(null);
 
@@ -241,7 +268,6 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   const {
     data,
     status,
-    refreshing,
     updating,
     refreshFailed,
     canRefresh,
@@ -251,7 +277,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     chooseToken,
     forget,
   } = usePortfolioReads({
-    client: aomi.raw,
+    portfolio: aomi.portfolio,
     scope,
     addresses,
     open,
@@ -365,35 +391,21 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
 
   const inventory = useCallback(
     (query: PortfolioInventoryQuery, signal: AbortSignal) =>
-      aomi.raw.getPortfolioTokens(query, { signal }),
+      aomi.portfolio.tokens(query, { signal }),
     [aomi],
   );
-  // Share in-flight reads. Limit retained charts and refresh stale prices.
-  const history = useMemo(() => {
-    const charts = new Map<
-      string,
-      { read: Promise<PriceHistoryResponse>; until: number }
-    >();
-    return (asset: string, span: PriceHistorySpan) => {
-      const key = asset + "|" + span;
-      const cached = charts.get(key);
-      if (cached && cached.until > Date.now()) return cached.read;
-      charts.delete(key);
-      if (charts.size >= 32) charts.delete(charts.keys().next().value!);
-      const read = aomi.raw.getPriceHistory({ asset, span });
-      const entry = { read, until: Infinity };
-      charts.set(key, entry);
-      read.then(
-        () => {
-          entry.until = Date.now() + 5 * 60_000;
-        },
-        () => {
-          if (charts.get(key) === entry) charts.delete(key);
-        },
-      );
-      return read;
-    };
-  }, [aomi]);
+  const history = useMemo(
+    () =>
+      sharedReads((asset, span) =>
+        aomi.portfolio.priceHistory({ asset, span }),
+      ),
+    [aomi],
+  );
+  const details = useMemo(
+    () =>
+      sharedReads((key, span) => aomi.portfolio.positionDetails({ key, span })),
+    [aomi],
+  );
 
   const saveWatches = useCallback(
     (next: string[]) => {
@@ -437,7 +449,6 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       wallets,
       data,
       status: restoring ? "loading" : status,
-      refreshing,
       updating,
       refreshFailed,
       load,
@@ -452,10 +463,12 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       chooseToken: storage ? chooseToken : null,
       ask,
       history,
+      details,
     }),
     [
       ask,
       history,
+      details,
       canRefresh,
       all,
       data,
@@ -464,7 +477,6 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       positions,
       refresh,
       refreshFailed,
-      refreshing,
       updating,
       restoring,
       status,

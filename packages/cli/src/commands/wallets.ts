@@ -1,11 +1,17 @@
 import {
   serviceName,
+  shortAddress,
+  type Aomi,
   type AomiAccountWallet,
   type AomiAgentWallet,
+  type AomiWalletFamily,
 } from "@aomi-labs/client";
 import { privateKeyToAccount } from "viem/accounts";
 import {
+  CliError,
+  confirm,
   connect,
+  explained,
   json,
   out,
   table,
@@ -13,6 +19,7 @@ import {
   type ConnectFlags,
 } from "../context";
 import { loadState, updateState } from "../state";
+import { plain } from "../trace";
 
 type Flags = ConnectFlags & { json?: boolean };
 const solana = async () =>
@@ -101,6 +108,84 @@ export async function balance(flags: Flags, id: string): Promise<void> {
         `${network.name}  ${asset.amount} ${asset.symbol}${asset.usd ? `  $${asset.usd}` : ""}`,
       );
   }
+}
+
+const REFUSALS = {
+  invalid_name: "A wallet's name has 1 to 60 characters",
+  agent_wallet_unavailable: "Aomi can't make agent wallets right now",
+  agent_wallet_provider_error: "The key provider didn't answer; try again",
+  agent_wallet_busy:
+    "A trade from this wallet is still open; settle or reject it first: aomi tx",
+  delegation_wallet_scope:
+    "This wallet acts for another service; manage it in Settings on Aomi",
+};
+
+function printAgentWallet(flags: Flags, verb: string, wallet: AomiAgentWallet) {
+  if (flags.json) return json(wallet);
+  out(`${verb} ${wallet.name}`);
+  for (const key of wallet.addresses)
+    out(`${key.wallet_id}  ${key.family}  ${key.address}`);
+}
+
+/** The agent wallet behind one of its `w_` ids, with every key it has. */
+async function agentWallet(aomi: Aomi, id: string): Promise<AomiAgentWallet> {
+  const { wallets } = await explained(
+    aomi.account.wallets.agentWallets(),
+    REFUSALS,
+  );
+  const found = wallets.find(
+    (wallet) =>
+      wallet.id === id || wallet.addresses.some((key) => key.wallet_id === id),
+  );
+  if (!found) throw new CliError(`No agent wallet ${id}; see aomi wallets`);
+  return found;
+}
+
+export async function create(
+  flags: Flags & { family?: AomiWalletFamily },
+  name: string,
+): Promise<void> {
+  const aomi = await connect(flags);
+  const made = await explained(
+    aomi.account.wallets.createAgentWallet({
+      name,
+      families: flags.family && [flags.family],
+    }),
+    REFUSALS,
+  );
+  printAgentWallet(flags, "Created", made);
+}
+
+export async function rename(
+  flags: Flags,
+  id: string,
+  name: string,
+): Promise<void> {
+  const aomi = await connect(flags);
+  const wallet = await agentWallet(aomi, id);
+  const renamed = await explained(
+    aomi.account.wallets.updateAgentWallet(wallet.id, { name }),
+    REFUSALS,
+  );
+  printAgentWallet(flags, "Renamed to", renamed);
+}
+
+/** Hide an agent wallet from chats. Only the Portal can bring it back. */
+export async function archive(
+  flags: Flags & { yes?: boolean },
+  id: string,
+): Promise<void> {
+  const aomi = await connect(flags);
+  const wallet = await agentWallet(aomi, id);
+  const keys = wallet.addresses.map((key) => shortAddress(key.address));
+  const question = `Archive ${wallet.name} (${keys.join(", ")})? Its funds stay in it, and only Settings on Aomi can restore it.`;
+  if (!flags.yes && !(await confirm(plain(question))))
+    throw new CliError("Not archived");
+  const archived = await explained(
+    aomi.account.wallets.updateAgentWallet(wallet.id, { archived: true }),
+    REFUSALS,
+  );
+  printAgentWallet(flags, "Archived", archived);
 }
 
 /** Make `id` the wallet the current thread trades with. */

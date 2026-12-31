@@ -75,9 +75,10 @@ export function shownWallets(
 }
 
 /** The mainnets an EVM agent address works on, from the SDK's chain list. */
-export const EVM_NETWORKS: readonly string[] = SUPPORTED_CHAINS.filter(
-  (chain) => !CHAINS_BY_ID[chain.id]?.testnet && chain.id !== 31337,
-).map((chain) => chain.name);
+export const EVM_NETWORKS: readonly { id: number; name: string }[] =
+  SUPPORTED_CHAINS.filter(
+    (chain) => !CHAINS_BY_ID[chain.id]?.testnet && chain.id !== 31337,
+  ).map(({ id, name }) => ({ id, name }));
 
 /** Any asset with a nonzero amount on a network that could be read. */
 export const holdsFunds = (balances: readonly AomiAgentWalletBalances[]) =>

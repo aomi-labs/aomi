@@ -101,7 +101,7 @@ export function callerClaims(principal: Exclude<Principal, { kind: "none" }>) {
   } as const;
 }
 
-/** Approving lets Aomi sign with an agent wallet: a first-party session or an OAuth client, never a guest or widget. */
+/** `approve` routes can lead Aomi to sign: a first-party session or an OAuth client, never a guest or widget. */
 function mayApprove(principal: Exclude<Principal, { kind: "none" }>): boolean {
   return principal.kind !== "widget" && !principal.guest;
 }
@@ -332,11 +332,13 @@ async function serve(
   const scopes = authorize(principal, need, ctx);
   // One JSON-RPC object per request: a batch would carry tools the edge never judged.
   if (isMcp && call === null) return mcpBadRequest();
-  if (row.approve && principal.kind !== "none" && !mayApprove(principal))
+  if (row.approve && principal.kind !== "none" && !mayApprove(principal)) {
+    if (row.to === "agent") throw new PrincipalError(403, "insufficient_scope", scopes);
     return Response.json(
       { code: "commit_approval_forbidden", status: 403 },
       { status: 403 },
     );
+  }
   // Approving with a click is only as strong as the login: an old session signs in again. A session sent as a
   // bearer is the cookie's own token, so it gets no exemption.
   if (
@@ -507,7 +509,8 @@ export async function handlePortalRequest(request: Request, ctx: PortalContext):
     return new Response(null, { status: 404 });
   const start = pathname === "/start" ? answerStart(request) : null;
   if (start) return start;
-  if (pathname === "/api/onboarding") return opening(request, ctx);
+  if (pathname === "/api/onboarding")
+    return opening(request, ctx, (own) => handlePortalRequest(own, ctx));
   if (pathname === "/api/developer/projects") {
     try {
       if (request.headers.has("authorization") || (request.method !== "GET" && request.headers.get("origin") !== new URL(request.url).origin))

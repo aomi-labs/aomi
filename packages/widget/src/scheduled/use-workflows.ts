@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
-import { running } from "./model";
-import { useAomiRuntime, useDisplayQuery } from "@aomi-labs/react";
+import { runActive } from "@aomi-labs/client";
+import { useDisplayQuery } from "@aomi-labs/react";
+import { useAomi } from "@/account/transport";
 
 const FAST = 3000;
 const SLOW = 15000;
@@ -70,16 +71,16 @@ export function useWorkflows(
     runId?: string;
   } = {},
 ) {
-  const { account } = useAomiRuntime();
+  const aomi = useAomi();
   const result = useDisplayQuery({
     resource: "scheduled",
     parameters: ["workflows", viewer],
     enabled: !!viewer,
     staleTime: 0,
-    fetcher: (signal) => account.listWorkflows(signal),
+    fetcher: (signal) => aomi.workflows.list({ signal }),
   });
   const { refetch, data } = result;
-  const inFlight = data?.runs.some(running);
+  const inFlight = data?.runs.some(runActive);
 
   const receipt = runId
     ? data?.runs.find((r) => r.thread_id === runId || r.job_id === runId)

@@ -25,7 +25,8 @@ import { portalContext } from "./context";
 const account = vi.hoisted(() => ({
   lookups: 0,
   accountOverride: null as string | null,
-  sessionFails: false,
+  /** How many of the next session lookups fail. */
+  failedLookups: 0,
   /** How long ago every session signed in; `null` leaves the creation time out. */
   sessionAgeMs: 0 as number | null,
 }));
@@ -35,7 +36,10 @@ vi.mock("../auth/server", async (importOriginal) => ({
     api: {
       getSession: async ({ headers }: { headers: Headers }) => {
         account.lookups += 1;
-        if (account.sessionFails) throw new Error("database unavailable");
+        if (account.failedLookups > 0) {
+          account.failedLookups -= 1;
+          throw new Error("database unavailable");
+        }
         const authorization = headers.get("authorization");
         const name = authorization
           ? authorization.slice("Bearer ".length)
@@ -323,7 +327,7 @@ beforeEach(() => {
   mcpReply = null;
   account.lookups = 0;
   account.accountOverride = null;
-  account.sessionFails = false;
+  account.failedLookups = 0;
   account.sessionAgeMs = 0;
   resetJwksCache();
   resetEdgeServices();
@@ -1763,13 +1767,31 @@ describe("portal surface: backend /api allowlist, payment and public routes", ()
   });
 
   it("fails closed as a server fault when the session store is down", async () => {
-    account.sessionFails = true;
+    account.failedLookups = Infinity;
     const response = await portal("/v1/agent/sessions", {
       headers: { cookie: "session=user" },
       origin: PORTAL,
     });
     expect(response.status).toBe(500);
     expect(seen).toHaveLength(0);
+  });
+
+  it("forwards a signature once when one session lookup fails", async () => {
+    account.failedLookups = 1;
+    const body = JSON.stringify({ kind: "signed", payloads: ["0xsigned"] });
+    const response = await portal(
+      "/api/commits/4073290d-69b2-4118-88a4-7907033f4831/manual",
+      {
+        method: "POST",
+        headers: { cookie: "session=user", "content-type": "application/json" },
+        body,
+        origin: PORTAL,
+      },
+    );
+    expect(response.status).toBe(200);
+    expect(account.lookups).toBe(2);
+    expect(seen).toHaveLength(1);
+    expect(seen[0].body).toBe(body);
   });
 });
 
@@ -2635,6 +2657,139 @@ describe("dedicated agent MCP host", () => {
       expect(seen.at(-1)!.headers["payment-signature"]).toBe("sig");
     }
     expect(seen).toHaveLength(2);
+  });
+});
+
+describe("Pipeline REST scopes", () => {
+  const commit = "/v1/pipeline/evm/commits/00000000-0000-0000-0000-000000000001";
+  const send = async (method: string, path: string, scope: string) =>
+    portal(path, {
+      method,
+      headers: {
+        authorization: `Bearer ${await oauthToken({ sub: "user", scope, aud: `${PORTAL}/v1/pipeline` })}`,
+        "content-type": "application/json",
+      },
+      ...(method === "POST" ? { body: "{}" } : {}),
+    });
+
+  it.each([
+    "/v1/pipeline/evm/build",
+    "/v1/pipeline/evm/stage",
+    "/v1/pipeline/evm/simulate",
+    "/v1/pipeline/evm/commit",
+    "/v1/pipeline/svm/build",
+    "/v1/pipeline/svm/stage",
+    "/v1/pipeline/svm/simulate",
+    "/v1/pipeline/svm/commit",
+    "/v1/pipeline/operations/evm_stage_tx",
+    "/v1/pipeline/packages/aomi%2Ferc20/operations/transfer",
+    `${commit}/manual`,
+    `${commit}/wallet-attempts`,
+  ])("mints aomi:execute for POST %s and refuses less", async (path) => {
+    for (const scope of ["offline_access", "aomi:read", "aomi:act"]) {
+      const refused = await send("POST", path, scope);
+      expect(refused.status, scope).toBe(403);
+      expect(refused.headers.get("www-authenticate")).toContain('error="insufficient_scope"');
+    }
+    expect(seen).toHaveLength(0);
+    expect((await send("POST", path, "aomi:execute")).status).toBe(200);
+    expect((await upstreamBearer(seen[0])).payload.scope).toBe("aomi:execute");
+  });
+
+  it("forwards a paid retry for a grant holding execute and payments:submit", async () => {
+    const retry = async (scope: string) =>
+      portal("/v1/pipeline/evm/build", {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${await oauthToken({ sub: "user", scope, aud: `${PORTAL}/v1/pipeline` })}`,
+          "content-type": "application/json",
+          "payment-signature": "sig",
+        },
+        body: "{}",
+      });
+    for (const scope of ["aomi:execute", "aomi:act payments:submit"])
+      expect((await retry(scope)).status, scope).toBe(403);
+    expect(seen).toHaveLength(0);
+    expect((await retry("aomi:execute payments:submit")).status).toBe(200);
+    expect(seen[0].headers["payment-signature"]).toBe("sig");
+    expect((await upstreamBearer(seen[0])).payload.scope).toBe("aomi:execute payments:submit");
+  });
+
+  const sessions = {
+    "portal user": { headers: { cookie: "session=user" }, origin: PORTAL },
+    "CLI session": { headers: { authorization: "Bearer user" } },
+    "portal guest": { headers: { cookie: "session=guest" }, origin: PORTAL },
+    "guest bearer": { headers: { authorization: "Bearer guest" } },
+    "widget guest": { headers: { authorization: "Bearer aomi_wst_guest" }, origin: PARTNER },
+    "widget user": { headers: { authorization: "Bearer aomi_wst_user" }, origin: PARTNER },
+  };
+  const sendAs = (name: keyof typeof sessions, method: string, path: string, extra: Record<string, string> = {}) => {
+    const { headers, ...rest } = sessions[name];
+    return portal(path, {
+      ...rest,
+      method,
+      headers: { ...headers, "content-type": "application/json", ...extra },
+      ...(method === "POST" ? { body: "{}" } : {}),
+    });
+  };
+  const steps = ["build", "stage", "simulate", "commit"].map((step) => `/v1/pipeline/evm/${step}`);
+  const posts = [...steps, "/v1/pipeline/operations/evm_stage_tx", `${commit}/manual`];
+
+  it.each(["portal user", "CLI session"] as const)("mints aomi:execute for a signed-in %s", async (name) => {
+    for (const path of posts) {
+      expect((await sendAs(name, "POST", path)).status, path).toBe(200);
+      expect((await upstreamBearer(seen.at(-1)!)).payload).toMatchObject({
+        scope: "aomi:execute",
+        principal_class: "user",
+      });
+    }
+    expect((await sendAs(name, "POST", posts[0], { "payment-signature": "sig" })).status).toBe(200);
+    expect((await upstreamBearer(seen.at(-1)!)).payload.scope).toBe("aomi:execute payments:submit");
+  });
+
+  it.each(["portal guest", "guest bearer", "widget guest", "widget user"] as const)(
+    "refuses every POST from a %s and still serves its reads",
+    async (name) => {
+      for (const path of posts) {
+        const refused = await sendAs(name, "POST", path);
+        expect(refused.status, path).toBe(403);
+        expect(await refused.json()).toMatchObject({ error: { code: "insufficient_scope" } });
+      }
+      expect(seen).toHaveLength(0);
+      for (const path of ["/v1/pipeline", "/v1/pipeline/operations", commit]) {
+        expect((await sendAs(name, "GET", path)).status, path).toBe(200);
+        expect((await upstreamBearer(seen.at(-1)!)).payload.scope).toBe("aomi:read");
+      }
+    },
+  );
+
+  it("refuses a guest OAuth grant, even one naming execute", async () => {
+    for (const scope of ["aomi:act", "aomi:execute"]) {
+      const token = await oauthToken({ sub: "guest", guest: true, scope, aud: `${PORTAL}/v1/pipeline` });
+      const refused = await portal(posts[0], {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+        body: "{}",
+      });
+      expect(refused.status, scope).toBe(403);
+    }
+    expect(seen).toHaveLength(0);
+  });
+
+  it("answers 401 to an anonymous call, paid or not, and to a project key", async () => {
+    for (const headers of [
+      {},
+      { "payment-signature": "sig" },
+      { authorization: `Bearer aomi_pk_${"1".repeat(64)}` },
+    ] as Record<string, string>[])
+      expect((await portal(posts[0], { method: "POST", headers, body: "{}" })).status).toBe(401);
+    expect(seen).toHaveLength(0);
+  });
+
+  it("reads a commit with aomi:read", async () => {
+    expect((await send("GET", commit, "offline_access")).status).toBe(403);
+    expect((await send("GET", commit, "aomi:read")).status).toBe(200);
+    expect((await upstreamBearer(seen[0])).payload.scope).toBe("aomi:read");
   });
 });
 

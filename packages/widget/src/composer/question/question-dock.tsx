@@ -1,7 +1,8 @@
 "use client";
 
 import { Notice } from "@/ui/aomi/notice";
-import { type ReactNode, useId, useState, useRef } from "react";
+import { createPortal } from "react-dom";
+import { type ReactNode, useContext, useId, useState, useRef } from "react";
 import { AnimatePresence, useIsPresent, useReducedMotion } from "motion/react";
 import * as m from "motion/react-m";
 import type { UserInputAction } from "@aomi-labs/client";
@@ -14,7 +15,16 @@ import { DURATION, useIsomorphicLayoutEffect } from "@/ui/aomi/motion";
 import { useScrollEdges } from "@/lib/use-scroll-edges";
 import { cn } from "@/lib/cn";
 import { AomiButton } from "@/ui/aomi/button";
-import { answerFor, fieldsFor, initialAnswer } from "@aomi-labs/client/viem";
+import {
+  amountDraft,
+  answerFor,
+  fieldsFor,
+  initialAnswer,
+} from "@aomi-labs/client/viem";
+import { QuestionContext, guidedVisual } from "@/frame/guided-evidence";
+import { guidedRates, HELP, isHelp } from "@/frame/guided-rates";
+import { GuidedChoice, GuidedAmount } from "@/frame/guided";
+import { GuidedQuestionSlot, useOnboarding } from "@/frame/onboarding";
 import { useChoices } from "./options";
 import { QuestionField } from "./field";
 import { Fold, FoldCaret } from "@/ui/aomi/fold";
@@ -41,18 +51,26 @@ export function QuestionDock({ composer, references }: Props) {
   const action = runtime?.pendingActions?.find(
     (a): a is UserInputAction => a.request?.type === "user_input",
   );
+  const guided = useOnboarding();
+  const question = action && (
+    <Question
+      key={action.id + ":" + action.revision}
+      action={action}
+      references={references}
+      composer={composer}
+    />
+  );
+  // Page controls live in a portal. Waiting for the dock's exit animation
+  // would hold the next question behind an unmounted motion element.
   return (
     <>
-      <AnimatePresence key={runtime?.currentThreadId} mode="wait">
-        {action && (
-          <Question
-            key={action.id + ":" + action.revision}
-            action={action}
-            references={references}
-            composer={composer}
-          />
-        )}
-      </AnimatePresence>
+      {guided ? (
+        question
+      ) : (
+        <AnimatePresence key={runtime?.currentThreadId} mode="wait">
+          {question}
+        </AnimatePresence>
+      )}
       {!action && composer?.()}
     </>
   );
@@ -102,6 +120,13 @@ function Question({
   const ScopeIcon = scope?.WalletIcon ?? WalletIcon;
   const viewport = useScrollEdges<HTMLFieldSetElement>(!collapsed, field.name);
   const written = action.request.kind === "form";
+  const guided = Boolean(useOnboarding());
+  const slot = useContext(GuidedQuestionSlot);
+  // A guest can always ask for help with a choice. The agent usually offers it.
+  const helpChoice = field.options?.find(isHelp);
+  const singleChoice =
+    field.field_type === "select" || field.field_type === "radio";
+  const help = guided && written && singleChoice && !helpChoice;
   const textField = field.field_type === "text";
   const update = (value: (typeof drafts)[number]) =>
     setDrafts(drafts.map((d, i) => (i === step ? value : d)));
@@ -111,9 +136,14 @@ function Question({
     const reply = (text ? String(selection ?? "") : replies[i])?.trim();
     const refs = i === step ? references : tags[i];
     if (!reply || (text && !refs?.length)) return selection;
+    // Typed words replace a request for help.
+    const chosen =
+      guided && f.options?.some((o) => o.id === selection && isHelp(o))
+        ? undefined
+        : selection;
     return {
       reply,
-      ...(!text && selection !== undefined && { selection }),
+      ...(!text && chosen !== undefined && { selection: chosen }),
       ...(refs?.length && { references: refs }),
     };
   });
@@ -182,6 +212,136 @@ function Question({
     }
   }
 
+  // Same drafts, validation, Help and submit path as the normal question
+  // dock. Only move simple guest controls into the centre of the page.
+  const simple =
+    guided && slot && written && fields.length === 1 && field.required;
+  const choose =
+    simple &&
+    singleChoice &&
+    choices.length >= 2 &&
+    choices.length <= 5 &&
+    choices.every((o) => !o.owner && !o.chain && !o.detail && !o.Icon);
+  const amount =
+    simple && q && q.max && Number(q.max) > Number(q.min ?? 0) ? q : undefined;
+  const pick = (value: (typeof drafts)[number]) => {
+    update(value);
+    if (help && replies[step] === HELP) setReplies({ ...replies, [step]: "" });
+  };
+  const fullPage = present && (choose || amount) && slot;
+  const askForHelp = help && (
+    <AomiButton
+      variant="ghost"
+      size={fullPage ? undefined : "sm"}
+      disabled={busy}
+      onClick={() => {
+        update(undefined);
+        setReplies({ ...replies, [step]: HELP });
+      }}
+    >
+      {HELP}
+    </AomiButton>
+  );
+  if (fullPage) {
+    const value = typeof current === "string" ? current : "";
+    const context = action.request.onboarding;
+    const visual =
+      context && !context.result ? guidedVisual(context) : undefined;
+    const rates =
+      choose &&
+      !context &&
+      guidedRates(choices, runtime.events ?? [], action.turn_id, Date.now());
+    const problem =
+      amount && amountDraft(String(drafts[step] ?? ""), amount).hint;
+    const notes = (
+      <>
+        <QuestionContext block={context} />
+        {problem && <p role="alert">{problem}</p>}
+        {field.description && <p>{field.description}</p>}
+        {error && <p role="alert">{error}</p>}
+      </>
+    );
+    return (
+      <>
+        {createPortal(
+          <div className="aui-guided-form">
+            {amount ? (
+              <>
+                <GuidedAmount
+                  visual={visual}
+                  question={field.label}
+                  value={value}
+                  unit={amount.token}
+                  min={amount.min ?? "0"}
+                  max={amount.max!}
+                  decimals={amount.decimals}
+                  disabled={busy}
+                  onChange={update}
+                />
+                <label>
+                  Exact amount ({amount.token}){" "}
+                  <input
+                    inputMode="decimal"
+                    disabled={busy}
+                    value={String(drafts[step] ?? "")}
+                    onChange={(e) => update(e.target.value)}
+                  />
+                </label>
+              </>
+            ) : (
+              <GuidedChoice
+                visual={visual}
+                question={field.label}
+                choices={choices
+                  .filter((o) => !rates || o.id !== helpChoice?.id)
+                  .map(({ id, label, description }) => ({
+                    id,
+                    label,
+                    description,
+                    rate: rates ? rates.get(id) : undefined,
+                  }))}
+                selected={value}
+                disabled={busy}
+                onPick={pick}
+              >
+                {notes}
+              </GuidedChoice>
+            )}
+            {amount && notes}
+            <div className="aui-guided-actions flex flex-wrap justify-center gap-2">
+              {rates && helpChoice && (
+                <AomiButton
+                  variant="ghost"
+                  disabled={busy}
+                  aria-pressed={value === helpChoice.id}
+                  onClick={() => pick(helpChoice.id)}
+                >
+                  {HELP}
+                </AomiButton>
+              )}
+              {askForHelp}
+              <AomiButton
+                variant="ghost"
+                disabled={busy}
+                onClick={() => void send(true)}
+              >
+                Skip
+              </AomiButton>
+              <AomiButton
+                variant="primary"
+                disabled={busy || invalid}
+                onClick={() => void send(false)}
+              >
+                {busy ? "Sending…" : "Continue"}
+              </AomiButton>
+            </div>
+          </div>,
+          fullPage,
+        )}
+        {composer?.(reply && { ...reply, isDisabled: busy })}
+      </>
+    );
+  }
   const skip = (
     <AomiButton
       variant="ghost"
@@ -310,12 +470,15 @@ function Question({
                       {field.description}
                     </p>
                   )}
+                  {step === 0 && (
+                    <QuestionContext block={action.request.onboarding} />
+                  )}
                   <QuestionField
                     field={field}
                     choices={choices}
                     sharedWallet={Boolean(scope)}
                     draft={drafts[step]}
-                    change={update}
+                    change={pick}
                   />
                 </div>
               </m.fieldset>
@@ -341,6 +504,7 @@ function Question({
                       "Choose a split"
                     ) : null}
                   </span>
+                  {askForHelp}
                   {skip}
                   <AomiButton
                     variant="primary"

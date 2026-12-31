@@ -8,13 +8,15 @@ import {
   tokenChainLabel,
 } from "@aomi-labs/client";
 import { useMessage, useThread, type ThreadState } from "@assistant-ui/react";
-import { packageName, type TraceToolPart } from "@aomi-labs/client/trace";
+import {
+  packageName,
+  plainReplyLabels,
+  type TraceToolPart,
+} from "@aomi-labs/client/trace";
 import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
 import { traceIcon } from "./trace-icons";
-import { plainReplyLabels } from "./reply-markdown";
 import { ReplyFlow } from "./reply-flow";
 import { ReplyChart } from "./reply-chart";
-import { PlanCards, planRows } from "./reply-plan";
 import { Preview } from "./reference-preview/card";
 import {
   Reply,
@@ -248,10 +250,6 @@ export function ReplyBlock({
       <code>{plainReplyLabels(body)}</code>
     </pre>
   );
-  if (language === "plan") {
-    const rows = planRows(body);
-    return rows.length ? <PlanCards rows={rows} /> : fallback;
-  }
   return language === "mermaid" ? (
     <ReplyFlow
       body={body}

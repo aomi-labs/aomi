@@ -69,10 +69,13 @@ export function CommitTransactions({
   handle,
   review,
   history = false,
+  network = true,
 }: {
   handle: CommitHandle;
   review: CommitReview;
   history?: boolean;
+  /** Off where the sheet itself names the network. */
+  network?: boolean;
 }) {
   const members = handle.members;
   const legs = commitTransactions(handle.view, review);
@@ -87,9 +90,15 @@ export function CommitTransactions({
   if (!transactions.length) return null;
   if (history)
     return (
-      <section aria-label="Transactions" className="w-full">
+      <section
+        aria-label="Transactions"
+        className="divide-aomi-border-soft w-full divide-y"
+      >
         {transactions.map(({ tx }) => (
-          <HistoryRow key={tx.id} transaction={tx} />
+          // Its own radius would bend the rule between two rows.
+          <div key={tx.id}>
+            <HistoryRow transaction={tx} network={network} />
+          </div>
         ))}
       </section>
     );

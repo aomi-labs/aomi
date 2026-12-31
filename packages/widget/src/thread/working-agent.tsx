@@ -15,7 +15,12 @@ import {
   type TaskRunStep,
 } from "@aomi-labs/react";
 import { useTraceAttribution } from "./trace-attribution";
-import { leadOf, showToolStep, type StepView } from "@aomi-labs/client/trace";
+import {
+  leadOf,
+  showToolStep,
+  type StepView,
+  type TraceToolPart,
+} from "@aomi-labs/client/trace";
 import { activityItems, stepView } from "./trace-display";
 import { ToolStepRow, WorkingNote, toDetailString } from "./working-trace-rows";
 import { plural } from "@/lib/format";
@@ -133,7 +138,7 @@ const completionSummary = (value: unknown): string | undefined => {
  * finds no `label` and falls back to the bare "agent" placeholder.
  */
 const readArgs = (
-  tool: ToolCallMessagePart | undefined,
+  tool: TraceToolPart | undefined,
   agentId: string,
   run: TaskRunState | undefined,
 ): Record<string, unknown> | undefined => {
@@ -186,7 +191,7 @@ const toStatus = (value: unknown): TaskRunStatus | undefined => {
 };
 
 /** The saved workflow's name, with the run started when that is not `main`. */
-const workflowLabel = (tool?: ToolCallMessagePart, live?: string) => {
+const workflowLabel = (tool?: TraceToolPart, live?: string) => {
   const name =
     asText(asRecord(tool?.result)?.workflow_name) || live || "Run workflow";
   return runTitle(name, asText(readArgs(tool, "", undefined)?.run));
@@ -195,7 +200,7 @@ const workflowLabel = (tool?: ToolCallMessagePart, live?: string) => {
 /** The public transcript records per-child status and counts, never private answers. */
 export function transcriptAgent(
   agentId: string,
-  tool?: ToolCallMessagePart,
+  tool?: TraceToolPart,
   run?: TaskRunState,
 ): TaskRunState {
   const batch = asRecord(tool?.result);

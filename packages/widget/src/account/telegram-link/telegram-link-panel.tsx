@@ -23,12 +23,8 @@ import {
   type TelegramLinkResult,
 } from "@aomi-labs/client";
 import { AomiButton, aomiButton } from "@/ui/aomi/button";
-import {
-  AomiSheet,
-  SheetFooter,
-  SheetHeader,
-  sheetBody,
-} from "@/ui/aomi/aomi-sheet";
+import { SheetFooter, SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
+import { SheetStack } from "@/ui/aomi/sheet-stack";
 import { SheetFootnote, WaitingButton } from "@/wallet/picker/sheet-parts";
 import { TelegramMark } from "@/wallet/wallet-brands";
 import { plural } from "@/lib/format";
@@ -278,7 +274,10 @@ export function TelegramLinkPanel({
               };
 
   return (
-    <AomiSheet backdrop={false}>
+    <SheetStack
+      depth={state.step === "loading" || pending ? 0 : 1}
+      backdrop={false}
+    >
       <SheetHeader
         title={header.title}
         description={header.description}
@@ -370,6 +369,6 @@ export function TelegramLinkPanel({
           <SheetFooter>{backToBot}</SheetFooter>
         ) : null}
       </section>
-    </AomiSheet>
+    </SheetStack>
   );
 }

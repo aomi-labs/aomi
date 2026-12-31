@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { test, expect } from "@playwright/test";
 import { WidgetPage } from "../pom/widget";
-import { installHostedWallet } from "../hosted-wallet-fixture";
+import { installHostedWallet, walletChoice } from "../hosted-wallet-fixture";
 
 // Intentionally separate from journey-fixture. These stories must never
 // intercept, stub or replay model, identity or discovery traffic.
@@ -69,10 +69,7 @@ if (evalFile) {
   test("Fresh market ideas and ETH price chart", async ({ page }) => {
     const widget = new WidgetPage(page);
     await open(widget);
-    const refresh = page.getByRole("button", { name: "New ideas" });
-    await expect(refresh).toBeEnabled();
-    await expect(refresh.locator("..").getByRole("button")).toHaveCount(4);
-    await refresh.click();
+    await expect(page.locator(".aomi-guided-headline")).toBeVisible();
     await turn(widget, "Chart ETH prices in USD for the last 30 days.");
     await expect(widget.replies.getByRole("slider")).toBeVisible();
   });
@@ -170,7 +167,7 @@ if (evalFile) {
       );
       await page
         .getByRole("dialog", { name: "Sign in to Aomi" })
-        .getByRole("button", { name: /^MetaMask\b/ })
+        .getByTestId(walletChoice.evm)
         .click();
       expect((await verified).status()).toBe(200);
       await expect(widget.messageList).not.toHaveAttribute("data-page", /\d+/);

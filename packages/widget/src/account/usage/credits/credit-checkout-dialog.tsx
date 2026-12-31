@@ -1,12 +1,8 @@
 "use client";
 
 import { Segmented } from "@/ui/aomi/segmented";
-import {
-  AomiSheet,
-  SheetFooter,
-  SheetHeader,
-  sheetBody,
-} from "@/ui/aomi/aomi-sheet";
+import { SheetFooter, SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
+import { SheetStack } from "@/ui/aomi/sheet-stack";
 import {
   lazy,
   Suspense,
@@ -789,7 +785,10 @@ export function CreditCheckoutDialog({
 
   if (!open) return null;
   return (
-    <AomiSheet onClose={close}>
+    <SheetStack
+      depth={{ amount: 0, method: 1, card: 2, wallet: 2 }[step]}
+      onClose={close}
+    >
       <SheetHeader
         title={header.title}
         description={header.description}
@@ -808,7 +807,7 @@ export function CreditCheckoutDialog({
       {actions ? (
         <SheetFooter ref={setCardFooter}>{actions}</SheetFooter>
       ) : null}
-    </AomiSheet>
+    </SheetStack>
   );
 }
 
