@@ -70,6 +70,14 @@ function readFor(action: Next, block: GuidedBlock) {
   return { label: "Explore alternatives", request: requests.explore };
 }
 
+/** The answer names no concrete next step. */
+export function onlyExplores(action: Next, block: GuidedBlock) {
+  return (
+    action.gate === "guest" &&
+    readFor(action, block).request === requests.explore
+  );
+}
+
 // The button's name when the answer that offered it can't tell.
 const names = new Map<string, string>([
   [requests.swap + READ_ONLY, "Recheck the swap route"],
@@ -98,7 +106,7 @@ export function fixedRequestLabel(text: string, answer?: GuidedBlock) {
   return action.gate === "sign_in" ? "Continue" : label;
 }
 
-function InSignInSlot({ children }: { children: ReactNode }) {
+export function InSignInSlot({ children }: { children: ReactNode }) {
   const slot = useContext(SignInSlot);
   if (slot === undefined) return children;
   return slot && createPortal(children, slot);

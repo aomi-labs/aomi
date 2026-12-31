@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { trackOnboarding } from "@aomi-labs/app-kit/analytics";
 
 type Suggestion = {
@@ -61,7 +68,11 @@ async function getOpening(allowStale: boolean, signal: AbortSignal) {
   return { data, stale: response.headers.get("X-Aomi-Stale") === "1" };
 }
 
-export function usePortalOnboarding(enabled: boolean, signedIn: boolean) {
+export function usePortalOnboarding(
+  enabled: boolean,
+  signedIn: boolean,
+  notice?: ReactNode,
+) {
   const viewed = useRef(false);
   const [opening, setOpening] = useState<Opening>();
   const [failed, setFailed] = useState(false);
@@ -201,6 +212,7 @@ export function usePortalOnboarding(enabled: boolean, signedIn: boolean) {
             suggestions: opening?.suggestions ?? empty,
             loading: !opening && !(late && failed),
             slow: late,
+            notice,
             refresh: () => {
               trackOnboarding("refresh");
               batches.current?.refresh();
@@ -210,6 +222,6 @@ export function usePortalOnboarding(enabled: boolean, signedIn: boolean) {
             onInvite: trackOnboarding,
           }
         : undefined,
-    [enabled, opening, late, failed, onAdvance],
+    [enabled, opening, late, failed, notice, onAdvance],
   );
 }

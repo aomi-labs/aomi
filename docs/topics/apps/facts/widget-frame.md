@@ -401,7 +401,7 @@ question can carry facts and readings on its user-input request. They stay
 with that revision and reappear on its history page. The result page reads
 the optional `onboarding` block from the completed assistant message. Both
 paths resolve evidence within their own block. Only complete role sets drive a
-relationship, with single readings or the pearl as fallbacks. Readings keep
+relationship. An answer falls back to the pearl alone, a question to no picture. Readings keep
 their units, times and sources in a disclosure, in plain words
 (`frame/guided/words.ts`). The backend names each subject. A raw id is left out,
 and two rates get no picture unless both have a name.
@@ -414,6 +414,9 @@ ordinary Markdown and the `{{offer_sign_in}}` invitation.
 
 A structured result has one primary action. A guest action sends a fixed
 read-only follow-up on click, never the action's label, target or amount.
+When a guest's latest answer names no concrete next step, that action is
+“Sign up to continue”, which opens the sign-in picker and sends nothing.
+On an earlier page “Continue” only turns to the next page.
 A verified swap or lending option can invite sign-in for an account-specific
 next step. After sign-in, “Continue” shows the same swap or lending request
 and sends it only on click.
@@ -424,9 +427,9 @@ the picker verifies the account and the thread is restored. The permission
 expires after five minutes and is never persisted. Cancelling, changing
 threads or owners, and an unrelated login cannot trigger it. Without a verified
 handoff the user can still tap “Check now” after signing in.
-A trailing Markdown sign-in marker cannot add a second invitation. “Try another idea” returns to page zero in the same
+A trailing Markdown sign-in marker cannot add a second invitation. “Back to home” returns to page zero in the same
 thread, even when the agent omitted follow-ups. Only the newest completed
-answer has active actions. Signing in never changes market limits.
+answer can send or sign in. Signing in never changes market limits.
 
 Portal fetches public ideas from `GET /api/onboarding` without credentials.
 When no batch is cached, Edge signs in its own guest and sends one ordinary
@@ -473,7 +476,7 @@ never enters the session. A quote still requires a fresh venue read.
 
 The frame sets `userState.ext.onboarding` for guest turns. If an account adds
 a useful next step, a completed answer may end with a separate
-`{{offer_sign_in}}` paragraph. “Sign in to continue” opens the wallet picker
+`{{offer_sign_in}}` paragraph. “Sign up to continue” opens the wallet picker
 even when the conversation contains no amount or quote. Up to two prompt lines
 above the marker offer alternatives. The frame ignores any label in the marker.
 Only the latest actionable reply can show the invitation. “Keep exploring”
@@ -511,6 +514,8 @@ answers the pending question or follows up on the running turn.
 The line under the pill is the copyright notice. Its year comes from the
 visitor’s clock, so server HTML leaves the text out. It is small and
 grey on the first page’s pearl and pale on the blue pages, quiet on purpose, and hides on screens under 34rem high.
+The host can put a line of its own there (`notice`), at full strength and also
+over the keys. Portal asks about cookies in it.
 
 An arrow named “Back” sits above the words, on their left edge, on every page
 after the first and on an opened story. It goes one page back and sends nothing.

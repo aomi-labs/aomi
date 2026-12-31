@@ -161,11 +161,13 @@ const never = () => () => {};
 /** The small line under the box. The year is the reader's own, so the server
  * leaves the line out rather than guess, and its place is kept. */
 export function GuestRights() {
+  const notice = useOnboarding()?.notice;
   const year = useSyncExternalStore(
     never,
     () => new Date().getFullYear(),
     () => undefined,
   );
+  if (notice) return <div className="aui-guest-notice">{notice}</div>;
   return (
     <p className="aui-guest-rights">
       {year && `© ${year} Aomi Labs. All rights reserved.`}
