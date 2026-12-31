@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { type FC, useContext, useEffect, useRef } from "react";
+import { type FC, memo, useContext, useEffect, useRef } from "react";
 import {
   useMessage,
   type TextMessagePart,
@@ -12,6 +12,7 @@ import {
   useOptionalAomiRuntime,
   useThreadTaskRuns,
   walletContinuationPending,
+  type AomiRuntimeApi,
   type TaskRunState,
 } from "@aomi-labs/react";
 import type { Event, MessageEvent, TurnState } from "@aomi-labs/client";
@@ -79,6 +80,10 @@ export type TurnInput = {
   activeTurnId?: string;
   wallet?: Parameters<typeof walletContinuationPending>[2];
 };
+
+const turnIdOf = (messageId: string, metadata: TurnMetadata | undefined) =>
+  metadata?.aomiTurnId ??
+  (messageId.startsWith("turn:") ? messageId.slice("turn:".length) : undefined);
 
 type TracePart = TextMessagePart | DisplayToolPart;
 
@@ -236,11 +241,7 @@ export function turnParts({
   const finalAnswerStartIndex = metadata?.aomiFinalAnswerStartIndex;
   const continuationTurnIds = metadata?.aomiContinuationTurnIds ?? [];
   const projectedContinuationStates = metadata?.aomiContinuationTurnStates;
-  const turnId =
-    metadata?.aomiTurnId ??
-    (messageId.startsWith("turn:")
-      ? messageId.slice("turn:".length)
-      : undefined);
+  const turnId = turnIdOf(messageId, metadata);
   const ownState = turnId
     ? events.findLast(
         (event) =>
@@ -435,11 +436,42 @@ function finishedSteps(
   });
 }
 
-/** Keep working notes with their tools; only the final answer sits outside. */
+const NO_EVENTS: readonly Event[] = [];
+const NO_RUNS: TurnInput["taskRuns"] = {};
+
+/** The events a superseded turn still draws from: its own, and task events
+ * that name no turn. Messages arrive through the transcript instead. */
+const turnEvents = (events: readonly Event[], turnId: string) =>
+  events.filter(
+    (event) =>
+      event.type !== "message" &&
+      (event.turn_id
+        ? event.turn_id === turnId
+        : event.type.startsWith("task_")),
+  );
+
+/** The same list until one of its entries changes. */
+function useSameList<T>(next: readonly T[]): readonly T[] {
+  const last = useRef(next);
+  if (
+    next.length !== last.current.length ||
+    next.some((item, index) => item !== last.current[index])
+  )
+    last.current = next;
+  return last.current;
+}
+
+/**
+ * Keep working notes with their tools; only the final answer sits outside.
+ *
+ * Every row hears every runtime update. A row that is no longer the last, and
+ * that no wallet callback can continue, depends on its own turn alone: it gets
+ * only that, so the history above a live turn does not render again with it.
+ */
 export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
   sending = false,
 }) => {
-  const guided = useOnboarding();
+  const guided = useOnboarding() !== undefined;
   const messageId = useMessage((s) => s.id);
   const metadata = useMessage(
     (s) => s.metadata?.custom as TurnMetadata | undefined,
@@ -449,7 +481,57 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
   const isLast = useMessage((s) => s.isLast);
   const runtime = useOptionalAomiRuntime();
   const taskRuns = useThreadTaskRuns("turn");
-  const events = runtime?.events ?? [];
+  const activity = useActivityPanel();
+  const turnId = turnIdOf(messageId, metadata);
+  const settled =
+    !isLast && !!turnId && !metadata?.aomiContinuationTurnIds?.length;
+  const all = runtime?.events ?? NO_EVENTS;
+  const events = useSameList(settled ? turnEvents(all, turnId) : all);
+  return (
+    <TurnParts
+      sending={sending}
+      guided={guided}
+      messageId={messageId}
+      metadata={metadata}
+      content={content}
+      running={running}
+      isLast={isLast}
+      events={events}
+      runtime={settled ? null : runtime}
+      taskRuns={settled ? NO_RUNS : taskRuns}
+      activity={settled ? null : activity}
+    />
+  );
+};
+
+const TurnParts = memo(function TurnParts({
+  sending,
+  guided,
+  messageId,
+  metadata,
+  content,
+  running,
+  isLast,
+  events,
+  runtime,
+  taskRuns,
+  activity,
+}: Pick<
+  TurnInput,
+  | "messageId"
+  | "metadata"
+  | "content"
+  | "running"
+  | "isLast"
+  | "events"
+  | "taskRuns"
+> & {
+  sending: boolean;
+  guided: boolean;
+  /** None for a settled row, like `activity`: neither can change it. */
+  runtime: AomiRuntimeApi | null;
+  activity: ReturnType<typeof useActivityPanel> | null;
+}) {
   const {
     turnId,
     traceTurnId,
@@ -520,7 +602,6 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
   if (live) lastLive.current = messageId;
   const leaving =
     !hasTrace && outcome === "complete" && lastLive.current === messageId;
-  const activity = useActivityPanel();
   // An answer or expiry can arrive before the next turn state. During that
   // gap there is nothing to sign unless a wallet action actually remains.
   const pending = waiting
@@ -550,13 +631,14 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
       collapseReady={!live}
       waiting={waiting && (Boolean(pending?.length) || Boolean(prompt))}
       asking={waitingForInput}
-      guest={Boolean(guided)}
+      guest={guided}
       latest={isLast}
       sending={sending}
       leaving={leaving}
       reply={reply}
       startedAtMs={startedAtMs}
       phaseEvents={events}
+      commits={runtime?.commits}
       phaseTurnIds={traceTurnId ? [traceTurnId, ...continuationTurnIds] : []}
       phaseBounds={{
         start: metadata?.aomiTraceStartedAt,
@@ -581,7 +663,7 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
       ) : (
         trace
       )}
-      {isLast && activity.reviewing && !activity.open && (
+      {isLast && activity?.reviewing && !activity.open && (
         <AomiButton size="sm" onClick={() => activity.setOpen(true)}>
           Review in Activity
         </AomiButton>
@@ -610,7 +692,7 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
                 outcome === "complete" &&
                 !running &&
                 !sending &&
-                !activity.reviewing &&
+                !activity?.reviewing &&
                 !runtime?.isStopping &&
                 !runtime?.isSubmitting &&
                 !runtime?.isStartUncertain &&
@@ -635,7 +717,7 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
       {!(guided && trace) && failure}
     </>
   );
-};
+});
 
 const TurnFailureFallback: FC = () => (
   <p className="text-aomi-danger type-row mt-2 font-normal" role="status">

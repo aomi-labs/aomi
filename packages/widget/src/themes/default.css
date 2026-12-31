@@ -733,6 +733,21 @@
   display: none;
 }
 
+/* The browser skips the layout of messages out of view, so a long chat sends as
+   fast as a short one. They are laid out once first, while the chat restores
+   its place: it remembers their height, and scrolling up does not jump. The row
+   in use is left alone, as its floating actions reach past its edge. */
+.aui-thread-viewport > [data-role] {
+  contain-intrinsic-block-size: auto 120px;
+}
+
+.aui-thread-root:not([data-restoring])
+  .aui-thread-viewport
+  > [data-role]:not(:nth-last-child(-n + 4), :hover, :focus-within) {
+  content-visibility: auto;
+  overflow-clip-margin: 8px;
+}
+
 /* Thin, visible scrollbar for command list dropdowns. Keep Firefox's standard
    properties out of Chromium so they do not replace the inset WebKit track. */
 @supports (-moz-appearance: none) {

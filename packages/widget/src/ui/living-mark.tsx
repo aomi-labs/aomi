@@ -47,30 +47,29 @@ const SHAPES: Record<MarkState, Shape> = {
   fail: { ...RING, gap: 97, turn: 24 },
 };
 
-/** The outline's points: their angle, and how far in the star's sides bend. */
+/** Where the ring breaks open: the lower left, over the big one. */
+const BREAK = 0.75 * Math.PI;
+/** The outline's points in order from the break: their angle past it, and how
+ * far in the star's sides bend. */
 const POINTS = Array.from({ length: 160 }, (_, i) => {
   const t = (i % 40) / 40;
   const bend = 0.4 * t * (1 - t);
   const x = bend + (1 - t) ** 2;
   const y = bend + t ** 2;
+  const angle = Math.atan2(y, x) + (Math.floor(i / 40) * Math.PI) / 2;
   return {
-    angle: Math.atan2(y, x) + (Math.floor(i / 40) * Math.PI) / 2,
+    angle: (angle - BREAK + 2 * Math.PI) % (2 * Math.PI),
     reach: Math.hypot(x, y),
   };
-});
-/** Where the ring breaks open: the lower left, over the big one. */
-const BREAK = 0.75 * Math.PI;
+}).sort((a, b) => a.angle - b.angle);
 const at = (radius: number, angle: number) =>
   `${(radius * Math.cos(angle)).toFixed(1)} ${(radius * Math.sin(angle)).toFixed(1)}`;
 
 function outline({ star, radius, hole, fill, gap }: Shape, solid = false) {
   const half = (Math.max(0, gap) * Math.PI) / 360;
-  const points = POINTS.map(({ angle, reach }) => ({
-    angle: (angle - BREAK + 2 * Math.PI) % (2 * Math.PI),
-    reach,
-  }))
-    .filter(({ angle }) => angle >= half && angle <= 2 * Math.PI - half)
-    .sort((a, b) => a.angle - b.angle);
+  const points = POINTS.filter(
+    ({ angle }) => angle >= half && angle <= 2 * Math.PI - half,
+  );
   const outer = points.map(({ angle, reach }) =>
     at(radius * (1 + (reach - 1) * star), angle + BREAK),
   );
@@ -159,7 +158,8 @@ function settle(
         Math.abs(body.speed[key]) < 0.05,
     );
     if (near && !working && Math.abs(body.sway) < 0.3) return rest();
-    draw(svg, body, near);
+    // A row has one mark for phones and one for wider screens.
+    if (getComputedStyle(svg).display !== "none") draw(svg, body, near);
     frame = requestAnimationFrame(step);
   };
   frame = requestAnimationFrame(step);

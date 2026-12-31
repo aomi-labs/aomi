@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import type { Event } from "@aomi-labs/client";
 import {
   selectTaskRuns,
   type TaskRunState,
@@ -18,11 +18,18 @@ export {
   type ThreadTaskRuns,
 } from "@aomi-labs/client/trace";
 
-export function useThreadTaskRuns(
-  scope: "thread" | "turn" = "thread",
-): ThreadTaskRuns {
+type Scope = "thread" | "turn";
+const selected = new WeakMap<
+  readonly Event[],
+  Partial<Record<Scope, ThreadTaskRuns>>
+>();
+
+/** Every message row asks for these, so one event list is read once. */
+export function useThreadTaskRuns(scope: Scope = "thread"): ThreadTaskRuns {
   const { events } = useAomiRuntime();
-  return useMemo(() => selectTaskRuns(events, scope), [events, scope]);
+  let runs = selected.get(events);
+  if (!runs) selected.set(events, (runs = {}));
+  return (runs[scope] ??= selectTaskRuns(events, scope));
 }
 
 export function useTaskRun(

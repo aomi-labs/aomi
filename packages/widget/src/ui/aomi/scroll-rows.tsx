@@ -72,12 +72,15 @@ export function ScrollRows({
       setCap(el.offsetHeight - limit > 24 ? Math.round(limit) : undefined);
       edges();
     };
+    // It also reports the first size, after the browser's own layout: a read
+    // here would force one more, of the whole page.
     const observer = new ResizeObserver(measure);
     observer.observe(el);
-    measure();
     return () => observer.disconnect();
   }, [rows, max]);
-  useIsomorphicLayoutEffect(edges, [cap]);
+  useIsomorphicLayoutEffect(() => {
+    if (cap) edges();
+  }, [cap]);
 
   return (
     <div
