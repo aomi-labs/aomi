@@ -292,7 +292,7 @@ export function Receipt({
     unavailable,
   } = useRun(id, initial, launching);
   const thread = run?.thread_id;
-  const [named, setNamed] = useState(!launching);
+  const [named, setNamed] = useState(!launching || fresh);
   useEffect(() => {
     if (named || !thread) return;
     setNamed(true);

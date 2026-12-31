@@ -109,15 +109,13 @@ export function Hub({
 }) {
   const { tasks, refresh, count } = useContext(ScheduledContext)!;
   const open = useOpenWorkflows();
-  /** A run just launched: its job id, then its own id once it starts. */
-  const [pending, setPending] = useState<{
-    job: string;
-    name: string;
-    run?: string;
-  }>();
-  /** The run “Get a new price” just opened. */
-  const [renewed, setRenewed] = useState<{ id: string; name: string }>();
-  const repriced = tab === "runs" && !!id && renewed?.id === id;
+  // A launch starts with a job ID. A renewal already has its own run ID.
+  const [pending, setPending] = useState<
+    { name: string } & (
+      | { job: string; run?: string }
+      | { run: string; job?: never }
+    )
+  >();
   const runId = pending?.job ?? (tab === "runs" ? id : undefined);
   const { data, isError, refetch } = useWorkflows(owner, { active: !runId });
   // The list rests while a run is open. Leaving it, with Back too, catches up.
@@ -145,7 +143,7 @@ export function Hub({
   const runs = data?.runs ?? [];
   const waiting = runs.filter(needsYou);
   const receipt = runs.find((r) =>
-    pending ? r.job_id === pending.job : r.thread_id === runId,
+    pending?.job ? r.job_id === pending.job : r.thread_id === runId,
   );
   // A workflow just saved opens before the list has it.
   const [saved, setSaved] = useState<Workflow>();
@@ -227,10 +225,10 @@ export function Hub({
         key={runId}
         id={runId}
         initial={receipt}
-        launching={!!pending || repriced}
-        fresh={repriced}
+        launching={!!pending}
+        fresh={!!pending && !pending.job}
         renewed={(run, name) => {
-          setRenewed({ id: run, name });
+          setPending({ run, name });
           open("runs", run);
         }}
         started={(run) => {
@@ -246,7 +244,7 @@ export function Hub({
                 setPanel({ step: "launch", item, run: entry, previous: run })
             : undefined;
         }}
-        name={pending?.name ?? (repriced ? renewed!.name : "Workflow run")}
+        name={pending?.name ?? "Workflow run"}
         runs={runs}
         tasks={tasks}
         select={(run) => open("runs", run.thread_id)}

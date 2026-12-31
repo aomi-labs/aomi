@@ -219,14 +219,16 @@ export function RequestCard({
 
   if (request.check_wallet) {
     title = "Check your wallet.";
-    detail = "Check wallet and service activity for completed transactions.";
+    detail = "Verify what went through in your wallet and the service.";
     if (recovery)
       detail += recovery.paused
         ? " Resume the schedule only if you want another request."
         : " For a new request, pause the schedule and then resume it.";
   } else if (request.waiting) {
     if (!previous) return null;
-    title = fresh ? `New price at ${clockTime(request.reading.at)}.` : still;
+    title = fresh
+      ? `New price at ${clockTime(request.reading.at)}.`
+      : (current ?? "Updated request.");
     detail = fresh
       ? "Review changes before approving."
       : `Replaces the ${clockTime(previous.at)} request.`;
