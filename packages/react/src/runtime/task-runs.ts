@@ -18,14 +18,15 @@ export {
   type ThreadTaskRuns,
 } from "@aomi-labs/client/trace";
 
-type Scope = "thread" | "turn";
+// Every message row asks for these, so one event list is read once.
 const selected = new WeakMap<
   readonly Event[],
-  Partial<Record<Scope, ThreadTaskRuns>>
+  Partial<Record<"thread" | "turn", ThreadTaskRuns>>
 >();
 
-/** Every message row asks for these, so one event list is read once. */
-export function useThreadTaskRuns(scope: Scope = "thread"): ThreadTaskRuns {
+export function useThreadTaskRuns(
+  scope: "thread" | "turn" = "thread",
+): ThreadTaskRuns {
   const { events } = useAomiRuntime();
   let runs = selected.get(events);
   if (!runs) selected.set(events, (runs = {}));
