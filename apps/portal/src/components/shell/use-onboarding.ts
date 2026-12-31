@@ -1,5 +1,4 @@
-import { Aomi } from "@aomi-labs/client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { trackOnboarding } from "@aomi-labs/app-kit/analytics";
 
 type Suggestion = {
@@ -25,18 +24,50 @@ const RETRIES = 15;
 /** Failures this early stay quiet: the next try may bring the stories. Trying
  * goes on after the page has said so. */
 const NOTICE_MS = 15_000;
-const onAdvance = () => trackOnboarding("advance");
 const onSuggestion = () => trackOnboarding("suggestion");
+
+const ttl = ({ expiresAt }: Opening) => Date.parse(expiresAt) - Date.now();
+
+function isOpening(data: Opening) {
+  return (
+    ttl(data) > 0 &&
+    (data.headline === undefined || typeof data.headline === "string") &&
+    Array.isArray(data.suggestions) &&
+    data.suggestions.length > 0 &&
+    data.suggestions.every(
+      (s) =>
+        typeof s?.label === "string" &&
+        typeof s.prompt === "string" &&
+        [s.topic, s.context, s.source, s.url].every(
+          (field) => field === undefined || typeof field === "string",
+        ) &&
+        (!s.url || /^https:\/\//.test(s.url)),
+    )
+  );
+}
+
+/** Edge answers on the Portal's own origin, so its headers are readable. */
+async function getOpening(allowStale: boolean, signal: AbortSignal) {
+  const response = await fetch(
+    `${location.origin}/api/onboarding${allowStale ? "?allowStale=1" : ""}`,
+    { credentials: "omit", headers: { accept: "application/json" }, signal },
+  );
+  // Another visitor's research is still running. Nothing has failed.
+  if (response.status === 503 && response.headers.get("X-Aomi-Pending") === "1")
+    return "pending";
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const data = (await response.json()) as Opening;
+  if (!isOpening(data)) throw new Error("Unusable opening");
+  return { data, stale: response.headers.get("X-Aomi-Stale") === "1" };
+}
 
 export function usePortalOnboarding(enabled: boolean, signedIn: boolean) {
   const viewed = useRef(false);
   const [opening, setOpening] = useState<Opening>();
-  const [revision, reload] = useState(0);
-  const failures = useRef(0);
-  const pending = useRef(false);
   const [failed, setFailed] = useState(false);
   const [late, setLate] = useState(false);
   const [asked, ask] = useState(0);
+  const batches = useRef<{ refresh: () => void; swap: () => boolean }>(null);
   useEffect(() => {
     if (enabled && !viewed.current) {
       viewed.current = true;
@@ -48,55 +79,105 @@ export function usePortalOnboarding(enabled: boolean, signedIn: boolean) {
   }, [enabled, signedIn]);
   useEffect(() => {
     if (!enabled) return;
-    const controller = new AbortController();
     let live = true;
-    let next: number | undefined;
-    pending.current = true;
-    const timeout = window.setTimeout(() => controller.abort(), RESEARCH_MS);
-    const client = new Aomi({ baseUrl: location.origin, guest: false });
-    void client.raw
-      .getPublicCatalog<Opening>("onboarding", { signal: controller.signal })
-      .then((data) => {
-        const ttl = Date.parse(data.expiresAt) - Date.now();
-        if (
-          !(ttl > 0) ||
-          (data.headline !== undefined && typeof data.headline !== "string") ||
-          !Array.isArray(data.suggestions) ||
-          !data.suggestions.length ||
-          !data.suggestions.every(
-            (s) =>
-              typeof s?.label === "string" &&
-              typeof s.prompt === "string" &&
-              [s.topic, s.context, s.source, s.url].every(
-                (field) => field === undefined || typeof field === "string",
-              ) &&
-              (!s.url || /^https:\/\//.test(s.url)),
-          )
-        )
-          throw new Error();
-        if (!live) return;
-        pending.current = false;
-        failures.current = 0;
-        setOpening(data);
-        next = window.setTimeout(() => reload((n) => n + 1), ttl);
-      })
-      .catch(() => {
-        if (!live) return;
-        pending.current = false;
-        setFailed(true);
-        if (failures.current++ === 0) trackOnboarding("unavailable");
-        if (failures.current <= RETRIES)
-          next = window.setTimeout(() => reload((n) => n + 1), RETRY_MS);
-      })
-      .finally(() => window.clearTimeout(timeout));
+    let shown: Opening | undefined;
+    /** A newer batch, kept back while the visitor looks at the shown one. */
+    let held: Opening | undefined;
+    let stale = false;
+    /** The visitor asked for a newer batch, so it shows when it arrives. */
+    let wanted = false;
+    let request: AbortController | undefined;
+    let failures = 0;
+    let reported = false;
+    let end: number | undefined;
+    let retry: number | undefined;
+
+    function show(batch?: Opening, old = false) {
+      shown = batch;
+      stale = old;
+      held = undefined;
+      wanted = false;
+      window.clearTimeout(end);
+      if (batch)
+        end = window.setTimeout(() => {
+          if (swap()) return;
+          show();
+          void load();
+        }, ttl(batch));
+      setOpening(batch);
+    }
+    function swap() {
+      if (!held || ttl(held) <= 0) return false;
+      show(held);
+      return true;
+    }
+    async function load(allowStale = false) {
+      // A batch being researched takes minutes. Don't start it over.
+      if (request) return;
+      window.clearTimeout(retry);
+      const controller = (request = new AbortController());
+      const timeout = window.setTimeout(() => controller.abort(), RESEARCH_MS);
+      const answer = await getOpening(allowStale, controller.signal).catch(
+        () => undefined,
+      );
+      window.clearTimeout(timeout);
+      if (!live) return;
+      request = undefined;
+      if (typeof answer === "object") {
+        failures = 0;
+        reported = false;
+        if (shown && !wanted) {
+          held = answer.data;
+          return;
+        }
+        show(answer.data, answer.stale);
+        if (answer.stale) void load();
+        return;
+      }
+      if (shown && !wanted) return;
+      if (!shown) {
+        setFailed(answer !== "pending");
+        if (answer !== "pending" && !reported) {
+          reported = true;
+          trackOnboarding("unavailable");
+        }
+      }
+      if (failures++ < RETRIES)
+        retry = window.setTimeout(() => void load(), RETRY_MS);
+    }
+
+    batches.current = {
+      swap,
+      refresh() {
+        failures = 0;
+        reported = false;
+        if (swap()) return;
+        const items = shown?.suggestions;
+        if (shown && items && items.length > 3) {
+          shown = {
+            ...shown,
+            suggestions: [...items.slice(3), ...items.slice(0, 3)],
+          };
+          setOpening(shown);
+          if (!stale) return;
+        }
+        // Old stories stay until newer ones are here.
+        if (stale) wanted = true;
+        else show();
+        ask((n) => n + 1);
+        void load();
+      },
+    };
+    void load(true);
     return () => {
       live = false;
-      controller.abort();
-      window.clearTimeout(timeout);
-      window.clearTimeout(next);
+      batches.current = null;
+      request?.abort();
+      window.clearTimeout(end);
+      window.clearTimeout(retry);
       setOpening(undefined);
     };
-  }, [enabled, revision]);
+  }, [enabled]);
   const waiting = enabled && !opening;
   useEffect(() => {
     if (!waiting) return;
@@ -107,6 +188,11 @@ export function usePortalOnboarding(enabled: boolean, signedIn: boolean) {
       setFailed(false);
     };
   }, [waiting, asked]);
+  // The visitor has just left the home page, so its stories can change unseen.
+  const onAdvance = useCallback(() => {
+    trackOnboarding("advance");
+    batches.current?.swap();
+  }, []);
   return useMemo(
     () =>
       enabled
@@ -116,24 +202,13 @@ export function usePortalOnboarding(enabled: boolean, signedIn: boolean) {
             loading: !opening && !(late && failed),
             refresh: () => {
               trackOnboarding("refresh");
-              failures.current = 0;
-              const items = opening?.suggestions;
-              if (opening && items && items.length > 3)
-                setOpening({
-                  ...opening,
-                  suggestions: [...items.slice(3), ...items.slice(0, 3)],
-                });
-              else {
-                ask((n) => n + 1);
-                // A batch being researched takes minutes. Don't start it over.
-                if (!pending.current) reload((n) => n + 1);
-              }
+              batches.current?.refresh();
             },
             onAdvance,
             onSuggestion,
             onInvite: trackOnboarding,
           }
         : undefined,
-    [enabled, opening, late, failed],
+    [enabled, opening, late, failed, onAdvance],
   );
 }

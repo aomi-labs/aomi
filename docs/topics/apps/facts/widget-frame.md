@@ -436,6 +436,9 @@ perpetuals, prediction markets, lending and spot. While stories load or after th
 fail, the same dial holds the starters under one title, with a short line on how
 the stories are doing and “Try again” once they have failed. After 15 seconds it
 says that a try failed, or that the stories are taking a while. Trying goes on.
+The first request accepts an ended batch (`allowStale=1`). The Portal shows it at
+once and asks for a new one. That one waits until the visitor asks for new ideas,
+sends a question or the old batch ends.
 Selecting a starter fills the composer without sending a request.
 
 For a neutral price direction question the opening agent can request a local
