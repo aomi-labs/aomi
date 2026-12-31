@@ -22,7 +22,32 @@ type Opening = {
   suggestions: Suggestion[];
   expiresAt: string;
 };
-const empty: Suggestion[] = [];
+/** Always on the dial. A question goes live only after a staging check, and
+ * deleting its entry takes it off. */
+export const QUESTIONS: Suggestion[] = [
+  {
+    label: "Is the crowd right about Bitcoin?",
+    prompt: "Is everyone shorting BTC, and are they right?",
+  },
+  {
+    label: "Idle dollars could be earning",
+    prompt: "Where should 5,000 USDT earn?",
+  },
+  {
+    label: "High yields, real or not?",
+    prompt: "Which stablecoin yields above 8% are real?",
+  },
+  {
+    label: "Room to run, or run its course?",
+    prompt: "Does LINK still have room to run?",
+  },
+];
+/** A story first, then a question after each story. */
+const withQuestions = (stories: Suggestion[]) =>
+  Array.from({ length: Math.max(stories.length, QUESTIONS.length) }, (_, i) => [
+    ...stories.slice(i, i + 1),
+    ...QUESTIONS.slice(i, i + 1),
+  ]).flat();
 /** The first visitor of a batch waits while its ideas are researched. */
 const RESEARCH_MS = 260_000;
 const RETRY_MS = 20_000;
@@ -204,13 +229,18 @@ export function usePortalOnboarding(
     trackOnboarding("advance");
     batches.current?.swap();
   }, []);
+  const suggestions = useMemo(
+    () => withQuestions(opening?.suggestions ?? []),
+    [opening],
+  );
   return useMemo(
     () =>
       enabled
         ? {
             headline: opening?.headline,
-            suggestions: opening?.suggestions ?? empty,
+            suggestions,
             loading: !opening && !(late && failed),
+            failed: !opening && late && failed,
             slow: late,
             notice,
             refresh: () => {
@@ -222,6 +252,6 @@ export function usePortalOnboarding(
             onInvite: trackOnboarding,
           }
         : undefined,
-    [enabled, opening, late, failed, notice, onAdvance],
+    [enabled, opening, suggestions, late, failed, notice, onAdvance],
   );
 }
