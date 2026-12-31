@@ -31,7 +31,14 @@ import {
 } from "@assistant-ui/react";
 
 import type { ComponentProps, FC, FormEvent } from "react";
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import {
+  memo,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { LazyMotion, MotionConfig, domMax } from "motion/react";
 
 import { AomiButton } from "@/ui/aomi/button";
@@ -128,6 +135,7 @@ import {
 import {
   GuidedQuestionSlot,
   ExploreIdeas,
+  SignInSlot,
   useOnboarding,
   type Onboarding,
 } from "@/frame/onboarding";
@@ -270,6 +278,14 @@ function FollowUpGate({ children }: { children: React.ReactNode }) {
   );
 }
 
+// The width where the guided page's own phone styles start.
+const PHONE = "(max-width: 500px)";
+function onPhone(changed: () => void) {
+  const phone = window.matchMedia?.(PHONE);
+  phone?.addEventListener("change", changed);
+  return () => phone?.removeEventListener("change", changed);
+}
+
 // Only the visible exchange mounts. MessageById supplies the same native
 // message context used by the vertical transcript (including edits and retries).
 function PagedTranscript({
@@ -284,6 +300,12 @@ function PagedTranscript({
   questionRef: (node: HTMLDivElement | null) => void;
 }) {
   const { onboarding, turned } = useCalmDial(live);
+  const phone = useSyncExternalStore(
+    onPhone,
+    () => Boolean(window.matchMedia?.(PHONE).matches),
+    () => false,
+  );
+  const [signInSlot, setSignInSlot] = useState<HTMLElement | null>(null);
   const { onAdvance } = onboarding;
   const { navigate: goToPage } = useFrameNavigation();
   const runtime = useOptionalAomiRuntime();
@@ -490,15 +512,17 @@ function PagedTranscript({
                     : null
                 }
               >
-                <FollowUpGate>
-                  {page.messages.map((i) => (
-                    <ThreadPrimitive.Unstable_MessageById
-                      key={messages[i]!.id}
-                      messageId={messages[i]!.id}
-                      components={MESSAGE_COMPONENTS}
-                    />
-                  ))}
-                </FollowUpGate>
+                <SignInSlot.Provider value={phone ? signInSlot : undefined}>
+                  <FollowUpGate>
+                    {page.messages.map((i) => (
+                      <ThreadPrimitive.Unstable_MessageById
+                        key={messages[i]!.id}
+                        messageId={messages[i]!.id}
+                        components={MESSAGE_COMPONENTS}
+                      />
+                    ))}
+                  </FollowUpGate>
+                </SignInSlot.Provider>
               </ExploreIdeas.Provider>
               {request && (
                 <div className="mx-auto w-full max-w-[var(--thread-max-width)] py-4">
@@ -516,6 +540,7 @@ function PagedTranscript({
           </div>
         )}
       </ThreadPrimitive.Viewport>
+      <div ref={setSignInSlot} className="aui-sign-in-slot" />
       <ShownQuestion.Provider
         value={index === 0 && top ? questionOf(top) : undefined}
       >
