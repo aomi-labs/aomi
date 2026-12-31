@@ -14,15 +14,43 @@ export const numberOf = (reading: Reading | undefined) => {
   return Number.isFinite(value) ? value : undefined;
 };
 
-/** Writes a decimal string for reading. Every digit stays as it came. */
-export function formatReading({ value, unit }: Reading) {
+/** Two decimals, or four digits for a number so small that two would lose it. */
+function shorten(value: string, small: number, cents = false) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return value;
+  return number.toLocaleString("en-US", {
+    useGrouping: false,
+    ...(Math.abs(number) < small
+      ? { maximumSignificantDigits: 4 }
+      : {
+          minimumFractionDigits: cents && !Number.isInteger(number) ? 2 : 0,
+          maximumFractionDigits: 2,
+        }),
+  });
+}
+
+/** Writes a reading with its unit. Percentages, dollars and quotes are rounded.
+ * Every other reading keeps each digit as it came. */
+export function formatReading({ subject, metric, value, unit }: Reading) {
+  if (metric === "estimated_output") {
+    // "USDC → NVDAx on Solana" pays out NVDAx.
+    const token = / → (\S+)/.exec(subject)?.[1];
+    return `≈ ${withUnit(shorten(value, 1), token ?? unit)}`;
+  }
+  if (isPercent(unit)) return withUnit(shorten(value, 0.1), unit);
+  if (/^usd$/i.test(unit)) return withUnit(shorten(value, 1, true), unit);
+  return withUnit(value, unit);
+}
+
+const isPercent = (unit: string) => /(^|_)(pct|percent)$|^%$/i.test(unit);
+
+function withUnit(value: string, unit: string) {
   const [, sign = "", whole = "", rest = ""] =
     /^([+-]?)(\d+)(\.\d+)?$/.exec(value.trim()) ?? [];
   if (!whole) return `${value} ${unit}`.trim();
   const digits = whole.replace(/\B(?=(\d{3})+$)/g, ",") + rest;
   const minus = sign === "-" ? "−" : "";
-  if (/(^|_)(pct|percent)$/i.test(unit) || unit === "%")
-    return `${minus}${digits}%`;
+  if (isPercent(unit)) return `${minus}${digits}%`;
   if (/^usd$/i.test(unit)) return `${minus}$${digits}`;
   return `${minus}${digits} ${unit}`;
 }
