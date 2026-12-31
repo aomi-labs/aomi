@@ -3267,7 +3267,7 @@ export interface components {
       verdict: "go" | "ask" | "owner" | "refuse";
       /** @description The version of the rules it was judged by. */
       revision: number;
-      /** @description `Within your rules`, `20 USDC over Aave limit`. */
+      /** @description `Within your rules`, `Over your Aave limit`. */
       title: string;
       /**
        * @description Whether every check could be done.
@@ -3294,7 +3294,7 @@ export interface components {
       /** @description Each limit the trade counts toward, amounts in token units. */
       checks: {
         limit: string;
-        /** @description `Aave limit`. */
+        /** @description `Aave this week`. */
         name: string;
         token: string;
         symbol: string;
