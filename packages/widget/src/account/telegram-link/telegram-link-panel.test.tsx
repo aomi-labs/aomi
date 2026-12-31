@@ -184,6 +184,29 @@ describe("TelegramLinkPanel", () => {
     });
   });
 
+  it("keeps approval in Aomi when the connected official bot is off", async () => {
+    const calls = await renderPanel({
+      preview: () => Response.json(preview),
+      confirm: () => Response.json(linked),
+      alerts: () =>
+        Response.json({
+          available: true,
+          bot_username: "hooditbot",
+          connected: true,
+          level: "off",
+        }),
+      "agent-wallets": () =>
+        Response.json({ pause_all: false, wallets: [agentWallet] }),
+    });
+    expect(
+      await screen.findByRole("button", { name: "Trading: Ask" }),
+    ).toBeTruthy();
+    await click("Connect");
+    expect(calls.at(-1)?.body).toEqual({
+      wallets: [{ id: "g-trading", ask_mode: "ask_aomi" }],
+    });
+  });
+
   it("leaves out lines that change nothing", async () => {
     await renderPanel({
       preview: () =>

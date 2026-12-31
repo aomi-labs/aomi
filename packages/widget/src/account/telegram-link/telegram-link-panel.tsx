@@ -45,8 +45,8 @@ type Failure = {
   retry?: "preview" | "confirm";
 };
 
-/** `official`: Aomi's own bot asked, which sends the account's alerts. */
-type Preview = TelegramLinkPreview & { official?: boolean };
+/** The official bot enables alerts on first connection. Respect an existing Off choice. */
+type Preview = TelegramLinkPreview & { enableAlerts?: boolean };
 
 type PanelState =
   | { step: "loading" }
@@ -185,8 +185,9 @@ export function TelegramLinkPanel({
                 step: "preview",
                 preview: {
                   ...preview,
-                  official:
+                  enableAlerts:
                     !!alerts?.available &&
+                    !(alerts.connected && alerts.level === "off") &&
                     !!alerts.bot_username &&
                     botOf(preview)?.slice(1).toLowerCase() ===
                       alerts.bot_username.toLowerCase(),
@@ -275,7 +276,7 @@ export function TelegramLinkPanel({
       : pending
         ? {
             title: `Connect Telegram${handle ? ` ${handle}` : ""}?`,
-            description: preview?.official
+            description: preview?.enableAlerts
               ? "The Aomi bot will send your alerts and approval requests."
               : "Aomi bots will use this account and its agent wallet.",
           }
@@ -330,12 +331,12 @@ export function TelegramLinkPanel({
                     client={client}
                     connectionKey={`telegram:${state.preview.identity.linked_from.bot_id}`}
                     name={
-                      state.preview.official
+                      state.preview.enableAlerts
                         ? "Telegram"
                         : state.preview.identity.linked_from.label
                     }
                     startAskMode={
-                      state.preview.official ? "ask_client" : undefined
+                      state.preview.enableAlerts ? "ask_client" : undefined
                     }
                     onChange={askModes.onChange}
                   />

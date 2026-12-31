@@ -424,17 +424,19 @@ describe("Connections tab", () => {
     level: "all",
   };
 
-  it("sets which alerts the Aomi bot sends", async () => {
-    alerts = official;
+  it.each([
+    ["all", "Approvals only", "approvals"],
+    ["approvals", "Off", "off"],
+    ["off", "All", "all"],
+  ])("changes Telegram alerts from %s to %s", async (from, label, level) => {
+    alerts = { ...official, level: from };
     const sheet = await openTelegram();
     fireEvent.click(await sheet.findByRole("button", { name: "Alerts" }));
-    await act(async () =>
-      fireEvent.click(await screen.findByText("Approvals only")),
-    );
+    await act(async () => fireEvent.click(await screen.findByText(label)));
     expect(writes().at(-1)).toMatchObject({
       method: "PATCH",
       path: "/v1/account/alerts",
-      body: { level: "approvals" },
+      body: { level },
     });
     expect(sheet.queryByText("Can’t reach you")).toBeNull();
   });

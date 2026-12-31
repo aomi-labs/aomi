@@ -81,7 +81,8 @@ never tokenless requests.
 through the environment's official Aomi bot. It needs a Portal session, never an
 OAuth token. Settings → Connections → Telegram, Review schedule and the
 `/link/telegram` page show it only when the server reports an official bot, and
-never in a white-label widget. Turning alerts off changes no wallet access.
+never in a white-label widget. Turning alerts off preserves explicit wallet choices.
+Linking again with alerts off defaults new wallet approvals to Aomi.
 
 Settings → Connections offers ChatGPT and Claude the environment’s root MCP
 URL. The client starts OAuth and exchanges the returned code. Portal enables
