@@ -69,23 +69,6 @@ When `JOURNEY_PORTAL_URL` points to an existing build, set `ONBOARDING_FRONTEND_
 
 Set `ONBOARDING_CAPTURE=1` for reading pauses between interactions during local capture.
 
-For hosted evidence, set `AOMI_HOSTED_E2E_PORTAL_URL` to the staging or RC
-Portal origin and `ONBOARDING_FRONTEND_SHA` and `ONBOARDING_BACKEND_SHA` to the
-deployed revisions. The public portfolio story uses `ONBOARDING_PUBLIC_ADDRESS`
-(a public Ethereum demo address with several assets). The mobile SIWE story
-uses `AOMI_HOSTED_E2E_EVM_PRIVATE_KEY` (an empty, disposable test wallet). Each
-of those stories skips if its input is missing. Hosted runs consume inference.
-
-```bash
-aomi-dev exec --repo frontend -- pnpm exec playwright test -c tests/e2e/onboarding/live.config.ts
-```
-
-Set `ONBOARDING_EVAL_FILE` to the absolute path of
-`aomi/bin/backend/fixtures/onboarding.json` in product-mono to record the
-prompt evaluation set instead of the six walkthroughs. Each recording includes
-a manual rubric in the index. Use Playwright's `--repeat-each` to sample
-variation. Browser checks only assess interaction and transport.
-
 `tests/e2e/onboarding/eval.ts` runs the 21 sector and fluency cells and the
 variations in `aomi/bin/backend/fixtures/onboarding-journeys.json` as a guest
 over HTTP. It answers the questions and writes every reply, with its tool
@@ -132,8 +115,8 @@ ONBOARDING_PORTAL_URL=<origin> ONBOARDING_JOURNEYS_FILE=<absolute path> \
   aomi-dev exec --repo frontend -- pnpm exec tsx tests/e2e/onboarding/eval.ts business
 ```
 
-Each run writes a dated directory under `output/playwright/onboarding-local`
-or `output/playwright/onboarding-live`. Open `index.html` beside its WebM files
+Each local recording run writes a dated directory under
+`output/playwright/onboarding-local`. Open `index.html` beside its WebM files
 and `manifest.json`. Inspect the recordings before sharing. Raw local traces
 stay in the test results and can include session credentials.
 
