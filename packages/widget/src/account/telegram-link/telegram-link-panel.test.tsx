@@ -290,7 +290,6 @@ describe("TelegramLinkPanel", () => {
   });
 
   it.each([
-    ["policy conflict", refuse(409, { error: "wallet_choices_changed" })],
     ["network failure", () => Promise.reject(new Error("lost reply"))],
     [
       "legacy response",
@@ -321,15 +320,48 @@ describe("TelegramLinkPanel", () => {
     },
   );
 
-  it("uses the confirmed alert outcome when the owner switched off during linking", async () => {
-    await renderPanel({
+  it("reviews a fresh preview and discards stale choices when alerts switch off", async () => {
+    const calls = await renderPanel({
       ...alertsRoutes,
-      confirm: () => Response.json(linked),
+      preview: [alertsRoutes.preview, () => Response.json(withWallet)],
+      confirm: [
+        refuse(409, { error: "link_choices_changed" }),
+        () => Response.json(linked),
+      ],
     });
+    await click("Trading: Ask in Telegram");
+    fireEvent.click(
+      screen.getByRole("button", { name: /You approve each action in Aomi/ }),
+    );
     await click("Connect");
     expect(
-      screen.getByText("Telegram is connected. Alerts are off."),
+      screen.getByText("Review the latest wallet settings before connecting."),
     ).toBeTruthy();
+    expect(screen.queryByText("Connected")).toBeNull();
+    await click("Try again");
+    expect(
+      await screen.findByRole("button", { name: "Trading: Ask" }),
+    ).toBeTruthy();
+    expect(linkCalls(calls).map(({ path }) => path.split("/").pop())).toEqual([
+      "preview",
+      "confirm",
+      "preview",
+    ]);
+    await click("Connect");
+    expect(
+      linkCalls(calls)
+        .filter(({ path }) => path.endsWith("/confirm"))
+        .map(({ body }) => body),
+    ).toEqual([
+      {
+        link_code: code,
+        enable_alerts: true,
+        wallet_choices: [{ id: "g-trading", ask_mode: "ask_aomi" }],
+      },
+      { link_code: code, enable_alerts: false, wallet_choices: [] },
+    ]);
+    expect(calls.some(({ path }) => path.includes("/connections"))).toBe(false);
+    expect(screen.getByText("Connected")).toBeTruthy();
   });
 
   it("blocks confirmation if the active wallet list changed", async () => {
