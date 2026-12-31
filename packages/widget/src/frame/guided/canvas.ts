@@ -304,6 +304,7 @@ export function createGuidedCanvas({ sky: wantsSky }: { sky: boolean }) {
         // A picture that leaves is gone before the next page's words can be
         // read over it. Words appear in real time, so slow frames count whole.
         const gone = jump ? 1 : 1 - Math.exp(-since * 12);
+        let empty = true;
         for (const entry of entries) {
           const own = entry.layer();
           const held = waiting && own.kind === "picture" && entry === active;
@@ -327,13 +328,21 @@ export function createGuidedCanvas({ sky: wantsSky }: { sky: boolean }) {
           }
           own.draw(view, view.box(entry.host), entry.shown);
           context.restore();
+          empty = false;
         }
-        if (!active && idle) idle.draw(view, room, 1);
+        if (!active && idle) {
+          idle.draw(view, room, 1);
+          empty = false;
+        }
         if (!sky && pearl.r > 1) {
+          empty = false;
           context.globalCompositeOperation = "destination-over";
           ball(context, paintPearl(), pearl.x, pearl.y, pearl.r);
           context.globalCompositeOperation = "source-over";
         }
+        // Chromium can drop a frame that only clears, and a still page draws no
+        // other, so the old picture would stay on screen.
+        art.hidden = empty;
       };
 
       const run = () => {
