@@ -22,6 +22,7 @@ const commit = {
   version: 1,
   state: "needs_signature",
   wallet_attempt: null as unknown,
+  approval: null as unknown,
 };
 const run = {
   thread_id: "run-1",
@@ -80,12 +81,18 @@ it("does not report expiry while the wallet attempt is unverified", async () => 
   expect(onLapsed).not.toHaveBeenCalledWith(true);
 });
 
-it("keeps the review of a wallet that was already asked", async () => {
-  const onLapsed = vi.fn();
-  await review({ ...commit, wallet_attempt: { attempt_id: "a" } }, onLapsed);
-  expect(screen.getByText("Approve")).toBeVisible();
-  expect(onLapsed).not.toHaveBeenCalledWith(true);
-});
+it.each([
+  { wallet_attempt: { attempt_id: "a" } },
+  { approval: { state: "approved" } },
+])(
+  "keeps the review after a wallet request or approval %j",
+  async (attempt) => {
+    const onLapsed = vi.fn();
+    await review({ ...commit, ...attempt }, onLapsed);
+    expect(screen.getByText("Approve")).toBeVisible();
+    expect(onLapsed).not.toHaveBeenCalledWith(true);
+  },
+);
 
 it("leaves a request that cannot be renewed as it is", async () => {
   await review();

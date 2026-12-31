@@ -148,6 +148,7 @@ function Batch({
     ({ view, submissionPhase }) =>
       submissionPhase ||
       view.wallet_attempt ||
+      view.approval?.state === "approved" ||
       (view.state !== "needs_signature" &&
         view.state !== "awaiting_approval" &&
         view.state !== "expired"),

@@ -1,6 +1,6 @@
 "use client";
 
-import { useContext, useState, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   AomiApiError,
   type RunRequest,
@@ -86,15 +86,24 @@ export function useRenewal(
   const { refresh } = useContext(ScheduledContext)!;
   const [busy, setBusy] = useState<"renew" | "dismiss">();
   const [error, setError] = useState<string>();
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const act = async (action: "renew" | "dismiss") => {
     if (!run || busy) return;
     setBusy(action);
     setError(undefined);
     try {
       const { id } = await schedules[action](run.job_id, run.thread_id);
+      if (!mounted.current) return;
       if (id !== run.thread_id) renewed(id);
       else reload();
     } catch (e) {
+      if (!mounted.current) return;
       reload();
       setError(
         (e instanceof AomiApiError && REFUSALS[e.code]) ||
@@ -151,7 +160,7 @@ function Change({
     <table className="mt-3 w-full table-fixed text-left tabular-nums">
       <thead className="type-meta text-aomi-muted">
         <tr>
-          <td className="w-[24%]" />
+          <td className="w-16" />
           <th className="pb-2 font-normal">{clockTime(previous!.at)}</th>
           <th className="pb-2 font-normal">{clockTime(reading.at)}</th>
         </tr>
@@ -159,7 +168,7 @@ function Change({
       <tbody>
         {rows.map(([label, was, is]) => (
           <tr key={label} className="border-aomi-border border-t">
-            <th className={cell + " type-meta text-aomi-muted font-normal"}>
+            <th className="type-meta text-aomi-muted py-2 text-left align-top font-normal whitespace-nowrap">
               {label}
             </th>
             <td className={cell + " text-aomi-muted"}>{was || "–"}</td>
@@ -198,7 +207,11 @@ export function RequestCard({
   const held = task?.condition_summary?.trim().replace(/\.$/, "");
   const still = held ? `Still true: ${held}.` : "This is still true.";
   const watching = task && !task.paused && !task.retired;
-  const again = "Aomi won’t ask again until this clears and comes back.";
+  const current =
+    task?.last_reading_at && !task.unreadable_since ? still : undefined;
+  const again = watching
+    ? "Aomi won’t ask again until this clears and comes back."
+    : undefined;
   let title: string;
   let detail: string | undefined;
   let body: ReactNode = task && <LastReading task={task} />;
@@ -206,16 +219,17 @@ export function RequestCard({
 
   if (request.check_wallet) {
     title = "Check your wallet.";
-    detail =
-      "Review recent wallet and service activity to see what went through.";
+    detail = "Check wallet and service activity for completed transactions.";
     if (recovery)
       detail += recovery.paused
         ? " Resume the schedule only if you want another request."
-        : " To allow another request, pause the schedule and then resume it.";
+        : " For a new request, pause the schedule and then resume it.";
   } else if (request.waiting) {
     if (!previous) return null;
     title = fresh ? `New price at ${clockTime(request.reading.at)}.` : still;
-    detail = `This one replaces the ${clockTime(previous.at)} request.`;
+    detail = fresh
+      ? "Review changes before approving."
+      : `Replaces the ${clockTime(previous.at)} request.`;
     body = <Change request={request} trade={trade} />;
   } else if (newer) {
     return (
@@ -251,20 +265,14 @@ export function RequestCard({
     detail = watching ? "Aomi asks again if this becomes true." : undefined;
     body = null;
   } else if (status === "rejected") {
-    title = task?.unreadable_since ? "You rejected this." : still;
-    detail = task?.retired ? undefined : again;
+    title = current ?? "You rejected this.";
+    detail = again;
   } else if (status === "expired") {
-    // Only a good reading says that it still holds.
-    title = [
-      "The price expired.",
-      task?.last_reading_at && !task.unreadable_since && still,
-    ]
-      .filter(Boolean)
-      .join(" ");
+    title = current ? `The price expired. ${current}` : "The price expired.";
     facts = (
       <Facts>
         {trade && <Fact label="Trade">{trade}</Fact>}
-        {!lapsed && (next || (request.can_renew && !task?.retired)) && (
+        {!lapsed && (next || (request.can_renew && watching)) && (
           <Fact label="Next request">
             {next
               ? `${nextTime ?? "Soon"}, if still true`
@@ -274,10 +282,10 @@ export function RequestCard({
       </Facts>
     );
   } else if (status === "failed" || status === "interrupted") {
-    title = task?.unreadable_since ? "This may still be true." : still;
+    title = current ?? "This may still be true.";
     detail = next
       ? `Aomi asks again ${nextTime ? "at " + nextTime : "soon"} if it’s still true.`
-      : request.can_renew && !task?.retired
+      : request.can_renew
         ? again
         : undefined;
   } else return null;

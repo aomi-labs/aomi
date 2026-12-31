@@ -2361,12 +2361,43 @@ it("puts Get a new price in Approve's place once the price expires on screen", a
   await openRun();
   const review = await screen.findByText("Wallet review");
   expect(screen.queryByText("Get a new price")).toBeNull();
-  expect(screen.getByText(/^This one replaces the/)).toBeVisible();
+  expect(screen.getByText(/^Replaces the/)).toBeVisible();
   fireEvent.click(review);
   expect(screen.getByText("Get a new price")).toBeDisabled();
   expect(screen.getByText("Reject")).toBeEnabled();
   expect(screen.getByText(/^The price expired\./)).toBeVisible();
 });
+
+it("refreshes without reopening a receipt closed during renewal", async () => {
+  openRequest({});
+  const result = Promise.withResolvers<{ id: string }>();
+  aomi.workflows.schedules.renew.mockReturnValueOnce(result.promise);
+  await openRun();
+  fireEvent.click(await screen.findByText("Get a new price"));
+  fireEvent.click(screen.getByText(/^Tasks/));
+  aomi.workflows.schedules.list.mockClear();
+  await act(async () => result.resolve({ id: "replacement" }));
+  expect(aomi.workflows.schedules.list).toHaveBeenCalled();
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it.each(["failed", "rejected"])(
+  "does not claim a condition still holds without a reading after %s",
+  async (status) => {
+    openRequest({
+      status,
+      task: { last_reading_at: null },
+      request: { next_request_at: null },
+    });
+    await openRun();
+    expect(
+      await screen.findByText(
+        status === "failed" ? "This may still be true." : "You rejected this.",
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText(/^Still true:/)).toBeNull();
+  },
+);
 
 it("explains a renewal refused by the server", async () => {
   openRequest({});
