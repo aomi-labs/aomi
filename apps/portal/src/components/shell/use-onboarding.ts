@@ -22,7 +22,8 @@ const RESEARCH_MS = 260_000;
 const RETRY_MS = 20_000;
 /** Together longer than the 288 seconds a failed batch holds the next one off. */
 const RETRIES = 15;
-/** How long the page says stories are loading. Trying goes on after that. */
+/** Failures this early stay quiet: the next try may bring the stories. Trying
+ * goes on after the page has said so. */
 const NOTICE_MS = 15_000;
 const onAdvance = () => trackOnboarding("advance");
 const onSuggestion = () => trackOnboarding("suggestion");
@@ -33,6 +34,7 @@ export function usePortalOnboarding(enabled: boolean, signedIn: boolean) {
   const [revision, reload] = useState(0);
   const failures = useRef(0);
   const pending = useRef(false);
+  const [failed, setFailed] = useState(false);
   const [late, setLate] = useState(false);
   const [asked, ask] = useState(0);
   useEffect(() => {
@@ -81,6 +83,7 @@ export function usePortalOnboarding(enabled: boolean, signedIn: boolean) {
       .catch(() => {
         if (!live) return;
         pending.current = false;
+        setFailed(true);
         if (failures.current++ === 0) trackOnboarding("unavailable");
         if (failures.current <= RETRIES)
           next = window.setTimeout(() => reload((n) => n + 1), RETRY_MS);
@@ -101,6 +104,7 @@ export function usePortalOnboarding(enabled: boolean, signedIn: boolean) {
     return () => {
       window.clearTimeout(notice);
       setLate(false);
+      setFailed(false);
     };
   }, [waiting, asked]);
   return useMemo(
@@ -109,7 +113,7 @@ export function usePortalOnboarding(enabled: boolean, signedIn: boolean) {
         ? {
             headline: opening?.headline,
             suggestions: opening?.suggestions ?? empty,
-            loading: !opening && !late,
+            loading: !opening && !(late && failed),
             refresh: () => {
               trackOnboarding("refresh");
               failures.current = 0;
@@ -130,6 +134,6 @@ export function usePortalOnboarding(enabled: boolean, signedIn: boolean) {
             onInvite: trackOnboarding,
           }
         : undefined,
-    [enabled, opening, late],
+    [enabled, opening, late, failed],
   );
 }

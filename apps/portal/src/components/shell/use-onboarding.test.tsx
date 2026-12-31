@@ -100,7 +100,7 @@ it("waits for a batch another visitor started, then shows it", async () => {
   }
 });
 
-it("says after 15 seconds that no stories came, and goes on trying", async () => {
+it("says after 15 seconds that stories failed, and goes on trying", async () => {
   vi.useFakeTimers();
   try {
     let answer = (_: Response) => {};
@@ -122,7 +122,8 @@ it("says after 15 seconds that no stories came, and goes on trying", async () =>
     expect(await after(20_000)).toBe(false);
     act(() => hook.result.current?.refresh());
     expect(await after(0)).toBe(true);
-    expect(await after(15_000)).toBe(false);
+    // That one is only slow. Nothing has failed since.
+    expect(await after(60_000)).toBe(true);
     expect(fetch).toHaveBeenCalledTimes(2);
     const suggestions = [{ label: "News", prompt: "Which way?" }];
     answer(

@@ -20,7 +20,7 @@ import {
 import { DisplayPrefetch } from "../account/display-prefetch";
 import { WidgetStorageProvider } from "../lib/widget-storage";
 import {
-  OnboardingContext,
+  OnboardingProvider,
   OnboardingHint,
   type Onboarding,
 } from "./onboarding";
@@ -249,7 +249,7 @@ const Root: FC<RootProps> = ({
         initialThreadId={initialThreadId}
         {...{ threadId, onThreadChange }}
       >
-        <OnboardingContext.Provider value={onboarding}>
+        <OnboardingProvider onboarding={onboarding}>
           {onboarding && <OnboardingHint />}
           <WidgetScope className={className}>
             <CurrentThreadStatus />
@@ -301,7 +301,7 @@ const Root: FC<RootProps> = ({
               <WalletPicker />
             </WalletPickerProvider>
           </WidgetScope>
-        </OnboardingContext.Provider>
+        </OnboardingProvider>
       </AomiRuntimeProvider>
     </WidgetStorageProvider>
   );
