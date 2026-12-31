@@ -58,7 +58,9 @@ export function CreditNotice({
         className="type-control text-aomi-muted flex flex-wrap items-center gap-2"
       >
         Sign in to check your credits and continue.
-        {active && <Invite onInvite={onboarding?.onInvite ?? ignoreInvite} />}
+        {active && (
+          <Invite exhausted onInvite={onboarding?.onInvite ?? ignoreInvite} />
+        )}
       </div>
     );
   return (

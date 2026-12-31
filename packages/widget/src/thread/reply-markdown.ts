@@ -67,6 +67,10 @@ function resolvePlainLabels(node: Node) {
   node.children?.forEach(resolvePlainLabels);
 }
 
+/** The closing paragraph that invites a sign-in. */
+export const OFFER_SIGN_IN =
+  /^(?:\{\{prompt:[^{}]*\}\}\s*\n\s*)*\{\{offer_sign_in(?::[^{}|<>\n]{1,40})?\}\}$/;
+
 /** Parse only text leaves and completed, bounded fences. No raw HTML pass,
  * no SVG from the model, no rewriting inside URLs or code samples. */
 export function remarkReply({
@@ -199,10 +203,7 @@ export function remarkReply({
       last?.type === "paragraph" && last.position
         ? source.slice(last.position.start.offset, last.position.end.offset)
         : "";
-    const offer =
-      /^(?:\{\{prompt:[^{}]*\}\}\s*\n\s*)*\{\{offer_sign_in(?::[^{}|<>\n]{1,40})?\}\}$/.exec(
-        closing.trim(),
-      );
+    const offer = OFFER_SIGN_IN.test(closing.trim());
     if (offer) {
       const end = last!.position!.start.offset! + closing.lastIndexOf("{{");
       if (closing.trim().startsWith("{{offer_sign_in")) tree.children!.pop();

@@ -532,6 +532,17 @@ function PagedTranscript({
                   <QuestionContext block={request.onboarding} />
                 </div>
               )}
+              {index < latest && (
+                <div>
+                  <AomiButton
+                    variant="primary"
+                    className="mt-10 h-10 px-5"
+                    onClick={() => select(index + 1)}
+                  >
+                    Continue
+                  </AomiButton>
+                </div>
+              )}
             </div>
             {index === latest && (
               <div ref={questionRef} className="aui-question-slot" />

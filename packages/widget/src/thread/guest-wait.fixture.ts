@@ -216,9 +216,9 @@ export const steps = {
         status: "found",
         headline: "Morpho pays more than Aave today",
         action: {
-          kind: "explore",
+          kind: "lend",
           gate: "guest",
-          label: "Explore alternatives",
+          label: "Recheck the lending options",
           target: "conversation",
         },
       },

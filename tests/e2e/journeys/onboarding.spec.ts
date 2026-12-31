@@ -416,8 +416,15 @@ test("guests can go past five turns, revisit history and restore the active thre
   await expect(
     widget.replies.filter({ hasText: "Fake reply: Change to Base" }),
   ).toBeInViewport();
-  await page.locator("body").press("ArrowRight");
+  // The icons lie on the blue like those of the latest answer.
+  await widget.replies.hover();
+  const icons = page.locator(".aui-assistant-action-bar-root");
+  await expect(icons).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(icons).toHaveCSS("border-top-width", "0px");
+  await button(page, "Continue").click();
   await at(page, 6);
+  await expect(button(page, "Continue")).toHaveCount(0);
+  await expect(button(page, "Sign up to continue")).toBeVisible();
   await page.reload();
   await widget.ready();
   await guestOwner.assertOwnerAfterReload();
@@ -566,13 +573,16 @@ test("a guest can explore a card, ask for help and open sign-in from a plain rep
 
   // Opening the picker sends and prepares nothing.
   const before = agent.log.length;
-  await button(page, "Sign in to continue").click();
+  await button(page, "Sign up to continue").click();
   const picker = page.getByRole("dialog", { name: "Sign in to Aomi" });
   await expect(picker).toBeVisible();
   await expect(picker).not.toContainText("$17.35");
   await page.keyboard.press("Escape");
   await expect(picker).toBeHidden();
   await expect(widget.messageList).toContainText(reply);
+  await expect(button(page, "Sign up to continue")).toHaveCount(1);
+  await button(page, "Keep exploring").click();
+  await expect(button(page, "Sign up to continue")).toBeVisible();
   expect(agent.requestsSince(before, "chat.start")).toHaveLength(0);
   expect(agent.requestsSince(before, "chat.action")).toHaveLength(0);
   expect(agent.sessions().map(({ id }) => id)).toEqual([thread]);
@@ -739,10 +749,10 @@ test("q04 BTC funding draws on replay and one guest tap starts one read", async 
           status: "partial",
           headline,
           action: {
-            kind: "explore",
+            kind: "inspect",
             target: "conversation",
             gate: "guest",
-            label: "Explore alternatives",
+            label: "Recheck the funding",
           },
         },
       },
@@ -805,12 +815,12 @@ test("q04 BTC funding draws on replay and one guest tap starts one read", async 
   }
   expect(agent.starts()).toHaveLength(1);
   const mark = agent.mark();
-  await button(page, "Explore alternatives").click();
+  await button(page, "Recheck the funding").click();
   await at(page, 2);
   await expect(widget.stop).toBeHidden();
   expect(agent.starts().map(({ message }) => message)).toEqual([
     prompt,
-    "Explore the next step for my original question and explain any limits. Read only. Ask before changing my goal. Don’t prepare, sign or submit anything.",
+    "Recheck what you can verify for my original question. Read only. Ask before changing my goal. Don’t prepare, sign or submit anything.",
   ]);
   expect(agent.starts()[1]?.userState?.ext?.onboardingContinue).toBe(true);
   expect(agent.requestsSince(mark, "chat.start")).toHaveLength(1);
@@ -949,7 +959,7 @@ test("wallet login returns the same thread to vertical chat without replaying th
   await widget.submit("Connect my wallet");
   await at(page, 1);
   await widget.replies
-    .getByRole("button", { name: "Sign in to continue", exact: true })
+    .getByRole("button", { name: "Sign up to continue", exact: true })
     .click();
   const verify = page.waitForResponse(
     (r) =>
@@ -1189,14 +1199,14 @@ test("guided result and guest exit", async ({ widget, agent, page }, info) => {
   const result = page.locator('[data-guided-result="partial"]');
   await expect(result.getByRole("heading", { name: headline })).toBeVisible();
   await expect(result.getByText(risk)).toBeVisible();
-  await expect(button(page, "Sign in to continue")).toBeVisible();
+  await expect(button(page, "Sign up to continue")).toBeVisible();
   await expect(button(page, "Retry")).toHaveCount(0);
   for (const [width, height] of [
     [1366, 768],
     [390, 844],
   ] as const) {
     await page.setViewportSize({ width, height });
-    const signIn = button(page, "Sign in to continue");
+    const signIn = button(page, "Sign up to continue");
     // No scrolling first: a long answer must not push it out of view.
     await expect(signIn).toBeInViewport({ ratio: 1 });
     const box = await page.getByTestId("aomi-composer").boundingBox();
@@ -1229,11 +1239,11 @@ test("guided result and guest exit", async ({ widget, agent, page }, info) => {
   ).toBeVisible();
   await button(page, "Keep exploring").click();
   await expect(button(page, follow)).toBeVisible();
-  await button(page, "Try another idea").click();
+  await button(page, "Back to home").click();
   await at(page, 0, 2);
   await button(page, "Latest").click();
   await at(page, 1);
-  await expect(button(page, "Sign in to continue")).toHaveCount(0);
+  await expect(button(page, "Sign up to continue")).toHaveCount(0);
   expect(agent.starts().map((s) => s.message)).toEqual([question]);
 });
 
@@ -1299,7 +1309,7 @@ test("a result's next step is in view on a laptop", async ({
     },
     { type: "turn_state_changed", state: "complete" },
   ]);
-  const next = button(page, "Explore alternatives");
+  const next = button(page, "Sign up to continue");
   await expect(next).toBeVisible();
   for (const [width, height] of [
     [1366, 768],

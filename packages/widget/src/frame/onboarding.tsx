@@ -149,11 +149,14 @@ export function SignInOffer({
 }
 
 export function Invite({
+  exhausted,
   check,
   onInvite,
   onDismiss,
   children,
 }: {
+  /** The guest has used up the free allowance. */
+  exhausted?: boolean;
   check?: Check;
   onInvite: Onboarding["onInvite"];
   onDismiss?: () => void;
@@ -161,7 +164,7 @@ export function Invite({
   children?: ReactNode;
 }) {
   const { openPicker } = useWalletPicker();
-  const event = onDismiss ? "offered" : "exhausted";
+  const event = exhausted ? "exhausted" : "offered";
   useEffect(() => {
     onInvite(event);
   }, [onInvite, event]);
@@ -182,7 +185,7 @@ export function Invite({
           );
         }}
       >
-        {check?.label ?? (onDismiss ? "Sign in to continue" : "Sign in")}
+        {check?.label ?? (exhausted ? "Sign in" : "Sign up to continue")}
       </AomiButton>
       {children}
       {onDismiss && (
