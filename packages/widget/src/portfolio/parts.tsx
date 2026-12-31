@@ -33,6 +33,7 @@ import {
 import { traceIcon } from "@/thread/trace-icons";
 import { BrandMark } from "@/account/account-management/controls";
 import { aomiButton } from "@/ui/aomi/button";
+import { LoadingLine } from "@/ui/aomi/loading-pane";
 import { positionMark } from "@/composer/capability-composer/positions";
 import {
   changeTone,
@@ -46,7 +47,7 @@ import {
   perpLeverage,
   perpPnl,
   perpSize,
-  positionState,
+  groupState,
   positionTitle,
   signedUsd,
   type PositionBreakdown,
@@ -411,8 +412,19 @@ export function AskButton({
   );
 }
 
-const tileClass =
-  "border-aomi-border bg-aomi-raised hover:border-aomi-muted-soft focus-visible:ring-aomi-ring rounded-card min-w-0 cursor-pointer border text-left outline-none transition-colors focus-visible:ring-2";
+const tileBox = "border-aomi-border bg-aomi-raised rounded-card min-w-0 border";
+const tileClass = cn(
+  tileBox,
+  "hover:border-aomi-muted-soft focus-visible:ring-aomi-ring cursor-pointer text-left outline-none transition-colors focus-visible:ring-2",
+);
+const positionTileLayout =
+  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 px-3 py-3.5 @[40rem]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(8rem,auto)] @[40rem]:gap-x-5 @[40rem]:px-5 @[40rem]:py-4 @[52rem]:pr-12";
+const positionBalancesLayout =
+  "border-aomi-border-soft type-meta col-span-2 flex min-w-0 flex-col gap-1.5 border-t pt-3 @[40rem]:col-span-1 @[40rem]:col-start-2 @[40rem]:row-start-1 @[40rem]:border-0 @[40rem]:pt-0";
+const tokenTileLayout =
+  "flex flex-col gap-1.5 px-3 py-2.5 @[34rem]:gap-3 @[34rem]:px-4 @[34rem]:py-3";
+const tokenTileFoot =
+  "border-aomi-border-soft text-aomi-muted type-meta flex min-w-0 items-center justify-between gap-2 @[34rem]:border-t @[34rem]:pt-2.5";
 
 const summaryIcons = {
   "in pools": WavesIcon,
@@ -490,7 +502,7 @@ function PositionBalances({ group }: { group: PositionGroup }) {
   if (debt && !shown.includes(debt)) shown[limit - 1] = debt;
   if (!active.length) return null;
   return (
-    <ul className="border-aomi-border-soft type-meta col-span-2 flex min-w-0 flex-col gap-1.5 border-t pt-3 @[40rem]:col-span-1 @[40rem]:col-start-2 @[40rem]:row-start-1 @[40rem]:border-0 @[40rem]:pt-0">
+    <ul className={positionBalancesLayout}>
       {shown.concat(fees).map((leg, index) => {
         const Icon =
           leg.sign < 0
@@ -574,17 +586,17 @@ export function PositionTile({
   const { position } = row;
   const title = positionTitle(position, names);
   const state =
-    group.wallets.length > 1 ||
-    (position.usd !== null &&
-      ((position.kind === "lending" && position.health?.debt === false) ||
-        (position.kind === "claim" && position.legs.length === 1)))
+    position.usd !== null &&
+    ((position.kind === "lending" && position.health?.debt === false) ||
+      (position.kind === "claim" && position.legs.length === 1))
       ? null
-      : positionState(position);
+      : groupState(group);
   return (
     <div
       className={cn(
         tileClass,
-        "focus-within:ring-aomi-ring relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 px-3 py-3.5 focus-within:ring-2 @[40rem]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(8rem,auto)] @[40rem]:gap-x-5 @[40rem]:px-5 @[40rem]:py-4 @[52rem]:pr-12",
+        positionTileLayout,
+        "focus-within:ring-aomi-ring relative focus-within:ring-2",
       )}
     >
       <div className="flex min-w-0 items-center gap-2 @[24rem]:gap-2.5">
@@ -658,10 +670,7 @@ export function TokenTile({
       type="button"
       aria-label={"Open " + group.symbol}
       onClick={onOpen}
-      className={cn(
-        tileClass,
-        "flex flex-col gap-1.5 px-3 py-2.5 @[34rem]:gap-3 @[34rem]:px-4 @[34rem]:py-3",
-      )}
+      className={cn(tileClass, tokenTileLayout)}
     >
       <div className="flex min-w-0 items-center gap-3">
         <TokenMark
@@ -691,11 +700,66 @@ export function TokenTile({
           </span>
         </div>
       </div>
-      <div className="border-aomi-border-soft text-aomi-muted type-meta flex min-w-0 items-center justify-between gap-2 @[34rem]:border-t @[34rem]:pt-2.5">
+      <div className={tokenTileFoot}>
         <GroupChains group={group} />
         {manyWallets ? <GroupWallets group={group} /> : null}
       </div>
     </button>
+  );
+}
+
+/** A grey line as tall as the text it stands in for. */
+function TextLine({ row, className }: { row?: boolean; className?: string }) {
+  return (
+    <span className={cn("block", row ? "type-row" : "type-meta")}>
+      <LoadingLine className={cn("max-w-full", className)} />
+    </span>
+  );
+}
+
+const loadingMark =
+  "bg-aomi-surface-2 size-7 shrink-0 animate-pulse rounded-full";
+
+/** A `TokenTile` before its data. */
+export function TokenTileSkeleton() {
+  return (
+    <div aria-hidden className={cn(tileBox, tokenTileLayout)}>
+      <div className="flex min-w-0 items-center gap-3">
+        <span className={loadingMark} />
+        <div className="min-w-0 flex-1">
+          <TextLine row className="w-12" />
+          <TextLine className="w-20" />
+        </div>
+        <div className="flex shrink-0 flex-col items-end">
+          <TextLine row className="w-14" />
+          <TextLine className="w-10" />
+        </div>
+      </div>
+      <div className={tokenTileFoot}>
+        <TextLine className="w-16" />
+      </div>
+    </div>
+  );
+}
+
+/** A `PositionTile` before its data. */
+export function PositionTileSkeleton() {
+  return (
+    <div aria-hidden className={cn(tileBox, positionTileLayout)}>
+      <div className="flex min-w-0 items-center gap-2 @[24rem]:gap-2.5">
+        <span className={loadingMark} />
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <TextLine row className="w-32" />
+          <TextLine className="w-24" />
+        </div>
+      </div>
+      <div className="col-end-[-1] row-start-1 flex justify-end">
+        <TextLine row className="w-16" />
+      </div>
+      <div className={positionBalancesLayout}>
+        <TextLine className="w-40" />
+      </div>
+    </div>
   );
 }
 

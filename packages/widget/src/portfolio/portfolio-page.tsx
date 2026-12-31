@@ -38,8 +38,7 @@ import { useOptionalAomiRuntime } from "@aomi-labs/react";
 import { useFrameNavigation } from "@/frame/navigation";
 import { AomiButton } from "@/ui/aomi/button";
 import { EmptyState } from "@/ui/aomi/empty-state";
-import { LoadingLine, loadingIn, SkeletonRow } from "@/ui/aomi/loading-pane";
-import { ListGroup } from "@/ui/aomi/list-group";
+import { LoadingLine, loadingIn } from "@/ui/aomi/loading-pane";
 import {
   Menu,
   MenuDivider,
@@ -70,7 +69,7 @@ import {
   realFirst,
   perpSize,
   portfolioView,
-  positionState,
+  groupState,
   positionTitle,
   readProblems,
   readProgress,
@@ -106,10 +105,12 @@ import {
   PerpPnl,
   KindIcon,
   PositionTile,
+  PositionTileSkeleton,
   PortfolioSummary,
   ShowMoreButton,
   TokenMark,
   TokenTile,
+  TokenTileSkeleton,
 } from "./parts";
 import { HiddenTokensSheet, type HiddenTab } from "./hidden-tokens-sheet";
 import { MarketSheet } from "./position-sheet";
@@ -1258,10 +1259,7 @@ function Ledger({
             const chains = isPosition
               ? [item.wallets[0].position.chain]
               : item.chains.map(({ chain }) => chain);
-            const state =
-              position && item.wallets.length === 1
-                ? positionState(position)
-                : null;
+            const state = isPosition ? groupState(item) : null;
             const status = perp ? (
               <PerpPnl quote={perp} />
             ) : isPosition ? (
@@ -1373,43 +1371,71 @@ function Ledger({
   );
 }
 
+/** The page before its first read: every line and tile where the real one
+ * lands, so nothing jumps when they arrive. */
 function LoadingSections() {
   return (
     <div
       data-testid="portfolio-page"
-      className={cn("min-h-0 flex-1 overflow-y-auto", loadingIn)}
+      className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto", loadingIn)}
       role="status"
       aria-label="Reading your wallets"
       aria-busy="true"
     >
       <div className={PAGE_LAYOUT}>
-        <div className="flex flex-col gap-4 @[34rem]:flex-row @[34rem]:items-center @[34rem]:justify-between">
-          <div className="flex flex-col gap-2">
-            <LoadingLine className="w-20" />
-            <LoadingLine className="h-9 w-36" />
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div className="flex flex-col gap-1">
+            <span className="type-meta">
+              <LoadingLine className="w-16" />
+            </span>
+            <LoadingLine className="my-1.5 h-8 w-40" />
+            <span className="type-meta">
+              <LoadingLine className="w-56 max-w-full" />
+            </span>
           </div>
-          <div className="flex max-w-full min-w-0 gap-2">
-            <LoadingLine className="h-9 w-36 rounded-full" />
-            <LoadingLine className="h-9 w-36 rounded-full" />
+          <div className="flex gap-2">
+            <LoadingLine className="rounded-pill h-8 w-32" />
+            <LoadingLine className="rounded-pill h-8 w-32" />
           </div>
         </div>
-        <LoadingLine className="my-3 w-56" />
-        <div className="flex flex-col gap-3">
-          <LoadingLine className="my-1 h-4 w-20" />
+        <PageBar
+          tabs={
+            <div className="flex h-11 items-center gap-5">
+              <LoadingLine className="w-8" />
+              <LoadingLine className="w-14" />
+              <LoadingLine className="w-16" />
+            </div>
+          }
+        >
+          <PageTools view={<LoadingLine className="rounded-pill h-8 w-28" />} />
+        </PageBar>
+        <LoadingSection>
           <div className={TOKEN_GRID}>
             {Array.from({ length: FIRST_SHOWN.cards.tokens }, (_, index) => (
-              <LoadingLine key={index} className="h-24 w-full rounded-2xl" />
+              <TokenTileSkeleton key={index} />
             ))}
           </div>
-        </div>
-        <LoadingLine className="mt-1 h-4 w-24" />
-        <ListGroup>
-          <SkeletonRow />
-          <SkeletonRow />
-          <SkeletonRow />
-        </ListGroup>
+        </LoadingSection>
+        <LoadingSection>
+          {Array.from({ length: FIRST_SHOWN.cards.positions }, (_, index) => (
+            <PositionTileSkeleton key={index} />
+          ))}
+        </LoadingSection>
       </div>
       <FadeNext />
+    </div>
+  );
+}
+
+/** A `SectionHeader` before its data, over its tiles. */
+function LoadingSection({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex min-h-7 items-center justify-between gap-3">
+        <LoadingLine className="h-4 w-20" />
+        <LoadingLine className="w-14" />
+      </div>
+      {children}
     </div>
   );
 }
