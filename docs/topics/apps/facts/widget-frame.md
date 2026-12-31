@@ -510,6 +510,12 @@ visitor’s clock, so server HTML leaves the text out. It is small and
 grey on the first page’s pearl and pale on the blue pages, quiet on purpose, and hides on screens under 34rem high.
 The host can put a line of its own there (`notice`), at full strength and also
 over the keys. Portal asks about cookies in it.
+A refusal that stays until a message is sent also shows there, not as a toast.
+
+The server allows a guest one open turn across all chats. When it refuses a send
+for that reason (`session_busy`) and the page has the guest’s other chat loaded
+with only a question waiting, it stops that turn and sends again. A turn that is
+still working is left alone, and the refusal shows.
 
 An arrow named “Back” sits above the words, on their left edge, on every page
 after the first and on an opened story. It goes one page back and sends nothing.

@@ -19,6 +19,7 @@ import {
   useThread,
 } from "@assistant-ui/react";
 import { useChatViewFlag, useOptionalAomiRuntime } from "@aomi-labs/react";
+import { staysUp } from "@/frame/notification";
 import { hasStories, StoriesNote, useOnboarding } from "@/frame/onboarding";
 import { XIcon } from "@/icons/ui-icons";
 import { guestQuestions } from "@/thread/opening-stories";
@@ -158,16 +159,24 @@ export function NewQuestionMark() {
 }
 
 const never = () => () => {};
-/** The small line under the box. The year is the reader's own, so the server
- * leaves the line out rather than guess, and its place is kept. */
+/** The small line under the box, or why a message was not sent. The year is
+ * the reader's own, so the server leaves the line out rather than guess, and
+ * its place is kept. */
 export function GuestRights() {
   const notice = useOnboarding()?.notice;
+  const refusal = useOptionalAomiRuntime()?.notifications.find(staysUp);
   const year = useSyncExternalStore(
     never,
     () => new Date().getFullYear(),
     () => undefined,
   );
-  if (notice) return <div className="aui-guest-notice">{notice}</div>;
+  if (notice || refusal)
+    return (
+      <div className="aui-guest-notice">
+        {refusal && <span role="alert">{refusal.message}</span>}
+        {notice}
+      </div>
+    );
   return (
     <p className="aui-guest-rights">
       {year && `© ${year} Aomi Labs. All rights reserved.`}
