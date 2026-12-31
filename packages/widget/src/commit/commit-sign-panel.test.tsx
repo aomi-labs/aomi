@@ -1163,7 +1163,7 @@ describe("CommitSignPanel · approvals", () => {
         rules: {
           verdict: "ask",
           revision: 7,
-          title: "Over your Uniswap limit",
+          title: "70 USDC over Uniswap limit",
           coverage: "full",
           reasons: [
             {
@@ -1178,7 +1178,7 @@ describe("CommitSignPanel · approvals", () => {
           checks: [
             {
               limit: "uni",
-              name: "Uniswap this week",
+              name: "Uniswap limit",
               token: "usdc",
               symbol: "USDC",
               amount: "200",
@@ -1194,11 +1194,11 @@ describe("CommitSignPanel · approvals", () => {
     const refresh = vi.spyOn(handle, "refresh");
     render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
     await screen.findByRole("button", {
-      name: "Over your Uniswap limit",
+      name: "70 USDC over Uniswap limit",
       expanded: true,
     });
     expect(screen.getByRole("list", { name: "Rules" })).toHaveTextContent(
-      "Uniswap this week270 / 200 USDC",
+      "Uniswap limit270 / 200 USDC",
     );
     fireEvent.click(await screen.findByRole("button", { name: "Raise limit" }));
     // The limit's own form, with the amount this needs.

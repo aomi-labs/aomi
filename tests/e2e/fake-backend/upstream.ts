@@ -177,6 +177,15 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
       );
     }
 
+    // A token's logo exists only under its release's id; any other id is 404.
+    if (/^\/api\/tokens\/[a-z]+-r0{12}\/icon$/.test(url.pathname)) {
+      response.writeHead(200, {
+        "content-type": "image/svg+xml",
+        "cache-control": "public, max-age=60",
+      });
+      return response.end(TOKEN_LOGO);
+    }
+
     // Thread-less commit refs: the BFF forwards them like /api/commits, with
     // an account bearer. A stranger's ref answers 404, never 403.
     if (url.pathname.startsWith("/v1/commits/")) {
@@ -263,8 +272,8 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
     }
 
     // The agent wallet's rules: the owner's own session, the Portal or a CLI
-    // login, saves and answers; a connection proposes, and what lets it do
-    // more waits for the owner.
+    // with the owner's key, saves and answers; a connection proposes, and what
+    // lets it do more waits for the owner.
     const rulesPath = /^\/v1\/account\/wallets\/([^/]+)\/rules(\/\w+)?$/.exec(
       url.pathname,
     );
@@ -532,6 +541,9 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
     },
   };
 }
+
+const TOKEN_LOGO =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22Zm0 6a5 5 0 1 1 0 10 5 5 0 0 1 0-10Z"/></svg>';
 
 const AGENT_WALLET = {
   id: "w_900",

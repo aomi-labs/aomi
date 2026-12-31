@@ -55,7 +55,7 @@ with the `revision` it read (`rulesDraft` makes it), and fails with
 `rules_changed` when they moved since. Every signed-in connection reads rules.
 Only the owner's own session (the Portal or a key-signed CLI session,
 `OWNER_SESSION` in `packages/account/src/policy.ts`) saves them. An OAuth
-`aomi:act` client proposes a change instead: new rules, `instant_here` (Instant
+`aomi:act` client, `aomi login` included, proposes a change instead: new rules, `instant_here` (Instant
 for itself, which always waits for the owner) or both. It reads its own request
 with `getChange`, and `ask_mode` on the rules is its own on that wallet. `on_chain`, `waiting`, `you_sign`
 and `sign` are part of the types and nothing in the clients shows them.
@@ -93,12 +93,18 @@ there. Removing asks once. "Ask me every time" is one switch and keeps the
 limits. A form reads the catalog for the app's chains, actions and markets. When
 the rules moved since the page read them, the form closes, the page reads them
 again and says so. Rules that can't be read say so with Try again; they never
-look like no rules.
+look like no rules. One line above Everywhere says when the wallet is paused or
+archived; a paused wallet's rules can still be edited. An EVM address is the
+same one in any case, a Solana address only exactly.
+
+A token's logo is the catalog's `icon` key, which names a release
+(`token:usdc-r…`); a token's plain id has no icon route. `null` draws the
+generic disc with its symbol.
 
 ## To sign
 
 The card has one check line: "Within your rules · Full coverage", or the
-judgement's `title` ("Over your Aave limit"). It opens to a list: every reason
+judgement's `title` ("20 USDC over Aave limit"). It opens to a list: every reason
 that is not already a limit below, then each limit the trade counts toward with
 used and allowed, the ones it goes over first. The guards' steps and gas follow
 in Pro, or when coverage is partial. Without an agent wallet's rules the line is
@@ -110,8 +116,8 @@ another wallet is active it is "Switch to Rabby", "Switch wallet" for a name ove
 12 characters, or "Switch account" within the same wallet. A rule change says
 Save. A `verdict` of `refuse` leaves only Reject request.
 
-A trade that asks says Sign once when its reasons carry a `raise`, split with
-Raise limit. Signing once lets this commit through and changes no rule. Raise
+A trade over a limit says Sign once, split with Raise limit when its reasons
+carry a `raise`: raising that one limit is enough. Signing once lets this commit through and changes no rule. Raise
 limit opens that limit's form with the needed amount filled in; saving it changes
 the rule, and the trade is read again and still waits to be signed. An MCP or
 OAuth session that approves a commit that asks gets 403

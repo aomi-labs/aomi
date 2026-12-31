@@ -10,6 +10,7 @@ import {
   type AomiRuleCatalogApp,
   type AomiRulePer,
   type AomiRules,
+  sameRuleAddress,
 } from "@aomi-labs/client";
 import { useShellAomi } from "@/account/transport";
 import { CaretDownIcon, GlobeIcon, PlusIcon, XIcon } from "@/icons/ui-icons";
@@ -505,7 +506,7 @@ export function EntryForm({
   const app = address ? undefined : catalog?.apps.find(({ id }) => id === who);
   const family = address ? addressFamily(who) : null;
   const held = address ? rules.rules.addresses : rules.rules.apps;
-  const twice = !view && held.some((entry) => entry.who === who);
+  const twice = !view && held.some((entry) => sameRuleAddress(entry.who, who));
   const offered = (catalog?.chains ?? []).filter(({ id }) =>
     address
       ? !family || chainFamily(id) === family

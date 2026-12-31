@@ -474,6 +474,9 @@ export type ActionResultFor<Type extends ActionType> = Type extends "sign" ? Ext
 export type ActionType = Exclude<ActionRequest["type"], "user_input">;
 
 // @public
+export function addAmounts(a: string, b: string): string;
+
+// @public
 export type AgentAccessErrorCode = "agent_not_found" | "agent_inactive" | "origin_not_allowed" | "agent_key_required" | "agent_key_not_scoped";
 
 // @public (undocumented)
@@ -4144,6 +4147,9 @@ export class RunResult<T = unknown> {
 
 // @public
 export function safeEnv(read: () => string | undefined): string | undefined;
+
+// @public
+export const sameRuleAddress: (a: string, b: string) => boolean;
 
 // @public (undocumented)
 export type ScheduledRun = Backend$1["ScheduledRun"];

@@ -245,6 +245,17 @@ describe("the Rules page", () => {
     ]);
   });
 
+  it("knows an address it already has in any case", async () => {
+    held = rulesOf({ addresses: [entry(FRIEND)] });
+    page();
+    fireEvent.click(await screen.findByRole("button", { name: "Add address" }));
+    fireEvent.change(await screen.findByLabelText("Address"), {
+      target: { value: `0x${FRIEND.slice(2).toUpperCase()}` },
+    });
+    expect(screen.getByText("That address is already there.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
   it("says what the server notes about an edit before it is saved", async () => {
     notes = ["Aave already used 40 USDC this week."];
     page();
@@ -279,10 +290,25 @@ describe("the Rules page", () => {
     held.wallet = { id: "w-old", name: "Old", standing: "archived" };
     page({ wallet: "w-old" });
     fireEvent.click(await screen.findByRole("button", { name: /Aave/ }));
+    expect(
+      screen.getByText("This wallet is archived. Its rules can’t be changed."),
+    ).toBeVisible();
     await screen.findByRole("dialog");
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Add / })).toBeNull();
+  });
+
+  it("says that a paused wallet runs nothing, and still edits its rules", async () => {
+    held.wallet = { ...held.wallet, standing: "paused" };
+    page();
+    await section("Everywhere");
+    expect(
+      screen.getByText(
+        "This wallet is paused. Nothing runs until you resume it.",
+      ),
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "Add app" })).toBeEnabled();
   });
 
   it("lists the changes, and opens the one that waits", async () => {

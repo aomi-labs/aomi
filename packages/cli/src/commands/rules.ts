@@ -5,6 +5,7 @@ import {
   RULE_ERROR_CODES,
   RULE_PERS,
   rulesDraft,
+  sameRuleAddress,
   tokenChainLabel,
   type Aomi,
   type AomiAgentWallet,
@@ -187,7 +188,7 @@ async function open(
   return change;
 }
 
-/** Only the owner's own session decides; `aomi login` is an app of theirs. */
+/** Not signed in with the owner's own key: `aomi login` is a connection. */
 const notOwner = (error: unknown) =>
   error instanceof AomiApiError &&
   (error.status === 401 || error.status === 403);
@@ -229,8 +230,9 @@ export const approve = decide("approve", "Saved");
 export const decline = decide("decline", "Rejected");
 
 /**
- * Saves an edit with the owner's own session. Another sign-in asks for it
- * instead, and prints the page where the owner answers. Waiting exits 3.
+ * With the owner's own key an edit is saved at once. Any other sign-in, an
+ * `aomi login` too, files it and prints the link where the owner answers.
+ * Waiting exits 3.
  */
 async function change(
   flags: Flags,
@@ -315,7 +317,8 @@ function placeOf(
   if (app)
     return { kind: "apps", who: app.id, name: app.name, chains: app.chains };
   const known = held.rules.addresses.find(
-    ({ who, name }) => who === asked || (name && same(name, asked)),
+    ({ who, name }) =>
+      sameRuleAddress(who, asked) || (name && same(name, asked)),
   );
   const who = known?.who ?? asked;
   if (known || isAddress(who))

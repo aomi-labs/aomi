@@ -3,6 +3,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -532,13 +533,55 @@ describe("TransactionReview labels", () => {
     ).toBeEnabled();
   });
 
+  it("draws a limit's token with the logo the catalog names", async () => {
+    const asked: string[] = [];
+    vi.stubGlobal(
+      "Image",
+      class {
+        set src(url: string) {
+          asked.push(url);
+        }
+      },
+    );
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).endsWith("/rules/catalog")
+          ? Response.json({
+              apps: [],
+              tokens: [
+                {
+                  id: "usdc",
+                  symbol: "USDC",
+                  name: "USD Coin",
+                  icon: "token:usdc-r0123456789ab",
+                  chains: [],
+                },
+              ],
+              chains: [],
+            })
+          : new Response(null, { status: 404 }),
+      ),
+    );
+    try {
+      show(safe(), { rules: judged({ checks: [aave("0.03", true)] }) });
+      // The token's plain id has no icon route.
+      await waitFor(() =>
+        expect(asked).toContain("/api/tokens/usdc-r0123456789ab/icon"),
+      );
+      expect(asked).not.toContain("/api/tokens/usdc/icon");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("opens by itself over a limit, and offers to raise it", () => {
     const onRaise = vi.fn();
     const onApprove = vi.fn();
     show(safe(), {
       rules: judged({
         verdict: "ask",
-        title: "Over your Aave limit",
+        title: "20 USDC over Aave limit",
         reasons: [
           {
             kind: "limit",
@@ -558,7 +601,7 @@ describe("TransactionReview labels", () => {
       onRaise,
     });
     expect(
-      screen.getByRole("button", { name: "Over your Aave limit" }),
+      screen.getByRole("button", { name: "20 USDC over Aave limit" }),
     ).toHaveAttribute("aria-expanded", "true");
     // What it is over comes first.
     expect(
@@ -570,6 +613,21 @@ describe("TransactionReview labels", () => {
     expect(onApprove).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole("button", { name: "Raise limit" }));
     expect(onRaise).toHaveBeenCalledOnce();
+  });
+
+  it("signs once over two limits, which no one raise is enough for", () => {
+    show(safe(), {
+      rules: judged({
+        verdict: "ask",
+        title: "20 USDC over Everywhere limit",
+        checks: [
+          { ...aave("0.03", true), limit: "all", name: "Everywhere" },
+          aave("0.03", true),
+        ],
+      }),
+    });
+    expect(screen.getByRole("button", { name: "Sign once" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Raise limit" })).toBeNull();
   });
 
   it("lists every reason to ask", () => {

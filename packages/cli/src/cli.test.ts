@@ -1345,7 +1345,7 @@ describe("aomi tx", () => {
       rules: {
         verdict: "ask",
         revision: 3,
-        title: "Over your Uniswap limit",
+        title: "70 USDC over Uniswap limit",
         coverage: "full",
         reasons: [
           {
@@ -2378,6 +2378,39 @@ describe("aomi rules", () => {
     expect(missing.code).toBe(1);
     expect((await rules("remove", "everywhere", "eth")).code).toBe(1);
     expect(sentTo(paths.write)).toHaveLength(3);
+  });
+
+  it("knows an address in any case, and keeps it as it is saved", async () => {
+    const rent = {
+      who: FRIEND,
+      name: "Rent",
+      chains: [BASE_ID],
+      access: "run",
+      limits: [],
+    };
+    routes[paths.rules] = {
+      ...body,
+      rules: { ...held, addresses: [rent] },
+      coverage: {
+        ...body.coverage,
+        addresses: [
+          {
+            address: FRIEND,
+            name: "Rent",
+            chains: [BASE_ID],
+            access: access("run"),
+            limits: [],
+          },
+        ],
+      },
+    };
+    const pasted = FRIEND.replace("4e27", "4E27");
+    expect((await rules("set", pasted, "--ask")).code).toBe(0);
+    expect((await rules("remove", pasted)).code).toBe(0);
+    expect(sentTo(paths.write).map((write) => write.rules)).toEqual([
+      { ...sent, addresses: [{ ...rent, access: "ask" }] },
+      sent,
+    ]);
   });
 
   it("asks for the change where this sign-in may not save, with the page to answer it", async () => {

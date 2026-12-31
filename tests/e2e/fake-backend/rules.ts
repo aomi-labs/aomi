@@ -2,6 +2,8 @@
 // waits for the owner, what each limit counted, and how a trade is judged.
 // Every sentence is written here, as the real server writes them, so a client
 // under test can only show them.
+import { sameRuleAddress } from "../../../packages/client/src/account/rules";
+import { addressKey } from "../../../packages/client/src/trace/portfolio";
 import type {
   AomiCommitRules,
   AomiRuleAccess,
@@ -44,7 +46,8 @@ const token = (id: string, symbol: string, name: string, chains: string[]) => ({
   id,
   symbol,
   name,
-  icon: null,
+  // As the live server names it: a logo belongs to a release.
+  icon: `token:${id}-r000000000000`,
   chains,
 });
 export const RULE_CATALOG: AomiRuleCatalog = {
@@ -366,7 +369,7 @@ export class FakeWalletRules {
     const checks: AomiCommitRules["checks"] = counted.map(
       ({ limit, place, used, over }) => ({
         limit: limit.id,
-        name: `${place === "Everywhere" ? symbolOf(limit.token) : place} ${NOW_USED[limit.per]}`,
+        name: place === "Everywhere" ? place : `${place} limit`,
         token: limit.token,
         symbol: symbolOf(limit.token),
         amount: limit.amount,
@@ -397,7 +400,7 @@ export class FakeWalletRules {
       title: paused
         ? "Wallet paused"
         : over
-          ? `Over your ${over.place === "Everywhere" ? symbolOf(over.limit.token) : over.place} limit`
+          ? `${plain(over.used + Number(trade.amount) - Number(over.limit.amount))} ${symbolOf(over.limit.token)} over ${over.place} limit`
           : reasons.length
             ? "address" in trade.to
               ? "New address"
@@ -420,7 +423,9 @@ export class FakeWalletRules {
     const kind: Kind = "app" in trade.to ? "app" : "address";
     const who = "app" in trade.to ? trade.to.app : trade.to.address;
     const action = trade.action ?? (kind === "app" ? "spend" : "send");
-    const row = this.rules[ROWS[kind]].find((entry) => entry.who === who);
+    const row = this.rules[ROWS[kind]].find((entry) =>
+      sameRuleAddress(entry.who, who),
+    );
     const name = nameOf(kind, row ?? { who });
     const reasons: AomiCommitRules["reasons"] = [];
     const here = row?.chains.includes(trade.chain);
@@ -530,7 +535,7 @@ export class FakeWalletRules {
     limits(rules.everywhere, "everywhere");
     for (const kind of ["app", "address"] as const) {
       const rows = rules[ROWS[kind]];
-      if (new Set(rows.map(({ who }) => who)).size !== rows.length)
+      if (new Set(rows.map(({ who }) => addressKey(who))).size !== rows.length)
         refuse(422, "rules_twice");
       for (const { who, name, chains, limits: held } of rows) {
         if (!chains.length) refuse(422, "rules_chain_invalid");

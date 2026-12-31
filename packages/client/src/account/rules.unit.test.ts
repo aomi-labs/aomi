@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  addAmounts,
+  sameRuleAddress,
   AccountRulesTransport,
   limitPlace,
   limitUse,
@@ -137,6 +139,26 @@ const CHANGE = {
   ],
   sign: [],
 };
+
+it("adds amounts without losing a digit", () => {
+  expect(addAmounts("0.123456789012345678", "0.000000000000000002")).toBe(
+    "0.12345678901234568",
+  );
+  expect(addAmounts("9007199254740993", "0.000000000000000001")).toBe(
+    "9007199254740993.000000000000000001",
+  );
+  expect(addAmounts("60", "80")).toBe("140");
+  expect(addAmounts("0.5", "0.5")).toBe("1");
+  expect(addAmounts("0", "0.01")).toBe("0.01");
+});
+
+it("knows an EVM address in any case, a Solana one only exactly", () => {
+  const checksummed = "0x4E27aBcD00000000000000000000000000000001";
+  expect(sameRuleAddress(checksummed, checksummed.toLowerCase())).toBe(true);
+  const solana = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+  expect(sameRuleAddress(solana, solana)).toBe(true);
+  expect(sameRuleAddress(solana, solana.toLowerCase())).toBe(false);
+});
 
 describe("reading rules", () => {
   it("keeps what the server sent", () => {

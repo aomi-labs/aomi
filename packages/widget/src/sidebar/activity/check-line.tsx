@@ -49,12 +49,14 @@ export type Checks = {
   parts: readonly [CheckPart, ...CheckPart[]];
   /** How much was checked: 0 nothing, 3 all of it. */
   layers: 0 | 1 | 2 | 3;
+  /** In place of how much was checked: what the line is about. */
+  Icon?: IconComponent;
 };
 
 /** `Full coverage · Within your rules ⌄`: what was checked in one line, which opens
  * its details. */
 export function CheckLine({
-  checks: { parts, layers },
+  checks: { parts, layers, Icon },
   open,
   onToggle,
   controls,
@@ -82,7 +84,11 @@ export function CheckLine({
     >
       <span className="flex min-w-0 items-center gap-3">
         <span className={cn(factIcon, TONE[parts[0].tone])}>
-          <Motif name="veil" layers={layers} />
+          {Icon ? (
+            <Icon aria-hidden className="size-4" />
+          ) : (
+            <Motif name="veil" layers={layers} />
+          )}
         </span>
         <span className="flex min-w-0 items-center gap-1">
           {parts.map(({ full, short, tone }, index) => (

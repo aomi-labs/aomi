@@ -10811,7 +10811,7 @@
           },
           "title": {
             "type": "string",
-            "description": "`Within your rules`, `Over your Aave limit`."
+            "description": "`Within your rules`, `20 USDC over Aave limit`."
           },
           "coverage": {
             "type": "string",
@@ -10885,7 +10885,7 @@
                 },
                 "name": {
                   "type": "string",
-                  "description": "`Aave this week`."
+                  "description": "`Aave limit`."
                 },
                 "token": {
                   "type": "string"

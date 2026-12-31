@@ -31,6 +31,7 @@ const output = join(root, "output/playwright/rules-screens");
 const hosts = createHosts(output);
 
 const WALLET = "6f1c2b8e-0000-4000-8000-000000000900";
+const SECOND_WALLET = "6f1c2b8e-0000-4000-8000-000000000901";
 const AGENT = "0x7a3f5e1d2c4b6a8901234567890abcdef012c41e";
 const FRIEND = "0x4e27000000000000000000000000000000000001";
 const TARGET = "0x2222222222222222222222222222222222222222";
@@ -146,7 +147,7 @@ const WITHIN = {
   checks: [
     {
       limit: "a",
-      name: "USDC this week",
+      name: "Everywhere",
       token: "usdc",
       symbol: "USDC",
       amount: "200",
@@ -236,7 +237,7 @@ const ownTrade = (signer) => ({
   },
 });
 
-async function shoot(page, owner) {
+async function shoot(page, owner, wallet) {
   const failed = [];
   const button = (name) => page.getByRole("button", { name }).first();
   const settle = (ms = 400) => page.waitForTimeout(ms);
@@ -317,6 +318,32 @@ async function shoot(page, owner) {
     if (!name) return;
     await button(name).click();
     await settle();
+  };
+
+  // A trade the agent made in the chat: its card in the sidebar.
+  const chat = async (more, rules) => {
+    const ref = `5f0c2a1e-8d4b-4c3a-9e7f-${String(++commits).padStart(12, "0")}`;
+    let made;
+    await page.route("**/v1/agent/chat", async (route) => {
+      const response = await route.fetch();
+      const events = await response.json();
+      made = {
+        ...view(ref, more),
+        thread_id: route.request().postDataJSON().sessionId,
+        can_approve: true,
+        ...(rules ? { rules } : {}),
+      };
+      await route.fulfill({ response, json: { ...events, commits: [made] } });
+    });
+    await page.route(`**/commits/${ref}*`, (route) =>
+      route.fulfill({ json: made }),
+    );
+    await page.goto(portal);
+    const input = page.getByRole("textbox", { name: "Message input" });
+    await input.fill("Supply 80 USDC to Aave");
+    await input.press("Enter");
+    await page.getByTestId("aomi-tx-review").waitFor();
+    await settle(900);
   };
 
   const screens = {
@@ -413,6 +440,67 @@ async function shoot(page, owner) {
       await button("Remove").click();
       await settle();
     },
+    // Used up: nothing left, and the next trade asks.
+    "page-used-up": async () => {
+      const [, ...others] = SET.everywhere;
+      await save({ ...SET, everywhere: [limit("usdc", "100"), ...others] });
+      await spend("100");
+      await rulesPage();
+    },
+    "over-two": async () => {
+      await save({ ...SET, everywhere: [limit("usdc", "100")] });
+      await spend("60");
+      await signPage(await spend("80"));
+    },
+    "changes-replaced": async () => {
+      await ask();
+      await post("/__rules", { owner, proposal: { instant_here: true } });
+      await rulesPage();
+      await page.getByRole("button", { name: /^Changes/ }).click();
+      await settle(700);
+    },
+    "two-wallets": async () => {
+      await save(SET);
+      await page.route("**/v1/account/agent-wallets", async (route) => {
+        const response = await route.fetch();
+        const body = await response.json();
+        const [first] = body.wallets;
+        const second = {
+          ...first,
+          id: SECOND_WALLET,
+          name: "Savings",
+          addresses: [{ ...first.addresses[0], address: TARGET }],
+        };
+        await route.fulfill({
+          response,
+          json: { ...body, wallets: [first, second] },
+        });
+      });
+      await page.route(`**/wallets/${SECOND_WALLET}/rules`, async (route) => {
+        const response = await route.fetch({
+          url: route.request().url().replace(SECOND_WALLET, WALLET),
+        });
+        const body = await response.json();
+        await route.fulfill({
+          response,
+          json: {
+            ...body,
+            wallet: { ...body.wallet, id: SECOND_WALLET, name: "Savings" },
+            rules: { ...NONE, everywhere: [body.rules.everywhere[1]] },
+            coverage: {
+              ...body.coverage,
+              everywhere: [body.coverage.everywhere[1]],
+              apps: [],
+              addresses: [],
+            },
+          },
+        });
+      });
+      await page.goto(`${portal}/rules?wallet=${SECOND_WALLET}`);
+      await page.getByRole("heading", { name: "Everywhere" }).waitFor();
+      await button("Wallet").click();
+      await settle();
+    },
     changes: () => ask(),
     ask: () => ask(undefined, /Aave limit/),
     "ask-instant": () => ask({ instant_here: true }, /^Claude/),
@@ -469,7 +557,35 @@ async function shoot(page, owner) {
     }),
     "trade-own": async () =>
       signPage(await trade(ownTrade(fixtureKeys.evmAddress))),
-    "trade-other-wallet": async () => signPage(await trade(ownTrade(TARGET))),
+    "chat-inside": () => chat({}, WITHIN),
+    "chat-over": () =>
+      chat(
+        { labels: ["Supply 80 USDC"] },
+        {
+          ...WITHIN,
+          verdict: "ask",
+          title: "40 USDC over Aave limit",
+          reasons: [
+            {
+              kind: "limit",
+              needs: "tap",
+              text: "Over the limit",
+              chain: null,
+              limit: "a",
+              raise: { limit: "a", amount: "140" },
+            },
+          ],
+          checks: [
+            {
+              ...WITHIN.checks[0],
+              name: "Aave limit",
+              amount: "100",
+              over: true,
+            },
+          ],
+        },
+      ),
+    "chat-own": () => chat(ownTrade(fixtureKeys.evmAddress)),
     "page-paused": async () => {
       await save(SET);
       await post("/__rules", { owner, standing: "paused" });
@@ -479,8 +595,27 @@ async function shoot(page, owner) {
       await save(SET);
       await post("/__rules", { owner, standing: "archived" });
       await rulesPage();
+    },
+    "app-archived": async () => {
+      await save(SET);
+      await post("/__rules", { owner, standing: "archived" });
+      await rulesPage();
       await button(/^Aave/).click();
       await settle();
+    },
+    "trade-other-wallet": async () => signPage(await trade(ownTrade(TARGET))),
+    // Last: from here on the browser's wallet is on its second account.
+    "trade-switch": async () => {
+      await page.goto(portal);
+      await settle(2500);
+      await wallet.switchAccount(1);
+      const link = page.getByRole("button", {
+        name: "Verify and add to account",
+      });
+      await link.click();
+      await link.waitFor({ state: "hidden" });
+      await settle(1500);
+      await signPage(await trade(ownTrade(fixtureKeys.evmAddress)));
     },
   };
 
@@ -570,17 +705,17 @@ try {
   const page = await context.newPage();
   page.setDefaultTimeout(12_000);
   await resetContractState();
-  await signInThroughUi(page, {
+  const { wallet } = await signInThroughUi(page, {
     family: "evm",
     pageOrigin: portal,
     challengeOrigin: portal,
-    privateKeys: [fixtureKeys.evm[0]],
+    privateKeys: fixtureKeys.evm,
   }).catch(async (error) => {
     await page.screenshot({ path: join(output, "sign-in-failed.png") });
     throw error;
   });
   const { user } = await portalAccount(page);
-  const failed = await shoot(page, user.id);
+  const failed = await shoot(page, user.id, wallet);
   console.log(`Screens are in ${output}`);
   if (failed.length) process.exitCode = 1;
   if (flags.includes("--keep")) {

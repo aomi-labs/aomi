@@ -132,7 +132,7 @@ test("the owner makes, edits, raises from a trade and removes a rule", async ({
   ).toBe("waiting");
   await page.goto(`${portalOrigin}/sign/${second}`);
   const request = page.getByRole("region", { name: "Transaction request" });
-  await expect(request.getByText("Over your Aave limit")).toBeVisible({
+  await expect(request.getByText("40 USDC over Aave limit")).toBeVisible({
     timeout: 30_000,
   });
   await expect(

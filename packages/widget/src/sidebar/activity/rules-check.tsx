@@ -1,12 +1,17 @@
 import type { ReactNode } from "react";
-import type {
-  AomiCommitRules,
-  AomiRuleCheck,
-  AomiRuleReason,
+import {
+  addAmounts,
+  type AomiCommitRules,
+  type AomiRuleCatalog,
+  type AomiRuleCheck,
+  type AomiRuleReason,
 } from "@aomi-labs/client";
+import { useDisplayQuery } from "@aomi-labs/react";
+import { ruleCatalogQuery } from "@/account/account-queries";
+import { RuleTokenMark } from "@/account/rules/rule-marks";
+import { useShellAomi } from "@/account/transport";
 import { WarningCircleIcon } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
-import { traceIcon } from "@/thread/trace-icons";
 import type { CheckPart } from "./check-line";
 
 /** How the wallet's rules judged the request, in the server's words. */
@@ -21,20 +26,12 @@ export const raiseOf = (rules: AomiCommitRules | undefined) =>
     ? rules.reasons.find(({ raise }) => raise)?.raise
     : undefined;
 
-/** Adds decimal strings without float noise for the usual token decimals. */
-function sum(a: string, b: string) {
-  const places = Math.max(
-    a.split(".")[1]?.length ?? 0,
-    b.split(".")[1]?.length ?? 0,
-  );
-  const total = (Number(a) + Number(b)).toFixed(places);
-  return places ? total.replace(/\.?0+$/, "") : total;
-}
-
 /** Every reason to ask, then each limit the request counts toward, hung on
  * one thin line under the checks icon. */
 export function RulesDetail({ rules }: { rules: AomiCommitRules }) {
   const { reasons, checks } = rules;
+  // Only it knows a token's logo.
+  const catalog = useDisplayQuery(ruleCatalogQuery(useShellAomi())).data;
   // A limit it is over shows its numbers, which say more than the sentence.
   const said = ({ limit }: AomiRuleReason) =>
     checks.some((check) => check.over && check.limit === limit);
@@ -68,6 +65,7 @@ export function RulesDetail({ rules }: { rules: AomiCommitRules }) {
         <CheckRow
           key={check.limit}
           check={check}
+          catalog={catalog ?? null}
           reason={reasons.find(({ limit }) => limit === check.limit)?.text}
         />
       ))}
@@ -92,22 +90,26 @@ const Line = ({
 
 function CheckRow({
   check,
+  catalog,
   reason,
 }: {
   check: AomiRuleCheck;
+  catalog: AomiRuleCatalog | null;
   reason?: string;
 }) {
-  const after = sum(check.used, check.asked);
+  const after = addAmounts(check.used, check.asked);
   const share = Math.min(1, Number(after) / Number(check.amount) || 0);
-  const Mark = traceIcon(
-    check.token.includes("/") ? "token:generic" : `token:${check.token}`,
-    undefined,
-    { symbol: check.symbol },
-  );
   return (
     <Line
       title={reason}
-      mark={<Mark aria-hidden className="text-aomi-fg size-4 shrink-0" />}
+      mark={
+        <RuleTokenMark
+          token={check.token}
+          symbol={check.symbol}
+          catalog={catalog}
+          className="text-aomi-fg size-4"
+        />
+      }
     >
       <span className="text-aomi-fg min-w-0 truncate">{check.name}</span>
       <span className="ml-auto flex shrink-0 items-center gap-2">

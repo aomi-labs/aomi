@@ -14,10 +14,12 @@
  *   - `GET  /v1/account/rule-changes/:id`           -> `AomiRuleChange`
  *   - `POST /v1/account/rule-changes/:id`           -> `AomiRulesResult`
  *
- * Only the owner's own session, the Portal or a CLI login, saves rules and
- * answers a change. A connection proposes.
+ * Only the owner's own session saves rules and answers a change: the Portal,
+ * or a CLI that signs in with the owner's own key. Every other connection, an
+ * `aomi login` too, proposes and gives the owner a link.
  */
 import type { components } from "../generated/agent-v1/types";
+import { addressKey } from "../trace/portfolio";
 import { asRecord, numberOrNull, responseReader } from "../internal/record";
 import type { AomiHttpMethod, AomiRequestOptions } from "../types";
 import { askModeOf, type AomiAskMode } from "./ask-modes";
@@ -640,6 +642,24 @@ export function parseRuleCatalog(value: unknown): AomiRuleCatalog {
     }),
   };
 }
+
+/** Two decimal amounts added digit by digit: a token can have 18 decimals. */
+export function addAmounts(a: string, b: string): string {
+  const [left, right] = [a, b].map((amount) => amount.split("."));
+  const places = Math.max(left![1]?.length ?? 0, right![1]?.length ?? 0);
+  const whole = ([digits = "0", fraction = ""]: string[]) =>
+    BigInt(digits + fraction.padEnd(places, "0"));
+  const total = (whole(left!) + whole(right!))
+    .toString()
+    .padStart(places + 1, "0");
+  const cut = total.length - places;
+  const fraction = total.slice(cut).replace(/0+$/, "");
+  return total.slice(0, cut) + (fraction && `.${fraction}`);
+}
+
+/** Whether two addresses are the same one: EVM in any case, Solana exactly. */
+export const sameRuleAddress = (a: string, b: string): boolean =>
+  addressKey(a) === addressKey(b);
 
 type Signal = { signal?: AbortSignal };
 

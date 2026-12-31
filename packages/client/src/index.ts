@@ -508,6 +508,8 @@ export type {
   AomiAgentWallets,
 } from "./account/agent-wallets";
 export {
+  addAmounts,
+  sameRuleAddress,
   AccountRulesTransport,
   RULE_ACTIONS,
   RULE_ERROR_CODES,

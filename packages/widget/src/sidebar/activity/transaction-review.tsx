@@ -25,7 +25,12 @@ import {
   serviceName,
   shortAddress,
 } from "@aomi-labs/client";
-import { ArrowSquareOutIcon, GasPumpIcon, WalletIcon } from "@/icons/ui-icons";
+import {
+  ArrowSquareOutIcon,
+  GasPumpIcon,
+  GaugeIcon,
+  WalletIcon,
+} from "@/icons/ui-icons";
 import { AomiButton, aomiButton } from "@/ui/aomi/button";
 import { Motif } from "@/ui/aomi/motif";
 import { Notice } from "@/ui/aomi/notice";
@@ -80,7 +85,7 @@ const pendingButtonClass = cn(
 const splitSegment = cn(
   aomiButton({ variant: "primary", size: null }),
   focusRing,
-  "type-control h-9 rounded-none px-3.5 @max-[17.5rem]/review:px-2.5",
+  "type-control h-9 rounded-none px-3.5 @max-[20rem]/review:px-2",
 );
 
 /** The Sign label: whole, or its short form in a very narrow panel. */
@@ -313,11 +318,15 @@ export function TransactionReview({
         : ["Sign transaction", "Sign"];
   const progress =
     batchProgress && `${batchProgress.current} of ${batchProgress.total}`;
-  const label: [string, string] = onRaise
-    ? ["Sign once", "Sign once"]
-    : approveLabel || !progress
-      ? action
-      : [`Sign ${progress}`, progress];
+  // Over a limit a signature lets only this one through.
+  const label: [string, string] =
+    rules?.verdict === "ask" &&
+    !approveLabel &&
+    rules.checks.some((check) => check.over)
+      ? ["Sign once", "Sign once"]
+      : approveLabel || !progress
+        ? action
+        : [`Sign ${progress}`, progress];
   const busy = approving || submitting;
   const sending = busy && !rejecting;
   const busyLabel = pendingLabel ?? STATES.signing.label;
@@ -516,7 +525,12 @@ export function TransactionReview({
               onDismiss ? "secondary" : cannotSend ? "danger" : "danger-outline"
             }
             size="lg"
-            className={cn(reviewButtonClass, cannotSend && "w-full")}
+            className={cn(
+              reviewButtonClass,
+              cannotSend && "w-full",
+              // Two ways on need the room.
+              second && "@max-[20rem]/review:px-3",
+            )}
             onClick={onDismiss ?? onReject}
             disabled={approving || (!onDismiss && rejectDisabled)}
           >
@@ -851,6 +865,7 @@ function reviewChecks(
           ? [rulesPart(rules, cover.part.tone), cover.part]
           : [rulesPart(rules, "warning")],
       layers: cover.layers,
+      ...(rules.checks.some((check) => check.over) ? { Icon: GaugeIcon } : {}),
     };
   }
   if (!simulation && !request.transactionSafety) return undefined;

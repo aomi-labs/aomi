@@ -169,12 +169,23 @@ function WalletPage({
           onOpen={setChange}
         />
       ) : ready ? (
-        <RuleSections
-          rules={ready}
-          catalog={catalog}
-          readOnly={readOnly}
-          onOpen={open}
-        />
+        <>
+          {readOnly ? (
+            <Notice tone="neutral">
+              This wallet is archived. Its rules can’t be changed.
+            </Notice>
+          ) : ready.wallet.standing === "paused" ? (
+            <Notice tone="neutral">
+              This wallet is paused. Nothing runs until you resume it.
+            </Notice>
+          ) : null}
+          <RuleSections
+            rules={ready}
+            catalog={catalog}
+            readOnly={readOnly}
+            onOpen={open}
+          />
+        </>
       ) : (
         <LoadState
           list
