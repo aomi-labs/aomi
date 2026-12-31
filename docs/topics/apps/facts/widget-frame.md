@@ -145,7 +145,8 @@ React chat widget and for first-party host composition.
   are not in the URL.
 - The widget reads linked wallets and watched addresses from `GET /v1/portfolio`.
   A single skeleton covers account restoration and the wait for the first
-  holdings. Cached tokens or positions appear immediately with the filters
+  holdings. It has the page's own layout, down to the token and position
+  tiles, so nothing moves when they land. Cached tokens or positions appear immediately with the filters
   and total, even if a chain is partial. An empty cache can also reveal the
   first holdings from a poll before the fresh request finishes. During
   discovery `aomi.portfolio.refresh` polls the stored revision every 1.5 seconds until
@@ -204,7 +205,7 @@ React chat widget and for first-party host composition.
 - Cards and Ledger combine matching lending markets, vaults, pool shares,
   receipts and stakes across wallets on the same chain. Requests, NFTs and
   trades stay separate. Pool fees appear as claimable amounts and count in
-  the position total. Rates join across wallets weighted by value.
+  the position total. A claim offers Claim for a payout or a reward. Rates join across wallets weighted by value.
 - Lending with debt shows a health scale that marks 1.00 as the liquidation
   threshold and stops at 3.00+; the number keeps the reported value. Debt /
   supply appears when both sides have prices. Interest over a year appears

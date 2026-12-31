@@ -1,5 +1,11 @@
 # @aomi-labs/widget
 
+## 6.0.70
+
+- Draw the Portfolio page's loading state in the shape of the page: its tabs, token cards and position cards sit where the real ones land, so nothing jumps when they arrive.
+- Offer Claim on a rewards position, such as one from Merkl.
+- Say "Not priced" once on a position without a price.
+
 ## 6.0.69
 
 - Rework the token and position popups. Each starts with what the holding is worth and what it earns or costs, then shows what matters for its kind: a vault's yield over time and what it lends against, a loan's health and rates, a pool's price range, a claim's dates, a trade's funding. The perp calculator is gone.
