@@ -166,10 +166,15 @@ test("turning the stories keeps the same guest, selecting one and following up a
     "ETH −3.21% · 24h",
   );
   await expect(button(page, "Sign in")).toBeVisible();
+  const stories = suggestions.map(({ prompt }) => prompt);
   for (const story of suggestions) {
     await expect(headline).toHaveText(story.label);
     await expect(pick).toHaveText(story.prompt);
     await pick.press("ArrowRight");
+    await expect(pick).not.toHaveText(story.prompt);
+    // One of the Portal's own questions can stand between two stories.
+    if (!stories.includes(await pick.innerText()))
+      await pick.press("ArrowRight");
   }
   await expect(headline).toHaveText(suggestions[0]!.label);
   await expect(pick).toBeVisible();
@@ -610,13 +615,14 @@ for (const waiting of [false, true])
     }
     await at(page, 1);
     await widget.input.click();
-    await button(page, "How does staking SOL work?").click();
-    await expect(widget.input).toHaveText("How does staking SOL work?");
+    const other = suggestions[1]!.prompt;
+    await button(page, other).click();
+    await expect(widget.input).toHaveText(other);
     const mark = agent.mark();
     await button(page, "Send message").click();
     await expect(
       widget.replies.filter({
-        hasText: "Fake reply: How does staking SOL work?",
+        hasText: `Fake reply: ${other}`,
       }),
     ).toBeVisible();
     await at(page, 2);

@@ -226,7 +226,7 @@ const pendingResponse = (): ThreadMessageLike[] => [
 ];
 
 function guestThread(suggestions: Onboarding["suggestions"]) {
-  const onboarding = {
+  const onboarding: Onboarding = {
     suggestions,
     refresh: vi.fn(),
     onAdvance: vi.fn(),
@@ -340,6 +340,27 @@ describe("guest story selection", () => {
     fireEvent.click(await view.findByRole("button", { name: "Back" }));
     expect(await view.findByRole("button", { name })).toBeVisible();
     expect(onNew).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the card a visitor turned to when stories arrive around it", async () => {
+    const questions = [1, 2, 3].map((i) => ({
+      label: `Topic ${i}`,
+      prompt: `Question ${i}?`,
+    }));
+    const view = guestThread(questions);
+    const front = () => view.container.querySelector(".aomi-guided-act")!;
+    fireEvent.keyDown(front(), { key: "ArrowRight" });
+    view.onboarding.suggestions = [story, ...questions];
+    view.rerender(view.page([]));
+    // The dial has come to rest and the story is on it.
+    await waitFor(
+      () =>
+        expect(view.getByText(story.label, { selector: "em" })).toBeTruthy(),
+      { timeout: 3000 },
+    );
+    expect(front()).toHaveTextContent("Question 2?");
+    fireEvent.click(front());
+    await expectMessage("Question 2?");
   });
 
   it("offers editable starters and one retry when no story loaded", async () => {

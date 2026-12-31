@@ -20,7 +20,7 @@ import {
 } from "@assistant-ui/react";
 import { useChatViewFlag, useOptionalAomiRuntime } from "@aomi-labs/react";
 import { staysUp } from "@/frame/notification";
-import { StoriesNote, useOnboarding } from "@/frame/onboarding";
+import { hasStories, StoriesNote, useOnboarding } from "@/frame/onboarding";
 import { XIcon } from "@/icons/ui-icons";
 import { guestQuestions } from "@/thread/opening-stories";
 import { AomiButton } from "@/ui/aomi/button";
@@ -351,7 +351,7 @@ function QuestionList({
         ),
     );
   }, [messages, onboarding.suggestions, shown, written]);
-  const stories = onboarding.suggestions.length;
+  const stories = hasStories(onboarding);
   const failed = !stories && !onboarding.loading;
   const hasMore = questions.length > count;
 
