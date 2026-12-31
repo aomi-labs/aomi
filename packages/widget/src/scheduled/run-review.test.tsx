@@ -1,7 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { CommitHandle, WorkflowRun } from "@aomi-labs/client";
-import { RunReview } from "./run-review";
+import { RunReview, type ReviewExpiry } from "./run-review";
 
 const get = vi.hoisted(() => vi.fn());
 vi.mock("@/account/transport", () => {
@@ -51,7 +51,7 @@ afterEach(() => vi.useRealTimers());
 
 async function review(
   view = commit,
-  onLapsed?: (lapsed: boolean) => void,
+  onExpiry?: (expiry: ReviewExpiry) => void,
   recoveryRecord?: CommitHandle["recoveryRecord"],
 ) {
   const handle = {
@@ -65,25 +65,25 @@ async function review(
   };
   get.mockResolvedValue({ ...handle, members: [handle] });
   await act(async () => {
-    render(<RunReview run={run} close={() => {}} onLapsed={onLapsed} />);
+    render(<RunReview run={run} close={() => {}} onExpiry={onExpiry} />);
   });
   expect(screen.getByText("Approve")).toBeVisible();
   await act(async () => vi.advanceTimersByTime(61_000));
 }
 
 it("takes Approve away when the price expires", async () => {
-  const onLapsed = vi.fn();
-  await review(commit, onLapsed);
+  const onExpiry = vi.fn();
+  await review(commit, onExpiry);
   expect(screen.queryByText("Approve")).toBeNull();
-  expect(onLapsed).toHaveBeenLastCalledWith(true);
+  expect(onExpiry).toHaveBeenLastCalledWith("expired");
 });
 
 it("does not report expiry while the wallet attempt is unverified", async () => {
-  const onLapsed = vi.fn();
+  const onExpiry = vi.fn();
   get.mockReturnValue(new Promise(() => {}));
-  render(<RunReview run={run} close={() => {}} onLapsed={onLapsed} />);
+  render(<RunReview run={run} close={() => {}} onExpiry={onExpiry} />);
   await act(async () => vi.advanceTimersByTime(61_000));
-  expect(onLapsed).not.toHaveBeenCalledWith(true);
+  expect(onExpiry).not.toHaveBeenCalledWith("expired");
 });
 
 it.each([
@@ -92,10 +92,10 @@ it.each([
 ])(
   "keeps the review after a wallet request or approval %j",
   async (attempt) => {
-    const onLapsed = vi.fn();
-    await review({ ...commit, ...attempt }, onLapsed);
+    const onExpiry = vi.fn();
+    await review({ ...commit, ...attempt }, onExpiry);
     expect(screen.getByText("Approve")).toBeVisible();
-    expect(onLapsed).not.toHaveBeenCalledWith(true);
+    expect(onExpiry).not.toHaveBeenCalledWith("expired");
   },
 );
 
@@ -116,9 +116,11 @@ it.each([
 ] as const)(
   "checks local recovery before expiring a lagging receipt %j",
   async (record, lapsed) => {
-    const onLapsed = vi.fn();
-    await review(commit, onLapsed, record);
-    expect(onLapsed).toHaveBeenLastCalledWith(lapsed);
+    const onExpiry = vi.fn();
+    await review(commit, onExpiry, record);
+    expect(onExpiry).toHaveBeenLastCalledWith(
+      lapsed ? "expired" : "check_wallet",
+    );
     expect(!!screen.queryByText("Approve")).toBe(!lapsed);
   },
 );

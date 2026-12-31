@@ -18,6 +18,7 @@ import { noTokensMoved, Settlement, walletAsked } from "@/commit/settlement";
 import { Statement } from "./dialog";
 import { runResult, sentence } from "./model";
 
+export type ReviewExpiry = "expired" | "check_wallet" | undefined;
 type Requests = NonNullable<WorkflowRun["transactions"]>;
 const signingScope = (family: "evm" | "svm", ref: string) =>
   family === "evm" ? ref : normalizeSolanaCluster(ref);
@@ -78,7 +79,7 @@ function Batch({
   hidden,
   checkWallet,
   onSettled,
-  onLapsed,
+  onExpiry,
 }: {
   requests: Requests;
   thread: string;
@@ -89,7 +90,7 @@ function Batch({
   hidden: boolean;
   checkWallet: boolean;
   onSettled: (moved: boolean) => void;
-  onLapsed: (lapsed: boolean) => void;
+  onExpiry: (expiry: ReviewExpiry) => void;
 }) {
   const { commits } = useShellAomi();
   const first = requests[0]!;
@@ -146,11 +147,12 @@ function Batch({
   const waiting = requests.every(
     (tx) => tx.state === "needs_signature" || tx.state === "awaiting_approval",
   );
-  const asked = handle?.members.some((member) => {
+  const members = handle?.members;
+  const recovering = members?.some(walletAsked);
+  const asked = members?.some((member) => {
     const { view, submissionPhase } = member;
     return (
       submissionPhase ||
-      walletAsked(member) ||
       view.approval?.state === "approved" ||
       (view.state !== "needs_signature" &&
         view.state !== "awaiting_approval" &&
@@ -158,10 +160,17 @@ function Batch({
     );
   });
   const passed = usePassed(Math.min(...requests.map((tx) => tx.expires_at)));
-  const lapsed = state === "ready" && waiting && passed && !asked;
-  const reportLapsed = useRef(onLapsed);
-  reportLapsed.current = onLapsed;
-  useEffect(() => reportLapsed.current(lapsed), [lapsed]);
+  const expiry =
+    state !== "ready" || !waiting || !passed
+      ? undefined
+      : recovering
+        ? "check_wallet"
+        : asked
+          ? undefined
+          : "expired";
+  const reportExpiry = useRef(onExpiry);
+  reportExpiry.current = onExpiry;
+  useEffect(() => reportExpiry.current(expiry), [expiry]);
   if (hidden) return null;
   if (error || state === "invalid") {
     return <Notice onRetry={retry}>Couldn’t verify this request.</Notice>;
@@ -214,14 +223,13 @@ export function RunReview({
   run,
   close,
   checkWallet = !!run.request?.check_wallet,
-  onLapsed,
+  onExpiry,
 }: {
   run: WorkflowRun;
   checkWallet?: boolean;
   close: () => void;
-  /** Set where an expired request can be renewed. It then replaces the review
-   * as soon as its time passes, before the server closes it. */
-  onLapsed?: (lapsed: boolean) => void;
+  /** Report local expiry while the receipt is still waiting for the server. */
+  onExpiry?: (expiry: ReviewExpiry) => void;
 }) {
   const batches = new Map<string, Requests>();
   for (const tx of run.transactions ?? []) {
@@ -232,9 +240,15 @@ export function RunReview({
   const thread = run.source === "chat" ? run.parent_thread_id : run.thread_id;
   // Only the settled commits themselves say whether anything moved.
   const [moved, setMoved] = useState<Record<string, boolean>>({});
-  const [lapses, setLapses] = useState<Record<string, boolean>>({});
-  const lapsed = !!onLapsed && [...batches.keys()].every((key) => lapses[key]);
-  useEffect(() => onLapsed?.(lapsed), [onLapsed, lapsed]);
+  const [expiries, setExpiries] = useState<Record<string, ReviewExpiry>>({});
+  const values = [...batches.keys()].map((key) => expiries[key]);
+  // One unreported attempt matters. Only a fully unanswered run can lapse.
+  const expiry = values.includes("check_wallet")
+    ? "check_wallet"
+    : values.every((value) => value === "expired")
+      ? "expired"
+      : undefined;
+  useEffect(() => onExpiry?.(expiry), [onExpiry, expiry]);
   if (!thread || run.test || run.permission === "read") return null;
   return (
     <>
@@ -254,11 +268,11 @@ export function RunReview({
           close={close}
           multiple={batches.size > 1}
           at={run.last_active_at}
-          hidden={lapsed}
+          hidden={!!onExpiry && expiry === "expired"}
           checkWallet={checkWallet}
-          onLapsed={(value) =>
-            setLapses((all) =>
-              !!all[key] === value ? all : { ...all, [key]: value },
+          onExpiry={(value) =>
+            setExpiries((all) =>
+              all[key] === value ? all : { ...all, [key]: value },
             )
           }
           onSettled={(value) =>

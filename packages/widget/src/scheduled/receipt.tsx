@@ -11,7 +11,7 @@ import {
 import { TextMessagePartProvider } from "@assistant-ui/react";
 import { MarkdownText } from "@/thread/markdown-text";
 import { useExpiry } from "@/commit/use-expiry";
-import { STATES } from "@/ui/aomi/states";
+import type { ReviewExpiry } from "./run-review";
 import { SearchField } from "@/ui/aomi/search-field";
 import { AomiButton } from "@/ui/aomi/button";
 import { EmptyState } from "@/ui/aomi/empty-state";
@@ -299,7 +299,7 @@ export function Receipt({
     started(thread);
   }, [named, started, thread]);
   const [history, showHistory] = useState(false);
-  const [passed, setPassed] = useState(false);
+  const [expiry, setExpiry] = useState<ReviewExpiry>();
   const definition = workflow(run);
   const title = run ? runTitle(run.name, run.workflow_run, definition) : name;
   const renewal = useRenewal(run, {
@@ -328,7 +328,12 @@ export function Receipt({
   const review =
     !run?.test && !!run?.transactions?.length && run.permission !== "read";
   const pending = review && runNeedsDecision(run);
-  const request = requestOf(run, tasks, pending && passed);
+  const request = requestOf(run, tasks, pending && expiry === "expired");
+  // Local recovery changes the description, never the server's actions.
+  const display =
+    pending && request && expiry === "check_wallet"
+      ? { ...request, check_wallet: true }
+      : request;
   const waiting = pending && !request?.lapsed;
   const recovery = request?.recovery;
   const stopped = run?.status === "failed" || run?.status === "interrupted";
@@ -358,9 +363,9 @@ export function Receipt({
       <RunTime run={run} unsent={request?.unsent} />
     </>
   );
-  const card = request && (
+  const card = display && (
     <RequestCard
-      request={request}
+      request={display}
       fresh={fresh}
       open={(id) => open("runs", id)}
     />
@@ -374,13 +379,12 @@ export function Receipt({
         run && (
           <span className="flex flex-wrap items-center gap-x-2">
             <State
-              {...(request?.check_wallet
-                ? STATES.unknown
-                : request?.lapsed
-                  ? STATES.expired
-                  : runState(run))}
+              {...runState({
+                status: display?.status ?? run.status,
+                request: display,
+              })}
             />
-            {waiting ? (
+            {waiting && !display?.check_wallet ? (
               <ReviewCaption run={run} />
             ) : canBrowse ? (
               <button
@@ -503,8 +507,8 @@ export function Receipt({
                 run={run}
                 close={close}
                 checkWallet={request?.check_wallet}
-                onLapsed={
-                  request && !request.check_wallet ? setPassed : undefined
+                onExpiry={
+                  request && !request.check_wallet ? setExpiry : undefined
                 }
               />
             </Suspense>

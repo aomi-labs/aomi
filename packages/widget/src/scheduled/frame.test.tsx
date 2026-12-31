@@ -98,8 +98,8 @@ const runtime = vi.hoisted(() => ({
   },
 }));
 vi.mock("./run-review", () => ({
-  RunReview: ({ onLapsed }: { onLapsed?: (lapsed: boolean) => void }) => (
-    <div onClick={() => onLapsed?.(true)}>Wallet review</div>
+  RunReview: ({ onExpiry }: { onExpiry?: (expiry: "expired") => void }) => (
+    <div onClick={() => onExpiry?.("expired")}>Wallet review</div>
   ),
 }));
 const searchTokens = vi.hoisted(() => vi.fn());
@@ -2423,11 +2423,11 @@ it.each([
       transactions: states.map((state) => ({ state })),
       request: { check_wallet: true, can_renew: false, next_request_at: null },
     });
+    const label = status === "partial" ? "Partly done" : "Check your wallet";
+    expect(await screen.findByText(label)).toBeVisible();
     await openRun();
     expect(await screen.findByText("Outcome unconfirmed.")).toBeVisible();
-    expect(
-      within(screen.getByRole("dialog")).getByText("Check your wallet"),
-    ).toBeVisible();
+    expect(within(screen.getByRole("dialog")).getByText(label)).toBeVisible();
     expect(
       screen.getByText(/pause the schedule and then resume/),
     ).toBeVisible();
