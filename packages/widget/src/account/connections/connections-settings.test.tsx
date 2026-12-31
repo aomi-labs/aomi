@@ -459,7 +459,7 @@ describe("Connections tab", () => {
       ],
     };
     const sheet = await openTelegram();
-    const line = "Trading asks in Telegram, other wallets in Aomi.";
+    const line = "You approve Trading in Telegram and other wallets in Aomi.";
     expect(await sheet.findByText(line)).toBeVisible();
     vi.useFakeTimers();
     try {

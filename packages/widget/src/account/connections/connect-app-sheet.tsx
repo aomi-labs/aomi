@@ -14,7 +14,7 @@ import {
   FootnoteLink,
   SheetFootnote,
 } from "@/wallet/picker/sheet-parts";
-import { approvesWhere, useAlerts } from "./use-alerts";
+import { useAlerts } from "./use-alerts";
 import { ConnectionMark } from "./connection-mark";
 import { CopyButton } from "@/ui/aomi/copy-button";
 
@@ -94,7 +94,8 @@ function GuideLink({ href, children }: { href: string; children: ReactNode }) {
  */
 export function ConnectAppSheet({ onClose }: { onClose: () => void }) {
   const [app, setAgent] = useState<Agent | null>(null);
-  const { alerts, link } = useAlerts();
+  const { alerts, link, preview } = useAlerts();
+  const start = !alerts?.connected && link;
   const back = (
     <FootnoteLink onClick={() => setAgent(null)}>
       Choose another app
@@ -170,31 +171,27 @@ export function ConnectAppSheet({ onClose }: { onClose: () => void }) {
         : app.kind === "telegram"
           ? {
               title: "Connect Telegram",
-              description:
-                link && !alerts?.connected
-                  ? "Get workflow alerts and approval requests in Telegram."
-                  : "Send /link to any Aomi bot.",
-              body: (
+              description: start
+                ? "Get workflow alerts in Telegram."
+                : "Send /link to any Aomi bot.",
+              body: start ? (
                 <>
-                  {link && alerts && !alerts.connected ? (
-                    <>
-                      <a {...link} className={aomiButton({ size: "lg" })}>
-                        Open the Aomi bot
-                      </a>
-                      <p className="type-meta text-aomi-muted text-center empty:hidden">
-                        {approvesWhere(alerts)}
-                      </p>
-                      <p className="type-control text-center">
-                        To connect another bot, send it /link and confirm in
-                        Aomi.
-                      </p>
-                    </>
-                  ) : (
-                    <p className="type-control text-center">
-                      The bot sends you a button back here to confirm.
+                  <a {...start} className={aomiButton({ size: "lg" })}>
+                    Open the Aomi bot
+                  </a>
+                  {preview && (
+                    <p className="type-meta text-aomi-muted text-center">
+                      {preview}
                     </p>
                   )}
+                  <p className="type-control text-center">
+                    To connect another bot, send it /link and confirm in Aomi.
+                  </p>
                 </>
+              ) : (
+                <p className="type-control text-center">
+                  The bot sends you a button back here to confirm.
+                </p>
               ),
               footnote: back,
             }

@@ -50,6 +50,8 @@ export function useAlerts() {
   return {
     alerts,
     link,
+    preview:
+      alerts && link && !alerts.connected ? approvesWhere(alerts) : undefined,
     lost,
     active: enabled && alerts.reachable,
     busy: save === "saving",
@@ -70,15 +72,15 @@ export function useAlerts() {
 
 /** What connecting lets the person approve in Telegram, said before they do:
  * with Telegram already linked, Start turns it on with no further page. */
-export function approvesWhere({ connected, wallets }: AomiAlerts) {
-  if (connected || !wallets.length) return;
+function approvesWhere({ wallets }: AomiAlerts) {
+  if (!wallets.length) return;
   const there = wallets.filter((w) => w.approve_in === "telegram");
-  if (!there.length) return "Your wallets ask in Aomi.";
+  if (!there.length) return "You approve all wallets in Aomi.";
   const names =
     there.length > 2
       ? `${there.length} wallets`
       : there.map((w) => w.name).join(" and ");
-  const verb = there.length > 1 ? "ask" : "asks";
-  const rest = there.length < wallets.length ? ", other wallets in Aomi" : "";
-  return `${names} ${verb} in Telegram${rest}.`;
+  const rest =
+    there.length < wallets.length ? " and other wallets in Aomi" : "";
+  return `You approve ${names} in Telegram${rest}.`;
 }

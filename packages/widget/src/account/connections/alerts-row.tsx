@@ -6,7 +6,7 @@ import { Fact } from "@/ui/aomi/fact";
 import { ListGroup, ListRow } from "@/ui/aomi/list-group";
 import { Menu } from "@/ui/aomi/menu";
 import { Notice } from "@/ui/aomi/notice";
-import { approvesWhere, useAlerts } from "./use-alerts";
+import { useAlerts } from "./use-alerts";
 
 const LEVELS: { id: AomiAlertLevel; label: string; detail: string }[] = [
   { id: "all", label: "All", detail: "Warnings, approvals and results" },
@@ -26,9 +26,9 @@ export function AlertsRow({
   setLevel,
   link,
   lost,
+  preview,
 }: ReturnType<typeof useAlerts>) {
   if (!alerts || (!alerts.connected && !link)) return null;
-  const approves = approvesWhere(alerts);
   return (
     <div className="flex flex-col gap-2">
       {error && <Notice>{error}</Notice>}
@@ -70,16 +70,15 @@ export function AlertsRow({
           />
         )}
       </ListGroup>
-      {approves && <p className="type-meta text-aomi-muted">{approves}</p>}
+      {preview && <p className="type-meta text-aomi-muted">{preview}</p>}
     </div>
   );
 }
 
 /** Review schedule's line for where its alerts go. */
 export function TellsYou() {
-  const { alerts, link, active } = useAlerts();
+  const { alerts, link, active, preview } = useAlerts();
   if (!alerts) return null;
-  const approves = approvesWhere(alerts);
   return (
     <Fact label="Tells you">
       {active ? (
@@ -93,8 +92,8 @@ export function TellsYou() {
           >
             {alerts.connected ? "Reconnect Telegram" : "Add Telegram"}
           </a>
-          {approves && (
-            <span className="type-meta text-aomi-muted block">{approves}</span>
+          {preview && (
+            <span className="type-meta text-aomi-muted block">{preview}</span>
           )}
         </span>
       ) : (
