@@ -389,7 +389,8 @@ the optional `onboarding` block from the completed assistant message. Both
 paths resolve evidence within their own block. Only complete role sets drive a
 relationship, with single readings or the pearl as fallbacks. Readings keep
 their units, times and sources in a disclosure, in plain words
-(`frame/guided/words.ts`). The backend names each subject. A raw id is left out.
+(`frame/guided/words.ts`). The backend names each subject. A raw id is left out,
+and two rates get no picture unless both have a name.
 On a phone the sign-in button of a result stays above the composer. In a wide
 window under 60rem high, Back moves into the bar and the result closes its gaps.
 A result has up

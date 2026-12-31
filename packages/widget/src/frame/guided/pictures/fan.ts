@@ -102,6 +102,8 @@ export const fan: Draw = (visual) => {
     name: venueOf(reading).name,
     value: formatReading(reading),
   }));
+  // Two rates without both names say nothing.
+  if (!rows.every(({ name }) => name)) return;
   if (other > chosen) rows.reverse();
   const { where } = venueOf(first);
   const metric = plainMetric(first.metric);

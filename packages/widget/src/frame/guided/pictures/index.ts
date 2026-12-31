@@ -51,11 +51,11 @@ const restingPearl: Layer = {
   },
 };
 
-/** A caption only applies to its picture. If we cannot draw it, show the
- * last reading of a series or the standalone value, then the pearl alone. */
+/** If we cannot draw the picture, show the last reading of a series or the
+ * standalone value, then the pearl alone. */
 export function drawingOf(visual: GuidedVisual | undefined): Drawing {
   const drawing = visual && drawPicture(visual);
-  if (drawing) return { ...drawing, caption: visual.caption ?? undefined };
+  if (drawing) return drawing;
   const value =
     visual?.relation === "series"
       ? visual.rows.at(-1)?.value

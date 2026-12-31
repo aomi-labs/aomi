@@ -16,9 +16,8 @@ export type Drawing = {
   layer: Layer;
   /** What the picture says, for people who do not see it. */
   label?: string;
-  /** The reading written under the picture when it has no caption. */
+  /** The reading written under the picture. */
   reading?: Reading;
-  caption?: string;
   /** Words beside two ends of the drawing, the upper one first. */
   ends?: {
     rows: { name: string; value: string }[];

@@ -188,17 +188,13 @@ export function OpeningStories({
   );
 }
 
-function News({
-  onboarding: { loading, refresh },
-}: {
-  onboarding: Onboarding;
-}) {
+function News({ onboarding }: { onboarding: Onboarding }) {
   const note = (
     <span>
-      <StoriesNote loading={loading} />
+      <StoriesNote {...onboarding} />
     </span>
   );
-  if (loading) return note;
+  if (onboarding.loading) return note;
   return (
     <>
       {note}
@@ -210,7 +206,7 @@ function News({
             .closest("section")
             ?.querySelector<HTMLElement>(".aomi-guided-act")
             ?.focus();
-          refresh();
+          onboarding.refresh();
         }}
       >
         Try again

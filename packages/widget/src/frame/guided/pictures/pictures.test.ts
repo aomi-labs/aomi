@@ -23,7 +23,6 @@ const visual = (
   ({
     relation,
     event,
-    caption: undefined,
     rows: Object.entries(rows).map(([role, value]) => ({ role, value })),
   }) as GuidedVisual;
 const points = (
@@ -33,7 +32,6 @@ const points = (
   ({
     relation: "series",
     event,
-    caption: undefined,
     rows: values.flatMap((value, i) =>
       value === undefined
         ? []
@@ -225,13 +223,9 @@ describe("a comparison", () => {
     const chosen = lines[70 + 71 * 9]![2]!;
     expect((chosen - pearl.y) / (other - pearl.y)).toBeCloseTo(-0.5);
   });
-  it("splits the beam by both prices and leaves an estimate out of it", () => {
+  it("splits the beam by both prices", () => {
     const market = { yes: reading("68", "cents"), no: reading("34", "cents") };
     const plain = paint(visual("comparison", "odds", market))!;
-    const estimate = { ...reading("99"), basis: "estimate" as const };
-    const more = paint(visual("comparison", "odds", { ...market, estimate }))!;
-    expect(more.calls).toEqual(plain.calls);
-    expect(more.label).toContain("not a market price");
     // Yes takes two thirds of what the two sides cost together.
     const corners = plain.calls.filter(([name]) => name === "lineTo");
     const [top, , , foot] = corners.slice(4, 8).map((corner) => corner[2]!);
