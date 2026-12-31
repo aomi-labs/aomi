@@ -322,13 +322,13 @@ it("ignores model-provided sign-in labels", async () => {
     <Fixture guest source={`No wallet yet.\n\n{{offer_sign_in:${LURE}}}`} />,
   );
   fireEvent.click(
-    await screen.findByRole("button", { name: "Sign in to continue" }),
+    await screen.findByRole("button", { name: "Sign up to continue" }),
   );
   expect(openPicker).toHaveBeenCalledExactlyOnceWith(undefined);
   expect(screen.queryByText(LURE)).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Keep exploring" }));
   expect(
-    screen.queryByRole("button", { name: "Sign in to continue" }),
+    screen.queryByRole("button", { name: "Sign up to continue" }),
   ).toBeNull();
   expect(onNew).not.toHaveBeenCalled();
 });
@@ -396,9 +396,6 @@ it.each(["found", "partial"] as const)(
     expect(
       await screen.findByRole("heading", { name: result.headline }),
     ).toBeVisible();
-    expect(
-      screen.queryByRole("button", { name: "Sign in to continue" }),
-    ).toBeNull();
     expect(onNew).not.toHaveBeenCalled();
     fireEvent.click(await screen.findByRole("button", { name: follow }));
     await waitFor(() =>
@@ -454,32 +451,42 @@ it.each(["found", "partial", "blocked", "failed"] as const)(
       screen.getByText("Market lookup details.").closest("details"),
     ).not.toBeNull();
     expect(
-      screen.getByRole("button", { name: "Sign in to continue" }),
+      screen.getByRole("button", { name: "Sign up to continue" }),
     ).toBeVisible();
     expect(screen.queryByRole("button", { name: /retry/i })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Keep exploring" }));
     expect(screen.getByRole("button", { name: "See XRP price" })).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Try another idea" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back to home" }));
     expect(explore).toHaveBeenCalledOnce();
     expect(onNew).not.toHaveBeenCalled();
     rerender(tree(true));
-    expect(
-      screen.queryByRole("button", { name: "Try another idea" }),
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Back to home" })).toBeNull();
   },
 );
 
-it("leaves an exit on plain answers without inventing account benefits", async () => {
+it("offers one sign-up when an answer names no concrete next step", async () => {
   state.account = { kind: "guest", id: "g" };
-  render(
-    <Fixture guest explore={vi.fn()} source="A market was not verified." />,
-  );
-  expect(
-    await screen.findByRole("button", { name: "Try another idea" }),
-  ).toBeVisible();
-  expect(
-    screen.queryByRole("button", { name: "Sign in to continue" }),
-  ).toBeNull();
+  guided.onInvite.mockClear();
+  const page = (
+    source: string,
+    block?: React.ComponentProps<typeof Fixture>["onboarding"],
+  ) => <Fixture guest explore={vi.fn()} source={source} onboarding={block} />;
+  const signUp = { name: "Sign up to continue" };
+  const { rerender } = render(page("Plain."));
+  expect(await screen.findByText("Back to home")).toBeVisible();
+  fireEvent.click(await screen.findByRole("button", signUp));
+  expect(openPicker).toHaveBeenCalledOnce();
+  expect(guided.onInvite.mock.calls).toEqual([["offered"], ["started"]]);
+  rerender(page("More detail.", onboarding));
+  await screen.findByRole("heading", { name: result.headline });
+  expect(screen.getByRole("button", signUp)).toBeVisible();
+  expect(screen.getByText("Back to home")).toBeVisible();
+  expect(screen.queryByText("See the terms")).toBeNull();
+  // The answer's own invitation stands alone.
+  rerender(page("Ready.\n\n{{offer_sign_in}}"));
+  await screen.findByRole("button", { name: "Keep exploring" });
+  expect(screen.getAllByRole("button", signUp)).toHaveLength(1);
+  expect(onNew).not.toHaveBeenCalled();
 });
 
 it("hides private visual hints in a guided answer without a result block", async () => {
@@ -555,7 +562,7 @@ it.each<["swap" | "lend" | "generic", string]>([
   expect(
     await screen.findByRole("button", { name: "Keep exploring" }),
   ).toBeVisible();
-  fireEvent.click(screen.getByRole("button", { name: "Sign in to continue" }));
+  fireEvent.click(screen.getByRole("button", { name: "Sign up to continue" }));
   expect(openPicker).toHaveBeenCalledExactlyOnceWith(undefined);
   expect(onNew).not.toHaveBeenCalled();
   state.account = { kind: "user", id: "u" };

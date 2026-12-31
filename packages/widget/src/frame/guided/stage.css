@@ -520,7 +520,6 @@
     .aui-guided-details[open],
     .aui-assistant-notice,
     .aui-message-error-root,
-    .aui-assistant-action-bar-root[data-floating],
     .aui-code-header-root,
     .aui-md-pre,
     .aui-reply-flow,
@@ -571,6 +570,11 @@
 .aomi-guided-stage .aui-exchange :is(.aui-reply-flow, [data-reply-chart]) {
   padding: 1rem;
   border-radius: 1rem;
+}
+.aomi-guided-stage .aui-assistant-action-bar-root[data-floating] {
+  border: 0;
+  padding-inline: 0;
+  background: none;
 }
 .aomi-guided-stage .aui-exchange .aui-message-error-root[role="alert"] {
   color: var(--guided-danger);

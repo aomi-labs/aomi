@@ -213,19 +213,18 @@ it("draws no series from mixed units or readings out of order", () => {
   expect(seriesOf([reading("1"), reading("", 8)])).toBeUndefined();
 });
 
-it("falls back to one reading, then to the pearl", () => {
+it("falls back to the pearl alone", () => {
   const good = funding([reading("0.01"), reading("-0.02", 8)]);
   expect(drawingOf(good).name).toBe("blades");
-  const latest = reading("-0.02", 8, "usd");
-  const mixed = drawingOf(funding([reading("0.01"), latest]));
-  expect(mixed).toMatchObject({ name: "single", reading: latest });
-  expect(
-    drawingOf({ ...good, event: undefined } as GuidedVisual),
-  ).toMatchObject({ name: "single", reading: good.rows[1]!.value });
-  expect(drawingOf(undefined).name).toBe("pearl");
+  const mixed = funding([reading("0.01"), reading("-0.02", 8, "usd")]);
+  for (const visual of [mixed, { ...good, event: undefined }, undefined]) {
+    const pearl = drawingOf(visual as GuidedVisual | undefined);
+    expect(pearl.name).toBe("pearl");
+    expect(pearl.reading).toBeUndefined();
+  }
 });
 
-it("shows an answer with its reading, and nothing in place of missing data", () => {
+it("shows a lone reading as the pearl without words, and nothing in place of missing data", () => {
   const answer = (visual?: GuidedVisual) => (
     <GuidedOutcome
       status="found"
@@ -241,9 +240,7 @@ it("shows an answer with its reading, and nothing in place of missing data", () 
     rows: [{ role: "value", value: reading("-1234.50", 0, "usd") }],
   } as GuidedVisual;
   const { rerender } = render(answer(single));
-  expect(screen.getByRole("figure")).toHaveTextContent(
-    "−$1,234.50BTC · funding rateDec 1, 12:00 AM UTC",
-  );
+  expect(screen.getByRole("figure")).toHaveTextContent(/^$/);
   rerender(answer());
   expect(screen.queryByRole("figure")).toBeNull();
   expect(screen.getByRole("region", { name: "Wait" })).toHaveTextContent(
