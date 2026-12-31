@@ -310,6 +310,17 @@ export type AccountNonce = {
 };
 
 // @public
+export class AccountProtectionTransport {
+    constructor(requestResponse: RequestResponse$2);
+    // (undocumented)
+    get(walletId: string, options?: Signal$1): Promise<AomiProtection>;
+    prepare(walletId: string, body: AomiProtectionPrepare, options?: Signal$1): Promise<AomiProtectionPlan>;
+    prepareCommit(commitId: string, version: number): Promise<AomiToSignNow>;
+    submit(walletId: string, body: AomiProtectionSubmit): Promise<AomiProtectionPlan>;
+    submitCommit(commitId: string, version: number, result: AomiSignResult): Promise<AomiOwnerSignAnswer>;
+}
+
+// @public
 export class AccountRulesTransport {
     constructor(requestResponse: RequestResponse$2);
     answerChange(changeId: string, answer: "approve" | "decline"): Promise<AomiRulesResult>;
@@ -357,6 +368,7 @@ export class AccountTransport extends AccountGraphTransport {
     readonly credits: AccountCreditsTransport;
     readonly keys: AccountKeysTransport;
     readonly link: AccountLinkTransport;
+    readonly protection: AccountProtectionTransport;
     readonly rules: AccountRulesTransport;
     readonly wallets: AccountWalletsTransport;
 }
@@ -455,13 +467,13 @@ export type ActionHandlerEvents = {
 };
 
 // @public (undocumented)
-export type ActionRequest = Schemas$2["ActionRequest"];
+export type ActionRequest = Schemas$3["ActionRequest"];
 
 // @public (undocumented)
 export type ActionResponder = (action: SessionAction, result: ActionResult, idempotencyKey: string) => Promise<SessionAction>;
 
 // @public (undocumented)
-export type ActionResult = Schemas$2["ActionResult"];
+export type ActionResult = Schemas$3["ActionResult"];
 
 // @public (undocumented)
 export type ActionResultFor<Type extends ActionType> = Type extends "sign" ? Extract<ActionResult, {
@@ -568,7 +580,7 @@ export interface AgentRunResult extends SendResult {
 }
 
 // @public (undocumented)
-export type AgentSession = Schemas$2["Session"];
+export type AgentSession = Schemas$3["Session"];
 
 // @public
 export type AgentTarget = {
@@ -1486,6 +1498,23 @@ export type AomiOptions = (AomiManagedAuthOptions | (AomiConnectionOptions & {
 })) & AomiExecutionOptions;
 
 // @public
+export type AomiOwnerSign = {
+    signer: string;
+    name: string | null;
+    chain: string;
+    text: string;
+};
+
+// @public
+export type AomiOwnerSignAnswer = {
+    commit: CommitView;
+    next?: undefined;
+} | {
+    next: AomiToSignNow;
+    commit?: undefined;
+};
+
+// @public
 export interface AomiPackage extends AomiPublicPackage {
     agent_listed: boolean;
     available: boolean;
@@ -1706,6 +1735,141 @@ export class AomiProjects {
     rotate(id: string): Promise<AomiProjectKey>;
 }
 
+// @public (undocumented)
+export type AomiProtection = {
+    wallet: {
+        id: string;
+        name: string;
+        standing: "active" | "paused" | "archived";
+    };
+    revision: number;
+    text: string;
+    owners: {
+        evm: AomiProtectionOwner | null;
+        solana: AomiProtectionOwner | null;
+    };
+    chains: AomiProtectionChain[];
+    open: AomiProtectionPlan | null;
+};
+
+// @public (undocumented)
+export type AomiProtectionChain = {
+    chain: string;
+    state: "off" | "waiting" | "on" | "changing" | "unread";
+    text: string;
+    offered: boolean;
+    why_not: string | null;
+    read_at: number | null;
+    parts: {
+        part: "spending" | "apps" | "roles";
+        state: AomiProtectionPartState;
+        text: string;
+    }[];
+};
+
+// @public
+export type AomiProtectionMark = {
+    app?: string;
+    token?: string;
+    address?: string;
+};
+
+// @public
+export type AomiProtectionOwner = {
+    address: string;
+    name: string | null;
+};
+
+// @public (undocumented)
+export type AomiProtectionOwners = {
+    evm?: string;
+    solana?: string;
+};
+
+// @public (undocumented)
+export type AomiProtectionPartState = "asked" | "signed" | "sent" | "active" | "ended" | "rejected";
+
+// @public
+export type AomiProtectionPlan = {
+    id: string | null;
+    kind: "on" | "off" | "owner" | "rules";
+    revision: number;
+    lines: AomiProtectionPlanLine[];
+    notes: string[];
+    steps: AomiProtectionStep[];
+    next: AomiToSignNow | null;
+    done: boolean;
+    text: string;
+};
+
+// @public
+export type AomiProtectionPlanLine = {
+    group: "everywhere" | "apps" | "addresses" | "inside_app" | "all_chains";
+    text: string;
+    mark: AomiProtectionMark;
+    chains: string[];
+    on_chain: boolean;
+};
+
+// @public (undocumented)
+export type AomiProtectionPrepare = {
+    revision: number;
+    preview?: true;
+    action: {
+        kind: "on";
+        chains: string[];
+        owners: AomiProtectionOwners;
+    } | {
+        kind: "off";
+        chains: string[];
+    }
+    /** Every protected chain of that family. */
+    | {
+        kind: "owner";
+        owners: AomiProtectionOwners;
+    }
+    /** Bring every chain to the saved rules. */
+    | {
+        kind: "rules";
+    }
+    /** Read the chains again and ask only for what is missing. */
+    | {
+        kind: "continue";
+    };
+};
+
+// @public
+export type AomiProtectionStep = {
+    id: string;
+    chain: string;
+    part: "spending" | "apps" | "roles" | "owner" | "end";
+    title: string;
+    text: string;
+    lines: AomiProtectionStepLine[];
+    state: "todo" | AomiProtectionPartState;
+    signer: string;
+    error: {
+        code: string;
+        text: string;
+    } | null;
+};
+
+// @public
+export type AomiProtectionStepLine = {
+    title: string;
+    text: string;
+    value: string | null;
+    was: string | null;
+    mark: AomiProtectionMark;
+};
+
+// @public (undocumented)
+export type AomiProtectionSubmit = {
+    plan: string;
+    step: string;
+    result: AomiSignResult;
+};
+
 // @public
 export interface AomiPublicPackage {
     // (undocumented)
@@ -1834,6 +1998,14 @@ export type AomiRuleCatalogToken = {
 };
 
 // @public (undocumented)
+export type AomiRuleChainUse = {
+    chain: string;
+    used: string;
+    left: string;
+    read_at: number;
+};
+
+// @public (undocumented)
 export type AomiRuleChange = {
     id: string;
     wallet: {
@@ -1915,6 +2087,7 @@ export type AomiRuleLimitCover = {
     left?: string;
     on_chain: string[];
     waiting: string[];
+    per_chain?: AomiRuleChainUse[];
 };
 
 // @public
@@ -2011,6 +2184,32 @@ export interface AomiSigningPolicy {
 }
 
 // @public
+export type AomiSignPayload =
+/** `eth_signTypedData_v4`, with the wallet on `chain` first. */
+    {
+    kind: "evm_typed_data";
+    typed_data: Record<string, unknown>;
+}
+/** Sign it; the server sends it. */
+| {
+    kind: "solana_transaction";
+    transaction_base64: string;
+};
+
+// @public
+export type AomiSignResult = {
+    kind: "signature";
+    signature: string;
+} | {
+    kind: "transaction";
+    transaction_base64: string;
+}
+/** The person said no in the wallet. */
+| {
+    kind: "rejected";
+};
+
+// @public
 export interface AomiSimulateFee {
     amount_wei: string;
     recipient: string;
@@ -2028,6 +2227,15 @@ export interface AomiSimulateResponse {
 // @public
 export type AomiThreadWallet = {
     active_wallet: AomiActiveWallet;
+};
+
+// @public
+export type AomiToSignNow = {
+    step: string;
+    signer: string;
+    chain: string;
+    valid_until: number;
+    payload: AomiSignPayload;
 };
 
 // @public
@@ -2640,7 +2848,7 @@ export const COMMIT_REF_ERROR_CODES: {
 export type CommitAction = NonNullable<CommitView["action"]>;
 
 // @public (undocumented)
-export type CommitAdmittedEvent = Schemas$2["CommitAdmittedEvent"];
+export type CommitAdmittedEvent = Schemas$3["CommitAdmittedEvent"];
 
 // @public
 export class CommitApprovalForbiddenError extends AomiApiError {
@@ -2832,7 +3040,7 @@ export type CommitRecoveryStore = {
 export function commitRefusal(code?: string | null): string | undefined;
 
 // @public
-export type CommitRefView = CommitView & Omit<Schemas_2["CommitRefView"], keyof Schemas_2["CommitView"]>;
+export type CommitRefView = CommitView & Omit<Schemas["CommitRefView"], keyof Schemas["CommitView"]>;
 
 // @public
 export type CommitReview = Exclude<ActionRequest, {
@@ -2875,7 +3083,9 @@ export type CommitSubmissionPhase = "preparing" | "switching_chain" | "awaiting_
 export type CommitTransport = components["schemas"]["CommitTransport"];
 
 // @public (undocumented)
-export type CommitView = components["schemas"]["CommitView"];
+export type CommitView = components["schemas"]["CommitView"] & {
+    owner_sign?: AomiOwnerSign;
+};
 
 // @public (undocumented)
 export type CommitWalletAttemptOutcome = components["schemas"]["CommitWalletAttemptOutcome"];
@@ -2890,10 +3100,10 @@ export type CommitWalletAttemptView = components["schemas"]["CommitWalletAttempt
 export function conciseSkillDescription(description: string): string;
 
 // @public (undocumented)
-export type ContextCompactedEvent = Schemas$2["ContextCompactedEvent"];
+export type ContextCompactedEvent = Schemas$3["ContextCompactedEvent"];
 
 // @public (undocumented)
-export type ContextCompactingEvent = Schemas$2["ContextCompactingEvent"];
+export type ContextCompactingEvent = Schemas$3["ContextCompactingEvent"];
 
 // @public
 export type CookieFetch = (path: string, init?: RequestInit) => Promise<Response>;
@@ -3021,10 +3231,10 @@ export function discoverAomiAuthorizationServer(input: {
 }): Promise<AomiAuthorizationServerMetadata>;
 
 // @public
-export type Display = Schemas$2["Display"];
+export type Display = Schemas$3["Display"];
 
 // @public (undocumented)
-export type DisplayChip = Schemas$2["DisplayChip"];
+export type DisplayChip = Schemas$3["DisplayChip"];
 
 // @public (undocumented)
 export function ensureSvmWalletBound(client: AomiClient, wallet: string, signMessage: (message: Uint8Array) => Promise<Uint8Array>): Promise<AomiEnsureBoundResult>;
@@ -3033,15 +3243,15 @@ export function ensureSvmWalletBound(client: AomiClient, wallet: string, signMes
 export function ensureSvmWalletBoundVia(post: AuthorizationPoster, wallet: string, signMessage: (message: Uint8Array) => Promise<Uint8Array>): Promise<AomiEnsureBoundResult>;
 
 // @public (undocumented)
-type ErrorEvent_2 = Schemas$2["ErrorEvent"];
+type ErrorEvent_2 = Schemas$3["ErrorEvent"];
 export { ErrorEvent_2 as ErrorEvent }
 
 // @public (undocumented)
-type Event_2 = Schemas$2["ConcreteEvent"] | SpawnedThreadCompletedEvent;
+type Event_2 = Schemas$3["ConcreteEvent"] | SpawnedThreadCompletedEvent;
 export { Event_2 as Event }
 
 // @public (undocumented)
-export type EventPage = Omit<Schemas$2["EventPage"], "events"> & {
+export type EventPage = Omit<Schemas$3["EventPage"], "events"> & {
     events: Event_2[];
 };
 
@@ -3247,7 +3457,7 @@ export class GuestSignInError extends AomiApiError {
 export function handlePaymentChallenges(request: Request, initialResponse: Response, fetchImpl: typeof globalThis.fetch, client: x402Client | x402HTTPClient, maxChallenges?: number): Promise<Response>;
 
 // @public (undocumented)
-export type InterruptIntent = Schemas$2["InterruptIntent"];
+export type InterruptIntent = Schemas$3["InterruptIntent"];
 
 // @public
 export function isAgentSlug(value: string): boolean;
@@ -3458,7 +3668,7 @@ export type MessageCommitReview = SignCommitReview & {
 };
 
 // @public (undocumented)
-type MessageEvent_2 = Schemas$2["MessageEvent"];
+type MessageEvent_2 = Schemas$3["MessageEvent"];
 export { MessageEvent_2 as MessageEvent }
 
 // @public
@@ -3932,6 +4142,22 @@ export function projectKey(key: string): {
 };
 
 // @public (undocumented)
+export const PROTECTION_ERROR_CODES: {
+    readonly rulesChanged: "rules_changed";
+    readonly notOffered: "protection_not_offered";
+    readonly owner: "protection_owner_invalid";
+    readonly notReady: "protection_not_ready";
+    readonly tooLarge: "protection_too_large";
+    readonly unread: "protection_chain_unread";
+    readonly planNotFound: "protection_plan_not_found";
+    readonly planReplaced: "protection_plan_replaced";
+    readonly stepSigned: "protection_step_signed";
+    readonly signature: "protection_signature_invalid";
+    readonly expired: "protection_expired";
+    readonly walletArchived: "wallet_archived";
+};
+
+// @public (undocumented)
 export type ProviderCredential = {
     provider: string;
     tokenKind?: string;
@@ -4002,7 +4228,7 @@ export type ResolvedAccountLink = {
 };
 
 // @public (undocumented)
-export type RespondToActionIntent = Schemas$2["RespondToActionIntent"];
+export type RespondToActionIntent = Schemas$3["RespondToActionIntent"];
 
 // @public
 export function reviewEligibility(request: ActionRequest | undefined): {
@@ -4254,7 +4480,7 @@ export class Session {
 }
 
 // @public (undocumented)
-export type SessionAction = Schemas$2["Action"];
+export type SessionAction = Schemas$3["Action"];
 
 // @public
 export type SessionApprovalFields = {
@@ -4279,7 +4505,7 @@ export type SessionOptions = {
 };
 
 // @public (undocumented)
-export type SessionPage = Schemas$2["SessionPage"];
+export type SessionPage = Schemas$3["SessionPage"];
 
 // @public (undocumented)
 export type SessionRuntimeOptions = {
@@ -4338,7 +4564,7 @@ export type SignableCommit = components["schemas"]["SignableCommit"];
 export function signatureLines(signatures: readonly AomiPackageSignature[]): string[];
 
 // @public
-export type SigningTrouble = "no_gas" | "no_key" | "unsignable" | "slow";
+export type SigningTrouble = "no_gas" | "no_sol" | "no_key" | "unsignable" | "slow";
 
 // @public (undocumented)
 export function signingTrouble(view: CommitView, now?: number): SigningTrouble | undefined;
@@ -4472,7 +4698,7 @@ export function skillLabel(skill: {
 }): string;
 
 // @public (undocumented)
-export type SpawnedThreadCompletedEvent = Schemas$2["EventMeta"] & {
+export type SpawnedThreadCompletedEvent = Schemas$3["EventMeta"] & {
     type: "spawned_thread_completed";
     child_thread_id: string;
     origin_thread_id: string;
@@ -4489,7 +4715,7 @@ export type SponsorshipPaymasterServiceContext = Record<string, unknown> & {
 };
 
 // @public (undocumented)
-export type StartTurnIntent = Schemas$2["StartTurnIntent"];
+export type StartTurnIntent = Schemas$3["StartTurnIntent"];
 
 // @public
 export type StorageScope = {
@@ -4647,16 +4873,16 @@ export interface SvmWallet {
 }
 
 // @public (undocumented)
-export type TaskActivityEvent = Schemas$2["TaskActivityEvent"];
+export type TaskActivityEvent = Schemas$3["TaskActivityEvent"];
 
 // @public (undocumented)
-export type TaskCompletedEvent = Schemas$2["TaskCompletedEvent"];
+export type TaskCompletedEvent = Schemas$3["TaskCompletedEvent"];
 
 // @public (undocumented)
-export type TaskPhaseEvent = Schemas$2["TaskPhaseEvent"];
+export type TaskPhaseEvent = Schemas$3["TaskPhaseEvent"];
 
 // @public (undocumented)
-export type TaskStartedEvent = Schemas$2["TaskStartedEvent"];
+export type TaskStartedEvent = Schemas$3["TaskStartedEvent"];
 
 // @public
 export type TelegramLinkIdentity = {
@@ -4723,13 +4949,13 @@ export type ThreadHistoryTurn = {
 export type ThreadId = Id<"thread">;
 
 // @public
-export type ThreadOrigin = Schemas_2["ThreadOrigin"];
+export type ThreadOrigin = Schemas["ThreadOrigin"];
 
 // @public
 export type ThreadSummary = AgentSession;
 
 // @public (undocumented)
-export type TitleEvent = Schemas$2["TitleEvent"];
+export type TitleEvent = Schemas$3["TitleEvent"];
 
 // @public (undocumented)
 export function toAAWalletCall(payload: WalletTxPayload, defaultChainId?: number): AAWalletCall;
@@ -4744,10 +4970,10 @@ export function tokenChainLabel(chain: string): string;
 export type Tool = Wire["CatalogTool"];
 
 // @public (undocumented)
-export type ToolCompleteEvent = Schemas$2["ToolCompleteEvent"];
+export type ToolCompleteEvent = Schemas$3["ToolCompleteEvent"];
 
 // @public (undocumented)
-export type ToolOutputTrimmedEvent = Schemas$2["ToolOutputTrimmedEvent"];
+export type ToolOutputTrimmedEvent = Schemas$3["ToolOutputTrimmedEvent"];
 
 // @public
 export type ToolStep = {
@@ -4759,7 +4985,7 @@ export type ToolStep = {
 };
 
 // @public (undocumented)
-export type ToolUpdateEvent = Schemas$2["ToolUpdateEvent"];
+export type ToolUpdateEvent = Schemas$3["ToolUpdateEvent"];
 
 // @public
 export function toViemSignMessageArgs(payload: WalletEip712Payload): ViemSignMessageArgs | null;
@@ -4799,7 +5025,7 @@ export type TurnResult = {
 export type TurnState = TurnStateChangedEvent["state"];
 
 // @public (undocumented)
-export type TurnStateChangedEvent = Schemas$2["TurnStateChangedEvent"];
+export type TurnStateChangedEvent = Schemas$3["TurnStateChangedEvent"];
 
 // @public (undocumented)
 export type TxInput = {
@@ -4841,16 +5067,16 @@ export type UserInputActionRequest = Extract<ActionRequest, {
 }>;
 
 // @public (undocumented)
-export type UserInputField = Schemas$2["UserInputField"];
+export type UserInputField = Schemas$3["UserInputField"];
 
 // @public (undocumented)
-export type UserInputOption = Schemas$2["UserInputOption"];
+export type UserInputOption = Schemas$3["UserInputOption"];
 
 // @public (undocumented)
-export type UserInputRequest = Schemas$2["UserInputRequest"];
+export type UserInputRequest = Schemas$3["UserInputRequest"];
 
 // @public (undocumented)
-export type UserState = Schemas$1["UserState"];
+export type UserState = Schemas$2["UserState"];
 
 // @public (undocumented)
 export namespace UserState {
