@@ -12,7 +12,7 @@ import { titleCase } from "@/account/account-management/controls";
 import { AGENT_WALLET } from "@/account/account-management/wallet-model";
 import { AgentLabel } from "@/account/account-management/labels";
 import { WalletView, type WalletViewRow } from "./wallet-view";
-import { knownAskModes, useWalletRows } from "./use-wallet-rows";
+import { askModesOf, knownAskModes, useWalletRows } from "./use-wallet-rows";
 
 /**
  * What a sign-in page writes once access is granted: `ready` once the
@@ -69,9 +69,7 @@ export function ConsentWallets({
   const known = useMemo(
     () =>
       linkWallets
-        ? Object.fromEntries(
-            linkWallets.map(({ id, ask_mode }) => [id, ask_mode]),
-          )
+        ? askModesOf(linkWallets)
         : agents && knownAskModes(agents, connectionKey),
     [agents, connectionKey, linkWallets],
   );

@@ -263,7 +263,7 @@ export function WalletView({
   /** The connection's name, for "Ask in <client>". */
   client: string;
   /** Each agent wallet's ask mode, by row id. */
-  askModes: Readonly<Record<string, AomiAskMode>>;
+  askModes: Readonly<Partial<Record<string, AomiAskMode>>>;
   onAskMode: (row: WalletViewRow, askMode: AomiAskMode) => void;
   portal?: boolean;
   askOnly?: boolean;
