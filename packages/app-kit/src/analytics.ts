@@ -234,9 +234,21 @@ function withheldPage(value: string, excluded: Excluded): string | null {
 
 type UrlProperties = Record<string, unknown> | undefined;
 
-function cleanUrls(properties: UrlProperties, excluded: Excluded) {
+// Do not inherit SDK defaults, previously persisted properties or caller-supplied
+// location fields. The only location on an event is the Edge country added below.
+const LOCATION_PROPERTY =
+  /(?:^|_)(?:geoip|geo|geolocation|ip|country|region|city|latitude|longitude|lat|lon|lng|postal|postcode|timezone|time_zone|location|coordinates|continent|metro|asn)(?:_|$)/i;
+
+function cleanProperties(properties: UrlProperties, excluded: Excluded) {
   if (!properties) return;
   for (const key of Object.keys(properties)) {
+    const normalized = key
+      .replace(/^\$/, "")
+      .replace(/([a-z])([A-Z])/g, "$1_$2");
+    if (LOCATION_PROPERTY.test(normalized)) {
+      delete properties[key];
+      continue;
+    }
     const value = properties[key];
     if (typeof value !== "string") continue;
     // An earlier page can be an excluded one: its path is the capability.
@@ -255,7 +267,7 @@ function cleanUrls(properties: UrlProperties, excluded: Excluded) {
 
 /**
  * PostHog's `before_send`: drop the event on an excluded page, otherwise
- * strip every URL down to origin, path and campaign parameters, and to the
+ * strip inherited location fields; reduce every URL to origin, path and campaign parameters, and to the
  * origin alone where it names an excluded page.
  */
 export function sanitizeCapture(
@@ -264,13 +276,13 @@ export function sanitizeCapture(
 ): CaptureResult | null {
   if (!capture) return null;
   if (excluded(window.location)) return null;
-  cleanUrls(capture.properties, excluded);
-  cleanUrls(capture.$set as UrlProperties, excluded);
-  cleanUrls(capture.$set_once as UrlProperties, excluded);
+  cleanProperties(capture.properties, excluded);
+  cleanProperties(capture.$set as UrlProperties, excluded);
+  cleanProperties(capture.$set_once as UrlProperties, excluded);
   for (const nested of ["$set", "$set_once"] as const) {
     const inner = capture.properties?.[nested];
     if (inner && typeof inner === "object")
-      cleanUrls(inner as Record<string, unknown>, excluded);
+      cleanProperties(inner as Record<string, unknown>, excluded);
   }
   return capture;
 }
@@ -297,6 +309,51 @@ function stopPostHog() {
     ended = true;
   }
   clearPostHogStorage();
+}
+
+/** Edge's answer to a page that accepted analytics (apps/edge/src/kernel/country.ts). */
+const COUNTRY_PATH = "/api/analytics/country";
+const COUNTRY_TIMEOUT_MS = 750;
+
+/**
+ * The visitor's country as Cloudflare derived it, from this site's own Edge,
+ * or null when it is unknown, refused or slow. Never stored; it rides only on
+ * the events this page sends. Never throws and never waits past the timeout.
+ */
+async function fetchCountry(): Promise<string | null> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<null>((resolve) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      resolve(null);
+    }, COUNTRY_TIMEOUT_MS);
+  });
+  const read = (async () => {
+    const response = await fetch(COUNTRY_PATH, {
+      credentials: "same-origin",
+      mode: "same-origin",
+      cache: "no-store",
+      redirect: "error",
+      // The page's URL can name a chat or carry a code; Edge needs none of it.
+      referrerPolicy: "no-referrer",
+      signal: controller.signal,
+    });
+    if (response.status !== 200) return null;
+    const code = ((await response.json()) as { country_code?: unknown } | null)
+      ?.country_code;
+    return typeof code === "string" &&
+      /^[A-Z]{2}$/.test(code) &&
+      code !== "XX" &&
+      code !== "T1"
+      ? code
+      : null;
+  })().catch(() => null);
+  try {
+    return await Promise.race([read, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** Who Portal says is signed in: a canonical account, or a guest. */
@@ -388,9 +445,11 @@ export function useProductAnalytics(input: {
       // before this tab hears of it.
       const allowed = () =>
         start === withdrawals && readConsent() === "accepted";
-      client = import("posthog-js").then(({ default: posthog }) => {
-        // A decline while the chunk loaded wins: init would send a pageview.
-        if (!allowed()) throw new Error("consent withdrawn");
+      if (!allowed()) return;
+      // Load both after consent; the country response is optional and bounded.
+      const loading = Promise.all([import("posthog-js"), fetchCountry()]);
+      client = loading.then(([{ default: posthog }, country]) => {
+        if (!allowed() || excluded(window.location)) throw new Error("analytics not allowed");
         posthog.init(token, {
           api_host: POSTHOG_HOST,
           // PostHog drops WebDriver events by default. Allow only the
@@ -430,9 +489,11 @@ export function useProductAnalytics(input: {
             if (!allowed()) return null;
             const clean = sanitizeCapture(capture, excluded);
             // Set here, not registered: a sign-out's reset() drops registered
-            // properties. Never geolocated, like Edge's and Backend's events.
-            if (clean)
-              Object.assign(clean.properties, { app, $geoip_disable: true });
+            // properties. Never geolocated or sent an address, like server events.
+            if (clean) {
+              Object.assign(clean.properties, { app, $geoip_disable: true, $ip: null });
+              if (country) clean.properties.country_code = country;
+            }
             return clean;
           },
         });
