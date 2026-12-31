@@ -1,4 +1,6 @@
 import type { MessageEvent } from "@aomi-labs/client";
+import { formatReading, formatTime } from "./guided/series";
+import { plainSource, plainTitle } from "./guided/words";
 
 export type GuidedBlock = NonNullable<MessageEvent["onboarding"]>;
 type Evidence = NonNullable<GuidedBlock["evidence"]>[string];
@@ -122,24 +124,30 @@ export function guidedVisual(block: GuidedBlock) {
   return { relation, event, caption, rows };
 }
 
+/** Roles that say nothing to a guest. */
+const UNNAMED = ["point", "value", "chosen", "other", "part", "whole"];
+
 function Reading({ value }: { value: Evidence }) {
   return (
     <>
-      {value.subject} · {value.metric} · {value.value}{" "}
-      {value.unit === "entity" ? "" : value.unit}
+      {plainTitle(value)} ·{" "}
+      {value.unit === "entity" ? value.value : formatReading(value)}
       {value.window && (
-        <small className="block">{value.window.join(" – ")}</small>
+        <small className="block">
+          {value.window.map(formatTime).join(" – ")}
+        </small>
       )}
       <small className="block">
-        {value.basis} · {value.source} ·{" "}
-        <time dateTime={value.asOf}>{value.asOf}</time>
+        {/estimate|user|example/.test(value.basis) && `${value.basis} · `}
+        {plainSource(value.source)} ·{" "}
+        <time dateTime={value.asOf}>{formatTime(value.asOf)}</time>
       </small>
     </>
   );
 }
 
 // A presentation slot shared by pending questions, their history and results.
-// Render exact readings even when no specialised illustration is available.
+// Render the readings even when no specialised illustration is available.
 export function GuidedEvidence({ block }: { block: GuidedBlock }) {
   const visual = guidedVisual(block);
   const rows = visual?.rows ?? [];
@@ -160,7 +168,7 @@ export function GuidedEvidence({ block }: { block: GuidedBlock }) {
       <ul className="flex max-h-40 flex-col gap-3 overflow-auto [overflow-wrap:anywhere]">
         {[...rows, ...rest].map(({ role, value }, index) => (
           <li key={index} data-role={role}>
-            {role !== "point" && role !== "value" && <strong>{role} · </strong>}
+            {!UNNAMED.includes(role) && <strong>{role} · </strong>}
             <Reading value={value} />
           </li>
         ))}
