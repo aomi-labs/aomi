@@ -22,7 +22,28 @@ type Opening = {
   suggestions: Suggestion[];
   expiresAt: string;
 };
-const empty: Suggestion[] = [];
+/** Always on the dial. A question goes live only after a staging check, and
+ * deleting its entry takes it off. */
+export const QUESTIONS: Suggestion[] = [
+  {
+    label: "Is the crowd right about Bitcoin?",
+    prompt: "Is everyone shorting BTC, and are they right?",
+  },
+  {
+    label: "High yields, real or not?",
+    prompt: "Which stablecoin yields above 8% are real?",
+  },
+  {
+    label: "Is Chainlink just getting started?",
+    prompt: "Does LINK still have room to run?",
+  },
+];
+/** A story first, then a question after each story. */
+const withQuestions = (stories: Suggestion[]) =>
+  Array.from({ length: Math.max(stories.length, QUESTIONS.length) }, (_, i) => [
+    ...stories.slice(i, i + 1),
+    ...QUESTIONS.slice(i, i + 1),
+  ]).flat();
 /** A failure this early stays quiet: one more try may bring the stories. */
 const NOTICE_MS = 15_000;
 const RETRY_MS = 10_000;
@@ -140,13 +161,18 @@ export function usePortalOnboarding(
   const onAdvance = useCallback(() => {
     trackOnboarding("advance");
   }, []);
+  const suggestions = useMemo(
+    () => withQuestions(opening?.suggestions ?? []),
+    [opening],
+  );
   return useMemo(
     () =>
       enabled
         ? {
             headline: opening?.headline,
-            suggestions: opening?.suggestions ?? empty,
+            suggestions,
             loading: !opening && !(late && failed),
+            failed: !opening && late && failed,
             slow: late,
             notice,
             refresh: () => {
@@ -158,6 +184,6 @@ export function usePortalOnboarding(
             onInvite: trackOnboarding,
           }
         : undefined,
-    [enabled, opening, late, failed, notice, onAdvance],
+    [enabled, opening, suggestions, late, failed, notice, onAdvance],
   );
 }
