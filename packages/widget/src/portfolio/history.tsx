@@ -353,6 +353,16 @@ export function History({
         {history.older === "failed" && (
           <span role="status">{"Couldn't read older transactions."}</span>
         )}
+        {history.failed && (
+          <>
+            <span role="status">
+              {"Couldn't read the latest transactions."}
+            </span>
+            <AomiButton size="sm" onClick={history.retry}>
+              Try again
+            </AomiButton>
+          </>
+        )}
         {failed.length > 0 && (
           <span className="inline-flex items-center gap-1.5">
             <WarningCircleIcon aria-hidden className="size-4 shrink-0" />

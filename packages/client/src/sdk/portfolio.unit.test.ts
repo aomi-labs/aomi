@@ -398,7 +398,7 @@ describe("refresh", () => {
 });
 
 describe("history", () => {
-  const tx = (time: number) => ({ hash: String(time), time });
+  const tx = (time: number | null) => ({ hash: String(time), time });
   it("keeps a page of several batches free of gaps", async () => {
     const answers = [
       {
@@ -408,7 +408,7 @@ describe("history", () => {
         chains: ["eip155:1"],
       },
       {
-        transactions: [tx(80), tx(20)],
+        transactions: [tx(80), tx(20), tx(null)],
         hidden_spam: 2,
         chains: ["eip155:1"],
         failed: [],
@@ -421,7 +421,13 @@ describe("history", () => {
       aomi: true,
     });
     // 20 waits for the page that also holds the first batch's rows near it.
-    expect(page.transactions.map(({ time }) => time)).toEqual([90, 80, 50]);
+    // One without a time yet belongs to no page, so it always shows.
+    expect(page.transactions.map(({ time }) => time)).toEqual([
+      90,
+      80,
+      50,
+      null,
+    ]);
     expect(page).toMatchObject({
       next_until: 50,
       hidden_spam: 3,

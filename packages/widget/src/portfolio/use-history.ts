@@ -136,17 +136,20 @@ export function useHistory(filter: HistoryFilter) {
     const stop = new AbortController();
     olderRead.current = stop;
     setOlder("reading");
-    transactions({ ...query, until: shown.until }, stop.signal).then(
+    const { until } = shown;
+    transactions({ ...query, until }, stop.signal).then(
       (page) => {
         if (stop.signal.aborted) return;
         setPages((held) =>
-          held?.key === key
+          // A refresh may have replaced the list this page continues.
+          held?.key === key && held.until === until
             ? {
                 ...held,
                 rows: merge(held.rows, page.transactions),
                 until: page.next_until ?? null,
                 searchedTo: page.searched_to ?? null,
                 spam: held.spam + page.hidden_spam,
+                failed: [...new Set([...held.failed, ...failedChains(page)])],
               }
             : held,
         );

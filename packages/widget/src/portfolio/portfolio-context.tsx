@@ -443,7 +443,8 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   const openChat = useCallback(
     async (tx: WalletTransaction) => {
       if (!runtime) return;
-      if (tx.aomi) {
+      // A deleted chat, or one not listed yet, cannot be opened: ask anew.
+      if (tx.aomi && runtime.getThreadMetadata(tx.aomi.thread_id)) {
         runtime.selectThread(tx.aomi.thread_id);
         navigate({ name: "chat" });
         return;

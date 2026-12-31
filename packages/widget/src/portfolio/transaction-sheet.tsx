@@ -1,7 +1,11 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { shortAddress, type WalletTransaction } from "@aomi-labs/client";
+import {
+  shortAddress,
+  type WalletTransaction,
+  type WalletTransactionMove,
+} from "@aomi-labs/client";
 import { shownAmount, type PortfolioWalletInfo } from "@aomi-labs/client/trace";
 import {
   ArrowSquareOutIcon,
@@ -24,6 +28,7 @@ import {
   assetName,
   MadeInAomi,
   Moved,
+  owed,
   TransactionFee,
   TransactionMark,
   TransactionStatus,
@@ -41,14 +46,12 @@ export function reviewed(tx: WalletTransaction) {
   const same = (value: number, other: number) =>
     Math.abs(value - other) <= Math.abs(other) * 0.01;
   const moves = wantedMoves(tx);
+  const alike = (a: WalletTransactionMove, b: WalletTransactionMove) =>
+    (a.token?.toLowerCase() ?? null) === (b.token?.toLowerCase() ?? null) &&
+    (a.token_id ?? null) === (b.token_id ?? null) &&
+    a.direction === b.direction;
   for (const item of said) {
-    const token = item.token?.toLowerCase() ?? null;
-    const actual = moves.find(
-      (move) =>
-        (move.token?.toLowerCase() ?? null) === token &&
-        (move.token_id ?? null) === (item.token_id ?? null) &&
-        move.direction === item.direction,
-    );
+    const actual = moves.find((move) => alike(move, item));
     const verb = item.direction === "in" ? "Received" : "Sent";
     const name = assetName(item);
     if (!actual)
@@ -62,6 +65,18 @@ export function reviewed(tx: WalletTransaction) {
         text: `${verb} ${shownAmount(actual.amount)} ${name}, the review said ${shownAmount(item.amount)}`,
       };
   }
+  // A debt token leaving is a loan repaid, not an asset lost.
+  const extra = moves.find(
+    (move) =>
+      move.direction === "out" &&
+      !owed(move) &&
+      !said.some((item) => alike(move, item)),
+  );
+  if (extra)
+    return {
+      matches: false,
+      text: `Sent ${shownAmount(extra.amount)} ${assetName(extra)}, which the review did not mention`,
+    };
   return { matches: true, text: "Moved as reviewed" };
 }
 

@@ -54,7 +54,7 @@ const joinHistories = (pages: readonly WalletHistory[]): WalletHistory => {
   return {
     transactions: pages
       .flatMap((page) => page.transactions)
-      .filter((tx) => edge === undefined || (tx.time ?? 0) >= edge)
+      .filter((tx) => edge === undefined || tx.time == null || tx.time >= edge)
       .sort((a, b) => (b.time ?? 0) - (a.time ?? 0)),
     ...(edge === undefined ? {} : { next_until: edge }),
     ...(searched.length ? { searched_to: Math.max(...searched) } : {}),

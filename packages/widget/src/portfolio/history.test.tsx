@@ -130,6 +130,58 @@ it("offers a retry when nothing could be read, and names networks that failed", 
   expect(screen.getByText(/Couldn't read Optimism/)).toBeTruthy();
 });
 
+it("keeps its rows and says so when a refresh fails", async () => {
+  read.mockResolvedValueOnce(page([swap]));
+  const view = render(show());
+  await rows();
+  read.mockRejectedValueOnce(new Error("down"));
+  updating = true;
+  view.rerender(show());
+  updating = false;
+  view.rerender(show());
+  expect(await screen.findByText(/Couldn't read the latest/)).toBeTruthy();
+  expect(await rows()).toHaveLength(1);
+  read.mockResolvedValueOnce(page([swap]));
+  await act(async () =>
+    fireEvent.click(screen.getByRole("button", { name: "Try again" })),
+  );
+  expect(screen.queryByText(/Couldn't read the latest/)).toBeNull();
+});
+
+it("names networks an older page could not read", async () => {
+  read.mockResolvedValueOnce(page([swap], { next_until: 1_798_690_001 }));
+  render(show());
+  await rows();
+  read.mockResolvedValueOnce(
+    page([failed], { failed: [{ chain: "eip155:10", reason: "unavailable" }] }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Show older" }));
+  expect(await screen.findByText(/Couldn't read Optimism/)).toBeTruthy();
+});
+
+it("drops an older page of a list that a refresh replaced", async () => {
+  read.mockResolvedValueOnce(page([received], { next_until: received.time! }));
+  const view = render(show());
+  await rows();
+  let head!: (value: WalletHistory) => void;
+  let older!: (value: WalletHistory) => void;
+  read.mockReturnValueOnce(new Promise((resolve) => (head = resolve)));
+  updating = true;
+  view.rerender(show());
+  updating = false;
+  view.rerender(show());
+  read.mockReturnValueOnce(new Promise((resolve) => (older = resolve)));
+  fireEvent.click(screen.getByRole("button", { name: "Show older" }));
+  await act(async () => head(page([swap], { next_until: swap.time! })));
+  await act(async () => older(page([failed])));
+  expect((await rows()).map((row) => row.getAttribute("aria-label"))).toEqual([
+    "Open Swapped on Uniswap",
+  ]);
+  read.mockResolvedValueOnce(page([]));
+  fireEvent.click(screen.getByRole("button", { name: "Show older" }));
+  expect(read.mock.lastCall![0]).toMatchObject({ until: swap.time });
+});
+
 it("compares what moved with what the review said", () => {
   expect(reviewed(received)).toBeUndefined();
   expect(reviewed(failed)).toBeUndefined();
@@ -138,5 +190,15 @@ it("compares what moved with what the review said", () => {
   expect(reviewed(off)).toEqual({
     matches: false,
     text: "Received 0.03341 ETH, the review said 0.04",
+  });
+  const extra = structuredClone(swap);
+  extra.moves!.push({
+    ...deposit.moves!.find((item) => item.direction === "out")!,
+    token: "0x00000000000000000000000000000000000000ee",
+    symbol: "EXTRA",
+  });
+  expect(reviewed(extra)).toMatchObject({
+    matches: false,
+    text: expect.stringMatching(/^Sent 250 .*did not mention$/),
   });
 });
