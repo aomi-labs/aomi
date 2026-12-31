@@ -112,7 +112,7 @@ export function GuidedStories({
       onKeyDown={onKeyDown}
     >
       <div ref={words} className="aomi-guided-story" aria-live="polite">
-        <div key={title ?? at} className="aomi-guided-in">
+        <div key={title ?? story.label} className="aomi-guided-in">
           <Headline
             id={id}
             className="aomi-guided-headline"

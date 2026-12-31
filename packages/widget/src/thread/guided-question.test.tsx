@@ -145,7 +145,7 @@ it("sends everything an idea's card shows, and only that", () => {
       `Figure: ${idea.context} · ${idea.source}`,
     ].join("\n\n"),
   );
-  expect(ideaMessage({ label: "How?", prompt: "How?" })).toBe("How?");
+  expect(ideaMessage({ label: "A headline", prompt: "How?" })).toBe("How?");
 });
 
 it("puts the story and its figure under the question", () => {
