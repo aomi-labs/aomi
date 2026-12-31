@@ -3,12 +3,17 @@ import { beforeEach, expect, it, vi } from "vitest";
 import type { GuidedBlock } from "../guided-evidence";
 import { drawPicture } from "./pictures";
 import { GuidedEvidence } from "./readings";
+import { GuidedPicture } from "./picture";
 import { formatReading, type GuidedVisual, type Reading } from "./series";
 import { plainMetric, plainSource, plainSubject, plainTitle } from "./words";
 
 const { searchTokens } = vi.hoisted(() => ({ searchTokens: vi.fn() }));
 vi.mock("@/account/transport", () => ({
   useAomi: () => ({ raw: { searchTokens } }),
+}));
+vi.mock("./canvas", async (original) => ({
+  ...(await original<object>()),
+  useLayer: () => {},
 }));
 beforeEach(() => {
   searchTokens.mockReset();
@@ -75,7 +80,7 @@ it.each([
   ["coingecko:wrapped-bitcoin", "Wrapped Bitcoin"],
   ["coingecko:usd-coin", "Coin"],
   ["coingecko:avalanche-2", "Coin"],
-  [`eip155:1/${USDT}/${VAULT}`, "Lending pool, Ethereum"],
+  [`eip155:1/${USDT}/${VAULT}`, "Lending pool on Ethereum"],
   ["kalshi:FED-26", "Kalshi market FED-26"],
   ["USDC → NVDAx on Solana", "USDC → NVDAx on Solana"],
   ["BTC", "BTC"],
@@ -83,7 +88,7 @@ it.each([
   expect(plainSubject(reading({ subject }))).toBe(words);
 });
 
-it("rounds yearly rates and estimates, and no other reading", () => {
+it("rounds percentages and estimates, and no other reading", () => {
   const rate = (value: string) => formatReading(reading({ value }));
   expect(rate("1.913877836163398")).toBe("1.91%");
   expect(rate("5.60")).toBe("5.6%");
@@ -98,11 +103,15 @@ it("rounds yearly rates and estimates, and no other reading", () => {
   expect(quote("0.0000123456")).toBe("≈ 0.0000123 NVDAx");
   expect(quote("100")).toBe("≈ 100 NVDAx");
   expect(quote("2", "A swap")).toBe("≈ 2 tokens");
-  expect(
-    formatReading(
-      reading({ metric: "funding_rate", unit: "pct", value: "-0.00221" }),
-    ),
-  ).toBe("−0.00221%");
+  const funding = (value: string) =>
+    formatReading(reading({ metric: "funding_rate", unit: "pct", value }));
+  expect(funding("0.00125")).toBe("0.00125%");
+  expect(funding("-0.00221")).toBe("−0.00221%");
+  expect(funding("0.0012500000000000002")).toBe("0.00125%");
+  expect(funding("6.312345")).toBe("6.31%");
+  expect(formatReading(reading({ unit: "usd", value: "0.123456" }))).toBe(
+    "$0.123456",
+  );
 });
 
 it("puts the higher rate on top, whichever was chosen", () => {
@@ -183,11 +192,38 @@ it("takes a token's name only from an exact match in the token list", async () =
   };
   render(<GuidedEvidence block={{ facts: [], evidence } as GuidedBlock} />);
   const rows = screen.getAllByRole("listitem");
-  expect(rows[0]).toHaveTextContent("Morpho, Ethereum · yearly rate");
+  expect(rows[0]).toHaveTextContent("Morpho on Ethereum · yearly rate");
   await waitFor(() =>
     expect(rows[0]).toHaveTextContent("Morpho, USDT on Ethereum · yearly rate"),
   );
   expect(rows[1]).toHaveTextContent("USDT on Ethereum · price");
   expect(rows[2]).toHaveTextContent("Token on Ethereum · price");
   expect(screen.getByRole("list").textContent).not.toMatch(/0x|SCAM/);
+});
+
+it("captions a vault by its token and venue, without addresses", async () => {
+  searchTokens.mockResolvedValue({
+    results: [
+      {
+        symbol: "USDT",
+        deployments: [{ chain: "eip155:1", address: USDT.toLowerCase() }],
+      },
+    ],
+  });
+  render(
+    <GuidedPicture
+      visual={{
+        relation: "single",
+        event: undefined,
+        caption: undefined,
+        rows: [{ role: "value", value: vault(VAULT, "1.9127262330431116") }],
+      }}
+    />,
+  );
+  const caption = screen.getByText("1.91%").parentElement!;
+  await waitFor(() =>
+    expect(caption).toHaveTextContent(
+      "1.91%USDT on Morpho · yearly rateDec 30, 8:05 PM UTC",
+    ),
+  );
 });

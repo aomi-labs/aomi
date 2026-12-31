@@ -113,7 +113,8 @@ const isName = (slug: string) =>
 export function plainSubject(reading: Reading) {
   const { subject } = reading;
   const market = marketOf(reading);
-  if (market) return `${market.venue}, ${whereOf(market)}`;
+  if (market)
+    return `${market.venue}${market.asset ? "," : " on"} ${whereOf(market)}`;
   const [, kind, name] = /^(coingecko|kalshi):(.+)$/.exec(subject) ?? [];
   if (kind === "kalshi") return `Kalshi market ${name}`;
   if (name)
@@ -129,9 +130,13 @@ export function plainSubject(reading: Reading) {
   return `${token.address === "native" ? "Network coin" : "Token"} on ${networkOf(token.chain)}`;
 }
 
-/** What was read: "Bitcoin price", or "Aave, USDC on Base · yearly rate". */
-export function plainTitle(reading: Reading) {
-  const subject = plainSubject(reading);
+/** What was read: "Bitcoin price", or "Aave, USDC on Base · yearly rate". Under
+ * a picture the network is left out: "USDC on Aave · yearly rate". */
+export function plainTitle(reading: Reading, short = false) {
+  const market = short ? marketOf(reading) : undefined;
+  const subject = market?.asset
+    ? `${market.asset} on ${market.venue}`
+    : plainSubject(reading);
   const metric = plainMetric(reading.metric);
   return `${subject}${metric === "price" && !/ on |:/.test(subject) ? " " : " · "}${metric}`;
 }

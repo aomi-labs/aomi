@@ -71,7 +71,7 @@ function Figure({
             (reading && (
               <>
                 <b>{formatReading(reading)}</b>
-                <span>{plainTitle(reading)}</span>
+                <span>{plainTitle(reading, true)}</span>
                 <time dateTime={reading.asOf}>{formatTime(reading.asOf)}</time>
               </>
             ))}

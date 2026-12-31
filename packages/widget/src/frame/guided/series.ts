@@ -14,16 +14,19 @@ export const numberOf = (reading: Reading | undefined) => {
   return Number.isFinite(value) ? value : undefined;
 };
 
-/** Yearly rates get two decimals and estimated amounts three digits. Every other
- * reading keeps each digit as it came. */
+const isPercent = (unit: string) => /(^|_)(pct|percent)$|^%$/i.test(unit);
+
+/** Percentages get two decimals. One below 0.1, such as a funding rate, and an
+ * estimated amount get three digits instead. Every other reading keeps each
+ * digit as it came. */
 function roundedValue({ value, unit, metric }: Reading) {
   const number = Number(value);
   const estimate = metric === "estimated_output";
-  if (!number || !Number.isFinite(number) || (!estimate && unit !== "apy_pct"))
+  if (!number || !Number.isFinite(number) || (!estimate && !isPercent(unit)))
     return value;
-  const digits = estimate ? 2 - Math.floor(Math.log10(Math.abs(number))) : 2;
+  const size = Math.abs(number);
+  const digits = estimate || size < 0.1 ? 2 - Math.floor(Math.log10(size)) : 2;
   const text = number.toFixed(Math.min(100, Math.max(0, digits)));
-  if (!Number(text)) return value;
   return text.includes(".") ? text.replace(/\.?0+$/, "") : text;
 }
 
@@ -48,8 +51,7 @@ function withUnit(value: string, unit: string) {
   if (!whole) return `${value} ${unit}`.trim();
   const digits = whole.replace(/\B(?=(\d{3})+$)/g, ",") + rest;
   const minus = sign === "-" ? "−" : "";
-  if (/(^|_)(pct|percent)$/i.test(unit) || unit === "%")
-    return `${minus}${digits}%`;
+  if (isPercent(unit)) return `${minus}${digits}%`;
   if (/^usd$/i.test(unit)) return `${minus}$${digits}`;
   return `${minus}${digits} ${unit}`;
 }
