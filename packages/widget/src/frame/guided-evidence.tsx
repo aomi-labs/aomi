@@ -61,8 +61,6 @@ export function guidedFacts(block: GuidedBlock) {
     (triggerRef !== undefined && !evidenceAt(block, triggerRef)) ||
     !Array.isArray(facts) ||
     facts.length > 2 ||
-    ((result?.status === "found" || result?.status === "partial") &&
-      facts.length !== 2) ||
     !facts.every(
       (fact) =>
         typeof fact?.text === "string" &&

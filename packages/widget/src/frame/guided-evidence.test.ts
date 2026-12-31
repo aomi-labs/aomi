@@ -74,6 +74,17 @@ it("discards long facts and unresolved references, including inherited keys", ()
   expect(guidedFacts({ ...base, evidence: {} })).toBeUndefined();
 });
 
+it.each([0, 1, 2, 3])("takes up to two facts for a result: %i", (count) => {
+  const facts = Array.from({ length: count }, (_, i) => ({
+    text: `Fact ${i}`,
+  }));
+  const kept = count < 3 ? facts.map(({ text }) => text) : undefined;
+  for (const status of ["found", "partial", "blocked", "failed"] as const)
+    expect(
+      guidedFacts({ facts, result: { status } } as unknown as GuidedBlock),
+    ).toEqual(kept);
+});
+
 it("allows the latest observation to be the high or low", () => {
   const visual = guidedVisual({
     ...base,
