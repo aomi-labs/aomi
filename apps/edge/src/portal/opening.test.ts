@@ -1,7 +1,7 @@
 // @vitest-environment node
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { PortalContext } from "./context";
-import { opening } from "./opening";
+import { opening, refreshOpening } from "./opening";
 import { HOUR, cardsFrom, readOf, type ToolEvent } from "./opening-cards";
 
 const NOW = Date.parse("2026-12-18T13:32:00Z");
@@ -362,27 +362,9 @@ it("refuses replies that are not ideas and repeats", () => {
   expect(cardsFrom(reply(idea, idea), reads, NOW)).toHaveLength(1);
 });
 
-const stored = new Map<string, Response>();
-beforeEach(() => {
-  stored.clear();
-  vi.stubGlobal("caches", {
-    default: {
-      match: async (key: Request) => stored.get(key.url)?.clone(),
-      put: async (key: Request, value: Response) =>
-        void stored.set(key.url, value),
-      delete: async (key: Request) => stored.delete(key.url),
-    },
-  });
-  vi.spyOn(console, "warn").mockImplementation(() => undefined);
-});
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-});
-
 const page = (events: object[], cursor = "1", has_more = false) =>
   Response.json({ session_id: "s", cursor, events, has_more });
-const finished = (story: object = idea, price = copper) => [
+const finished = (story: object = idea, price = copper): ToolEvent[] => [
   answered(prices(price)),
   news(),
   { type: "message", sender: "agent", content: reply(story) },
@@ -390,6 +372,11 @@ const finished = (story: object = idea, price = copper) => [
 ];
 function fixture(...pages: Response[]) {
   let time = NOW;
+  const store = new Map<string, string>();
+  const put = vi.fn(
+    async (key: string, value: string, _?: { expirationTtl?: number }) =>
+      void store.set(key, value),
+  );
   const send = vi.fn(async (_: Request) => pages.shift()!);
   const signInAnonymous = vi.fn(async (_: { headers: Headers }) => ({
     headers: new Headers({ "set-cookie": "session=ideas; Path=/; HttpOnly" }),
@@ -398,83 +385,85 @@ function fixture(...pages: Response[]) {
     now: () => time,
     wait: async (ms: number) => void (time += ms),
     portalOrigin: PORTAL,
-    env: {} as PortalContext["env"],
+    env: {
+      EDGE_CACHE: { get: async (key: string) => store.get(key) ?? null, put },
+    },
     auth: () => ({ api: { signInAnonymous } }),
   } as unknown as PortalContext;
-  const visit = (query = "") =>
-    opening(
-      new Request(`${PORTAL}/api/onboarding?wallet=private${query}`, {
-        headers: { cookie: "session=visitor" },
-      }),
-      ctx,
-      send,
-    );
-  return { ctx, send, signInAnonymous, visit };
+  const refresh = () => refreshOpening(ctx, send);
+  const visit = () => opening(new Request(`${PORTAL}/api/onboarding`), ctx);
+  return { ctx, put, send, signInAnonymous, refresh, visit };
 }
+const MINUTE = 60_000;
 
-it("caches the first question with its story", async () => {
-  const { visit, send } = fixture(page(finished({ ...idea, askView: true })));
-  const first = await (await visit()).json();
-  expect(first.suggestions[0].askView).toBe(true);
-  expect(await (await visit()).json()).toEqual(first);
-  expect(send).toHaveBeenCalledTimes(1);
-});
-
-it("researches once as its own guest and shares the batch", async () => {
-  const { send, signInAnonymous, visit } = fixture(
+it("researches as its own guest and stores one batch for everyone", async () => {
+  const { put, send, signInAnonymous, refresh, visit } = fixture(
     page([{ type: "turn_state_changed", state: "processing" }]),
-    page(finished(), "2"),
+    page(finished({ ...idea, askView: true }), "2"),
   );
-  const first = await visit();
-  const body = await first.json();
+  // A visitor before the first run starts nothing.
+  expect((await visit()).status).toBe(503);
+  expect(send).not.toHaveBeenCalled();
+  await refresh();
+  const response = await visit();
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  const body = await response.json();
   expect(body.suggestions).toHaveLength(1);
+  expect(body.suggestions[0].askView).toBe(true);
   expect(await (await visit()).json()).toEqual(body);
   expect(send).toHaveBeenCalledTimes(2);
+  // Kept until the figure is six hours old.
+  expect(put.mock.calls[0]![2]!.expirationTtl).toBeCloseTo(
+    (6 * HOUR - 12 * MINUTE) / 1000,
+    -1,
+  );
 
   const [start, poll] = send.mock.calls.map(([request]) => request);
   expect(start!.url).toBe(`${PORTAL}/v1/agent/chat`);
   expect(poll!.url).toBe(`${PORTAL}/v1/agent/chat/s?cursor=1`);
-  // Nothing of the visitor reaches the shared turn, and it asserts no hints.
   expect(start!.headers.get("cookie")).toBe("session=ideas");
   expect(signInAnonymous.mock.calls[0]![0].headers.has("cookie")).toBe(false);
   const sent = await start!.json();
   expect(Object.keys(sent)).toEqual(["message"]);
   expect(sent.message).toContain("askView");
-  expect(sent.message).not.toMatch(/private|\bETH\b|Aave|Bitcoin/);
+  expect(sent.message).not.toMatch(/\bETH\b|Aave|Bitcoin/);
 });
 
-it("ends a batch before its oldest figure turns an hour old", async () => {
-  const early = "2026-12-18T12:45:00Z";
-  const events = finished(idea, { ...copper, updated_at: early });
-  const { ctx, send, visit } = fixture(page(events), page(finished()));
-  const first = await visit();
-  expect(first.headers.get("cache-control")).toBe("public, max-age=780");
-  expect((await first.json()).expiresAt).toBe("2026-12-18T13:45:00.000Z");
-  // Even a cache that keeps it too long does not serve it.
-  await ctx.wait(780_000);
-  await visit();
-  expect(send).toHaveBeenCalledTimes(2);
-});
-
-const allowStale = "&allowStale=1";
-
-it("ends freshness when the first story turns two days old", async () => {
-  const events = finished();
-  events[1] = news({ age: "2026-12-16T13:40:00Z" });
-  const { visit } = fixture(page(events));
-  expect((await (await visit()).json()).expiresAt).toBe(
-    "2026-12-18T13:40:00.000Z",
+it("replaces a batch about hourly and keeps it when a run fails", async () => {
+  const later = finished(
+    { ...idea, askView: true },
+    {
+      ...copper,
+      updated_at: "2026-12-18T14:50:00Z",
+    },
   );
+  later[0]!.occurred_at = seconds(NOW + 80 * MINUTE);
+  const { ctx, send, refresh, visit } = fixture(
+    page(finished()),
+    page([{ type: "turn_state_changed", state: "failed" }]),
+    page(later),
+  );
+  await refresh();
+  const first = await (await visit()).json();
+  await ctx.wait(40 * MINUTE);
+  await refresh();
+  expect(send).toHaveBeenCalledTimes(1);
+  await ctx.wait(20 * MINUTE);
+  await expect(refresh()).rejects.toThrow("failed");
+  expect(await (await visit()).json()).toEqual(first);
+  await ctx.wait(20 * MINUTE);
+  await refresh();
+  expect((await (await visit()).json()).suggestions[0].askView).toBe(true);
 });
 
-it("keeps the original source times and expires fallback cards individually", async () => {
+it("keeps source times and drops each story when it ends", async () => {
   const other = {
     ...idea,
     asset: "TIN",
     prompt: "Will TIN fall?",
     url: "https://news.example/tin",
   };
-  const { ctx, send, visit } = fixture(
+  const { ctx, refresh, visit } = fixture(
     page([
       answered(prices(copper, tin)),
       news({ age: "47 hours ago" }),
@@ -483,88 +472,19 @@ it("keeps the original source times and expires fallback cards individually", as
       { type: "turn_state_changed", state: "complete" },
     ]),
   );
-  const fresh = await visit(allowStale);
-  expect(fresh.headers.has("X-Aomi-Stale")).toBe(false);
-  const original = await fresh.json();
+  await refresh();
+  const original = await (await visit()).json();
   expect(original.suggestions).toHaveLength(2);
-  expect(original.expiresAt).toBe("2026-12-18T14:02:00.000Z");
-  await ctx.wait(30 * 60_000);
-  const fallback = await visit(allowStale);
-  expect(fallback.headers.get("X-Aomi-Stale")).toBe("1");
-  expect(fallback.headers.get("cache-control")).toBe("no-store");
-  expect(await fallback.json()).toEqual({
-    ...original,
-    expiresAt: "2026-12-18T14:32:00.000Z",
-  });
-  await ctx.wait(30 * 60_000);
-  expect(await (await visit(allowStale)).json()).toEqual({
+  expect(original.expiresAt).toBe("2026-12-18T14:32:00.000Z");
+  await ctx.wait(HOUR);
+  expect(await (await visit()).json()).toEqual({
     ...original,
     suggestions: [original.suggestions[1]],
     expiresAt: "2026-12-18T19:20:00.000Z",
   });
-  expect(send).toHaveBeenCalledTimes(1);
   await ctx.wait(Date.parse(copper.updated_at) + 6 * HOUR - ctx.now());
-  ctx.env.OPENING_LIMIT = { limit: async () => ({ success: false }) };
-  expect((await visit(allowStale)).status).toBe(503);
+  expect((await visit()).status).toBe(503);
 });
-
-it("refreshes on plain GET and prefers the new batch", async () => {
-  const { ctx, send, visit } = fixture(
-    page(finished()),
-    page(finished({ ...idea, askView: true })),
-  );
-  await visit();
-  await ctx.wait(30 * 60_000);
-  const updated = await (await visit()).json();
-  expect(updated.suggestions[0].askView).toBe(true);
-  const hit = await visit(allowStale);
-  expect(hit.headers.has("X-Aomi-Stale")).toBe(false);
-  expect(await hit.json()).toEqual(updated);
-  expect(send).toHaveBeenCalledTimes(2);
-});
-
-it("uses a legacy batch only until its original expiry", async () => {
-  const { ctx, visit } = fixture(page(finished()));
-  const old = await (await visit()).json();
-  stored.set(`${PORTAL}/api/onboarding`, Response.json(old));
-  expect(await (await visit(allowStale)).json()).toEqual(old);
-  await ctx.wait(30 * 60_000);
-  ctx.env.OPENING_LIMIT = { limit: async () => ({ success: false }) };
-  expect((await visit(allowStale)).status).toBe(503);
-});
-
-it.each([0, 240_000])(
-  "distinguishes active research from cooldown after %i ms",
-  async (elapsed) => {
-    const { ctx, send, visit } = fixture();
-    let finish!: (response: Response) => void;
-    send.mockImplementationOnce(
-      () =>
-        new Promise<Response>((resolve) => {
-          finish = resolve;
-        }),
-    );
-    const researching = visit();
-    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
-    // An interrupted Worker may never replace its pending marker.
-    await ctx.wait(elapsed);
-    const second = await visit(allowStale);
-    expect(second.headers.get("X-Aomi-Pending")).toBe(
-      elapsed === 0 ? "1" : null,
-    );
-    finish(page([{ type: "turn_state_changed", state: "failed" }]));
-    const first = await researching;
-    const cooldown = await visit();
-    for (const response of [first, cooldown])
-      expect(response.headers.has("X-Aomi-Pending")).toBe(false);
-    for (const response of [first, second, cooldown]) {
-      expect(response!.status).toBe(503);
-      expect(response!.headers.get("cache-control")).toBe("no-store");
-      expect(response!.headers.get("retry-after")).toBe("20");
-    }
-    expect(send).toHaveBeenCalledTimes(1);
-  },
-);
 
 it.each([
   [
@@ -574,18 +494,17 @@ it.each([
   ["supports no idea", [page(finished().slice(2))]],
   ["is refused", [Response.json({}, { status: 402 })]],
   ["never finishes", Array.from({ length: 200 }, () => page([]))],
-])("shows no ideas when the turn %s", async (_, pages) => {
-  const { visit } = fixture(...pages);
+])("stores no ideas when the turn %s", async (_, pages) => {
+  const { put, refresh, visit } = fixture(...pages);
+  await expect(refresh()).rejects.toThrow();
+  expect(put).not.toHaveBeenCalled();
   expect((await visit()).status).toBe(503);
-  expect(stored.has(`${PORTAL}/api/onboarding`)).toBe(false);
 });
 
-it("starts nothing past the spend limit", async () => {
-  const { ctx, send, signInAnonymous, visit } = fixture();
-  ctx.env.OPENING_LIMIT = { limit: async () => ({ success: false }) };
-  const response = await visit();
-  expect(response.status).toBe(503);
-  expect(response.headers.has("X-Aomi-Pending")).toBe(false);
-  expect(signInAnonymous).not.toHaveBeenCalled();
+it("has no stories without a store, and researches none", async () => {
+  const { ctx, send, refresh, visit } = fixture();
+  ctx.env.EDGE_CACHE = undefined;
+  expect((await visit()).status).toBe(503);
+  await expect(refresh()).rejects.toThrow("EDGE_CACHE");
   expect(send).not.toHaveBeenCalled();
 });

@@ -146,6 +146,9 @@ CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgresql://postgres:p
   pnpm --filter aomi-edge dev
 ```
 
+`wrangler dev` runs no cron by itself. To research onboarding stories into the
+local KV store, call `curl http://localhost:8787/cdn-cgi/local/scheduled`.
+
 To test staging origins, run `pnpm --filter aomi-edge dev --env-file
 .dev.vars.staging` with an ignored `apps/edge/.dev.vars.staging` holding the staging `BACKEND_ORIGINS`, `API_SERVER_ORIGIN`, `PAYMENT_ORIGIN`,
 `EDGE_TOPOLOGY=staging` and the matching staging service private key. Obtain
@@ -177,6 +180,9 @@ this repository:
   Better Auth issues for) and `EDGE_HYPERDRIVE_ID`, the environment's Hyperdrive
   config, created with `--caching-disabled`. The deploy binds it in a generated
   copy of the config; without a portal it drops the local binding.
+  `EDGE_CACHE_ID` is the environment's KV namespace (onboarding stories and
+  JWKS). Without it the deploy drops the binding, turns the stories' cron off
+  and warns.
   `LANDING_HOSTS` requires `LANDING_PAGES_SERVICE`, the private Landing page
   Worker the deploy binds as `LANDING_PAGES`.
 

@@ -419,8 +419,10 @@ thread, even when the agent omitted follow-ups. Only the newest completed
 answer can send or sign in. Signing in never changes market limits.
 
 Portal fetches public ideas from `GET /api/onboarding` without credentials.
-When no batch is cached, Edge signs in its own guest and sends one ordinary
-turn to `aomi/main` through `/v1/agent/chat`. The agent words a
+It returns the stored batch and starts no research. A cron on the Edge Worker
+(`triggers` in `apps/edge/wrangler.jsonc`) runs every 20 minutes and researches a
+batch when the stored one is at least 50 minutes old. It signs in its own guest
+and sends one ordinary turn to `aomi/main` through `/v1/agent/chat`. The agent words a
 question and points at a story, a tool, an asset and a field. Edge prints the
 story's own headline and the figure (`apps/edge/src/portal/opening-cards.ts`). It takes the value, unit,
 source and time from the one record that names the asset, in a successful
@@ -430,25 +432,22 @@ shown as the host printed it, with its sign, precision and period, or not at all
 The time is the source's own. A result without one backs no card. The story must be a search result from the last two days
 about the same asset. A card that fails any of this is dropped.
 
-A batch stays fresh per location for up to 30 minutes, until its oldest
-figure turns one hour old or its oldest story turns 48 hours old.
-`GET /api/onboarding?allowStale=1` prefers fresh ideas and uses `no-store`.
-Only a fallback carries `X-Aomi-Stale: 1`. It keeps each card until six hours
-after its original reading or 48 hours after publication, whichever comes
-first. Source times stay unchanged and `expiresAt` marks the first remaining
-expiry. A plain GET refreshes the batch. If another request is researching
-it, Edge returns 503 with `Retry-After: 20` and `X-Aomi-Pending: 1`. Failures,
-their cooldown (up to five minutes) and rate limits omit the pending header.
-`OPENING_LIMIT` bounds starts. The dial shows the whole batch. A new
+One batch per environment is stored in the `EDGE_CACHE` KV namespace, and a
+successful run replaces it. A failed run leaves it in place. Edge leaves out each
+card six hours after its original reading or 48 hours after publication,
+whichever comes first. Source times stay unchanged and `expiresAt` marks the
+first remaining expiry. With no card left, or no namespace bound, Edge returns
+503. `EDGE_CACHE_ID` names the namespace at deploy. Without it the deploy warns
+and turns the cron off. Responses use `no-store`.
+
+The dial shows the whole batch. A new
 batch arrives by itself when the old one ends. It waits until the visitor has stopped turning the
 dial, and takes the same places. A card links to its story. The panel also lists editable starters for
 perpetuals, prediction markets, lending and spot. While stories load or after they
 fail, the same dial holds the starters under one title, with a short line on how
 the stories are doing and “Try again” once they have failed. After 15 seconds it
-says that a try failed, or that the stories are taking a while. Trying goes on.
-The first request accepts an ended batch (`allowStale=1`). The Portal shows it at
-once and asks for a new one. That one waits until the visitor asks for new ideas,
-sends a question or the old batch ends.
+says that loading failed, or that the stories are taking a while. The Portal
+tries once more by itself, after 10 seconds.
 Selecting a starter fills the composer without sending a request.
 
 For a neutral price direction question the opening agent can request a local

@@ -23,14 +23,9 @@ type Opening = {
   expiresAt: string;
 };
 const empty: Suggestion[] = [];
-/** The first visitor of a batch waits while its ideas are researched. */
-const RESEARCH_MS = 260_000;
-const RETRY_MS = 20_000;
-/** Together longer than the 288 seconds a failed batch holds the next one off. */
-const RETRIES = 15;
-/** Failures this early stay quiet: the next try may bring the stories. Trying
- * goes on after the page has said so. */
+/** A failure this early stays quiet: one more try may bring the stories. */
 const NOTICE_MS = 15_000;
+const RETRY_MS = 10_000;
 const onSuggestion = () => trackOnboarding("suggestion");
 
 const ttl = ({ expiresAt }: Opening) => Date.parse(expiresAt) - Date.now();
@@ -53,19 +48,16 @@ function isOpening(data: Opening) {
   );
 }
 
-/** Edge answers on the Portal's own origin, so its headers are readable. */
-async function getOpening(allowStale: boolean, signal: AbortSignal) {
-  const response = await fetch(
-    `${location.origin}/api/onboarding${allowStale ? "?allowStale=1" : ""}`,
-    { credentials: "omit", headers: { accept: "application/json" }, signal },
-  );
-  // Another visitor's research is still running. Nothing has failed.
-  if (response.status === 503 && response.headers.get("X-Aomi-Pending") === "1")
-    return "pending";
+/** The stories Edge has stored. Reading them starts no research. */
+async function getOpening() {
+  const response = await fetch(`${location.origin}/api/onboarding`, {
+    credentials: "omit",
+    headers: { accept: "application/json" },
+  });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const data = (await response.json()) as Opening;
   if (!isOpening(data)) throw new Error("Unusable opening");
-  return { data, stale: response.headers.get("X-Aomi-Stale") === "1" };
+  return data;
 }
 
 export function usePortalOnboarding(
@@ -78,7 +70,7 @@ export function usePortalOnboarding(
   const [failed, setFailed] = useState(false);
   const [late, setLate] = useState(false);
   const [asked, ask] = useState(0);
-  const batches = useRef<{ refresh: () => void; swap: () => boolean }>(null);
+  const batches = useRef<{ refresh: () => void }>(null);
   useEffect(() => {
     if (enabled && !viewed.current) {
       viewed.current = true;
@@ -92,100 +84,46 @@ export function usePortalOnboarding(
     if (!enabled) return;
     let live = true;
     let shown: Opening | undefined;
-    /** A newer batch, kept back while the visitor looks at the shown one. */
-    let held: Opening | undefined;
-    let stale = false;
-    /** The visitor asked for a newer batch, so it shows when it arrives. */
-    let wanted = false;
-    let request: AbortController | undefined;
-    let failures = 0;
-    let reported = false;
-    let end: number | undefined;
-    let retry: number | undefined;
+    let timer: number | undefined;
 
-    function show(batch?: Opening, old = false) {
+    function show(batch?: Opening) {
       shown = batch;
-      stale = old;
-      held = undefined;
-      wanted = false;
-      window.clearTimeout(end);
-      if (batch)
-        end = window.setTimeout(() => {
-          if (swap()) return;
-          show();
-          void load();
-        }, ttl(batch));
+      window.clearTimeout(timer);
+      if (batch) timer = window.setTimeout(renew, ttl(batch));
       setOpening(batch);
     }
-    function swap() {
-      if (!held || ttl(held) <= 0) return false;
-      show(held);
-      return true;
+    function renew() {
+      show();
+      void load();
     }
-    async function load(allowStale = false) {
-      // A batch being researched takes minutes. Don't start it over.
-      if (request) return;
-      window.clearTimeout(retry);
-      const controller = (request = new AbortController());
-      const timeout = window.setTimeout(() => controller.abort(), RESEARCH_MS);
-      const answer = await getOpening(allowStale, controller.signal).catch(
-        () => undefined,
-      );
-      window.clearTimeout(timeout);
-      if (!live) return;
-      request = undefined;
-      if (typeof answer === "object") {
-        failures = 0;
-        reported = false;
-        if (shown && !wanted) {
-          held = answer.data;
-          return;
-        }
-        show(answer.data, answer.stale);
-        if (answer.stale) void load();
-        return;
-      }
-      if (shown && !wanted) return;
-      if (!shown) {
-        setFailed(answer !== "pending");
-        if (answer !== "pending" && !reported) {
-          reported = true;
-          trackOnboarding("unavailable");
-        }
-      }
-      if (failures++ < RETRIES)
-        retry = window.setTimeout(() => void load(), RETRY_MS);
+    async function load(retry = true) {
+      const batch = await getOpening().catch(() => undefined);
+      if (!live || shown) return;
+      setFailed(!batch);
+      if (batch) return show(batch);
+      if (!retry) return;
+      trackOnboarding("unavailable");
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => void load(false), RETRY_MS);
     }
 
     batches.current = {
-      swap,
       refresh() {
-        failures = 0;
-        reported = false;
-        if (swap()) return;
         const items = shown?.suggestions;
-        if (shown && items && items.length > 3) {
-          shown = {
+        if (shown && items && items.length > 3)
+          return show({
             ...shown,
             suggestions: [...items.slice(3), ...items.slice(0, 3)],
-          };
-          setOpening(shown);
-          if (!stale) return;
-        }
-        // Old stories stay until newer ones are here.
-        if (stale) wanted = true;
-        else show();
+          });
         ask((n) => n + 1);
-        void load();
+        renew();
       },
     };
-    void load(true);
+    void load();
     return () => {
       live = false;
       batches.current = null;
-      request?.abort();
-      window.clearTimeout(end);
-      window.clearTimeout(retry);
+      window.clearTimeout(timer);
       setOpening(undefined);
     };
   }, [enabled]);
@@ -199,10 +137,8 @@ export function usePortalOnboarding(
       setFailed(false);
     };
   }, [waiting, asked]);
-  // The visitor has just left the home page, so its stories can change unseen.
   const onAdvance = useCallback(() => {
     trackOnboarding("advance");
-    batches.current?.swap();
   }, []);
   return useMemo(
     () =>
