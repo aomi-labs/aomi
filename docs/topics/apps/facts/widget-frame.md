@@ -498,6 +498,8 @@ answers the pending question or follows up on the running turn.
 The line under the pill is the copyright notice. Its year comes from the
 visitor’s clock, so server HTML leaves the text out. It is small and
 grey on the first page’s pearl and pale on the blue pages, quiet on purpose, and hides on screens under 34rem high.
+The host can put a line of its own there (`notice`), at full strength and also
+over the keys. Portal asks about cookies in it.
 
 An arrow named “Back” sits above the words, on their left edge, on every page
 after the first and on an opened story. It goes one page back and sends nothing.

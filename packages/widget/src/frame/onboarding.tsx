@@ -36,6 +36,8 @@ export type Onboarding = {
   loading?: boolean;
   /** That takes so long that the page says so. */
   slow?: boolean;
+  /** A line from the host, in the copyright line's place while it is set. */
+  notice?: ReactNode;
   refresh: () => void;
   onAdvance: () => void;
   onSuggestion?: () => void;
