@@ -387,7 +387,9 @@ with that revision and reappear on its history page. The result page reads
 the optional `onboarding` block from the completed assistant message. Both
 paths resolve evidence within their own block. Only complete role sets drive a
 relationship, with single readings or the pearl as fallbacks. Readings keep
-their original units, times and sources in a disclosure. An invalid summary
+their units, times and sources in a disclosure, in plain words and without ids
+(`frame/guided/words.ts`). Yearly rates show two decimals and estimated amounts
+three digits. Two rates carry their names and values beside the ends of the fan. An invalid summary
 leaves the ordinary answer available. Messages without a block keep their
 ordinary Markdown and the `{{offer_sign_in}}` invitation.
 

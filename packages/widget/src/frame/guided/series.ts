@@ -14,8 +14,35 @@ export const numberOf = (reading: Reading | undefined) => {
   return Number.isFinite(value) ? value : undefined;
 };
 
-/** Writes a decimal string for reading. Every digit stays as it came. */
-export function formatReading({ value, unit }: Reading) {
+/** Yearly rates get two decimals and estimated amounts three digits. Every other
+ * reading keeps each digit as it came. */
+function roundedValue({ value, unit, metric }: Reading) {
+  const number = Number(value);
+  const estimate = metric === "estimated_output";
+  if (!number || !Number.isFinite(number) || (!estimate && unit !== "apy_pct"))
+    return value;
+  const digits = estimate ? 2 - Math.floor(Math.log10(Math.abs(number))) : 2;
+  const text = number.toFixed(Math.min(100, Math.max(0, digits)));
+  if (!Number(text)) return value;
+  return text.includes(".") ? text.replace(/\.?0+$/, "") : text;
+}
+
+/** The token a quote pays out, from a subject such as "USDC → NVDAx on Solana". */
+const paidIn = (subject: string) =>
+  /^\S+ → (\S+)(?: on \S+)?$/.exec(subject)?.[1];
+
+/** Writes a reading with its unit. */
+export function formatReading(reading: Reading) {
+  if (reading.unit === "entity") return reading.value;
+  const estimate = reading.metric === "estimated_output";
+  const unit =
+    (estimate && reading.unit === "tokens" && paidIn(reading.subject)) ||
+    reading.unit;
+  const text = withUnit(roundedValue(reading), unit);
+  return estimate ? `≈ ${text}` : text;
+}
+
+function withUnit(value: string, unit: string) {
   const [, sign = "", whole = "", rest = ""] =
     /^([+-]?)(\d+)(\.\d+)?$/.exec(value.trim()) ?? [];
   if (!whole) return `${value} ${unit}`.trim();

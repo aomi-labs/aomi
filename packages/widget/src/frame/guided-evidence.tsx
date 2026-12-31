@@ -1,4 +1,6 @@
 import type { MessageEvent } from "@aomi-labs/client";
+import { formatReading, formatTime } from "./guided/series";
+import { plainMetric, plainSource, plainSubject } from "./guided/words";
 
 export type GuidedBlock = NonNullable<MessageEvent["onboarding"]>;
 type Evidence = NonNullable<GuidedBlock["evidence"]>[string];
@@ -124,24 +126,49 @@ export function guidedVisual(block: GuidedBlock) {
   return { relation, event, caption, rows };
 }
 
-function Reading({ value }: { value: Evidence }) {
+/** The roles that read as words. Two rates have names of their own. */
+const ROLES: Record<string, string> = {
+  low: "Low",
+  high: "High",
+  current: "Now",
+  target: "Target",
+  limit: "Limit",
+  record: "Record",
+  yes: "Yes",
+  no: "No",
+  estimate: "Estimate",
+};
+/** Readings that nobody measured say so. */
+const BASES: Partial<Record<Evidence["basis"], string>> = {
+  estimate: "estimate",
+  user: "from you",
+  example: "example",
+};
+
+function Reading({ role, value }: { role: string; value: Evidence }) {
+  const name = Object.hasOwn(ROLES, role) && ROLES[role];
+  const basis = role !== "estimate" && BASES[value.basis];
   return (
     <>
-      {value.subject} · {value.metric} · {value.value}{" "}
-      {value.unit === "entity" ? "" : value.unit}
+      {name && <strong>{name} · </strong>}
+      {plainSubject(value)} · {plainMetric(value.metric)} ·{" "}
+      {formatReading(value)}
       {value.window && (
-        <small className="block">{value.window.join(" – ")}</small>
+        <small className="block">
+          {value.window.map(formatTime).join(" – ")}
+        </small>
       )}
       <small className="block">
-        {value.basis} · {value.source} ·{" "}
-        <time dateTime={value.asOf}>{value.asOf}</time>
+        {basis && `${basis} · `}
+        {plainSource(value)} ·{" "}
+        <time dateTime={value.asOf}>{formatTime(value.asOf)}</time>
       </small>
     </>
   );
 }
 
 // A presentation slot shared by pending questions, their history and results.
-// Render exact readings even when no specialised illustration is available.
+// Render the readings even when no specialised illustration is available.
 export function GuidedEvidence({ block }: { block: GuidedBlock }) {
   const visual = guidedVisual(block);
   const rows = visual?.rows ?? [];
@@ -162,8 +189,7 @@ export function GuidedEvidence({ block }: { block: GuidedBlock }) {
       <ul className="flex max-h-40 flex-col gap-3 overflow-auto [overflow-wrap:anywhere]">
         {[...rows, ...rest].map(({ role, value }, index) => (
           <li key={index} data-role={role}>
-            {role !== "point" && role !== "value" && <strong>{role} · </strong>}
-            <Reading value={value} />
+            <Reading role={role} value={value} />
           </li>
         ))}
       </ul>

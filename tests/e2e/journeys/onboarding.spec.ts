@@ -799,7 +799,7 @@ test("q04 BTC funding draws on replay and one guest tap starts one read", async 
     await expect(result.getByRole("heading", { name: headline })).toBeVisible();
     await expect(chart).toBeInViewport();
     await expect(chart).toHaveAccessibleName(
-      /BTC, funding_rate: 3 readings .*−0\.004%/,
+      /BTC, funding rate: 3 readings .*−0\.004%/,
     );
     await expect
       .poll(() =>
@@ -837,7 +837,9 @@ test("q04 BTC funding draws on replay and one guest tap starts one read", async 
   const rows = result.locator('[data-event="funding"] [data-role="point"]');
   await expect(rows).toHaveCount(points.length);
   for (const [i, { reading }] of points.entries()) {
-    await expect(rows.nth(i)).toContainText(reading.value + " pct");
+    await expect(rows.nth(i)).toContainText(
+      reading.value.replace("-", "−") + "%",
+    );
     await expect(rows.nth(i).locator("time")).toHaveAttribute(
       "datetime",
       reading.asOf,
