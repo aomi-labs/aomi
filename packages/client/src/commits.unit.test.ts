@@ -2990,7 +2990,10 @@ describe("message commits", () => {
     payloads: [{ kind: "evm_typed_data", typed_data: typedData }],
     messageReview: { kind: "permit2", rows: [] },
   } as const;
-  const message = (payload: EvmCommitMessage, chainId = 8453): CommitView => ({
+  const message = (
+    payload: EvmCommitMessage,
+    chainId = 8453,
+  ): CommitView => ({
     ...external,
     chain_ref: String(chainId),
     commit_id: "cmt-message",
@@ -3241,13 +3244,9 @@ describe("message commits", () => {
       { format: "typed_data", typed_data: { ...data, domain: {} } },
       1337,
     );
-    if (missing.action?.kind !== "sign")
-      throw new Error("Missing test payload");
+    if (missing.action?.kind !== "sign") throw new Error("Missing test payload");
     await expect(
-      commitCapabilities({ evm: wallet }).sign!(
-        missing,
-        missing.action.payload,
-      ),
+      commitCapabilities({ evm: wallet }).sign!(missing, missing.action.payload),
     ).rejects.toThrow("unsupported chain");
     expect(signTypedData).toHaveBeenCalledTimes(2);
   });
