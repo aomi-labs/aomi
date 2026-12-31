@@ -9,6 +9,7 @@ export type PerfSummary = {
   sidebarMutations: number;
   rootReplacements: number;
   chatReplacements: number;
+  /** Nodes replaced in messages above the last reply. */
   historyRewrites: number;
   layoutShift: number;
   layoutShifts: unknown[];
@@ -18,8 +19,8 @@ export type PerfSummary = {
 };
 
 /**
- * In-page recorder for long tasks, frames, layout shift, widget remounts,
- * sidebar DOM writes and nodes replaced in messages above the last reply. Install it with addInitScript (from page load) or
+ * In-page recorder for long tasks, frames, layout shift, widget remounts and
+ * sidebar DOM writes. Install it with addInitScript (from page load) or
  * page.evaluate (from now); `startPerfWindow` restarts the counted window.
  * It stays a plain string: Playwright serializes it into the page, where
  * tsx's helper functions do not exist.
@@ -31,15 +32,12 @@ export const perfObserverScript = `(() => {
     chat: '[data-testid="aomi-message-list"]',
     composer: '[data-testid="aomi-composer-input"]',
     send: '[data-testid="aomi-send"]',
-    message: '[data-testid="aomi-message-list"] [data-role]',
     sidebar: '[data-testid="aomi-sidebar"], [data-testid="aomi-mobile-sheet"]',
   };
   let since = 0;
   let tasks = [];
   let frames = [];
-  const zero = () => ({ sidebarMutations: 0, rootReplacements: 0, chatReplacements: 0, historyRewrites: 0 });
-  let counts = zero();
-  let history = new Set();
+  let counts = { sidebarMutations: 0, rootReplacements: 0, chatReplacements: 0, historyRewrites: 0 };
   const shifts = { total: 0, entries: [] };
   const ready = { composerVisibleAt: null, draftInputAt: null, sendReadyAt: null };
   const collectTasks = (entries) => {
@@ -67,6 +65,7 @@ export const perfObserverScript = `(() => {
         (event.target.value ?? event.target.textContent))
       ready.draftInputAt = performance.now();
   }, true);
+  let history = [];
   let root = null;
   let chat = null;
   const collectMutations = (records) => {
@@ -84,7 +83,7 @@ export const perfObserverScript = `(() => {
     chat = nextChat ?? chat;
     for (const record of records) {
       if (record.target.closest?.(ids.sidebar)) counts.sidebarMutations++;
-      if (record.type === "childList" && history.has(record.target.closest?.(ids.message)))
+      if (record.type === "childList" && history.includes(record.target.closest?.("[data-role]")))
         counts.historyRewrites++;
     }
   };
@@ -102,9 +101,8 @@ export const perfObserverScript = `(() => {
       since = performance.now();
       frames = [];
       last = since;
-      counts = zero();
-      // The last reply may still change: it hands its place to the next one.
-      history = new Set([...document.querySelectorAll(ids.message)].slice(0, -1));
+      history = [...document.querySelectorAll(ids.chat + ' [data-role]')].slice(0, -1);
+      counts = { sidebarMutations: 0, rootReplacements: 0, chatReplacements: 0, historyRewrites: 0 };
     },
     summary() {
       collectTasks(taskObserver.takeRecords());

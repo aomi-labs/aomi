@@ -733,10 +733,8 @@
   display: none;
 }
 
-/* The browser skips the layout of messages out of view, so a long chat sends as
-   fast as a short one. They are laid out once first, while the chat restores
-   its place: it remembers their height, and scrolling up does not jump. The row
-   in use is left alone, as its floating actions reach past its edge. */
+/* Messages out of view skip layout. Their height is remembered from the first
+   one, during restore; a row in use may draw past its edge. */
 .aui-thread-viewport > [data-role] {
   contain-intrinsic-block-size: auto 120px;
 }
@@ -745,7 +743,6 @@
   .aui-thread-viewport
   > [data-role]:not(:nth-last-child(-n + 4), :hover, :focus-within) {
   content-visibility: auto;
-  overflow-clip-margin: 8px;
 }
 
 /* Thin, visible scrollbar for command list dropdowns. Keep Firefox's standard
