@@ -1182,7 +1182,8 @@ test("long replies scroll inside the exchange and preserve the composer", async 
 test("guided result and guest exit", async ({ widget, agent, page }, info) => {
   const question = "[wallets] Bearish on XRP, $5 without leverage";
   const headline = "Check your existing XRP exposure";
-  const risk = "The quoted market tracks a different outcome.";
+  const risk =
+    "The quoted market tracks a different outcome, so its price says little about what your own XRP would do over the same few weeks.";
   const follow = "See XRP price";
   await widget.submit(question);
   await expect(widget.stop).toBeVisible();
@@ -1224,14 +1225,16 @@ test("guided result and guest exit", async ({ widget, agent, page }, info) => {
   ] as const) {
     await page.setViewportSize({ width, height });
     const signIn = button(page, "Sign in to continue");
-    // Known: on a phone a structured result with a picture is taller than the
-    // page, so this button starts below the fold. It must be in reach by
-    // scrolling, and clear of the message box.
-    if (width < 500) await signIn.scrollIntoViewIfNeeded();
+    // No scrolling first: a long answer must not push it out of view.
     await expect(signIn).toBeInViewport({ ratio: 1 });
     const box = await page.getByTestId("aomi-composer").boundingBox();
     const placed = await signIn.boundingBox();
     expect(placed!.y + placed!.height).toBeLessThanOrEqual(box!.y);
+    if (width < 500) {
+      // It has a place of its own there and lies on none of the words.
+      const words = await widget.messageList.boundingBox();
+      expect(placed!.y).toBeGreaterThanOrEqual(words!.y + words!.height);
+    }
     await expect
       .poll(() =>
         result.evaluate((node) => {

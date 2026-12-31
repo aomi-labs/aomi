@@ -403,6 +403,22 @@ flowchart LR
     ).toBeNull();
   });
 
+  it("reads a plan saved in an old answer as a list, and other blocks as code", async () => {
+    const plan =
+      "~~~plan\nYou put in | $372 | your USDC on Base\nAave APY now | 4.2%\n~~~";
+    const view = render(<Fixture result={{}} text={plan} />);
+    expect(
+      (await screen.findAllByRole("listitem")).map((row) => row.textContent),
+    ).toEqual(["You put in: $372 (your USDC on Base)", "Aave APY now: 4.2%"]);
+    expect(view.container.querySelector("pre")).toBeNull();
+    view.rerender(<Fixture result={{}} text={"~~~plan\nnpm run plan\n~~~"} />);
+    await waitFor(() =>
+      expect(view.container.querySelector("pre")).toHaveTextContent(
+        "npm run plan",
+      ),
+    );
+    expect(screen.queryByRole("listitem")).toBeNull();
+  });
   it("keeps HTML inert and draws the supported flowchart subset", async () => {
     const htmlMarkdown = [
       "Here is a sketch:",
