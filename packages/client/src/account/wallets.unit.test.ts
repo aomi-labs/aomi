@@ -589,6 +589,9 @@ describe("Telegram link", () => {
     provider: "telegram",
     identity: {
       username: "arixon",
+      atomic_wallet_choices: true,
+      enable_alerts: false,
+      wallets: [],
       bots: [{ bot_id: "7712345678", label: "@HooditBot" }],
       linked_from: { bot_id: "7712345678", label: "@HooditBot" },
     },
@@ -624,7 +627,11 @@ describe("Telegram link", () => {
     const result = {
       linked: true,
       provider: "telegram",
-      identity: { username: "arixon" },
+      identity: {
+        username: "arixon",
+        atomic_wallet_choices: true,
+        enable_alerts: false,
+      },
       wallets: [
         { id: "w_12", address: "0x91c0…" },
         { id: "w_31", address: "0x7a3f…" },
@@ -647,13 +654,27 @@ describe("Telegram link", () => {
     await link.cancelLink("telegram", code);
     expect(calls.map((call) => [call.path, call.body])).toEqual([
       ["/v1/account/link/telegram/preview", { code }],
-      ["/v1/account/link/telegram/confirm", { code }],
+      [
+        "/v1/account/link/telegram/confirm",
+        { link_code: code, enable_alerts: false, wallet_choices: [] },
+      ],
       ["/v1/account/link/telegram/cancel", { code }],
     ]);
     for (const call of calls) {
       expect(call.method).toBe("POST");
       expect(call.headers.get("x-aomi-csrf")).toBe("1");
     }
+  });
+
+  it("refuses Instant before sending a link choice", async () => {
+    const { client, calls } = backend({});
+    await expect(
+      client.account.link.confirmLink("telegram", code, {
+        enable_alerts: true,
+        wallet_choices: [{ id: "one", ask_mode: "instant" }],
+      }),
+    ).rejects.toThrow(/wallet choice/);
+    expect(calls).toHaveLength(0);
   });
 
   it("keeps the error code and its extras", async () => {

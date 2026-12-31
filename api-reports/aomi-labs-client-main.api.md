@@ -4890,6 +4890,11 @@ export type TelegramLinkIdentity = {
     bots: LinkBot[];
     linked_from: LinkBot | null;
     enable_alerts?: boolean;
+    atomic_wallet_choices?: true;
+    wallets?: {
+        id: string;
+        ask_mode: AomiAskMode;
+    }[];
 };
 
 // @public (undocumented)
@@ -4904,7 +4909,7 @@ export type TelegramLinkPreview = LinkPreviewShared & {
 // @public (undocumented)
 export type TelegramLinkResult = LinkResultShared & {
     provider: "telegram";
-    identity: Pick<TelegramLinkIdentity, "username">;
+    identity: Pick<TelegramLinkIdentity, "username" | "enable_alerts" | "atomic_wallet_choices">;
 };
 
 // @public

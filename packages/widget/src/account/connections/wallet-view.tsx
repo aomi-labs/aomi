@@ -94,6 +94,7 @@ export function AskModeSelect({
   askMode,
   portal = false,
   askOnly = false,
+  allowInstant = true,
   disabled = false,
   onChange,
 }: {
@@ -104,6 +105,7 @@ export function AskModeSelect({
   portal?: boolean;
   /** Every action waits for the owner: the ask mode is fixed at Ask. */
   askOnly?: boolean;
+  allowInstant?: boolean;
   disabled?: boolean;
   onChange: (askMode: AomiAskMode) => void;
 }) {
@@ -128,12 +130,14 @@ export function AskModeSelect({
       groups={[
         {
           label: `Approvals for ${wallet}`,
-          options: options.map(({ id, label, description, Icon }) => ({
-            id,
-            label,
-            detail: description,
-            leading: <Icon />,
-          })),
+          options: options
+            .filter(({ id }) => allowInstant || id !== "instant")
+            .map(({ id, label, description, Icon }) => ({
+              id,
+              label,
+              detail: description,
+              leading: <Icon />,
+            })),
         },
       ]}
       trigger={
@@ -247,6 +251,7 @@ export function WalletView({
   onAskMode,
   portal = false,
   askOnly = false,
+  allowInstant = true,
   disabled = false,
   title = "Your wallets",
   detail,
@@ -259,6 +264,7 @@ export function WalletView({
   onAskMode: (row: WalletViewRow, askMode: AomiAskMode) => void;
   portal?: boolean;
   askOnly?: boolean;
+  allowInstant?: boolean;
   disabled?: boolean;
   title?: string;
   detail?: ReactNode;
@@ -358,6 +364,7 @@ export function WalletView({
                   askMode={askModes[row.id] ?? "ask_aomi"}
                   portal={portal}
                   askOnly={askOnly}
+                  allowInstant={allowInstant}
                   disabled={disabled}
                   onChange={(askMode) => onAskMode(row, askMode)}
                 />

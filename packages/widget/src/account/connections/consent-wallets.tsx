@@ -55,10 +55,14 @@ export function ConsentWallets({
   connectionKey,
   name,
   startAskMode = "ask_aomi",
+  linkWallets,
   agent,
   askOnly = false,
   onChange,
-}: ConsentWalletsProps) {
+}: ConsentWalletsProps & {
+  /** Server preview for atomic Telegram confirmation. */
+  linkWallets?: { id: string; ask_mode: AomiAskMode }[];
+}) {
   const { rows, agents, failed } = useWalletRows(client);
   const start = askOnly ? "ask_aomi" : startAskMode;
   // What the server holds; a connection it doesn't know yet holds nothing,
@@ -67,6 +71,19 @@ export function ConsentWallets({
     () => (agents ? knownAskModes(agents, connectionKey) : null),
     [agents, connectionKey],
   );
+  const preview = useMemo(
+    () =>
+      linkWallets &&
+      Object.fromEntries(linkWallets.map(({ id, ask_mode }) => [id, ask_mode])),
+    [linkWallets],
+  );
+  const active = rows?.filter((row) => row.kind === "agent");
+  const mismatch =
+    linkWallets &&
+    (failed ||
+      (active &&
+        (active.length !== linkWallets.length ||
+          active.some(({ id }) => !preview?.[id]))));
   const current = useMemo(
     () => (agents ? askModesOf(agents, connectionKey, start) : null),
     [agents, connectionKey, start],
@@ -81,26 +98,28 @@ export function ConsentWallets({
   const [picked, setPicked] = useState<Record<string, AomiAskMode>>({});
   const askModes = useMemo(
     () => ({
-      ...current,
+      ...(preview ?? current),
       ...(pending ? { [pending]: start } : {}),
       ...picked,
     }),
-    [current, pending, picked, start],
+    [current, pending, picked, start, preview],
   );
 
   const state = useMemo<ConsentWalletsState>(() => {
+    if (mismatch) return { ready: false, update: null };
     if (failed) return { ready: !agent && !askOnly, update: null };
     if (!agents || !known) return { ready: false, update: null };
     // Telegram defaults follow the bot and alert level. Only a deliberate
     // choice should survive turning alerts off.
-    const telegram = connectionKey?.startsWith("telegram:");
     const wallets = agents
-      .filter(({ id }) => !telegram || picked[id])
+      .filter(
+        ({ id }) => !preview || (picked[id] && picked[id] !== preview[id]),
+      )
       .map((wallet) => ({
         id: wallet.id,
         ask_mode: askOnly ? "ask_aomi" : (askModes[wallet.id] ?? "ask_aomi"),
       }));
-    const changed = telegram
+    const changed = preview
       ? wallets.length > 0
       : wallets.some((entry) => entry.ask_mode !== known[entry.id]);
     if (!changed && !agent && !askOnly) return { ready: true, update: null };
@@ -137,11 +156,18 @@ export function ConsentWallets({
     known,
     askModes,
     pending,
-    connectionKey,
+    preview,
+    mismatch,
     picked,
   ]);
   useEffect(() => onChange(state), [onChange, state]);
 
+  if (mismatch)
+    return (
+      <Notice>
+        Wallets changed or couldn’t be loaded. Reload this page to review them.
+      </Notice>
+    );
   if (failed && (agent || askOnly))
     return (
       <Notice>
@@ -176,6 +202,7 @@ export function ConsentWallets({
         client={name}
         askModes={askModes}
         askOnly={askOnly}
+        allowInstant={!preview}
         detail={`${name} sees all`}
         onAskMode={(row, askMode) =>
           setPicked((previous) => ({ ...previous, [row.id]: askMode }))

@@ -1,8 +1,10 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { ConsentWallets } from "@/account/connections/consent-wallets";
-import { useConsentAskModes } from "@/account/connections/consent-wallets-loader";
+import {
+  ConsentWallets,
+  type ConsentWalletsState,
+} from "@/account/connections/consent-wallets";
 import {
   useCallback,
   useEffect,
@@ -41,8 +43,8 @@ export type TelegramLinkPanelProps = {
 type Failure = {
   message: string;
   detail?: string;
-  /** What [Try again] repeats; none when trying again cannot help. */
-  retry?: "preview" | "confirm";
+  /** Retry always starts with a fresh preview. */
+  retry?: boolean;
 };
 
 type PanelState =
@@ -77,7 +79,13 @@ function telegramLinkFailure(
   during: "preview" | "confirm",
 ): Failure {
   if (!(error instanceof LinkError))
-    return { message: "Couldn’t reach Aomi. Try again.", retry: during };
+    return {
+      message:
+        during === "confirm"
+          ? "Couldn’t verify the connection. Check Telegram in Settings."
+          : "Couldn’t reach Aomi. Try again.",
+      retry: true,
+    };
   if (error.error === "identity_already_linked")
     return {
       message: error.sameAccount
@@ -94,13 +102,18 @@ function telegramLinkFailure(
       detail: sending
         ? `${plural(sending, "trade")} still being sent.`
         : undefined,
-      retry: "confirm",
+      retry: true,
     };
   }
+  if (during === "confirm" && error.status === 409 && !FAILURES[error.error])
+    return {
+      message: "Review the latest wallet settings before connecting.",
+      retry: true,
+    };
   const message = FAILURES[error.error];
   return message
-    ? { message, retry: error.error === "rate_limited" ? during : undefined }
-    : { message: "Something went wrong. Try again.", retry: during };
+    ? { message, retry: error.error === "rate_limited" }
+    : { message: "Something went wrong. Try again.", retry: true };
 }
 
 /** The bot whose `/link` code opened this page, as `@name`. */
@@ -153,10 +166,8 @@ export function TelegramLinkPanel({
       ? { step: "loading" }
       : { step: "error", failure: { message: INVALID } },
   );
-  const [saveFailed, setSaveFailed] = useState(false);
+  const [choices, setChoices] = useState<ConsentWalletsState>();
   const [slow, setSlow] = useState(false);
-  // The bot's ask modes on this account's wallets, written once the link lands.
-  const askModes = useConsentAskModes(client);
   const [cancelling, setCancelling] = useState(false);
   const mounted = useRef(true);
   useEffect(() => {
@@ -169,14 +180,24 @@ export function TelegramLinkPanel({
   const load = useCallback(() => {
     if (!code) return () => undefined;
     let stale = false;
+    setChoices(undefined);
     setState({ step: "loading" });
     client.account.link.previewLink("telegram", code).then(
       (preview) => {
         if (stale) return;
         setState(
-          preview.provider === "telegram"
+          preview.provider === "telegram" &&
+            preview.identity.atomic_wallet_choices === true &&
+            !!preview.identity.linked_from &&
+            !!preview.identity.wallets
             ? { step: "preview", preview }
-            : { step: "error", failure: { message: INVALID } },
+            : {
+                step: "error",
+                failure: {
+                  message: "Couldn’t verify wallet settings.",
+                  retry: true,
+                },
+              },
         );
       },
       (error: unknown) => {
@@ -194,15 +215,15 @@ export function TelegramLinkPanel({
   useEffect(load, [load]);
 
   const confirm = async (preview: TelegramLinkPreview | undefined) => {
-    if (!code || !preview) return;
+    if (!code || !preview || !choices?.ready) return;
     setState({ step: "linking", preview });
     setSlow(false);
     const timer = setTimeout(() => setSlow(true), 3_000);
     try {
-      const result = await client.account.link.confirmLink("telegram", code);
-      const bot = preview.identity.linked_from;
-      if (bot && !(await askModes.save(`telegram:${bot.bot_id}`)).saved)
-        setSaveFailed(true);
+      const result = await client.account.link.confirmLink("telegram", code, {
+        enable_alerts: preview.identity.enable_alerts === true,
+        wallet_choices: choices?.update?.wallets ?? [],
+      });
       if (mounted.current) setState({ step: "linked", result, preview });
     } catch (error) {
       if (mounted.current)
@@ -267,9 +288,11 @@ export function TelegramLinkPanel({
         : state.step === "linked"
           ? {
               title: "Connected",
-              description: saveFailed
-                ? "Wallet settings weren’t saved. Check them in Connections."
-                : `${bot ?? "Your Telegram bots"} now ${bot ? "uses" : "use"} this account.`,
+              description: state.result.identity.enable_alerts
+                ? "Telegram alerts are on."
+                : state.preview.identity.enable_alerts
+                  ? "Telegram is connected. Alerts are off."
+                  : `${bot ?? "Your Telegram bots"} now ${bot ? "uses" : "use"} this account.`,
             }
           : state.step === "cancelled"
             ? { title: "Not connected", description: "You can close this tab." }
@@ -294,7 +317,10 @@ export function TelegramLinkPanel({
         className="flex min-h-0 flex-col"
       >
         {state.step === "loading" || pending || state.step === "linked" ? (
-          <div className={cn(sheetBody, "items-center")}>
+          <div
+            className={cn(sheetBody, "items-center")}
+            inert={state.step === "linking"}
+          >
             {state.step === "loading" ? (
               <WaitingButton>Loading link…</WaitingButton>
             ) : pending ? (
@@ -321,12 +347,8 @@ export function TelegramLinkPanel({
                         ? "Telegram"
                         : state.preview.identity.linked_from.label
                     }
-                    startAskMode={
-                      state.preview.identity.enable_alerts
-                        ? "ask_client"
-                        : undefined
-                    }
-                    onChange={askModes.onChange}
+                    linkWallets={state.preview.identity.wallets}
+                    onChange={setChoices}
                   />
                 ) : null}
                 <SheetFootnote>
@@ -352,10 +374,7 @@ export function TelegramLinkPanel({
             <AomiButton
               variant="primary"
               busy={state.step === "linking"}
-              disabled={
-                cancelling ||
-                (Boolean(state.preview.identity.linked_from) && !askModes.ready)
-              }
+              disabled={cancelling || !choices?.ready}
               onClick={() => void confirm(state.preview)}
             >
               {state.step !== "linking"
@@ -368,14 +387,7 @@ export function TelegramLinkPanel({
         ) : state.step === "error" && state.failure.retry ? (
           <SheetFooter>
             <AomiButton onClick={onClose}>Close</AomiButton>
-            <AomiButton
-              variant="primary"
-              onClick={() =>
-                state.failure.retry === "confirm" && state.preview
-                  ? void confirm(state.preview)
-                  : load()
-              }
-            >
+            <AomiButton variant="primary" onClick={() => load()}>
               Try again
             </AomiButton>
           </SheetFooter>

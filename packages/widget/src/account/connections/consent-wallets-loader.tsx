@@ -58,25 +58,13 @@ export function useConsentAskModes(client: { account: AccountTransport }) {
       const { update, instant = [] } = state.current;
       if (!update) return { saved: true };
       const { connections, policy } = client.account;
-      // PUT replaces all overrides. Read the saved rows after linking, since
-      // agent-wallets also lists inherited modes and the link can move wallets.
-      const wallets = [...update.wallets];
-      if (key.startsWith("telegram:")) {
-        const saved = await connections.list({ signal }).catch(() => null);
-        const bot = saved?.connections.find((row) => row.key === key);
-        if (!bot) return { saved: false };
-        for (const { id, ask_mode } of bot.wallets) {
-          if (!wallets.some((entry) => entry.id === id))
-            wallets.push({ id, ask_mode });
-        }
-      }
       const write = (held: string[] = []) =>
         connections
           .setConnectionWallets(
             key,
             {
               ...update,
-              wallets: wallets.map((entry) =>
+              wallets: update.wallets.map((entry) =>
                 held.includes(entry.id)
                   ? { ...entry, ask_mode: "ask_aomi" }
                   : entry,

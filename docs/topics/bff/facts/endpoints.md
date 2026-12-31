@@ -83,8 +83,12 @@ OAuth token. Settings → Connections → Telegram, Review schedule and the
 `/link/telegram` page show it only when the server reports an official bot, and
 never in a white-label widget. Turning alerts off preserves explicit wallet choices.
 Only a link preview with `identity.enable_alerts: true` offers the official
-bot's alert defaults. Linking saves only explicit wallet choices, so turning
-alerts off also removes the approval default that came with alerts.
+bot's alert defaults. The preview shows effective wallet modes after linking.
+Confirmation requires `identity.atomic_wallet_choices` and sends `link_code`,
+`enable_alerts` and only the changed approval modes in one request. Existing
+Instant permissions remain visible. New Instant grants go through Settings.
+Retrying starts with a fresh preview. Turning alerts off removes the approval
+default that came with alerts.
 
 Settings → Connections offers ChatGPT and Claude the environment’s root MCP
 URL. The client starts OAuth and exchanges the returned code. Portal enables
