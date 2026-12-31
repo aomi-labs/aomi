@@ -123,6 +123,8 @@ test("a new browser gets onboarding at / and /start until it leaves", async ({
   await expect(page).toHaveURL(/\/$/);
   await expect(paged).toHaveCount(0);
 
+  // Leave first: a response still on its way would mark the browser again.
+  await page.goto("about:blank");
   await page.context().clearCookies();
   await page.goto("/?utm_source=x");
   await expect(page).toHaveURL(/\/start\?utm_source=x$/);
