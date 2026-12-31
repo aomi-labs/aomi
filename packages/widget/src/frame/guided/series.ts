@@ -15,7 +15,7 @@ export const numberOf = (reading: Reading | undefined) => {
 };
 
 /** Two decimals, or four digits for a number so small that two would lose it. */
-function rounded(value: string, small: number, cents = false) {
+function shorten(value: string, small: number, cents = false) {
   const number = Number(value);
   if (!Number.isFinite(number)) return value;
   return number.toLocaleString("en-US", {
@@ -35,10 +35,10 @@ export function formatReading({ subject, metric, value, unit }: Reading) {
   if (metric === "estimated_output") {
     // "USDC → NVDAx on Solana" pays out NVDAx.
     const token = / → (\S+)/.exec(subject)?.[1];
-    return `≈ ${withUnit(rounded(value, 1), token ?? unit)}`;
+    return `≈ ${withUnit(shorten(value, 1), token ?? unit)}`;
   }
-  if (isPercent(unit)) return withUnit(rounded(value, 0.1), unit);
-  if (/^usd$/i.test(unit)) return withUnit(rounded(value, 1, true), unit);
+  if (isPercent(unit)) return withUnit(shorten(value, 0.1), unit);
+  if (/^usd$/i.test(unit)) return withUnit(shorten(value, 1, true), unit);
   return withUnit(value, unit);
 }
 
