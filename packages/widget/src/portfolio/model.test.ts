@@ -202,6 +202,13 @@ describe("positions", () => {
     expect(positionVerbs(byTitle("stETH to claim").position)).toEqual([
       "Claim",
     ]);
+    // A distributor's rewards are claimed the same way.
+    const merkl = {
+      ...byTitle("stETH to claim").position,
+      legs: [{ ...reward, symbol: "VVV" }],
+    };
+    expect(positionVerbs(merkl)).toEqual(["Claim"]);
+    expect(verbPhrase("Claim", merkl)).toBe("Claim VVV from");
   });
 
   it("lists the four largest under a bare $, else those that match", () => {

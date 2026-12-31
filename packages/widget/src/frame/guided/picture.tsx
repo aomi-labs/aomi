@@ -1,7 +1,8 @@
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, type CSSProperties } from "react";
 import { useLayer } from "./canvas";
 import { formatReading, formatTime, type GuidedVisual } from "./series";
 import { drawingOf } from "./pictures";
+import { plainTitle } from "./words";
 
 /** The picture beside an answer. It keeps room for the canvas, which draws in
  * it, and puts the caption underneath. */
@@ -24,6 +25,7 @@ function Figure({
   label,
   reading,
   caption,
+  ends,
 }: ReturnType<typeof drawingOf>) {
   const room = useRef<HTMLDivElement>(null);
   useLayer(room, layer);
@@ -36,15 +38,36 @@ function Figure({
           ? { role: "img", "aria-label": label }
           : { "aria-hidden": true })}
       />
+      {ends && (
+        <ul
+          className="aomi-guided-ends aomi-guided-in"
+          style={
+            {
+              "--fan-middle": ends.middle,
+              "--fan-half": ends.half,
+            } as CSSProperties
+          }
+        >
+          {ends.rows.map(({ name, value }, i) => (
+            <li key={i}>
+              <span>{name}</span> <b>{value}</b>
+            </li>
+          ))}
+        </ul>
+      )}
       {(caption || reading) && (
         <figcaption className="aomi-guided-in">
           {caption ||
             (reading && (
               <>
-                <b>{formatReading(reading)}</b>
-                <span>
-                  {reading.subject} · {reading.metric.replaceAll("_", " ")}
-                </span>
+                {ends ? (
+                  <>{ends.note} · </>
+                ) : (
+                  <>
+                    <b>{formatReading(reading)}</b>
+                    <span>{plainTitle(reading)}</span>
+                  </>
+                )}
                 <time dateTime={reading.asOf}>{formatTime(reading.asOf)}</time>
               </>
             ))}

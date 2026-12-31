@@ -799,7 +799,7 @@ test("q04 BTC funding draws on replay and one guest tap starts one read", async 
     await expect(result.getByRole("heading", { name: headline })).toBeVisible();
     await expect(chart).toBeInViewport();
     await expect(chart).toHaveAccessibleName(
-      /BTC, funding_rate: 3 readings .*−0\.004%/,
+      /BTC · funding rate: 3 readings .*−0\.004%/,
     );
     await expect
       .poll(() =>
@@ -837,7 +837,9 @@ test("q04 BTC funding draws on replay and one guest tap starts one read", async 
   const rows = result.locator('[data-event="funding"] [data-role="point"]');
   await expect(rows).toHaveCount(points.length);
   for (const [i, { reading }] of points.entries()) {
-    await expect(rows.nth(i)).toContainText(reading.value + " pct");
+    await expect(rows.nth(i)).toContainText(
+      reading.value.replace("-", "−") + "%",
+    );
     await expect(rows.nth(i).locator("time")).toHaveAttribute(
       "datetime",
       reading.asOf,
@@ -1063,6 +1065,40 @@ test("wallet login returns the same thread to vertical chat without replaying th
   }
 });
 
+test("an ended batch shows at once and changes only after the visitor leaves it", async ({
+  page,
+  widget,
+}) => {
+  const asked: string[] = [];
+  await page.route("**/api/onboarding*", (route) => {
+    const { search } = new URL(route.request().url());
+    asked.push(search);
+    const [card] = suggestions;
+    const label = search ? "Earlier story" : "New story";
+    return route.fulfill({
+      headers: search ? { "X-Aomi-Stale": "1" } : {},
+      json: {
+        suggestions: [{ ...card, label, prompt: `${label}?` }],
+        expiresAt: new Date(Date.now() + 900_000).toISOString(),
+      },
+    });
+  });
+  const answered = page.waitForResponse((r) =>
+    r.url().endsWith("/api/onboarding"),
+  );
+  await page.reload();
+  await widget.ready();
+  await answered;
+  const headline = page.locator(".aomi-guided-headline");
+  await expect(headline).toHaveText("Earlier story");
+  expect(asked).toEqual(["?allowStale=1", ""]);
+  await widget.sendAndSettle("My own question");
+  await at(page, 1);
+  await button(page, "Back").click();
+  await expect(headline).toHaveText("New story");
+  expect(asked).toHaveLength(2);
+});
+
 test("a failed opening request falls back to the composer and opting out restores normal chat", async ({
   page,
   widget,
@@ -1180,7 +1216,8 @@ test("long replies scroll inside the exchange and preserve the composer", async 
 test("guided result and guest exit", async ({ widget, agent, page }, info) => {
   const question = "[wallets] Bearish on XRP, $5 without leverage";
   const headline = "Check your existing XRP exposure";
-  const risk = "The quoted market tracks a different outcome.";
+  const risk =
+    "The quoted market tracks a different outcome, so its price says little about what your own XRP would do over the same few weeks.";
   const follow = "See XRP price";
   await widget.submit(question);
   await expect(widget.stop).toBeVisible();
@@ -1222,14 +1259,16 @@ test("guided result and guest exit", async ({ widget, agent, page }, info) => {
   ] as const) {
     await page.setViewportSize({ width, height });
     const signIn = button(page, "Sign in to continue");
-    // Known: on a phone a structured result with a picture is taller than the
-    // page, so this button starts below the fold. It must be in reach by
-    // scrolling, and clear of the message box.
-    if (width < 500) await signIn.scrollIntoViewIfNeeded();
+    // No scrolling first: a long answer must not push it out of view.
     await expect(signIn).toBeInViewport({ ratio: 1 });
     const box = await page.getByTestId("aomi-composer").boundingBox();
     const placed = await signIn.boundingBox();
     expect(placed!.y + placed!.height).toBeLessThanOrEqual(box!.y);
+    if (width < 500) {
+      // It has a place of its own there and lies on none of the words.
+      const words = await widget.messageList.boundingBox();
+      expect(placed!.y).toBeGreaterThanOrEqual(words!.y + words!.height);
+    }
     await expect
       .poll(() =>
         result.evaluate((node) => {
@@ -1258,6 +1297,81 @@ test("guided result and guest exit", async ({ widget, agent, page }, info) => {
   await at(page, 1);
   await expect(button(page, "Sign in to continue")).toHaveCount(0);
   expect(agent.starts().map((s) => s.message)).toEqual([question]);
+});
+
+test("a result's next step is in view on a laptop", async ({
+  widget,
+  agent,
+  page,
+}) => {
+  const question = "Where will BTC's price go after the ETF outflows?";
+  const story = {
+    ...suggestions[0]!,
+    label: "Bitcoin (BTC) ETF Outflows Hit $7.3B in 2026, a First Losing Year",
+    prompt: question + " Ask my view first, then help me decide.",
+    // [wallets] holds the fake turn open for appendTurnEvents.
+    url: "https://news.example/btc#[wallets]",
+    askView: true,
+  };
+  await showStory(widget, story);
+  await button(page, story.label + ". " + question).click();
+  await button(page, "Bullish").click();
+  await expect(widget.stop).toBeVisible();
+  agent.appendTurnEvents(agent.sessions()[0]!.id, [
+    { ...holdingsRead, type: "tool_complete", result: {} },
+    {
+      type: "message",
+      sender: "agent",
+      message_key: "laptop-answer",
+      content: "Source and time for this example.",
+      onboarding: {
+        facts: [
+          {
+            text: "Recent price strength contrasts with a difficult year for ETF flows.",
+          },
+          {
+            text: "Improving flows could support a recovery, but they do not guarantee one.",
+          },
+        ],
+        result: {
+          status: "found",
+          // Three lines at every size here.
+          headline:
+            "Cautiously bullish on Bitcoin, with fund flows still a risk",
+          action: {
+            kind: "explore",
+            target: "conversation",
+            gate: "guest",
+            label: "Explore alternatives",
+          },
+        },
+        visual: { relation: "single", refs: { value: "price" } },
+        evidence: {
+          price: {
+            subject: "coingecko:bitcoin",
+            metric: "price",
+            value: "50961",
+            unit: "usd",
+            basis: "read",
+            source: "defillama_prices",
+            asOf: "2026-12-31T08:58:07.000Z",
+          },
+        },
+      },
+    },
+    { type: "turn_state_changed", state: "complete" },
+  ]);
+  const next = button(page, "Explore alternatives");
+  await expect(next).toBeVisible();
+  for (const [width, height] of [
+    [1366, 768],
+    [1280, 720],
+    [1440, 780],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    // No scrolling first.
+    await expect(next).toBeInViewport({ ratio: 1 });
+  }
 });
 
 test("the opening scene moves with the guest's motion preference", async ({

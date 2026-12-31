@@ -307,6 +307,45 @@ describe("portfolio header", () => {
     expect(screen.getByLabelText("Reading your wallets")).toBeTruthy();
   });
 
+  it("says once that a position has no price", () => {
+    const wallet = response.wallets[0]!;
+    const pack = wallet.packages.find((p) =>
+      p.positions.some((x) => x.kind === "claim"),
+    )!;
+    const claim = pack.positions.find((x) => x.kind === "claim")!;
+    data = {
+      wallets: [
+        {
+          ...wallet,
+          packages: [
+            {
+              ...pack,
+              positions: [
+                {
+                  ...claim,
+                  usd: null,
+                  known_usd: null,
+                  legs: [
+                    { ...claim.legs[0]!, role: "reward", sign: 1, usd: null },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    render(<PortfolioPage />);
+    const section = screen.getByTestId("portfolio-positions");
+    // The section's subtotal, then the tile's own value.
+    expect(within(section).getAllByText("Not priced")).toHaveLength(2);
+    ledger();
+    const rows = screen.getAllByRole("button", { name: /^Open / });
+    expect(
+      rows.flatMap((button) => within(button).queryAllByText("Not priced")),
+    ).toHaveLength(1);
+  });
+
   it("leaves Positions out when there are none, with no line about it", () => {
     data = {
       wallets: response.wallets.map((wallet) => ({ ...wallet, packages: [] })),

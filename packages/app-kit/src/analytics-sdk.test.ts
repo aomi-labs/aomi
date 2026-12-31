@@ -46,6 +46,7 @@ it("keeps every URL to utm parameters and never geolocates, also after a sign-ou
     expect(event.properties, event.event).toMatchObject({
       app: "portal",
       $geoip_disable: true,
+      $ip: null,
     });
   }
   expect(sent[0]!.properties.$session_entry_url).toBe(

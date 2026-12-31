@@ -1,13 +1,16 @@
 import type { Box, Layer, View } from "../canvas";
 import { ball, css, cut, smooth, stroke, WHITE } from "../paint";
 import { mix, paintBlush, paintPearl } from "../pearl";
-import { measured, say, type Draw } from "./measure";
+import { formatReading, type Reading } from "../series";
+import { plainMetric, venueOf } from "../words";
+import { measured, type Draw } from "./measure";
 
 const THREADS = 9;
 
-/** Two values leave the same pearl, which stands at zero. How far each end is
- * above or below the pearl is the value itself, so the two stay in proportion. */
-const fanLayer = (values: readonly [number, number]): Layer => {
+type Pair = readonly [number, number];
+
+/** Both values as shares of the larger one, and the heights they span. */
+function scaleOf(values: Pair) {
   const most = Math.max(...values.map(Math.abs)) || 1;
   // Divided first, so that the largest numbers do not overflow.
   const [chosen, other] = values.map((value) => value / most) as [
@@ -17,7 +20,16 @@ const fanLayer = (values: readonly [number, number]): Layer => {
   const top = Math.max(0, chosen, other);
   const bottom = Math.min(0, chosen, other);
   const spread = Math.max(top - bottom, 0.5);
+  return { chosen, other, spread, centre: (top + bottom) / 2 };
+}
 
+/** Two values leave the same pearl, which stands at zero. How far each end is
+ * above or below the pearl is the value itself, so the two stay in proportion. */
+const fanLayer = (values: Pair): Layer => {
+  const { chosen, other, spread, centre } = scaleOf(values);
+
+  // .aomi-guided-ends in stage.css puts the words beside the ends by the same
+  // sizes. Change both together.
   const measure = (room: Box, rem: number) => {
     const width = Math.min(room.width * 0.86, 34 * rem);
     const height = Math.min(room.height * 0.7, width * 0.78, 28 * rem);
@@ -25,7 +37,7 @@ const fanLayer = (values: readonly [number, number]): Layer => {
     const x = room.x + (room.width - width) / 2 + r;
     const end = room.x + (room.width + width) / 2 - 0.7 * rem;
     const rise = height / spread;
-    const zero = room.y + room.height / 2 + ((top + bottom) / 2) * rise;
+    const zero = room.y + room.height / 2 + centre * rise;
     return { x, end, r, zero, at: (value: number) => zero - value * rise };
   };
   return {
@@ -83,11 +95,26 @@ const fanLayer = (values: readonly [number, number]): Layer => {
 export const fan: Draw = (visual) => {
   const pair = measured(visual, ["chosen", "other"]);
   if (!pair) return;
-  const [chosen, other] = pair.readings;
+  const [first, second] = pair.readings as [Reading, Reading];
+  const values = pair.numbers as [number, number];
+  const { chosen, other, spread, centre } = scaleOf(values);
+  const rows = [first, second].map((reading) => ({
+    name: venueOf(reading).name,
+    value: formatReading(reading),
+  }));
+  if (other > chosen) rows.reverse();
+  const { where } = venueOf(first);
+  const metric = plainMetric(first.metric);
   return {
     name: "fan",
-    layer: fanLayer(pair.numbers as [number, number]),
-    label: `Two lines leave one pearl at zero and end at their values. ${say(chosen!)}. ${say(other!)}.`,
-    reading: chosen,
+    layer: fanLayer(values),
+    label: "Two lines leave one pearl at zero and end at their values.",
+    reading: first,
+    ends: {
+      rows,
+      middle: (centre - (chosen + other) / 2) / spread,
+      half: Math.abs(chosen - other) / 2 / spread,
+      note: where ? `${where} · ${metric}` : metric,
+    },
   };
 };

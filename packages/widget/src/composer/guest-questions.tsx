@@ -19,9 +19,9 @@ import {
   useThread,
 } from "@assistant-ui/react";
 import { useChatViewFlag, useOptionalAomiRuntime } from "@aomi-labs/react";
-import { useOnboarding } from "@/frame/onboarding";
+import { StoriesNote, useOnboarding } from "@/frame/onboarding";
 import { XIcon } from "@/icons/ui-icons";
-import { guestQuestions, storiesNote } from "@/thread/opening-stories";
+import { guestQuestions } from "@/thread/opening-stories";
 import { AomiButton } from "@/ui/aomi/button";
 import { useIsomorphicLayoutEffect } from "@/ui/aomi/motion";
 
@@ -407,7 +407,11 @@ function QuestionList({
       }}
     >
       <div>
-        {!stories && <p role="status">{storiesNote(onboarding.loading)}</p>}
+        {!stories && (
+          <p role="status">
+            <StoriesNote loading={onboarding.loading} />
+          </p>
+        )}
         {questions.slice(0, count).map((question) => (
           <button key={question} type="button" onClick={() => onPick(question)}>
             {question}
