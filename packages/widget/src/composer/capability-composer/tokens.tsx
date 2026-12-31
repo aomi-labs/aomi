@@ -1,8 +1,9 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type FC } from "react";
 import { useAomiDisplayCache } from "@aomi-labs/react";
-import { QueryClient, useQuery } from "@tanstack/react-query";
+import { QueryClient, useQueries, useQuery } from "@tanstack/react-query";
 import { normalizeSolanaCluster, type CapabilityHint } from "@aomi-labs/client";
+import type { Aomi } from "@aomi-labs/client";
 import { useAomi } from "@/account/transport";
 import { useHostAsset, useHostOrigin } from "@/lib/widget-storage";
 import { markUrl, usePreloadMarks } from "@/icons/package-mark";
@@ -119,6 +120,45 @@ export function registryTokenMark(
   };
 }
 
+const registryQuery = (
+  aomi: Aomi,
+  origin: string | null,
+  q: string,
+  chain?: string,
+) => ({
+  queryKey: ["token-mark", origin, q, chain],
+  // Picker rows remount as their hints stream in. Let the shared icon
+  // request finish so the next observer reuses it instead of restarting it.
+  queryFn: () =>
+    aomi.raw
+      .searchTokens({ q, chain, limit: TOKEN_SEARCH_LIMIT })
+      .then(parseTokenSearch),
+  staleTime: Infinity,
+  retry: false,
+});
+
+/** The registry's symbol for each exact deployment, once it has answered. */
+export function useRegistrySymbols(deployments: readonly TokenDeployment[]) {
+  const aomi = useAomi();
+  const origin = useHostAsset("/");
+  const cache = useAomiDisplayCache();
+  const answers = useQueries(
+    {
+      queries: deployments.map(({ chain, address }) =>
+        registryQuery(aomi, origin, address, chain),
+      ),
+    },
+    cache?.client ?? standalone,
+  );
+  return deployments.map((deployment, i) => {
+    const id = deploymentKey(deployment);
+    const rows = answers[i]?.data?.filter((row) =>
+      row.deployments.some((candidate) => deploymentKey(candidate) === id),
+    );
+    return rows?.length === 1 ? rows[0]!.symbol : undefined;
+  });
+}
+
 /** Reuse the picked row on this page or recover its mark from the registry. */
 export function useRegistryToken(symbol: string, deployment?: TokenDeployment) {
   return useRegistryLookup(symbol, deployment).match;
@@ -138,21 +178,7 @@ export function useRegistryLookup(
   const aomi = useAomi();
   const cache = useAomiDisplayCache();
   const { data, isPending } = useQuery(
-    {
-      queryKey: ["token-mark", useHostAsset("/"), q, deployment?.chain],
-      // Picker rows remount as their hints stream in. Let the shared icon
-      // request finish so the next observer reuses it instead of restarting it.
-      queryFn: () =>
-        aomi.raw
-          .searchTokens({
-            q,
-            chain: deployment?.chain,
-            limit: TOKEN_SEARCH_LIMIT,
-          })
-          .then(parseTokenSearch),
-      staleTime: Infinity,
-      retry: false,
-    },
+    registryQuery(aomi, useHostAsset("/"), q, deployment?.chain),
     cache?.client ?? standalone,
   );
   const matches = data?.filter(

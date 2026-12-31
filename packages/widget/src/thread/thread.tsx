@@ -117,7 +117,7 @@ import { AomiLogo } from "@/ui/aomi-logo";
 import { requestWalletPickerOpen } from "@/wallet/picker/wallet-picker-context";
 import { useFrameNavigation } from "@/frame/navigation";
 import { GuidedStage } from "@/frame/guided";
-import { QuestionContext } from "@/frame/guided-evidence";
+import { QuestionContext } from "@/frame/guided/readings";
 import { GuidedQuestionText, useRequestLabel } from "./guided-question";
 import {
   OpeningStories,

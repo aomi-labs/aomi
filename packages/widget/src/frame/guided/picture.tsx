@@ -2,7 +2,8 @@ import { useMemo, useRef, type CSSProperties } from "react";
 import { useLayer } from "./canvas";
 import { formatReading, formatTime, type GuidedVisual } from "./series";
 import { drawingOf } from "./pictures";
-import { plainMetric, plainSubject } from "./words";
+import { useNamed } from "./names";
+import { plainTitle } from "./words";
 
 /** The picture beside an answer. It keeps room for the canvas, which draws in
  * it, and puts the caption underneath. */
@@ -15,7 +16,10 @@ export function GuidedPicture({
 }) {
   // A parent that renders again hands over an equal visual, not the same one.
   const key = JSON.stringify(visual);
-  const drawing = useMemo(() => drawingOf(visual), [key]);
+  const { layer } = useMemo(() => drawingOf(visual), [key]);
+  const rows = useNamed(visual?.rows ?? []);
+  // A name that arrives late changes the words, not the drawing.
+  const drawing = { ...drawingOf(visual && { ...visual, rows }), layer };
   return question && drawing.name === "pearl" ? null : <Figure {...drawing} />;
 }
 
@@ -67,9 +71,7 @@ function Figure({
             (reading && (
               <>
                 <b>{formatReading(reading)}</b>
-                <span>
-                  {plainSubject(reading)} · {plainMetric(reading.metric)}
-                </span>
+                <span>{plainTitle(reading)}</span>
                 <time dateTime={reading.asOf}>{formatTime(reading.asOf)}</time>
               </>
             ))}

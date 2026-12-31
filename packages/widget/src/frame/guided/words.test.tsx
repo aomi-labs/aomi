@@ -1,9 +1,18 @@
-import { render, screen } from "@testing-library/react";
-import { expect, it } from "vitest";
-import { GuidedEvidence, type GuidedBlock } from "../guided-evidence";
+import { render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, expect, it, vi } from "vitest";
+import type { GuidedBlock } from "../guided-evidence";
 import { drawPicture } from "./pictures";
+import { GuidedEvidence } from "./readings";
 import { formatReading, type GuidedVisual, type Reading } from "./series";
-import { plainMetric, plainSource, plainSubject } from "./words";
+import { plainMetric, plainSource, plainSubject, plainTitle } from "./words";
+
+const { searchTokens } = vi.hoisted(() => ({ searchTokens: vi.fn() }));
+vi.mock("@/account/transport", () => ({
+  useAomi: () => ({ raw: { searchTokens } }),
+}));
+beforeEach(() => {
+  searchTokens.mockReset();
+});
 
 const VAULT = "0xbEef047a543E45807105E51A8BBEFCc5950fcfBa";
 const OTHER = "0xbeef003C68896c7D2c3c60d363e8d71a49Ab2bf9";
@@ -57,12 +66,16 @@ it.each([
 it.each([
   ["Base USDC/Aave", "Aave, USDC on Base"],
   ["token:eip155:8453/native", "Network coin on Base"],
-  [`token:ethereum/${USDT}`, "Token 0xdAC1…1ec7 on Ethereum"],
+  [`token:ethereum/${USDT}`, "Token on Ethereum"],
   [
     "token:solana:mainnet-beta/Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh",
-    "Token Xsc9qv…9qEh on Solana",
+    "Token on Solana",
   ],
-  ["coingecko:usd-coin", "Usd Coin"],
+  ["coingecko:bitcoin", "Bitcoin"],
+  ["coingecko:wrapped-bitcoin", "Wrapped Bitcoin"],
+  ["coingecko:usd-coin", "Coin"],
+  ["coingecko:avalanche-2", "Coin"],
+  [`eip155:1/${USDT}/${VAULT}`, "Lending pool, Ethereum"],
   ["kalshi:FED-26", "Kalshi market FED-26"],
   ["USDC → NVDAx on Solana", "USDC → NVDAx on Solana"],
   ["BTC", "BTC"],
@@ -117,7 +130,7 @@ it("names a vault by its venue, and two of one venue apart", () => {
   expect(ends.note).toBe("USDT on Ethereum · yearly rate");
   expect(
     endsOf(vault(VAULT, "2"), vault(OTHER, "1")).rows.map(({ name }) => name),
-  ).toEqual(["Morpho 0xbEef…cfBa", "Morpho 0xbeef…2bf9"]);
+  ).toEqual(["Morpho 1", "Morpho 2"]);
 });
 
 it("lists readings without ids, underscores or machine times", () => {
@@ -141,4 +154,40 @@ it("lists readings without ids, underscores or machine times", () => {
   expect(screen.getByRole("list").textContent).not.toMatch(
     /chosen|other|t_|_|T20/,
   );
+});
+
+it("says a price as one phrase", () => {
+  const title = (subject: string, metric = "price") =>
+    plainTitle(reading({ subject, metric }));
+  expect(title("coingecko:bitcoin")).toBe("Bitcoin price");
+  expect(title("coingecko:bitcoin", "change_24h")).toBe(
+    "Bitcoin · change over 24h",
+  );
+  expect(title(`token:ethereum/${USDT}`)).toBe("Token on Ethereum · price");
+});
+
+it("takes a token's name only from an exact match in the token list", async () => {
+  const lookalike = "0x1111111111111111111111111111111111111111";
+  searchTokens.mockImplementation(async ({ q }: { q: string }) => ({
+    results: [
+      {
+        symbol: q === lookalike ? "SCAM" : "USDT",
+        deployments: [{ chain: "eip155:1", address: USDT.toLowerCase() }],
+      },
+    ],
+  }));
+  const evidence = {
+    a: vault(VAULT, "1.913"),
+    b: reading({ subject: `token:ethereum/${USDT}`, metric: "price" }),
+    c: reading({ subject: `token:ethereum/${lookalike}`, metric: "price" }),
+  };
+  render(<GuidedEvidence block={{ facts: [], evidence } as GuidedBlock} />);
+  const rows = screen.getAllByRole("listitem");
+  expect(rows[0]).toHaveTextContent("Morpho, Ethereum · yearly rate");
+  await waitFor(() =>
+    expect(rows[0]).toHaveTextContent("Morpho, USDT on Ethereum · yearly rate"),
+  );
+  expect(rows[1]).toHaveTextContent("USDT on Ethereum · price");
+  expect(rows[2]).toHaveTextContent("Token on Ethereum · price");
+  expect(screen.getByRole("list").textContent).not.toMatch(/0x|SCAM/);
 });

@@ -1,4 +1,4 @@
-import { CHAIN_NAMES, shortAddress } from "@aomi-labs/client";
+import { CHAIN_NAMES } from "@aomi-labs/client";
 import type { Reading } from "./series";
 
 /** What a guest reads for each metric the backend sends. */
@@ -54,8 +54,6 @@ export function plainSource(reading: Reading) {
 
 type Market = {
   venue: string;
-  /** Tells two pools of one venue apart. */
-  id?: string;
   asset?: string;
   network?: string;
 };
@@ -65,42 +63,77 @@ const networkOf = (chain: string) =>
     : (CHAIN_NAMES[Number(chain.replace(/^eip155:/, ""))] ??
       chain[0]!.toUpperCase() + chain.slice(1));
 
-/** The two ways the backend names a lending market: "Base USDC/Aave", or
- * "eip155:1/<asset>/<vault or pool>". */
-function marketOf({ subject, source }: Reading): Market | undefined {
-  const [, network, asset, venue] =
-    /^([A-Z]\w+) ([^\s/]+)\/([^/]+)$/.exec(subject) ?? [];
-  if (venue) return { venue, asset, network };
-  const [, chain, id] = /^(eip155:\d+)\/[^/]+\/([^/]+)$/.exec(subject) ?? [];
-  if (!chain) return;
+/** The token in a subject that has only ids: "token:<chain>/<address>", or the
+ * asset of "eip155:<chain>/<asset>/<vault or pool>". */
+export function tokenIn(subject: string) {
+  const [, chain, address] = /^token:([^/]+)\/([^/]+)$/.exec(subject) ?? [];
+  if (chain) return { chain, address: address!, lent: false };
+  const [, network, asset] =
+    /^(eip155:\d+)\/([^/]+)\/[^/]+$/.exec(subject) ?? [];
+  return network ? { chain: network, address: asset!, lent: true } : undefined;
+}
+
+const venueOf = ({ source }: Reading) =>
+  source.startsWith("morpho_") ? "Morpho" : "Lending pool";
+
+/** The same reading, with the token's symbol in place of its ids. */
+export function withSymbol(reading: Reading, symbol?: string): Reading {
+  const token = tokenIn(reading.subject);
+  if (!token || !symbol || /[\s/]/.test(symbol)) return reading;
+  const network = networkOf(token.chain);
   return {
-    venue: source.startsWith("morpho_") ? "Morpho" : "Lending pool",
-    id: shortAddress(id!),
-    network: networkOf(chain),
+    ...reading,
+    subject: token.lent
+      ? `${network} ${symbol}/${venueOf(reading)}`
+      : `${symbol} on ${network}`,
   };
+}
+
+/** The two ways the backend names a lending market: "Base USDC/Aave", or by
+ * its ids. */
+function marketOf(reading: Reading): Market | undefined {
+  const { subject } = reading;
+  const [, network, asset, venue] =
+    /^([A-Z][\w ]*) ([^\s/]+)\/([^/]+)$/.exec(subject) ?? [];
+  if (venue) return { venue, asset, network };
+  const token = tokenIn(subject);
+  return token?.lent
+    ? { venue: venueOf(reading), network: networkOf(token.chain) }
+    : undefined;
 }
 const whereOf = ({ asset, network }: Market) =>
   asset ? `${asset} on ${network}` : network;
 
-/** What a reading is about, without the ids the backend uses for it. */
+/** "wrapped-bitcoin" reads as a name. "usd-coin" and "avalanche-2" do not. */
+const isName = (slug: string) =>
+  slug.split("-").every((word) => /^(?:[a-z]{4,}|the|of|and)$/.test(word));
+
+/** What a reading is about, without the ids the backend uses for it. An id we
+ * have no name for becomes a neutral phrase. */
 export function plainSubject(reading: Reading) {
+  const { subject } = reading;
   const market = marketOf(reading);
-  if (market)
-    return `${[market.venue, market.id].filter(Boolean).join(" ")}, ${whereOf(market)}`;
-  const [, kind, name] =
-    /^(coingecko|kalshi):(.+)$/.exec(reading.subject) ?? [];
+  if (market) return `${market.venue}, ${whereOf(market)}`;
+  const [, kind, name] = /^(coingecko|kalshi):(.+)$/.exec(subject) ?? [];
   if (kind === "kalshi") return `Kalshi market ${name}`;
   if (name)
-    return name.replace(
-      /(^|-)(\w)/g,
-      (_, dash: string, letter: string) => (dash && " ") + letter.toUpperCase(),
-    );
-  const [, chain, token] =
-    /^(?:token:)?([\w-]+(?::[\w-]+)?)[/:](native|0x[0-9a-f]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})$/i.exec(
-      reading.subject,
-    ) ?? [];
-  if (!token) return reading.subject;
-  return `${token === "native" ? "Network coin" : `Token ${shortAddress(token)}`} on ${networkOf(chain!)}`;
+    return isName(name)
+      ? name.replace(
+          /(^|-)(\w)/g,
+          (_, dash: string, letter: string) =>
+            (dash && " ") + letter.toUpperCase(),
+        )
+      : "Coin";
+  const token = tokenIn(subject);
+  if (!token) return subject;
+  return `${token.address === "native" ? "Network coin" : "Token"} on ${networkOf(token.chain)}`;
+}
+
+/** What was read: "Bitcoin price", or "Aave, USDC on Base · yearly rate". */
+export function plainTitle(reading: Reading) {
+  const subject = plainSubject(reading);
+  const metric = plainMetric(reading.metric);
+  return `${subject}${metric === "price" && !/ on |:/.test(subject) ? " " : " · "}${metric}`;
 }
 
 /** Two lending markets side by side: a name for each, and what they share. */
@@ -110,7 +143,7 @@ export function plainPair(readings: readonly [Reading, Reading]) {
   const names = readings.map((reading, i) => {
     const market = markets[i];
     if (!market) return plainSubject(reading);
-    return same && market.id ? `${market.venue} ${market.id}` : market.venue;
+    return same ? `${market.venue} ${i + 1}` : market.venue;
   });
   const shared = markets.find((market) => market?.asset) ?? markets[0];
   return { names, where: shared && whereOf(shared) };

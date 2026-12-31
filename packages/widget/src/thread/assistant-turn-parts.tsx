@@ -33,11 +33,11 @@ import type { DisplayToolPart } from "./trace-burst";
 import { ExploreIdeas, useOnboarding } from "@/frame/onboarding";
 import { GuidedOutcome, GuidedWorking, type GuidedStep } from "@/frame/guided";
 import {
-  GuidedEvidence,
   guidedFacts,
   guidedVisual,
   type GuidedBlock,
 } from "@/frame/guided-evidence";
+import { GuidedEvidence } from "@/frame/guided/readings";
 import { GuidedNext, validNext } from "@/frame/guided-next";
 import { ReplyPromptsEnabled, ReplySendBlocked } from "./reply-prompts";
 import { ScheduledCard } from "@/scheduled/cards";

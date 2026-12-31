@@ -21,7 +21,8 @@ import {
   fieldsFor,
   initialAnswer,
 } from "@aomi-labs/client/viem";
-import { QuestionContext, guidedVisual } from "@/frame/guided-evidence";
+import { guidedVisual } from "@/frame/guided-evidence";
+import { QuestionContext } from "@/frame/guided/readings";
 import { guidedRates, HELP, isHelp } from "@/frame/guided-rates";
 import { GuidedChoice, GuidedAmount } from "@/frame/guided";
 import { GuidedQuestionSlot, useOnboarding } from "@/frame/onboarding";

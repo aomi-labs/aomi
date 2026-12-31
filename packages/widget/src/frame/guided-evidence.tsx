@@ -1,6 +1,4 @@
 import type { MessageEvent } from "@aomi-labs/client";
-import { formatReading, formatTime } from "./guided/series";
-import { plainMetric, plainSource, plainSubject } from "./guided/words";
 
 export type GuidedBlock = NonNullable<MessageEvent["onboarding"]>;
 type Evidence = NonNullable<GuidedBlock["evidence"]>[string];
@@ -36,7 +34,7 @@ function roles({ relation, event, refs }: Visual): string[] | undefined {
   }
 }
 
-function evidenceAt(block: GuidedBlock, id: unknown) {
+export function evidenceAt(block: GuidedBlock, id: unknown) {
   if (
     !block.evidence ||
     typeof id !== "string" ||
@@ -124,87 +122,4 @@ export function guidedVisual(block: GuidedBlock) {
       rows.push({ role: "estimate", value: estimate });
   }
   return { relation, event, caption, rows };
-}
-
-/** The roles that read as words. Two rates have names of their own. */
-const ROLES: Record<string, string> = {
-  low: "Low",
-  high: "High",
-  current: "Now",
-  target: "Target",
-  limit: "Limit",
-  record: "Record",
-  yes: "Yes",
-  no: "No",
-  estimate: "Estimate",
-};
-/** Readings that nobody measured say so. */
-const BASES: Partial<Record<Evidence["basis"], string>> = {
-  estimate: "estimate",
-  user: "from you",
-  example: "example",
-};
-
-function Reading({ role, value }: { role: string; value: Evidence }) {
-  const name = Object.hasOwn(ROLES, role) && ROLES[role];
-  const basis = role !== "estimate" && BASES[value.basis];
-  return (
-    <>
-      {name && <strong>{name} · </strong>}
-      {plainSubject(value)} · {plainMetric(value.metric)} ·{" "}
-      {formatReading(value)}
-      {value.window && (
-        <small className="block">
-          {value.window.map(formatTime).join(" – ")}
-        </small>
-      )}
-      <small className="block">
-        {basis && `${basis} · `}
-        {plainSource(value)} ·{" "}
-        <time dateTime={value.asOf}>{formatTime(value.asOf)}</time>
-      </small>
-    </>
-  );
-}
-
-// A presentation slot shared by pending questions, their history and results.
-// Render the readings even when no specialised illustration is available.
-export function GuidedEvidence({ block }: { block: GuidedBlock }) {
-  const visual = guidedVisual(block);
-  const rows = visual?.rows ?? [];
-  const shown = new Set(rows.map(({ value }) => value));
-  const rest = Object.keys(block.evidence ?? {}).flatMap((id) => {
-    const value = evidenceAt(block, id);
-    return value && !shown.has(value) ? [{ role: "value", value }] : [];
-  });
-  if (!rows.length && !rest.length) return null;
-  return (
-    <details
-      className="aui-guided-details type-meta max-w-full"
-      data-relation={visual?.relation}
-      data-event={visual?.event}
-    >
-      <summary>View readings</summary>
-      {visual?.caption && <p>{visual.caption}</p>}
-      <ul className="flex max-h-40 flex-col gap-3 overflow-auto [overflow-wrap:anywhere]">
-        {[...rows, ...rest].map(({ role, value }, index) => (
-          <li key={index} data-role={role}>
-            <Reading role={role} value={value} />
-          </li>
-        ))}
-      </ul>
-    </details>
-  );
-}
-
-export function QuestionContext({ block }: { block?: GuidedBlock | null }) {
-  if (!block || block.result) return null;
-  return (
-    <>
-      {guidedFacts(block)?.map((text, index) => (
-        <p key={index}>{text}</p>
-      ))}
-      <GuidedEvidence block={block} />
-    </>
-  );
 }
