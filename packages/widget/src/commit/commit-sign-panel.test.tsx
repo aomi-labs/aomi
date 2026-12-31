@@ -535,12 +535,16 @@ describe("CommitSignPanel", () => {
     expect(screen.getByText(/Nothing was signed/)).toBeTruthy();
   });
 
-  it.each([true, false])(
-    "links a workflow's expired request to its run when it can be renewed: %s",
-    async (can_renew) => {
+  it.each([
+    [{ can_renew: true }, "/workflows/runs/run%2F1"],
+    [{ can_renew: false }, undefined],
+    [{ can_renew: true, check_wallet: true }, undefined],
+  ] as const)(
+    "links a workflow's expired request only when safe to renew: %j",
+    async (request, href) => {
       vi.stubGlobal(
         "fetch",
-        vi.fn(async () => Response.json({ run: { request: { can_renew } } })),
+        vi.fn(async () => Response.json({ run: { request } })),
       );
       const { handle } = await open(
         view({
@@ -558,7 +562,7 @@ describe("CommitSignPanel", () => {
         screen
           .queryByRole("link", { name: "Get a new price" })
           ?.getAttribute("href"),
-      ).toBe(can_renew ? "/workflows/runs/run%2F1" : undefined);
+      ).toBe(href);
       vi.unstubAllGlobals();
     },
   );

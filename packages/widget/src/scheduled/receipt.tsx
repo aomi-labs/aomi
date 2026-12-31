@@ -33,7 +33,7 @@ import {
   type AnyRun,
 } from "./model";
 import type { Ask } from "./ask";
-import { RequestCard, requestNote, requestOf, useRenewal } from "./request";
+import { RequestCard, requestOf, useRenewal } from "./request";
 import {
   Dialog,
   Disclosure,
@@ -130,6 +130,16 @@ export function WaitingCard({
   );
 }
 
+export function RunTime({ run, unsent }: { run: AnyRun; unsent?: boolean }) {
+  const note = unsent ? "nothing was sent" : updates(run);
+  return (
+    <span>
+      <When at={run.started_at} />
+      {note && " · " + note}
+    </span>
+  );
+}
+
 export function RunRow({
   run,
   name,
@@ -143,24 +153,18 @@ export function RunRow({
   select: () => void;
 }) {
   const result = runResult(run);
-  const renewed = updates(run);
-  const time = (
-    <>
-      <When at={run.started_at} />
-      {result && renewed && " · " + renewed}
-    </>
-  );
+  const time = <RunTime run={run} />;
   return (
     <OpenRow
       title={result ?? time}
       detail={
-        (result || name || renewed) && (
+        result ? (
           <>
-            {result && time}
-            {!result && renewed}
-            {(result || renewed) && name && " · "}
-            {name}
+            {time}
+            {name && " · " + name}
           </>
+        ) : (
+          name
         )
       }
       state={<State {...runState(run)} />}
@@ -298,7 +302,6 @@ export function Receipt({
   const [passed, setPassed] = useState(false);
   const definition = workflow(run);
   const title = run ? runTitle(run.name, run.workflow_run, definition) : name;
-  const request = requestOf(run, tasks);
   const renewal = useRenewal(run, {
     renewed: (id) => renewed(id, title),
     reload,
@@ -325,8 +328,9 @@ export function Receipt({
   const review =
     !run?.test && !!run?.transactions?.length && run.permission !== "read";
   const pending = review && runNeedsDecision(run);
-  const lapsed = pending && !!request && !request.check_wallet && passed;
-  const waiting = pending && !lapsed;
+  const request = requestOf(run, tasks, pending && passed);
+  const waiting = pending && !request?.lapsed;
+  const recovery = request?.recovery;
   const stopped = run?.status === "failed" || run?.status === "interrupted";
   const declined = run?.status === "expired" || run?.status === "rejected";
   // It may have prepared something nobody has seen.
@@ -344,32 +348,19 @@ export function Receipt({
       : undefined;
   const retry = run && !request && retryOf(run, tasks);
   const partial = run?.status === "partial";
-  const expired = lapsed || run?.status === "expired";
-  const renewable =
-    run?.job_id &&
-    run.thread_id &&
-    request &&
-    !request.check_wallet &&
-    (lapsed || request.can_renew);
-  // Its card says it all, unless a wallet may have sent something.
-  const closed = !!request && !pending && declined && !request.check_wallet;
   const main = run && !live && !failed;
   // Another version may give the same input another token.
   const ran =
     definition?.version === run?.workflow_version ? definition : undefined;
-  const note = run && (lapsed ? "nothing was sent" : requestNote(run, request));
   const when = run && (
     <>
       {run.test && "Test run · "}
-      <When at={run.started_at} />
-      {note && " · " + note}
+      <RunTime run={run} unsent={request?.unsent} />
     </>
   );
   const card = request && (
     <RequestCard
-      run={run!}
       request={request}
-      lapsed={lapsed}
       fresh={fresh}
       open={(id) => open("runs", id)}
     />
@@ -382,7 +373,7 @@ export function Receipt({
       description={
         run && (
           <span className="flex flex-wrap items-center gap-x-2">
-            <State {...(lapsed ? STATES.expired : runState(run))} />
+            <State {...(request?.lapsed ? STATES.expired : runState(run))} />
             {waiting ? (
               <ReviewCaption run={run} />
             ) : canBrowse ? (
@@ -403,9 +394,9 @@ export function Receipt({
       leading={<Mark workflow={definition} kind={run?.kind} />}
       close={close}
       actions={
-        waiting ? undefined : renewable ? (
+        waiting ? undefined : request?.actions ? (
           <>
-            {expired && (lapsed || !!request.next_request_at) && (
+            {request.dismiss && (
               <AomiButton
                 variant="danger-outline"
                 busy={renewal.busy === "dismiss"}
@@ -426,14 +417,11 @@ export function Receipt({
           </>
         ) : main ? (
           <>
-            {request?.check_wallet &&
-              request.task &&
-              !request.task.retired &&
-              !request.newer && (
-                <AomiButton onClick={() => open("schedules", request.task!.id)}>
-                  View schedule
-                </AomiButton>
-              )}
+            {recovery && (
+              <AomiButton onClick={() => open("schedules", recovery.id)}>
+                View schedule
+              </AomiButton>
+            )}
             {again && (
               <AomiButton onClick={again}>
                 <PlayIcon className="size-4" /> Run again
@@ -502,13 +490,15 @@ export function Receipt({
           {run.test_result?.outcome === "completed_without_staging" && (
             <p>No transactions were prepared for these inputs.</p>
           )}
-          {request && run.status !== "failed" && card}
-          {closed ? null : review ? (
+          {run.status !== "failed" && card}
+          {request?.unsent && !pending ? null : review ? (
             <Suspense fallback={<ReviewLoading />}>
               <RunReview
                 run={run}
                 close={close}
-                onLapsed={request && setPassed}
+                onLapsed={
+                  request && !request.check_wallet ? setPassed : undefined
+                }
               />
             </Suspense>
           ) : (

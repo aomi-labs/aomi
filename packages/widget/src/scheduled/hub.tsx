@@ -43,16 +43,14 @@ import {
   runState,
   runTitle,
   sources,
-  updates,
 } from "./model";
 import { Mark } from "./mark";
 import { NotificationToggle } from "./notifications";
-import { Receipt } from "./receipt";
+import { Receipt, RunTime } from "./receipt";
 import { NewWorkflow, Saved } from "./saved";
 import { ScheduleDetail } from "./schedule-detail";
 import { ScheduleList } from "./schedules";
 import { useWorkflows } from "./use-workflows";
-import { When } from "./when";
 
 const TABS = { saved: "Saved", schedules: "Scheduled", runs: "Runs" } as const;
 const tabs = Object.values(TABS);
@@ -379,17 +377,11 @@ export function Hub({
             const status = runState(r);
             const source = r.test ? "Test run" : sources[r.source];
             const item = workflow(r.workflow_id);
-            const renewals = updates(r);
             return {
               id: r.thread_id,
               name: runTitle(r.name, r.workflow_run, item),
               mark: <Mark workflow={item} kind={r.kind} />,
-              description: (
-                <span>
-                  <When at={r.started_at} />
-                  {renewals && " · " + renewals}
-                </span>
-              ),
+              description: <RunTime run={r} />,
               source,
               icon: <Icon size={16} />,
               detail:

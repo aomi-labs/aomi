@@ -90,7 +90,7 @@ function RenewRequest({ run, fallback }: { run: string; fallback: ReactNode }) {
     staleTime: 0,
     fetcher: (signal) => workflows.runs.get(run, { signal }),
   });
-  if (!data?.request?.can_renew) return fallback;
+  if (!data?.request?.can_renew || data.request.check_wallet) return fallback;
   return (
     <a
       href={`/workflows/runs/${encodeURIComponent(run)}`}

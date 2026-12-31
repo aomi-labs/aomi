@@ -2283,6 +2283,7 @@ function openRequest({
   aomi.workflows.runs.get.mockImplementation(async (id: string) =>
     id === receipt.thread_id ? receipt : null,
   );
+  aomi.workflows.schedules.runs.mockResolvedValue([receipt]);
   aomi.workflows.schedules.list.mockResolvedValue([
     {
       ...guard,
@@ -2380,6 +2381,8 @@ it("explains a renewal refused by the server", async () => {
 
 it.each([
   ["confirming", ["submitted"]],
+  ["partial", ["confirmed", "expired"]],
+  ["expired", ["expired"]],
   ["rejected", ["expired", "rejected"]],
 ] as const)(
   "keeps the wallet review and a safe exit for an unresolved %s run",
@@ -2443,85 +2446,64 @@ it("rejects an expired request", async () => {
 });
 
 it.each([
-  [
-    "confirmed",
-    {
+  [false, "34% from liquidation", /Before: SOL 66.10/],
+  [true, "4.2%", /Check the position/],
+] as const)(
+  "only uses the post-confirmation reading (matched %s)",
+  async (matched, observed, advice) => {
+    openRequest({
       status: "confirmed",
       request: {
         can_renew: false,
         next_request_at: null,
-        after: { at: 1, observed: "34% from liquidation", matched: false },
+        after: { at: 1, observed, matched },
       },
-    },
-    [
-      "34% from liquidation.",
-      "Before: SOL 66.10, 7.8% from liquidation. Aomi is still watching.",
-    ],
-    false,
-  ],
+    });
+    await openRun();
+    expect(await screen.findByText(advice)).toBeVisible();
+    expect(
+      screen.getByText(
+        matched ? /^Confirmed, but still true:/ : observed + ".",
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText("Get a new price")).toBeNull();
+  },
+);
+
+it.each([
+  ["rejected", { next_request_at: null }, /won’t ask again/, true],
+  ["failed", {}, /^Aomi asks again at /, true],
   [
-    "confirmed without effect",
-    {
-      status: "confirmed",
-      request: {
-        can_renew: false,
-        next_request_at: null,
-        after: { at: 1, observed: "4.2%", matched: true },
-      },
-    },
-    [
-      "Confirmed, but still true: SOL short is within 10% of liquidation.",
-      "Check the position before you try again.",
-    ],
-    false,
-  ],
-  [
-    "rejected",
-    { status: "rejected", request: { next_request_at: null } },
-    [
-      "Still true: SOL short is within 10% of liquidation.",
-      "Aomi won’t ask again until this clears and comes back.",
-    ],
-    true,
-  ],
-  [
-    "no longer needed",
-    {
-      request: {
-        next_request_at: null,
-        after: { at: 1, observed: "11.5%", matched: false },
-      },
-    },
-    ["No longer needed. Now 11.5%.", "Aomi asks again if this becomes true."],
-    false,
-  ],
-  [
-    "failed",
-    { status: "failed" },
-    [
-      "Still true: SOL short is within 10% of liquidation.",
-      /^Aomi asks again at .* if it’s still true\.$/,
-    ],
-    true,
-  ],
-  [
-    "unknown",
-    {
-      request: { can_renew: false, next_request_at: null, check_wallet: true },
-    },
-    ["Check your wallet."],
+    "expired",
+    { after: { at: 1, observed: "11.5%", matched: false } },
+    /No longer needed.*11.5%/,
     false,
   ],
 ] as const)(
-  "says where a request that ended %s leaves the danger",
-  async (_, state, lines, renewable) => {
-    openRequest(state as never);
+  "offers renewal only while still needed after %s",
+  async (status, request, advice, renewable) => {
+    openRequest({ status, request });
     await openRun();
-    for (const line of lines)
-      expect(await screen.findByText(line)).toBeVisible();
+    expect(await screen.findByText(advice)).toBeVisible();
     expect(!!screen.queryByText("Get a new price")).toBe(renewable);
   },
 );
+
+it("keeps a newly reported unknown outcome out of renewal", async () => {
+  openRequest({
+    task: {
+      last_run: {
+        ...sampleRun,
+        request: { check_wallet: true, can_renew: false },
+      },
+    },
+  });
+  await openRun();
+  expect(await screen.findByText("Check your wallet.")).toBeVisible();
+  expect(screen.queryByText(/nothing was sent/i)).toBeNull();
+  expect(screen.queryByText("Reject")).toBeNull();
+  expect(screen.queryByText("Get a new price")).toBeNull();
+});
 
 it("never puts a new check time on an old reading", async () => {
   openRequest({
@@ -2563,8 +2545,7 @@ it("sends an old request to the one that replaced it", async () => {
 });
 
 it("counts updates in the run list and in the schedule", async () => {
-  const receipt = openRequest({});
-  aomi.workflows.schedules.runs.mockResolvedValue([receipt]);
+  openRequest({});
   expect(await screen.findByText(/updated 2 times/)).toBeVisible();
   fireEvent.click(screen.getByText("Scheduled"));
   await openRun();
