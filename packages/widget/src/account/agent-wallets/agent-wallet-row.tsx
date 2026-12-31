@@ -11,6 +11,7 @@ import { walletCapabilities } from "./agent-wallet-model";
 import { serviceName, type AomiAgentWallet } from "@aomi-labs/client";
 import { useRenameDialog } from "@/ui/aomi/rename-dialog";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
+import type { WalletFamily } from "@/wallet/types";
 import { WalletLine } from "@/account/account-management/wallet-rows";
 import { AGENT_WALLET } from "@/account/account-management/wallet-model";
 import { PausedMeta } from "@/account/account-management/labels";
@@ -48,6 +49,7 @@ export function AgentWalletRow({
   owner,
   pausedAll,
   pending,
+  stopped = [],
   onManage,
 }: {
   wallet: AomiAgentWallet;
@@ -57,6 +59,8 @@ export function AgentWalletRow({
   owner?: string;
   pausedAll: boolean;
   pending: string | null;
+  /** Families where no wallet is made for now. */
+  stopped?: readonly WalletFamily[];
   onManage: () => void;
 }) {
   const paused = wallet.paused || pausedAll;
@@ -68,6 +72,12 @@ export function AgentWalletRow({
         rows={rows}
         name={delegation ? serviceName(delegation) : wallet.name}
         brand={delegation ?? AGENT_WALLET}
+        making={Object.fromEntries(
+          (wallet.pending ?? []).map((family) => [
+            family,
+            stopped.includes(family) ? "Stopped for now" : "Being made…",
+          ]),
+        )}
         note={
           delegation
             ? `Trades for ${owner}`

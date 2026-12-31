@@ -1,7 +1,7 @@
 import { serviceLocation, type AomiServiceLocation } from "../service-location";
 import type { AgentWalletId } from "../sdk/ids";
 /**
- * Agent wallets the user manages: a name plus one hosted key per family,
+ * Agent wallets the user manages: a name plus one wallet on chain per family,
  * created, renamed, paused, archived and restored from Settings, plus the
  * owner-only withdraw that works even while a wallet is paused or archived.
  *
@@ -34,13 +34,19 @@ export type AomiAgentWalletAgent = {
   label: string;
 };
 
-/** One address of an agent wallet; `wallet_id` is the `w_` id of its key. */
+/**
+ * Where an agent wallet holds its funds in one family. It is the wallet's own
+ * address, never that of the key behind `wallet_id`. On EVM it can receive
+ * before the wallet's first trade puts it on chain.
+ */
 export type AomiAgentWalletAddress = {
   family: AomiWalletFamily;
   address: string;
   wallet_id: string;
   /** @deprecated Never set: `address` is where to send funds. */
   operating_address?: string;
+  /** Nobody should pay in here for now. What it holds can still be sent out. */
+  deposits_stopped?: true;
 };
 
 /** A connection with an ask mode set on the wallet. */
@@ -77,6 +83,8 @@ export type AomiAgentWallet = {
   /** Unix seconds. */
   created_at: number;
   addresses: AomiAgentWalletAddress[];
+  /** Families that still get their address; absent once each has one. */
+  pending?: AomiWalletFamily[];
   connections: AomiAgentWalletConnection[];
 };
 
@@ -88,6 +96,8 @@ export type AomiAgentWallets = {
   pause_all: boolean;
   /** This client's own `key` in each wallet's `connections`. */
   connection?: string;
+  /** Families where no wallet is made and nobody should pay in for now. */
+  deposits_stopped?: AomiWalletFamily[];
   wallets: AomiAgentWallet[];
 };
 
@@ -162,17 +172,22 @@ export const agentWalletPaths = {
 
 const { invalid, family, list, text } = responseReader("agent wallet");
 
+const families = (value: unknown, field: string) =>
+  value == null ? [] : list(value, field).map(family);
+
 export function parseAgentWallets(
   value: unknown,
   includeDelegations = false,
 ): AomiAgentWallets {
   const record = asRecord(value);
   if (!record) throw invalid("agent wallets must be an object");
+  const stopped = families(record.deposits_stopped, "deposits_stopped");
   return {
     pause_all: record.pause_all === true,
     ...(typeof record.connection === "string" && {
       connection: record.connection,
     }),
+    ...(stopped.length > 0 && { deposits_stopped: stopped }),
     wallets: list(record.wallets, "wallets").flatMap(
       (wallet) => readWallet(wallet, includeDelegations) ?? [],
     ),
@@ -245,6 +260,7 @@ function readWallet(
     : undefined;
   // A key in an unknown state must never become a funded wallet.
   if (record.delegation != null && !delegation) return null;
+  const pending = families(record.pending, "pending");
   return {
     ...(delegation && { delegation }),
     id: text(record.id, "wallet.id"),
@@ -269,8 +285,12 @@ function readWallet(
             family: family(address?.family),
             address: text(address?.address, "address.address"),
             wallet_id: text(address?.wallet_id, "address.wallet_id"),
+            ...(address?.deposits_stopped === true && {
+              deposits_stopped: true as const,
+            }),
           };
         }),
+    ...(pending.length > 0 && { pending }),
     connections: list(record.connections, "connections").map((entry) => {
       const connection = asRecord(entry);
       const key = text(connection?.key, "connection.key");

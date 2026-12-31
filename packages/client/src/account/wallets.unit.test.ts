@@ -394,6 +394,40 @@ describe("agent wallets", () => {
     expect(calls.at(-1)).toMatchObject({ method: "POST", body: withdraw });
   });
 
+  it("reads a wallet still being made and stopped deposits", async () => {
+    const { client } = backend({
+      "GET /v1/account/agent-wallets": () =>
+        Response.json({
+          deposits_stopped: ["svm"],
+          wallets: [
+            { ...trading, addresses: [], pending: ["svm"] },
+            {
+              ...trading,
+              pending: [],
+              addresses: trading.addresses.map((address) => ({
+                ...address,
+                deposits_stopped: address.family === "svm",
+              })),
+            },
+          ],
+        }),
+    });
+    const listed = await client.account.wallets.agentWallets();
+    expect(listed.deposits_stopped).toEqual(["svm"]);
+    expect(listed.wallets[0]).toMatchObject({
+      addresses: [],
+      pending: ["svm"],
+    });
+    expect(listed.wallets[1]).toEqual({
+      ...trading,
+      addresses: trading.addresses.map((address) =>
+        address.family === "svm"
+          ? { ...address, deposits_stopped: true }
+          : address,
+      ),
+    });
+  });
+
   it("asks for one family's balances", async () => {
     const seen: string[] = [];
     const fetch = vi.fn(async (input: RequestInfo | URL) => {

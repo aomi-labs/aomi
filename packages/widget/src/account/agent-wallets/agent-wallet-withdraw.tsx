@@ -9,7 +9,6 @@ import {
   CheckCircleIcon,
   GasPumpIcon,
   PlusIcon,
-  ShieldCheckIcon,
   ArrowSquareOutIcon,
 } from "@/icons/ui-icons";
 import {
@@ -37,6 +36,7 @@ import {
   rowTitle,
 } from "@/account/account-management/wallet-model";
 import { FamilyLabel } from "./family-label";
+import { paysOwnGas, walletNetworks } from "./agent-wallet-model";
 import { useRefreshWallets } from "./use-refresh-wallets";
 import { formatUsd, plural } from "@/lib/format";
 import { commitSent } from "@/sidebar/activity/presentation";
@@ -86,8 +86,9 @@ function pickError(pick: AssetPick): boolean {
 
 /**
  * Send in one sheet: a network (with its balances), the assets and how
- * much of each, then where to. It works while the wallet is paused or
- * archived; the resulting commit is approved here at once.
+ * much of each, then where to. The owner does it, not an agent: no rule stops
+ * it, it uses up no limit, and it works while the wallet is paused or
+ * archived. The resulting commit is approved here at once.
  */
 export function AgentWalletWithdraw({
   wallet,
@@ -181,10 +182,6 @@ export function AgentWalletWithdraw({
                 }
               />
             )}
-            <p className="type-meta text-aomi-muted flex items-start gap-1.5">
-              <ShieldCheckIcon className="mt-px size-3.5 shrink-0" />
-              Works even while the wallet is paused or archived.
-            </p>
           </div>
         </>
       ) : state.step === "assets" ? (
@@ -192,6 +189,7 @@ export function AgentWalletWithdraw({
           {header(`${state.network.name} · pick assets`, "Step 2 of 3")}
           <Assets
             family={family}
+            network={state.network}
             picks={state.picks}
             onChange={(picks) => setState({ ...state, picks })}
             onClose={onClose}
@@ -227,10 +225,11 @@ function Networks({
   balances: AomiAgentWalletBalances;
   onPick: (network: AomiAgentWalletNetwork) => void;
 }) {
-  const funded = balances.networks.filter(
+  const networks = walletNetworks(balances);
+  const funded = networks.filter(
     (network) => !network.error && network.assets.length > 0,
   );
-  const rest = balances.networks.filter((network) => !funded.includes(network));
+  const rest = networks.filter((network) => !funded.includes(network));
   return (
     <ListGroup>
       {funded.map((network) => (
@@ -275,14 +274,30 @@ function Networks({
   );
 }
 
+/** Why Ethereum, where the wallet pays its own fee, can't take this send. */
+function gasTrouble(
+  network: AomiAgentWalletNetwork,
+  picks: readonly AssetPick[],
+): string | undefined {
+  if (!paysOwnGas(network.chain_id)) return undefined;
+  const native = picks.find(({ token }) => token === "native");
+  const held = Number(native?.balance ?? 0);
+  if (!held) return `Needs ETH on ${network.name} for gas.`;
+  return native?.checked && !native.max && Number(native.amount) >= held
+    ? "Leave some ETH for gas, or use Max."
+    : undefined;
+}
+
 function Assets({
   family,
+  network,
   picks,
   onChange,
   onClose,
   onNext,
 }: {
   family: WalletFamily;
+  network: AomiAgentWalletNetwork;
   picks: AssetPick[];
   onChange: (picks: AssetPick[]) => void;
   onClose: () => void;
@@ -293,10 +308,12 @@ function Assets({
     onChange(
       picks.map((pick, at) => (at === index ? { ...pick, ...change } : pick)),
     );
-  const nativeMax = picks.some(
-    (pick) => pick.checked && pick.max && pick.token === "native",
-  );
-  const ready = picks.some((pick) => pick.checked) && !picks.some(pickError);
+  const nativeMax =
+    paysOwnGas(network.chain_id) &&
+    picks.some((pick) => pick.checked && pick.max && pick.token === "native");
+  const trouble = gasTrouble(network, picks);
+  const ready =
+    !trouble && picks.some((pick) => pick.checked) && !picks.some(pickError);
   const tokenKind = family === "evm" ? "ERC-20" : "SPL";
   const addToken = () => {
     const token = adding?.trim() ?? "";
@@ -363,9 +380,10 @@ function Assets({
         {nativeMax ? (
           <p className="type-meta text-aomi-muted flex items-start gap-1.5">
             <GasPumpIcon className="mt-px size-3.5 shrink-0" />
-            Max keeps enough of the native token for this send’s gas.
+            Max keeps enough ETH for gas.
           </p>
         ) : null}
+        {trouble ? <Notice tone="warning">{trouble}</Notice> : null}
         <ListGroup>
           {adding === null ? (
             <button
@@ -556,6 +574,14 @@ function Destination({
             description={chosen
               .map((pick) => `${pick.max ? "all" : pick.amount} ${pick.symbol}`)
               .join(" + ")}
+          />
+          <ListRow
+            title="Network fee"
+            trailing={
+              <span className="type-row text-aomi-muted font-normal">
+                {paysOwnGas(network.chain_id) ? "From its ETH" : "Free"}
+              </span>
+            }
           />
         </ListGroup>
         {error ? <Notice>{error}</Notice> : null}

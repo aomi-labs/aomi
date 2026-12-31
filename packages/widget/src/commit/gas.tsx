@@ -11,7 +11,11 @@ import {
 } from "@aomi-labs/client";
 import { shownAmount } from "@aomi-labs/client/trace";
 import { useShellAomi } from "@/account/transport";
-import { ReceiveStep } from "@/account/agent-wallets/agent-wallet-manage";
+import {
+  ReceiveStep,
+  receivePlaces,
+} from "@/account/agent-wallets/agent-wallet-manage";
+import { paysOwnGas } from "@/account/agent-wallets/agent-wallet-model";
 import { gasToken } from "@/controls/network-metadata";
 import { GasPumpIcon } from "@/icons/ui-icons";
 import { tokenChainLabel } from "@/lib/format";
@@ -23,12 +27,10 @@ import type { WalletFamily } from "@/wallet/types";
  * the gas arrives. */
 const REFRESH = 15_000;
 
-/** Only a plain EVM transaction is sure to be paid by the wallet itself: an
- * operation of its smart account or a Solana trade may be sponsored. */
-const paysOwnGas = (commit: CommitView) =>
+/** Only on Ethereum does an agent wallet pay its own network fee. */
+const needsGas = (commit: CommitView) =>
   commit.chain_family === "evm" &&
-  !commit.atomic &&
-  !commit.account_change &&
+  paysOwnGas(commit.chain_ref) &&
   !isMessageCommit(commit);
 
 /** The native coin `wallet` holds on the commit's network; undefined while
@@ -73,7 +75,7 @@ export function useGas(
     fetcher: (signal) =>
       aomi.account.wallets.agentWalletBalances(wallet!.id, family, { signal }),
     staleTime: REFRESH,
-    enabled: Boolean(wallet) && (failed || (waiting && paysOwnGas(commit))),
+    enabled: Boolean(wallet) && (failed || (waiting && needsGas(commit))),
   });
   const chain =
     family === "evm"
@@ -91,7 +93,7 @@ export function useGas(
   const cost = Number(simulation?.gas?.nativeCost ?? 0);
   const short =
     waiting &&
-    paysOwnGas(commit) &&
+    needsGas(commit) &&
     held !== undefined &&
     (held === 0 || held - sends < cost);
   useEffect(() => {
@@ -134,7 +136,7 @@ export function useGas(
           <ReceiveStep
             wallet={{
               name: wallet.name,
-              addresses: wallet.addresses.filter(
+              places: receivePlaces(wallet).filter(
                 (entry) => entry.family === family,
               ),
             }}

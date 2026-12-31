@@ -79,17 +79,39 @@ export async function list(flags: Flags): Promise<void> {
       : aomi.account.wallets.agentWallets({ includeDelegations: true }),
   ]);
   const keys = agent.wallets.filter((wallet) => wallet.delegation);
-  if (flags.json) return [...wallets, ...keys].forEach((item) => json(item));
-  if (!wallets.length && !keys.length) return out("No wallets yet");
+  const making = agent.wallets.filter(
+    (wallet) => wallet.archived_at === null && wallet.pending,
+  );
+  const stopped = new Set(
+    agent.wallets
+      .flatMap(({ addresses }) => addresses)
+      .filter((address) => address.deposits_stopped)
+      .map(({ wallet_id }) => wallet_id),
+  );
+  if (flags.json)
+    return [...wallets, ...making, ...keys].forEach((item) => json(item));
+  if (!wallets.length && !making.length && !keys.length)
+    return out("No wallets yet");
   table([
     ["ID", "NAME", "FAMILY", "ADDRESS", "SIGNS"],
     ...wallets.map((wallet) => [
       wallet.id,
       wallet.label,
       wallet.family,
-      wallet.address,
+      stopped.has(wallet.id)
+        ? `${wallet.address} (${DEPOSITS_STOPPED})`
+        : wallet.address,
       signsWith(wallet),
     ]),
+    ...making.flatMap((wallet) =>
+      wallet.pending!.map((family) => [
+        wallet.id,
+        wallet.name,
+        family,
+        agent.deposits_stopped?.includes(family) ? "stopped" : "being made",
+        "",
+      ]),
+    ),
     ...keys.map((wallet) => tradingKey(wallet, agent)),
   ]).forEach((line) => out(line));
 }
@@ -110,7 +132,12 @@ export async function balance(flags: Flags, id: string): Promise<void> {
   }
 }
 
+const DEPOSITS_STOPPED = "deposits stopped, don't send here";
+
 const REFUSALS = {
+  agent_wallet_limit: "You can make 5 agent wallets a day; try again tomorrow",
+  solana_wallets_stopped:
+    "New Solana wallets are stopped for now; use --family evm",
   invalid_name: "A wallet's name has 1 to 60 characters",
   agent_wallet_unavailable: "Aomi can't make agent wallets right now",
   agent_wallet_provider_error: "The key provider didn't answer; try again",
@@ -124,7 +151,11 @@ function printAgentWallet(flags: Flags, verb: string, wallet: AomiAgentWallet) {
   if (flags.json) return json(wallet);
   out(`${verb} ${wallet.name}`);
   for (const key of wallet.addresses)
-    out(`${key.wallet_id}  ${key.family}  ${key.address}`);
+    out(
+      `${key.wallet_id}  ${key.family}  ${key.address}${key.deposits_stopped ? ` (${DEPOSITS_STOPPED})` : ""}`,
+    );
+  for (const family of wallet.pending ?? [])
+    out(`${family}  being made; see aomi wallets`);
 }
 
 /** The agent wallet behind one of its `w_` ids, with every key it has. */

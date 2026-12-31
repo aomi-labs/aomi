@@ -49,6 +49,8 @@ export const WALLET_ERROR_CODES = {
   guestAccount: "guest_account",
   agentWalletUnavailable: "agent_wallet_unavailable",
   agentWalletProviderError: "agent_wallet_provider_error",
+  agentWalletLimit: "agent_wallet_limit",
+  solanaWalletsStopped: "solana_wallets_stopped",
   invalidWalletId: "invalid_wallet_id",
   walletNotFound: "wallet_not_found",
   balanceUnavailable: "balance_unavailable",

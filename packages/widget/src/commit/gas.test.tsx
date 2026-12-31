@@ -17,7 +17,7 @@ const review = {
   type: "execute_evm" as const,
   transactions: [
     {
-      chain_id: 8453,
+      chain_id: 1,
       from: signer,
       to: "0x2222222222222222222222222222222222222222",
       data: "0x",
@@ -36,7 +36,7 @@ const review = {
         amount: "40000",
         decimals: 6,
         direction: "out" as const,
-        chainId: 8453,
+        chainId: 1,
       },
     ],
   },
@@ -48,7 +48,7 @@ const commit = (overrides: Partial<CommitView> = {}) =>
     thread_id: "thread-1",
     stage_id: "evm:1",
     chain_family: "evm",
-    chain_ref: "8453",
+    chain_ref: "1",
     signer,
     broadcaster: "hosted",
     state: "awaiting_approval",
@@ -102,8 +102,8 @@ beforeEach(() => {
         return Response.json({
           networks: [
             {
-              chain_id: 8453,
-              name: "Base",
+              chain_id: 1,
+              name: "Ethereum",
               usd_total: "0",
               error: false,
               assets: [
@@ -144,7 +144,7 @@ beforeEach(() => {
         JSON.stringify({
           pending_tx_id: 1,
           current_lifecycle: "queued",
-          chain_id: 8453,
+          chain_id: 1,
           label: "Supply USDC",
           kind: "supply",
         }),
@@ -162,7 +162,9 @@ describe("an agent wallet that can't pay gas", () => {
   it("offers its address instead of Send", async () => {
     runtime.commits = [commit()];
     render(<ActivitySidebar />);
-    expect(await screen.findByText("Needs ETH on Base for gas")).toBeVisible();
+    expect(
+      await screen.findByText("Needs ETH on Ethereum for gas"),
+    ).toBeVisible();
     expect(screen.getByText("has 0")).toBeVisible();
     expect(screen.getByText("About $0.01 is enough.")).toBeVisible();
     expect(screen.queryByRole("button", { name: /^Send/ })).toBeNull();
@@ -172,7 +174,7 @@ describe("an agent wallet that can't pay gas", () => {
     ).toBeVisible();
   });
 
-  it("says nothing with gas in the wallet, or where it may be sponsored", async () => {
+  it("says nothing with gas in the wallet, or where Aomi pays", async () => {
     held = "0.01";
     runtime.commits = [commit()];
     const { unmount } = render(<ActivitySidebar />);
@@ -182,11 +184,12 @@ describe("an agent wallet that can't pay gas", () => {
     expect(screen.queryByText(/for gas/)).toBeNull();
     unmount();
     held = "0";
-    runtime.commits = [commit({ atomic: true } as Partial<CommitView>)];
+    runtime.commits = [commit({ chain_ref: "8453" })];
     render(<ActivitySidebar />);
     expect(
       await screen.findByRole("button", { name: "Sign transaction" }),
     ).toBeEnabled();
+    expect(screen.queryByText(/for gas/)).toBeNull();
   });
 });
 
@@ -205,7 +208,9 @@ describe("an approved request that was not sent", () => {
       }),
     ];
     render(<ActivitySidebar />);
-    expect(await screen.findByText("Test has no ETH on Base")).toBeVisible();
+    expect(
+      await screen.findByText("Test has no ETH on Ethereum"),
+    ).toBeVisible();
     expect(
       screen.getByText("Nothing was sent. Your USDC is still in the wallet."),
     ).toBeVisible();
@@ -213,7 +218,7 @@ describe("an approved request that was not sent", () => {
     expect(screen.getByRole("button", { name: "Add ETH" })).toBeEnabled();
     fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
     await waitFor(() =>
-      expect(screen.queryByText("Test has no ETH on Base")).toBeNull(),
+      expect(screen.queryByText("Test has no ETH on Ethereum")).toBeNull(),
     );
     expect(reject).not.toHaveBeenCalled();
   });

@@ -725,9 +725,8 @@ describe("Agent wallets band", () => {
       expect(
         within(receive).getByRole("button", { name: network }),
       ).toBeInTheDocument();
-    expect(
-      within(receive).queryByRole("button", { name: "Sepolia" }),
-    ).toBeNull();
+    for (const other of ["Sepolia", "HyperEVM", "Linea"])
+      expect(within(receive).queryByRole("button", { name: other })).toBeNull();
     fireEvent.click(within(receive).getByRole("radio", { name: "SVM" }));
     expect(receive).toHaveTextContent(SVM);
     expect(within(receive).queryByRole("button", { name: "Base" })).toBeNull();
@@ -757,6 +756,121 @@ describe("Agent wallets band", () => {
     for (const gone of ["Rename", "Archive"])
       expect(within(archived).queryByRole("button", { name: gone })).toBeNull();
     expect(within(archived).queryByRole("switch")).toBeNull();
+  });
+
+  it("shows a wallet still being made, then its address once it is there", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const making = wallet("g-new", "Fresh", {
+        addresses: [{ family: "evm", address: SOLO, wallet_id: "w_14" }],
+        pending: ["svm"],
+      });
+      list.wallets = [trading, making];
+      await renderSection([...rows, agentRow(SOLO, "14", false, "Fresh")]);
+      expect(parent("g-new")).toHaveTextContent("Being made…");
+      const sheet = await manage("Fresh");
+      fireEvent.click(within(sheet).getByRole("button", { name: /Receive/ }));
+      fireEvent.click(await screen.findByRole("radio", { name: "SVM" }));
+      expect(screen.getByRole("dialog")).toHaveTextContent(
+        "Its Solana address is being made.",
+      );
+      expect(screen.queryByRole("img", { name: /^QR code/ })).toBeNull();
+      list.wallets = [
+        trading,
+        {
+          ...making,
+          pending: undefined,
+          addresses: [
+            ...making.addresses,
+            { family: "svm", address: SVM, wallet_id: "w_15" },
+          ],
+        },
+      ];
+      await act(() => vi.advanceTimersByTimeAsync(5_000));
+      expect(
+        await screen.findByRole("img", { name: `QR code for ${SVM}` }),
+      ).toBeVisible();
+      expect(parent("g-new")).not.toHaveTextContent("Being made…");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("gives out no address where deposits are stopped, and still sends", async () => {
+    list = {
+      ...list,
+      deposits_stopped: ["svm"],
+      wallets: [trading, wallet("g-new", "Fresh", { pending: ["svm"] })],
+    } as typeof list;
+    await renderSection();
+    expect(parent("g-new")).toHaveTextContent("Stopped for now");
+    const sheet = await manage("Trading");
+    expect(within(sheet).getByRole("button", { name: "Send" })).toBeEnabled();
+    fireEvent.click(within(sheet).getByRole("button", { name: /Receive/ }));
+    fireEvent.click(await screen.findByRole("radio", { name: "SVM" }));
+    const receive = screen.getByRole("dialog");
+    expect(receive).toHaveTextContent("Solana deposits are stopped for now.");
+    expect(receive).not.toHaveTextContent(SVM);
+    expect(within(receive).queryByRole("button", { name: /Copy/ })).toBeNull();
+  });
+
+  it("sends on Ethereum only with ETH for gas, and on no other network it can't use", async () => {
+    const usdc = {
+      token: "0xusdc",
+      symbol: "USDC",
+      decimals: 6,
+      amount: "10",
+      usd: "10",
+    };
+    const eth = (amount: string) => ({
+      token: "native",
+      symbol: "ETH",
+      decimals: 18,
+      amount,
+      usd: null,
+    });
+    let assets: object[] = [usdc];
+    respond = (_, path) =>
+      path.endsWith("/balances")
+        ? Response.json({
+            networks: [
+              { chain_id: 1, name: "Ethereum", assets },
+              { chain_id: 999, name: "HyperEVM", assets: [usdc] },
+            ],
+          })
+        : undefined;
+    await renderSection();
+    const open = async () => {
+      fireEvent.click(
+        within(await manage("Trading")).getByRole("button", { name: "Send" }),
+      );
+      const sheet = await screen.findByRole("dialog");
+      const row = await within(sheet).findByText("Ethereum");
+      expect(sheet).not.toHaveTextContent("HyperEVM");
+      fireEvent.click(row);
+      return sheet;
+    };
+    let sheet = await open();
+    fireEvent.click(within(sheet).getByRole("checkbox", { name: "Send USDC" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Max" }));
+    expect(sheet).toHaveTextContent("Needs ETH on Ethereum for gas.");
+    const next = () => within(sheet).getByRole("button", { name: "Next" });
+    expect(next()).toBeDisabled();
+    fireEvent.click(within(sheet).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    assets = [eth("0.5")];
+    sheet = await open();
+    fireEvent.click(within(sheet).getByRole("checkbox", { name: "Send ETH" }));
+    fireEvent.change(within(sheet).getByRole("textbox"), {
+      target: { value: "0.5" },
+    });
+    expect(sheet).toHaveTextContent("Leave some ETH for gas, or use Max.");
+    expect(next()).toBeDisabled();
+    fireEvent.click(within(sheet).getByRole("button", { name: "Max" }));
+    expect(sheet).toHaveTextContent("Max keeps enough ETH for gas.");
+    fireEvent.click(next());
+    expect(sheet).toHaveTextContent("Network feeFrom its ETH");
   });
 
   it("withdraws in three steps and approves the commit on the spot", async () => {
@@ -831,12 +945,13 @@ describe("Agent wallets band", () => {
     );
     fireEvent.click(within(sheet).getByRole("checkbox", { name: "Send ETH" }));
     fireEvent.click(within(sheet).getAllByRole("button", { name: "Max" })[1]!);
-    expect(sheet).toHaveTextContent("Max keeps enough of the native token");
+    expect(sheet).not.toHaveTextContent("Max keeps");
     fireEvent.click(within(sheet).getByRole("button", { name: "Next" }));
     expect(
       within(sheet).getByRole("radio", { name: /MetaMask/ }),
     ).toHaveAttribute("aria-checked", "true");
     expect(sheet).toHaveTextContent("2 transfers on Base");
+    expect(sheet).toHaveTextContent("Network feeFree");
     commit.second = "submitted";
     await act(async () =>
       fireEvent.click(
