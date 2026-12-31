@@ -401,7 +401,9 @@ question can carry facts and readings on its user-input request. They stay
 with that revision and reappear on its history page. The result page reads
 the optional `onboarding` block from the completed assistant message. Both
 paths resolve evidence within their own block. Only complete role sets drive a
-relationship. An answer falls back to the pearl alone, a question to no picture. Readings keep
+relationship. An answer falls back to the pearl over one reading, or to the pearl
+alone without one, and a question to no picture. That number shows its name, and
+its time stays in the disclosure. Readings keep
 their units, times and sources in a disclosure, in plain words
 (`frame/guided/words.ts`). The backend names each subject. A raw id is left out,
 and two rates get no picture unless both have a name.
