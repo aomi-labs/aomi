@@ -25,8 +25,7 @@ export function useRuleChanges(ids: readonly string[]) {
       if (live)
         setChanges(
           read.filter(
-            (change): change is AomiRuleChange =>
-              change?.state === "awaiting_owner",
+            (change): change is AomiRuleChange => change?.state === "waiting",
           ),
         );
     });
@@ -60,7 +59,6 @@ export function WaitingRuleChange({
     <RuleChangeCard
       change={change}
       client={aomi}
-      inChat
       className="mt-3 first:mt-0"
       onDecided={() => onDecided(change.id)}
       onStale={onStale}

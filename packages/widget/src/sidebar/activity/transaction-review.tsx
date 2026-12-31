@@ -19,7 +19,6 @@ import type {
   MessageActionReview,
 } from "@aomi-labs/client";
 import {
-  allowLabel,
   isMessageReview,
   verifiedMessageAction,
   reviewEligibility,
@@ -54,7 +53,8 @@ import {
   type Trouble,
 } from "./check-line";
 import { coverageOf, coveragePart, GasRow, GuardSteps } from "./guard-steps";
-import { overLimit, rulesPart, RulesDetail } from "./rules-check";
+import { rulesPart, RulesDetail } from "./rules-check";
+import { SignerLogo } from "./sign-button";
 import {
   type ReviewedRequest,
   type Simulation,
@@ -75,7 +75,7 @@ const pendingButtonClass = cn(
   reviewButtonClass,
   "disabled:bg-aomi-action-primary disabled:text-aomi-action-ink",
 );
-// One half of the "Send 1 of 3 | Send all" split button. No size variant:
+// One half of the "Sign 1 of 3 | Sign all" split button. No size variant:
 // the shared container owns the radius, so the halves stay square.
 const splitSegment = cn(
   aomiButton({ variant: "primary", size: null }),
@@ -83,8 +83,8 @@ const splitSegment = cn(
   "type-control h-9 rounded-none px-3.5 @max-[17.5rem]/review:px-2.5",
 );
 
-/** The Send label: whole, or its short form in a very narrow panel. */
-function SendLabel({ full, short }: { full: string; short: string }) {
+/** The Sign label: whole, or its short form in a very narrow panel. */
+function SignLabel({ full, short }: { full: string; short: string }) {
   if (short === full) return <span>{full}</span>;
   return (
     <>
@@ -97,17 +97,13 @@ function SendLabel({ full, short }: { full: string; short: string }) {
 }
 
 /** The split button's second half. */
-type SendSegment = {
+type SecondHalf = {
   label: string;
-  /** What it does exactly, shown on hover. */
-  title?: string | null;
   onClick: () => void;
   disabled?: boolean;
-  /** Both halves share the card's width, with Reject under them. */
-  wide?: boolean;
 };
 
-/** Something comes before the send (another wallet, gas): the primary action does it. */
+/** Something comes before signing (another wallet, gas): the primary action does it. */
 export type ConnectAction = {
   label: ReactNode;
   onClick: () => void;
@@ -176,7 +172,7 @@ export function TransactionReview({
   batchProgress,
   submitting = false,
   rules,
-  onAllow,
+  onRaise,
   trouble,
   onReject,
 }: {
@@ -187,7 +183,7 @@ export function TransactionReview({
   approveDisabled?: boolean;
   approveLabel?: string;
   pendingLabel?: string;
-  /** Approve happens elsewhere: the primary action opens this URL. */
+  /** Signing happens elsewhere: the primary action opens this URL. */
   approveHref?: string;
   connect?: ConnectAction;
   /** One line above the actions, e.g. who signs after approval. */
@@ -210,8 +206,8 @@ export function TransactionReview({
   submitting?: boolean;
   /** How the agent wallet's rules judged the request. */
   rules?: AomiCommitRules;
-  /** Saves the first ask's `allow`, then approves. */
-  onAllow?: () => void;
+  /** Over one Aomi limit: opens that limit's form instead. */
+  onRaise?: () => void;
   /** What stands between the request and the network, under the facts. */
   trouble?: Trouble;
   onReject: () => void;
@@ -237,6 +233,7 @@ export function TransactionReview({
       : undefined;
   const expired = useExpiry(expiresAt) === "expired";
   const pro = useDetailLevel() === "pro";
+  const kit = useAomiWalletKit();
   useEffect(() => {
     const review = reviewRef.current;
     if (!review) return;
@@ -262,8 +259,8 @@ export function TransactionReview({
     simulation?.status === "failed" ||
     simulation?.guards.some((guard) => guard.status === "failed");
   // The facts below say what the rules ask, unless it would fail anyway.
-  const asks = simulationFailed ? [] : (rules?.asks ?? []);
-  // A safety finding, a simulation warning and an ask can name the same risk.
+  const reasons = simulationFailed ? [] : (rules?.reasons ?? []);
+  // A safety finding, a simulation warning and a reason can name the same risk.
   const warnings = [
     ...new Set([
       ...(request.transactionSafety?.assessment.findings ?? []).flatMap(
@@ -284,7 +281,7 @@ export function TransactionReview({
           : []
         : visibleSimulationWarnings(simulation)),
     ]),
-  ].filter((warning) => !asks.some(({ detail }) => detail === warning));
+  ].filter((warning) => !reasons.some(({ text }) => text === warning));
   // The server's answer wins: it may allow a request whose simulation failed.
   const blocked =
     !recoveringExistingAttempt &&
@@ -293,7 +290,10 @@ export function TransactionReview({
   const checking =
     !recoveringExistingAttempt && eligibility?.state === "unresolved";
   const cannotSend =
-    blocked || expired || (trouble?.tone === "danger" && !connect);
+    blocked ||
+    expired ||
+    (rules?.verdict === "refuse" && !recoveringExistingAttempt) ||
+    (trouble?.tone === "danger" && !connect);
   const wouldFail = blocked && Boolean(simulationFailed);
   // A signed Solana transaction is still sent; any other sign is a message.
   const signs =
@@ -306,45 +306,45 @@ export function TransactionReview({
     : signs
       ? [noun ? `Sign ${noun}` : "Sign message", "Sign"]
       : count > 1
-        ? [`Send ${count} transactions`, `Send ${count}`]
-        : ["Send transaction", "Send"];
+        ? [`Sign ${count} transactions`, `Sign ${count}`]
+        : ["Sign transaction", "Sign"];
   const progress =
     batchProgress && `${batchProgress.current} of ${batchProgress.total}`;
-  const label: [string, string] =
-    approveLabel || !progress ? action : [`Send ${progress}`, progress];
+  const label: [string, string] = onRaise
+    ? ["Sign once", "Sign once"]
+    : approveLabel || !progress
+      ? action
+      : [`Sign ${progress}`, progress];
   const busy = approving || submitting;
-  const ask = rules?.asks[0];
   const sending = busy && !rejecting;
   const busyLabel = pendingLabel ?? STATES.signing.label;
-  // Two ways to send, in one button: this one or all of the queue, or this
-  // once or with the rule that lets it go from now on.
-  const second: SendSegment | undefined = busy
+  // Two ways on, in one button: this one or all of the queue, or this once or
+  // a higher limit.
+  const second: SecondHalf | undefined = busy
     ? undefined
     : onApproveAll && batchProgress
       ? {
-          label: "Send all",
+          label: "Sign all",
           onClick: onApproveAll,
           disabled: approveDisabled || approveAllDisabled,
         }
-      : ask && onAllow
-        ? {
-            label:
-              ask.reason === "over_rule" ? "Approve and raise" : "Always allow",
-            title: allowLabel(
-              ask,
-              rules.limits.find((line) => line.rule === ask.allow?.id)?.symbol,
-            ),
-            onClick: onAllow,
-            wide: true,
-          }
+      : onRaise
+        ? { label: "Raise limit", onClick: onRaise }
         : undefined;
-  const stacked = !cannotSend && !checking && !connect && second?.wide;
   const signers =
     request.type === "sign"
       ? [request.signer]
       : request.type === "execute_evm"
         ? request.transactions.map((tx) => tx.from)
         : request.transactions.map((tx) => tx.payer);
+  const chips = review.chips?.filter(
+    (chip): chip is WalletChip => chip.kind === "wallet",
+  );
+  const logo = (
+    <SignerLogo
+      brand={signerBrand(signers[0] ?? "", kit.wallets, chips ?? [])}
+    />
+  );
   // The simulation reports every account the transaction touches; the card
   // shows what the signing wallet gains and loses (as Telegram does).
   const ownChanges = (simulation?.balanceChanges ?? []).filter(
@@ -396,9 +396,7 @@ export function TransactionReview({
               request={request}
               action={serviceAction}
               signers={[...new Set(signers)].filter(Boolean) as string[]}
-              wallets={review.chips?.filter(
-                (chip): chip is WalletChip => chip.kind === "wallet",
-              )}
+              wallets={chips}
               recipient={
                 review.details?.find(({ label }) => label === "Recipient")?.chip
               }
@@ -502,11 +500,7 @@ export function TransactionReview({
         ) : null}
         <footer
           className={
-            cannotSend
-              ? undefined
-              : stacked
-                ? "flex flex-col-reverse gap-2"
-                : "grid grid-cols-[auto_minmax(0,1fr)] gap-2"
+            cannotSend ? undefined : "grid grid-cols-[auto_minmax(0,1fr)] gap-2"
           }
         >
           <AomiButton
@@ -556,8 +550,9 @@ export function TransactionReview({
                   disabled={approveDisabled}
                   aria-label={label[0]}
                   title={label[0]}
-                  className={`${splitSegment} min-w-0 flex-1`}
+                  className={cn(splitSegment, "min-w-0 flex-1 gap-1.5")}
                 >
+                  {logo}
                   <Fit full={label[0]} short={label[1]} />
                 </button>
                 <span
@@ -568,8 +563,7 @@ export function TransactionReview({
                   type="button"
                   onClick={second.onClick}
                   disabled={second.disabled}
-                  title={second.title ?? undefined}
-                  className={cn(splitSegment, second.wide && "flex-1")}
+                  className={splitSegment}
                 >
                   {second.label}
                 </button>
@@ -584,7 +578,7 @@ export function TransactionReview({
                   reviewButtonClass,
                 )}
               >
-                <span>{approveLabel ?? "Approve on Aomi"}</span>
+                <span>{approveLabel ?? "Sign on Aomi"}</span>
                 <ArrowSquareOutIcon />
               </a>
             ) : (
@@ -597,15 +591,11 @@ export function TransactionReview({
                 aria-label={sending ? busyLabel : label[0]}
                 title={sending ? busyLabel : label[0]}
               >
-                {sending ? (
-                  <Motif name="ripple" state="sending" />
-                ) : ask ? null : (
-                  <WalletIcon className="size-3.5 @max-[16rem]/review:hidden" />
-                )}
+                {sending ? <Motif name="ripple" state="sending" /> : logo}
                 {sending ? (
                   <span>{busyLabel}</span>
                 ) : (
-                  <SendLabel full={label[0]} short={label[1]} />
+                  <SignLabel full={label[0]} short={label[1]} />
                 )}
               </AomiButton>
             ))}
@@ -818,9 +808,10 @@ function Signer({
   );
 }
 
-/** The check line: how much the guards cover, then what the rules say, or the
- * simulation where no rules apply. A message has no simulation: its check is
- * the whole of it. Nothing where nothing was checked. */
+/** The check line: how much the guards cover, then the simulation. For an
+ * agent wallet, what its rules say comes first and stands for the rest. A
+ * message has no simulation: its check is the whole of it. Nothing where
+ * nothing was checked. */
 function reviewChecks(
   request: ReviewedRequest,
   simulation: Simulation | undefined,
@@ -834,31 +825,43 @@ function reviewChecks(
       ],
       layers: 1,
     };
-  if (!simulation && !request.transactionSafety)
-    return rules && { parts: [rulesPart(rules, "muted")], layers: 0 };
-  const { part, layers } = coveragePart(coverageOf(request));
-  const parts: Checks["parts"] = [part];
   const passed = !simulation || simulation.status === "passed";
-  if (!simulation && reviewEligibility(request)?.state !== "eligible")
-    return { parts, layers };
-  if (!passed)
+  if (rules) {
+    const cover = coveragePart(rules.coverage === "full" ? "full" : "partial");
+    if (!passed)
+      return {
+        parts: [
+          rulesPart(rules, "plain"),
+          { full: "Not simulated", tone: "plain" },
+        ],
+        layers: 2,
+      };
+    // Outside the rules, that is what the line has to say.
     return {
-      parts: [
-        ...parts,
-        { full: "Simulation unavailable", short: "Unavailable", tone: "muted" },
-        ...(rules ? [rulesPart(rules, "muted")] : []),
-      ],
-      layers,
+      parts:
+        rules.verdict === "go" || rules.coverage !== "full"
+          ? [rulesPart(rules, cover.part.tone), cover.part]
+          : [rulesPart(rules, "warning")],
+      layers: cover.layers,
     };
+  }
+  if (!simulation && !request.transactionSafety) return undefined;
+  const { part, layers } = coveragePart(coverageOf(request));
+  if (!simulation && reviewEligibility(request)?.state !== "eligible")
+    return { parts: [part], layers };
   return {
     parts: [
-      ...parts,
-      rules
-        ? rulesPart(rules, part.tone)
-        : {
+      part,
+      passed
+        ? {
             full: simulation ? "Simulation passed" : "Check passed",
             short: "Passed",
             tone: part.tone,
+          }
+        : {
+            full: "Simulation unavailable",
+            short: "Unavailable",
+            tone: "muted",
           },
     ],
     layers,
@@ -867,9 +870,9 @@ function reviewChecks(
 
 /**
  * The facts under the balance changes, in two lines. Line 1: the signing
- * wallet and the network fee. Line 2: how much was checked and how the rules
- * judged it, which opens the limit it breaks, a line per step and the gas.
- * It opens by itself only over a limit.
+ * wallet and the network fee. Line 2: how the rules judged it and how much was
+ * checked, which opens the reasons and limits, or a line per step and the gas.
+ * It opens by itself when the rules ask.
  */
 function ReviewFacts({
   request,
@@ -895,7 +898,7 @@ function ReviewFacts({
 }) {
   const pro = useDetailLevel() === "pro";
   const [choice, setOpen] = useState<boolean>();
-  const open = choice ?? (pro || overLimit(rules));
+  const open = choice ?? (pro || Boolean(rules?.reasons.length));
   const unverified = action === null;
   const checks = reviewChecks(request, simulation, rules, unverified);
   // The host's network fee in the native coin (`0.0000014 ETH`), and in USD
@@ -941,7 +944,9 @@ function ReviewFacts({
             >
               <GasPumpIcon aria-hidden="true" className="size-3.5 shrink-0" />
               <span className="sr-only">Network fee</span>
-              {networkFeeUsd ?? networkFee}
+              {networkFee === "Sponsored"
+                ? "Free"
+                : (networkFeeUsd ?? networkFee)}
             </span>
           ) : null}
         </p>
@@ -957,8 +962,17 @@ function ReviewFacts({
       <Fold open={open && !unverified} keep>
         <div id={detailsId}>
           {rules ? <RulesDetail rules={rules} /> : null}
-          <GuardSteps request={request} recipient={recipient} wallets={rows} />
-          {simulation ? <GasRow simulation={simulation} /> : null}
+          {/* The rules stand for the steps, unless something was left out. */}
+          {!rules || pro || rules.coverage !== "full" ? (
+            <>
+              <GuardSteps
+                request={request}
+                recipient={recipient}
+                wallets={rows}
+              />
+              {simulation ? <GasRow simulation={simulation} /> : null}
+            </>
+          ) : null}
         </div>
       </Fold>
       {trouble ? <TroubleRow {...trouble} /> : null}

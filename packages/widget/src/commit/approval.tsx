@@ -13,9 +13,7 @@ import {
   CommitExpiredError,
   commitRefusal,
   CommitStaleError,
-  isMessageCommit,
   signingTrouble,
-  verifiedMessageAction,
   type AomiAgentWallet,
   type CommitHandle,
   type CommitReview,
@@ -23,14 +21,11 @@ import {
   type SigningTrouble,
 } from "@aomi-labs/client";
 import { agentWalletsQuery } from "@/account/account-queries";
-import { approveOwnChange } from "@/account/rules/rule-change-card";
-import { rulesErrorCode, rulesFailure } from "@/account/rules/rules-format";
+import { RaiseLimitSheet } from "@/account/rules/rule-sheet";
 import { useShellAomi } from "@/account/transport";
 import { useAomiWalletKit } from "@/wallet/context";
-import {
-  actionNoun,
-  TransactionReview,
-} from "@/sidebar/activity/transaction-review";
+import { TransactionReview } from "@/sidebar/activity/transaction-review";
+import { raiseOf } from "@/sidebar/activity/rules-check";
 import { TroubleRow, type Trouble } from "@/sidebar/activity/check-line";
 import { ClockIcon, KeyIcon, WarningCircleIcon } from "@/icons/ui-icons";
 import { useApprovalAuthority } from "./approval-authority";
@@ -52,24 +47,13 @@ export function accountChangeNotices(commit: CommitView): string[] {
   ];
 }
 
-/** The approve button's words where they are not the plain `Send transaction`. */
-export function approveLabel(commit: CommitView): string | undefined {
-  // Over a rule: approving lets this one through and changes no rule.
-  if (commit.rules?.asks.length) return "Approve once";
-  const action = verifiedMessageAction(commit.review?.request);
-  if (action) return `Approve ${actionNoun(action.action)}`;
-  return isMessageCommit(commit) ? "Approve message" : undefined;
-}
-
 function approvalError(error: unknown): string {
   if (error instanceof CommitStaleError)
     return "This request changed. Review it again.";
   if (error instanceof CommitExpiredError)
     return "Expired · nothing was signed";
   if (error instanceof AomiApiError)
-    return (
-      commitRefusal(error.code) ?? "Couldn't approve right now. Try again."
-    );
+    return commitRefusal(error.code) ?? "Couldn’t sign right now. Try again.";
   return error instanceof Error ? error.message : "The request failed";
 }
 
@@ -106,50 +90,39 @@ function useSignerWallet(commit: CommitView): AomiAgentWallet | undefined {
 }
 
 /**
- * Saves the rule that lets `commit` go, for the agent wallet that signs it,
- * then runs `approve`. Only where that rule answers everything asked. One that
- * can't be saved says why and leaves the card open. Once the rules moved, the
- * review's own rule is no longer the one to save, so only `approve` is left.
+ * Over one Aomi limit, `commit` can be signed once, or the limit raised. That
+ * opens the limit's own form with the amount it needs; the trade waits, and
+ * `refresh` reads how the new rules judge it.
  */
-function useAllow(
+function useRaise(
   commit: CommitView,
   wallet: AomiAgentWallet | undefined,
-  approve: () => Promise<unknown>,
+  refresh: () => Promise<unknown>,
 ) {
-  const aomi = useShellAomi();
-  const [moved, setMoved] = useState(false);
-  const { asks = [], limits = [] } = commit.rules ?? {};
-  const allow = asks.length === 1 ? asks[0]!.allow : undefined;
-  if (!allow || !wallet || moved || commit.state !== "awaiting_approval")
-    return undefined;
-  return async () => {
-    try {
-      const { status, rules } = await aomi.account.rules.allow(
-        wallet.id,
-        allow,
-        limits,
-      );
-      if (status === "waiting" && rules.pending)
-        await approveOwnChange(aomi, rules.pending);
-    } catch (caught) {
-      if (rulesErrorCode(caught) === "rules_changed") {
-        setMoved(true);
-        throw new Error(
-          "Your rules changed since this was checked. Nothing was saved.",
-        );
-      }
-      throw new Error(
-        rulesFailure(caught, "Couldn't save the rule. Try again."),
-      );
-    }
-    await approve();
+  const [open, setOpen] = useState(false);
+  const raise = raiseOf(commit.rules);
+  if (!raise || !wallet || commit.state !== "awaiting_approval")
+    return { open: undefined, sheet: null };
+  return {
+    open: () => setOpen(true),
+    sheet: open ? (
+      <RaiseLimitSheet
+        walletId={wallet.id}
+        raise={raise}
+        onClose={() => setOpen(false)}
+        onSaved={() => {
+          setOpen(false);
+          void refresh().catch(() => undefined);
+        }}
+      />
+    ) : null,
   };
 }
 
 /**
- * The sidebar card for a parked commit: Approve (once for a whole batch) and
- * Reject. Where this session cannot approve (an embed), Approve opens the
- * commit's sign page on Aomi instead.
+ * The sidebar card for a parked commit: Sign (once for a whole batch) and
+ * Reject. Where this session cannot sign (an embed), it opens the commit's
+ * sign page on Aomi instead.
  */
 export function ParkedReview({ commit }: { commit: CommitView }) {
   const { commitController } = useAomiRuntime();
@@ -175,7 +148,9 @@ export function ParkedReview({ commit }: { commit: CommitView }) {
       void commitController?.refresh(id).catch(() => undefined);
   };
   const wallet = useSignerWallet(commit);
-  const allow = useAllow(commit, wallet, approve);
+  const raise = useRaise(commit, wallet, async () =>
+    commitController?.refresh(id),
+  );
   const gas = useGas(commit, request, wallet);
   if (!commitController || !request) return null;
   return (
@@ -190,22 +165,21 @@ export function ParkedReview({ commit }: { commit: CommitView }) {
         }}
         supportedChains={supportedChains}
         approving={busy}
-        approveLabel={linkOnly ? "Approve on Aomi" : approveLabel(commit)}
+        approveLabel={linkOnly ? "Sign on Aomi" : undefined}
         approveHref={linkOnly ? signUrl : undefined}
         approveDisabled={linkOnly}
         notices={accountChangeNotices(commit)}
         status={error}
         statusIsError={Boolean(error)}
         rules={commit.rules}
-        onAllow={
-          allow && !linkOnly ? () => void run(allow, onApproveError) : undefined
-        }
+        onRaise={linkOnly ? undefined : raise.open}
         trouble={gas.trouble}
         connect={gas.add}
         onApprove={() => void run(approve, onApproveError)}
         onReject={() => void run(() => commitController.reject(id))}
       />
       {gas.sheet}
+      {raise.sheet}
     </>
   );
 }
@@ -279,7 +253,7 @@ export function StoppedReview({
         supportedChains={supportedChains}
         // It ended: neither its quote nor its check decides anything now.
         recoveringExistingAttempt
-        rules={commit.rules && { ...commit.rules, asks: [] }}
+        rules={commit.rules}
         trouble={{
           ...trouble,
           detail:
@@ -337,7 +311,7 @@ export function ScheduledApproval({ refs }: { refs: readonly string[] }) {
       className="border-aomi-border bg-aomi-raised rounded-card type-meta mt-3 flex items-center justify-between gap-3 border p-3"
     >
       <span className="text-aomi-muted">
-        A scheduled run is waiting for your approval
+        A scheduled run is waiting for your signature
       </span>
       {href ? (
         <a
@@ -353,9 +327,9 @@ export function ScheduledApproval({ refs }: { refs: readonly string[] }) {
 }
 
 /**
- * The sign page for a parked commit: no wallet to connect, only Approve
- * (Aomi then signs with the agent wallet) or Reject. While Aomi signs after
- * the approval (`signing`), Approve keeps spinning in place.
+ * The sign page for a parked commit: no wallet to connect, only Sign
+ * (Aomi signs with the agent wallet) or Reject. While Aomi signs (`signing`),
+ * the button keeps spinning in place.
  */
 export function CommitApprovePanel({
   handle,
@@ -371,12 +345,12 @@ export function CommitApprovePanel({
   const view = handle.view;
   const review = handle.review;
   const wallet = useSignerWallet(view);
-  const allow = useAllow(view, wallet, () => handle.approve(view));
+  const raise = useRaise(view, wallet, () => handle.refresh());
   const gas = useGas(view, review, wallet);
   if (!view.can_approve && !signing)
     return (
       <p role="status" className="type-meta text-aomi-muted mt-3">
-        Sign in on Aomi to approve.
+        Sign in on Aomi to sign this.
       </p>
     );
   if (!review)
@@ -415,12 +389,11 @@ export function CommitApprovePanel({
         supportedChains={supportedChains}
         approving={busy || signing}
         pendingLabel={pendingLabel}
-        approveLabel={approveLabel(view)}
         notices={accountChangeNotices(view)}
         status={error}
         statusIsError={Boolean(error)}
         rules={view.rules}
-        onAllow={allow ? () => void run(allow, refresh) : undefined}
+        onRaise={raise.open}
         trouble={gas.trouble}
         connect={gas.add}
         onApprove={() => void run(() => handle.approve(view), refresh)}
@@ -428,6 +401,7 @@ export function CommitApprovePanel({
       />
       <SlowSigning commit={view} />
       {gas.sheet}
+      {raise.sheet}
     </>
   );
 }

@@ -177,7 +177,7 @@ describe("an agent wallet that can't pay gas", () => {
     runtime.commits = [commit()];
     const { unmount } = render(<ActivitySidebar />);
     expect(
-      await screen.findByRole("button", { name: "Send transaction" }),
+      await screen.findByRole("button", { name: "Sign transaction" }),
     ).toBeEnabled();
     expect(screen.queryByText(/for gas/)).toBeNull();
     unmount();
@@ -185,7 +185,7 @@ describe("an agent wallet that can't pay gas", () => {
     runtime.commits = [commit({ atomic: true } as Partial<CommitView>)];
     render(<ActivitySidebar />);
     expect(
-      await screen.findByRole("button", { name: "Send transaction" }),
+      await screen.findByRole("button", { name: "Sign transaction" }),
     ).toBeEnabled();
   });
 });

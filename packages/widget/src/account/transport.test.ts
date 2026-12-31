@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { rulesOf } from "./rules/test-fixtures";
 import { createShellTransport } from "./transport";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -41,15 +42,8 @@ describe("shared account transport", () => {
       .mockResolvedValueOnce(
         Response.json({
           status: "applied",
-          rules: {
-            agent_wallet_id: "w",
-            wallet_name: "Trading",
-            revision: 2,
-            rules: [],
-            stopped_until: null,
-            pending: null,
-            ask_mode: "ask_aomi",
-          },
+          rules: rulesOf(),
+          sign: [],
         }),
       );
     vi.stubGlobal("fetch", fetcher);
@@ -59,12 +53,13 @@ describe("shared account transport", () => {
       .mockResolvedValueOnce("aomi_wst_new");
     const { rules } = createShellTransport("https://portal.example", bearer)
       .aomi.account;
-    await rules.change("w", { revision: 1, rules: [] });
+    const draft = { revision: 1, rules: rulesOf().rules };
+    await rules.save("w", draft);
     expect(bearer.mock.calls).toEqual([
       [{ forceRefresh: false }],
       [{ forceRefresh: true }],
     ]);
-    const body = JSON.stringify({ revision: 1, rules: [] });
+    const body = JSON.stringify(draft);
     expect(fetcher.mock.calls[0][1].body).toBe(body);
     expect(fetcher.mock.calls[1][1].body).toBe(body);
   });

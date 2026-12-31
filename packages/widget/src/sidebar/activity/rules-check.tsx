@@ -1,33 +1,25 @@
-import { cn } from "@/lib/cn";
-import {
-  askName,
-  limitName,
-  perWords,
-  type AomiCommitRules,
-  type AomiRuleAsk,
-  type AomiRuleLimitUse,
+import type { ReactNode } from "react";
+import type {
+  AomiCommitRules,
+  AomiRuleCheck,
+  AomiRuleReason,
 } from "@aomi-labs/client";
-import { GaugeIcon, WarningCircleIcon } from "@/icons/ui-icons";
-import { FactRow, type CheckPart } from "./check-line";
+import { WarningCircleIcon } from "@/icons/ui-icons";
+import { cn } from "@/lib/cn";
+import { traceIcon } from "@/thread/trace-icons";
+import type { CheckPart } from "./check-line";
 
-/** How the wallet's rules judged the request, for the check line. */
-export function rulesPart(
-  rules: AomiCommitRules,
+/** How the wallet's rules judged the request, in the server's words. */
+export const rulesPart = (
+  { verdict, title }: AomiCommitRules,
   within: CheckPart["tone"],
-): CheckPart {
-  const [ask] = rules.asks;
-  if (!ask) return { full: "Within your rules", tone: within };
-  const over = ask.reason === "over_rule";
-  return {
-    full: askName(rules, ask),
-    short: over ? "Over your limit" : undefined,
-    tone: "warning",
-  };
-}
+): CheckPart => ({ full: title, tone: verdict === "go" ? within : "warning" });
 
-/** The request goes over a limit: the one thing the line opens for by itself. */
-export const overLimit = (rules: AomiCommitRules | undefined) =>
-  rules?.asks.some(({ reason }) => reason === "over_rule") ?? false;
+/** The one Aomi limit that, raised, lets a request like this go by itself. */
+export const raiseOf = (rules: AomiCommitRules | undefined) =>
+  rules?.verdict === "ask"
+    ? rules.reasons.find(({ raise }) => raise)?.raise
+    : undefined;
 
 /** Adds decimal strings without float noise for the usual token decimals. */
 function sum(a: string, b: string) {
@@ -39,91 +31,117 @@ function sum(a: string, b: string) {
   return places ? total.replace(/\.?0+$/, "") : total;
 }
 
-/** What the rules ask, and the limit it breaks; within the rules, each limit
- * it counts against. */
+/** Every reason to ask, then each limit the request counts toward, hung on
+ * one thin line under the checks icon. */
 export function RulesDetail({ rules }: { rules: AomiCommitRules }) {
-  const { asks, limits } = rules;
-  const limitOf = (ask: AomiRuleAsk) =>
-    ask.reason === "over_rule"
-      ? limits.find(({ rule }) => rule === ask.allow?.id)
-      : undefined;
+  const { reasons, checks } = rules;
+  // A limit it is over shows its numbers, which say more than the sentence.
+  const said = ({ limit }: AomiRuleReason) =>
+    checks.some((check) => check.over && check.limit === limit);
+  const over = checks.filter((check) => check.over);
+  const within = checks.filter((check) => !check.over);
+  if (!reasons.length && !checks.length) return null;
   return (
-    <section aria-label="Rules" data-rules-asks={asks.length}>
-      {asks.map((ask) => {
-        const line = limitOf(ask);
-        return line ? (
-          <OverLimit key={line.rule} line={line} ask={ask} />
-        ) : (
-          <FactRow
-            key={ask.title + ask.detail}
-            icon={WarningCircleIcon}
-            tone="warning"
-            label={ask.title}
+    <ul
+      aria-label="Rules"
+      data-rules-reasons={reasons.length}
+      className="border-aomi-border m-0 ml-3 list-none border-l p-0 pl-[23px]"
+    >
+      {reasons
+        .filter((reason) => !said(reason))
+        .map((reason) => (
+          <Line
+            key={reason.kind + reason.text}
+            mark={
+              <WarningCircleIcon
+                aria-hidden
+                className="text-aomi-warning-ink size-4 shrink-0"
+              />
+            }
           >
-            {ask.detail ? (
-              <p className="text-aomi-muted">{ask.detail}</p>
-            ) : null}
-          </FactRow>
-        );
-      })}
-      {asks.length
-        ? null
-        : limits.map((line) => (
-            <FactRow
-              key={line.rule}
-              icon={GaugeIcon}
-              label={limitName(line).name}
-              title={line.label}
-              value={`${sum(line.used, line.adds)} of ${line.limit} ${line.symbol}`}
-            />
-          ))}
-    </section>
+            <span className="text-aomi-warning-ink min-w-0 py-1 [overflow-wrap:anywhere]">
+              {reason.text}
+            </span>
+          </Line>
+        ))}
+      {[...over, ...within].map((check) => (
+        <CheckRow
+          key={check.limit}
+          check={check}
+          reason={reasons.find(({ limit }) => limit === check.limit)?.text}
+        />
+      ))}
+    </ul>
   );
 }
 
-/** The limit a request goes over: what is used with it, the bar up to and past
- * the limit, and what raising it would set. */
-function OverLimit({
-  line,
-  ask,
+const Line = ({
+  mark,
+  title,
+  children,
 }: {
-  line: AomiRuleLimitUse;
-  ask: AomiRuleAsk;
+  mark: ReactNode;
+  title?: string;
+  children: ReactNode;
+}) => (
+  <li title={title} className="flex min-h-7 items-center gap-2">
+    {mark}
+    {children}
+  </li>
+);
+
+function CheckRow({
+  check,
+  reason,
+}: {
+  check: AomiRuleCheck;
+  reason?: string;
 }) {
-  const after = sum(line.used, line.adds);
-  // Shares of the whole bar, never raw amounts: sizes that add up to less
-  // than 1 would leave it unfilled.
-  const within = Math.min(100, (Number(line.limit) / Number(after)) * 100);
-  const raised = ask.allow?.limit;
+  const after = sum(check.used, check.asked);
+  const share = Math.min(1, Number(after) / Number(check.amount) || 0);
+  const Mark = traceIcon(
+    check.token.includes("/") ? "token:generic" : `token:${check.token}`,
+    undefined,
+    { symbol: check.symbol },
+  );
   return (
-    <FactRow
-      icon={GaugeIcon}
-      tone="warning"
-      label={limitName(line).name}
-      title={line.label}
-      value={`${after} of ${line.limit} ${line.symbol}`}
-      valueTone="warning"
+    <Line
+      title={reason}
+      mark={<Mark aria-hidden className="text-aomi-fg size-4 shrink-0" />}
     >
-      <div aria-hidden="true" className="flex gap-[3px] py-1.5">
-        {[
-          { share: within, className: "bg-aomi-accent" },
-          { share: 100 - within, className: "bg-aomi-warning" },
-        ].map(({ share, className }) =>
-          share > 0 ? (
-            <span
-              key={className}
-              className={cn("h-2 min-w-1 rounded-full", className)}
-              style={{ flex: `${share} 1 0%` }}
-            />
-          ) : null,
-        )}
-      </div>
-      {raised ? (
-        <p className="text-aomi-muted">
-          Raising sets it to {raised.amount} {line.symbol}{" "}
-          {perWords(raised.per)}.
-        </p>
-      ) : null}
-    </FactRow>
+      <span className="text-aomi-fg min-w-0 truncate">{check.name}</span>
+      <span className="ml-auto flex shrink-0 items-center gap-2">
+        <span className="text-aomi-muted whitespace-nowrap tabular-nums">
+          <span
+            className={check.over ? "text-aomi-warning-ink" : "text-aomi-fg"}
+          >
+            {after}
+          </span>{" "}
+          / {check.amount} {check.symbol}
+        </span>
+        <Ring share={share} over={check.over} />
+      </span>
+    </Line>
   );
 }
+
+const ROUND = 2 * Math.PI * 6;
+/** How full a limit is with this request; amber over it. */
+const Ring = ({ share, over }: { share: number; over: boolean }) => (
+  <svg
+    aria-hidden
+    viewBox="0 0 16 16"
+    className="size-3.5 shrink-0 -rotate-90"
+    fill="none"
+    strokeWidth="2.5"
+  >
+    <circle cx="8" cy="8" r="6" className="stroke-aomi-border" />
+    <circle
+      cx="8"
+      cy="8"
+      r="6"
+      strokeDasharray={`${share * ROUND} ${ROUND}`}
+      className={cn(over ? "stroke-aomi-warning" : "stroke-aomi-accent")}
+    />
+  </svg>
+);

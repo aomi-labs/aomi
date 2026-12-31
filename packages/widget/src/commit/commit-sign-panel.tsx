@@ -28,7 +28,7 @@ import { useDisplayQuery } from "@aomi-labs/react";
 import { AomiButton, aomiButton } from "@/ui/aomi/button";
 import { SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
 import { SheetStack } from "@/ui/aomi/sheet-stack";
-import { BrandMark } from "@/wallet/picker/sheet-parts";
+import { SwitchTo } from "@/sidebar/activity/signer-switch";
 import { useAomiWalletKit } from "@/wallet/context";
 import { walletKey } from "@/wallet/wallet-utils";
 import { useCommitCapabilities } from "@/wallet/use-action-capabilities";
@@ -92,7 +92,7 @@ export type CommitSignPanelProps = {
 /**
  * The sign page's sheet for one commit: the review, then a tick, an expiry
  * or a refusal. Asks for exactly the commit's signer, then signs through the
- * handle; an agent-wallet commit only needs Approve.
+ * handle; an agent-wallet commit only needs its owner's yes.
  */
 export function CommitSignPanel({
   handle,
@@ -207,10 +207,10 @@ export function CommitSignPanel({
     }
   };
 
-  // One Send covers the whole batch, as in the sidebar: each later member
+  // One click covers the whole batch, as in the sidebar: each later member
   // goes out once the one before it lands, against its own version and the
-  // review digest it had when Send was clicked. A member whose review is
-  // missing or changed stops the batch for another Send.
+  // review digest it had at that click. A member whose review is
+  // missing or changed stops the batch for another click.
   const [sending, setSending] = useState(false);
   const sent = useRef(new Set<string>());
   const approved = useRef(new Map<string, string | undefined>());
@@ -323,26 +323,23 @@ export function CommitSignPanel({
                 ? "Check status"
                 : !message && remaining > 0 && remaining < handle.batch.length
                   ? remaining === 1
-                    ? "Send transaction"
-                    : `Send ${remaining} transactions`
+                    ? "Sign transaction"
+                    : `Sign ${remaining} transactions`
                   : undefined
             }
             connect={
               awaitingWallet && !checking && !connected
                 ? {
-                    label: (
+                    label: signerRow ? (
+                      // A wallet the account already has is only switched to.
+                      <SwitchTo row={signerRow} />
+                    ) : (
                       <>
-                        {signerRow?.brand ? (
-                          <BrandMark brand={signerRow.brand} size={16} />
-                        ) : (
-                          <WalletIcon />
-                        )}
-                        {/* A wallet the account already has is only switched to. */}
-                        {signerRow
-                          ? `Use ${signerRow.brand ?? "this wallet"}`
-                          : "Connect wallet"}
+                        <WalletIcon />
+                        Connect wallet
                       </>
                     ),
+                    variant: "primary",
                     disabled: busy || (!signerRow && !wallet.canConnect),
                     onClick: () =>
                       void run(async () => {

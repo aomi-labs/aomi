@@ -18,7 +18,7 @@ export function useWalletActivationGuard(): () => boolean {
         (action) => action.request.type === "user_input",
       )
         ? "Answer or skip the question before switching wallets or networks."
-        : "Approve or reject the current action before switching wallets or networks.",
+        : "Sign or reject the current request before switching wallets or networks.",
     });
     return false;
   }, [runtime]);

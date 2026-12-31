@@ -1,65 +1,149 @@
 "use client";
 
-import { cn } from "@/lib/cn";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { KeyIcon, SlidersHorizontalIcon } from "@/icons/ui-icons";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
+  shortAddress,
   type AccountTransport,
-  type AomiRuleCatalog,
   type AomiRuleChange,
-  type AomiWalletRules,
+  type AomiRuleChangeLine,
+  type AomiRules,
 } from "@aomi-labs/client";
 import { useDisplayQuery } from "@aomi-labs/react";
 import { BrandMark } from "@/account/account-management/controls";
 import { AGENT_WALLET } from "@/account/account-management/wallet-model";
-import { ruleCatalogQuery } from "@/account/account-queries";
-import { CheckLine, Fit, factIcon } from "@/sidebar/activity/check-line";
+import { agentWalletsQuery } from "@/account/account-queries";
+import { SlidersHorizontalIcon } from "@/icons/ui-icons";
+import { cn } from "@/lib/cn";
+import { timeUntil } from "@/lib/format";
+import { factIcon } from "@/sidebar/activity/check-line";
 import { PhaseBar } from "@/sidebar/activity/phase-bar";
-import { ChangeRow } from "@/sidebar/activity/wallet-impact";
-import { AomiButton } from "@/ui/aomi/button";
+import { ToSignWell } from "@/sidebar/activity/transactions";
 import { SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
-import { Fold } from "@/ui/aomi/fold";
-import { listGroupClass } from "@/ui/aomi/list-group";
+import { AomiButton } from "@/ui/aomi/button";
 import { Notice } from "@/ui/aomi/notice";
+import { QuoteExpiry } from "@/ui/aomi/quote-expiry";
 import { SheetStack } from "@/ui/aomi/sheet-stack";
 import { WaitingButton } from "@/wallet/picker/sheet-parts";
-import { ChainStack, RuleTokenMark } from "./rule-marks";
-import { changeRows, changeTitle, type ChangeRowView } from "./rules-model";
-import { rulesErrorCode, rulesFailure, timeUntil } from "./rules-format";
+import { rulesErrorCode, rulesFailure } from "./rules-format";
 
-/** The client a rule change is read and decided with. */
-export type RulesClient = { account: Pick<AccountTransport, "rules"> };
+/** The client a rule change is read and answered with. */
+export type RulesClient = { account: AccountTransport };
 
-/** Approve a change the owner just made; one that can't be is not left waiting. */
-export const approveOwnChange = (
-  { account: { rules } }: RulesClient,
-  { id }: AomiRuleChange,
-) =>
-  rules.approveChange(id).catch(async (caught: unknown) => {
-    await rules.declineChange(id).catch(() => undefined);
-    throw caught;
-  });
+const PHASES = [
+  { name: "Review", index: 0 },
+  { name: "Save", index: 1 },
+  { name: "Active", index: 2 },
+];
+const BAR: Record<
+  AomiRuleChange["state"],
+  { at: number; moving?: boolean; wrong?: boolean; over?: boolean }
+> = {
+  waiting: { at: 1, moving: true },
+  applied: { at: 2 },
+  declined: { at: 1, wrong: true },
+  expired: { at: 1, over: true },
+  replaced: { at: 1, over: true },
+};
 
-/**
- * One waiting rule change, laid out like a transaction to sign: each rule
- * before and after, the wallet, the exact lines (open when they give the agent
- * more), Decline and Approve. In chat its steps are on top.
- */
+/** A change's lines: what it says now, and what it said before. */
+const ChangeLines = ({ lines }: { lines: readonly AomiRuleChangeLine[] }) => (
+  <ul aria-label="Rule changes" className="m-0 flex list-none flex-col p-0">
+    {lines.map(({ text, was }, index) => (
+      <li
+        key={index}
+        data-testid="rule-change-row"
+        className="flex min-h-11 items-center gap-3 py-1.5"
+      >
+        <span className={factIcon}>
+          <SlidersHorizontalIcon
+            aria-hidden
+            className="text-aomi-muted size-4"
+          />
+        </span>
+        <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+          <span className="type-control block font-medium">{text}</span>
+          {was === null ? null : (
+            <span className="type-meta text-aomi-muted block">Was: {was}</span>
+          )}
+        </span>
+      </li>
+    ))}
+  </ul>
+);
+
+/** What a change does and for which wallet, on the same well a trade has. */
+function ChangeBody({
+  change,
+  client,
+}: {
+  change: AomiRuleChange;
+  client: RulesClient;
+}) {
+  const wallets = useDisplayQuery(agentWalletsQuery(client)).data?.wallets;
+  const address = wallets?.find(({ id }) => id === change.wallet.id)
+    ?.addresses[0]?.address;
+  const title =
+    change.lines.length === 1
+      ? "Rule change"
+      : `${change.lines.length} rule changes`;
+  return (
+    <>
+      <ToSignWell>
+        <div className="flex h-20 flex-col justify-center overflow-hidden px-3 py-3">
+          <div className="flex h-5 items-center gap-2.5">
+            <SlidersHorizontalIcon
+              aria-hidden
+              className="text-aomi-muted size-4 shrink-0"
+            />
+            <h4 className="type-control min-w-0 flex-1 truncate font-medium">
+              {title}
+            </h4>
+          </div>
+          <PhaseBar
+            label={title}
+            phases={PHASES}
+            // A state this version doesn't know is over.
+            {...(BAR[change.state] ?? BAR.replaced)}
+          />
+        </div>
+      </ToSignWell>
+      <div className="mt-3 flex min-w-0 flex-col gap-2">
+        <ChangeLines lines={change.lines} />
+        {change.note ? (
+          <p className="type-meta [overflow-wrap:anywhere]">{change.note}</p>
+        ) : null}
+        <p className="type-meta flex h-7 min-w-0 items-center gap-3 whitespace-nowrap">
+          <span className={factIcon}>
+            <BrandMark brand={AGENT_WALLET} size={16} box={16} />
+          </span>
+          <span className="flex min-w-0 items-baseline gap-1.5">
+            <span className="truncate font-medium">{change.wallet.name}</span>
+            {address ? (
+              <span className="type-figure text-aomi-muted">
+                {shortAddress(address)}
+              </span>
+            ) : null}
+          </span>
+        </p>
+      </div>
+    </>
+  );
+}
+
+/** A rule change the agent asked for: Reject it, or Save it. */
 export function RuleChangeCard({
   change,
   client,
   onDecided,
   onStale,
-  inChat = false,
   className,
 }: {
   change: AomiRuleChange;
   client: RulesClient;
-  /** The change was approved or declined; `rules` is the wallet after it. */
-  onDecided: (rules: AomiWalletRules, outcome: "approved" | "declined") => void;
+  /** The owner answered; `rules` is the wallet after it. */
+  onDecided: (rules: AomiRules, outcome: "approved" | "declined") => void;
   /** The change is no longer open, or the rules moved: read them again. */
   onStale: () => void;
-  inChat?: boolean;
   className?: string;
 }) {
   const [busy, setBusy] = useState<"approve" | "decline" | null>(null);
@@ -72,13 +156,11 @@ export function RuleChangeCard({
       mounted.current = false;
     };
   }, []);
-  // Keep "expires in" current while the card stays open, and read the change
-  // again the moment it expires.
+  // Read the change again the moment it expires.
   const expiresAt = change.expires_at;
   useEffect(() => {
-    const remaining = expiresAt * 1000 - Date.now();
+    const remaining = (expiresAt ?? 0) * 1000 - Date.now();
     if (remaining <= 0) return;
-    const minute = setInterval(() => tick((count) => count + 1), 30_000);
     const end = setTimeout(
       () => {
         tick((count) => count + 1);
@@ -86,255 +168,84 @@ export function RuleChangeCard({
       },
       Math.min(remaining + 500, 2 ** 31 - 1),
     );
-    return () => {
-      clearInterval(minute);
-      clearTimeout(end);
-    };
-    // onStale is the caller's reload; a new identity must not restart the timers.
+    return () => clearTimeout(end);
+    // onStale is the caller's reload; a new identity must not restart the timer.
   }, [expiresAt]);
+  const over = expiresAt !== null && !timeUntil(expiresAt);
 
-  const left = timeUntil(change.expires_at);
-
-  const run = async (
-    step: "approve" | "decline",
-    send: () => Promise<AomiWalletRules>,
-  ) => {
+  const answer = async (step: "approve" | "decline") => {
     if (busy) return;
     setBusy(step);
     setFailure(null);
     try {
-      const rules = await send();
+      const { rules } = await client.account.rules.answerChange(
+        change.id,
+        step,
+      );
       onDecided(rules, step === "approve" ? "approved" : "declined");
     } catch (caught) {
       if (!mounted.current) return;
       setFailure(caught);
       const code = rulesErrorCode(caught);
-      if (code === "rules_change_not_open" || code === "rules_changed")
+      if (
+        code === "rule_change_not_open" ||
+        code === "rule_change_expired" ||
+        code === "rules_changed"
+      )
         onStale();
     } finally {
       if (mounted.current) setBusy(null);
     }
   };
 
-  const catalog = useDisplayQuery(ruleCatalogQuery(client)).data ?? null;
-  const [choice, setOpen] = useState<boolean>();
-  const linesId = useId();
-  const rows = changeRows(change, catalog);
-  const title = changeTitle(change, catalog);
-  const loosens = change.lines.some((line) => line.loosens);
-  const tone = loosens ? "warning" : "success";
-  const open = choice ?? loosens;
-  const chains = [...new Set(rows.flatMap((row) => row.rule?.chains ?? []))];
-  const label: [string, string] =
-    busy === "approve"
-      ? ["Approving…", "Approving…"]
-      : ["Approve rule change", "Approve"];
-  const heading = (
-    <h4
-      className="type-control min-w-0 flex-1 truncate font-medium"
-      title={title}
-    >
-      {title}
-    </h4>
-  );
-  const expiry = (
-    <span className="type-meta text-aomi-muted shrink-0">
-      {left ? `expires in ${left}` : "expired"}
-    </span>
-  );
-
   return (
     <section
-      aria-label={`Rule change for ${change.wallet_name}`}
+      aria-label={`Rule change for ${change.wallet.name}`}
       data-rule-change={change.id}
-      className={cn("@container/review flex min-w-0 flex-col gap-3", className)}
+      className={cn("text-aomi-fg @container/review min-w-0", className)}
     >
-      {inChat ? (
-        <div className="bg-aomi-well rounded-control p-3">
-          <div className="flex min-h-5 items-center gap-2">
-            <SlidersHorizontalIcon
-              aria-hidden
-              className="text-aomi-muted size-4 shrink-0"
-            />
-            {heading}
-            {chains.length ? <ChainStack chains={chains} /> : null}
-          </div>
-          <PhaseBar
-            label="Proposed, awaiting approval"
-            phases={[
-              { name: "Proposed", index: 0 },
-              { name: "Approve", index: 1 },
-              { name: "Active", index: 2 },
-            ]}
-            at={1}
-            moving
-          />
-        </div>
-      ) : (
-        <div className="flex">{heading}</div>
-      )}
-      <ChangeRows rows={rows} catalog={catalog} />
-      <div className="type-meta flex min-w-0 flex-col">
-        <p className="flex h-7 min-w-0 items-center gap-3 whitespace-nowrap">
-          <span className={factIcon}>
-            <BrandMark brand={AGENT_WALLET} size={16} box={16} />
-          </span>
-          <span
-            className="text-aomi-fg min-w-0 flex-1 truncate font-medium"
-            title={change.wallet_name}
-          >
-            {change.wallet_name}
-          </span>
-          {expiry}
-        </p>
-        <CheckLine
-          checks={{
-            parts: [
-              { full: "Rule checked", short: "Checked", tone },
-              loosens
-                ? { full: "Gives the agent more", short: "More access", tone }
-                : {
-                    full: "Gives the agent no more",
-                    short: "No more access",
-                    tone,
-                  },
-            ],
-            layers: 3,
-          }}
-          open={open}
-          onToggle={() => setOpen(!open)}
-          controls={linesId}
-        />
-        <Fold open={open} keep>
-          <ul
-            id={linesId}
-            className="text-aomi-muted flex flex-col gap-1 pt-1 pl-9"
-          >
-            {change.lines.map((line, index) => (
-              <li key={index} className="break-words">
-                {line.text}
-              </li>
-            ))}
-          </ul>
-        </Fold>
-      </div>
+      <ChangeBody change={change} client={client} />
       {failure ? (
-        <Notice>{rulesFailure(failure, "Couldn’t do that. Try again.")}</Notice>
+        <Notice className="mt-2">
+          {rulesFailure(failure, "Couldn’t do that. Try again.")}
+        </Notice>
       ) : null}
-      <footer
-        className={cn(
-          "grid grid-cols-[auto_minmax(0,1fr)] gap-2",
-          inChat
-            ? "border-aomi-border border-t pt-3"
-            : "@md/review:ml-auto @md/review:w-80",
-        )}
-      >
+      <footer className="border-aomi-border mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-2 border-t pt-3">
         <AomiButton
           variant="danger-outline"
           size="lg"
           className="h-9 min-w-0"
-          disabled={busy !== null || !left}
-          onClick={() =>
-            void run("decline", () =>
-              client.account.rules.declineChange(change.id),
-            )
-          }
+          busy={busy === "decline"}
+          disabled={busy !== null || over}
+          onClick={() => void answer("decline")}
         >
-          <span className="truncate">
-            {busy === "decline" ? "Declining…" : "Decline"}
-          </span>
+          Reject
         </AomiButton>
         <AomiButton
           variant="primary"
           size="lg"
           className="h-9 min-w-0"
-          aria-label={label[0]}
-          title={label[0]}
-          disabled={busy !== null || !left}
-          onClick={() =>
-            void run("approve", () =>
-              client.account.rules.approveChange(change.id),
-            )
-          }
+          busy={busy === "approve"}
+          disabled={busy !== null || over}
+          onClick={() => void answer("approve")}
         >
-          <Fit full={label[0]} short={label[1]} />
+          Save
         </AomiButton>
       </footer>
+      {expiresAt === null ? null : <QuoteExpiry expiresAt={expiresAt} />}
     </section>
   );
 }
 
-/** Each rule a change touches, before → after; amber where it gives the agent
- * more. */
-function ChangeRows({
-  rows,
-  catalog,
-}: {
-  rows: readonly ChangeRowView[];
-  catalog: AomiRuleCatalog | null;
-}) {
-  return (
-    <section aria-label="Rule changes" className="flex min-w-0 flex-col">
-      {rows.map(({ rule, title, line, value, loosens }, index) => (
-        <ChangeRow
-          key={index}
-          testId="rule-change-row"
-          mark={
-            <span className={cn(factIcon, "text-aomi-fg")}>
-              {rule ? (
-                <RuleTokenMark
-                  rule={rule}
-                  catalog={catalog}
-                  className="size-6"
-                />
-              ) : (
-                <KeyIcon aria-hidden className="text-aomi-muted size-5" />
-              )}
-            </span>
-          }
-          title={title}
-          line={line}
-          lineTitle={line}
-          tone={loosens ? "warning" : "neutral"}
-        >
-          {value}
-        </ChangeRow>
-      ))}
-    </section>
-  );
-}
-
-/** What a decided change did, under how it ended. */
-function DecidedRows({
-  change,
-  client,
-}: {
-  change: AomiRuleChange;
-  client: RulesClient;
-}) {
-  const catalog = useDisplayQuery(ruleCatalogQuery(client)).data ?? null;
-  return (
-    <div className={cn(listGroupClass, "w-full p-3.5 pb-1")}>
-      <ChangeRows rows={changeRows(change, catalog)} catalog={catalog} />
-    </div>
-  );
-}
-
-const DECIDED: Record<
-  Exclude<AomiRuleChange["state"], "awaiting_owner">,
-  { title: string; detail: string }
-> = {
-  applied: { title: "Approved", detail: "The new rules are in force." },
-  declined: { title: "Declined", detail: "The rules stay as they were." },
-  expired: {
-    title: "Expired",
-    detail: "Nobody approved it in time. The rules stay as they were.",
-  },
-  superseded: {
-    title: "Replaced by a newer change",
-    detail: "Open Rules to see what is waiting now.",
-  },
+const DECIDED: Record<Exclude<AomiRuleChange["state"], "waiting">, string> = {
+  applied: "Saved",
+  declined: "Rejected",
+  expired: "Expired",
+  replaced: "Replaced by a newer change",
 };
+/** How a change ended; nothing while it waits. */
+export const changeOutcome = (state: AomiRuleChange["state"]) =>
+  state === "waiting" ? undefined : (DECIDED[state] ?? state);
 
 export type RuleChangePanelProps = {
   /** The owner's session client; other credentials can read but not decide. */
@@ -342,21 +253,24 @@ export type RuleChangePanelProps = {
   /** The change id from the page URL. */
   changeId: string;
   onClose: () => void;
+  /** Over a page of its own, or as a popup over the one it opened from. */
+  backdrop?: boolean;
+  /** The owner answered here. */
+  onDecided?: (rules: AomiRules) => void;
 };
 
 type PanelState =
   | { step: "loading" }
   | { step: "ready"; change: AomiRuleChange }
-  | { step: "failed"; title: string; detail?: string };
+  | { step: "failed"; title: string; retry: boolean };
 
-/**
- * The `/rules/:id` page's sheet: the change's card while it waits, else how
- * it ended.
- */
+/** One rule change: its card while it waits, else how it ended. */
 export function RuleChangePanel({
   client,
   changeId,
   onClose,
+  backdrop = false,
+  onDecided,
 }: RuleChangePanelProps) {
   const [state, setState] = useState<PanelState>({ step: "loading" });
   const [reload, setReload] = useState(0);
@@ -375,19 +289,14 @@ export function RuleChangePanel({
       },
       (error: unknown) => {
         if (stale) return;
-        setState(
-          rulesErrorCode(error) === "rules_change_not_found"
-            ? {
-                step: "failed",
-                title: "This change doesn’t exist",
-                detail: "It may belong to another account.",
-              }
-            : {
-                step: "failed",
-                title: "This change couldn’t be loaded",
-                detail: "Try again later.",
-              },
-        );
+        const gone = rulesErrorCode(error) === "rule_change_not_found";
+        setState({
+          step: "failed",
+          title: gone
+            ? "This change doesn’t exist"
+            : "This change couldn’t be loaded",
+          retry: !gone,
+        });
       },
     );
     return () => {
@@ -395,79 +304,68 @@ export function RuleChangePanel({
     };
   }, [client, changeId, reload]);
 
-  let header: { title: string; description?: string };
+  let title = "Rule change";
+  let description: string | undefined;
   let body: ReactNode = null;
   if (state.step === "loading") {
-    header = { title: "Rule change" };
     body = <WaitingButton>Loading…</WaitingButton>;
   } else if (state.step === "failed") {
-    header = { title: state.title, description: state.detail };
+    title = state.title;
     body = (
       <AomiButton
         size="lg"
         className="w-full"
         onClick={() => {
+          if (!state.retry) return onClose();
           setState({ step: "loading" });
           setReload((count) => count + 1);
         }}
       >
-        Try again
+        {state.retry ? "Try again" : "Close"}
       </AomiButton>
     );
-  } else if (state.change.state === "awaiting_owner") {
-    const { change } = state;
-    header = {
-      title: "Review rule change",
-      description: change.proposed_by.startsWith("agent:")
-        ? "Aomi asks to change this wallet's rules."
-        : "You asked to change this wallet's rules.",
-    };
-    body = (
-      <RuleChangeCard
-        change={change}
-        client={client}
-        className={cn(listGroupClass, "w-full p-3.5")}
-        onDecided={(_, outcome) =>
-          // A decision that lands after the page moved to another change is
-          // that other change's, not this one's.
-          setState((current) =>
-            current.step === "ready" && current.change.id === change.id
-              ? {
-                  step: "ready",
-                  change: {
-                    ...change,
-                    state: outcome === "approved" ? "applied" : "declined",
-                  },
-                }
-              : current,
-          )
-        }
-        onStale={() => setReload((count) => count + 1)}
-      />
-    );
   } else {
-    const decided = DECIDED[state.change.state];
-    header = {
-      title: decided.title,
-      description: `${state.change.wallet_name}. ${decided.detail}`,
-    };
-    body = <DecidedRows change={state.change} client={client} />;
+    const { change } = state;
+    title = changeOutcome(change.state) ?? title;
+    description = `${change.by.name} · ${change.wallet.name}`;
+    body =
+      change.state === "waiting" ? (
+        <RuleChangeCard
+          change={change}
+          client={client}
+          className="w-full"
+          onDecided={(rules, outcome) => {
+            onDecided?.(rules);
+            // An answer that lands after the page moved to another change is
+            // that other change's, not this one's.
+            setState((current) =>
+              current.step === "ready" && current.change.id === change.id
+                ? {
+                    step: "ready",
+                    change: {
+                      ...change,
+                      state: outcome === "approved" ? "applied" : "declined",
+                    },
+                  }
+                : current,
+            );
+          }}
+          onStale={() => setReload((count) => count + 1)}
+        />
+      ) : (
+        <div className="w-full min-w-0">
+          <ChangeBody change={change} client={client} />
+        </div>
+      );
   }
 
   return (
     <SheetStack
-      depth={
-        state.step === "ready" && state.change.state !== "awaiting_owner"
-          ? 1
-          : 0
-      }
-      backdrop={false}
+      depth={state.step === "ready" && state.change.state !== "waiting" ? 1 : 0}
+      backdrop={backdrop}
+      onClose={backdrop ? onClose : undefined}
     >
-      <SheetHeader
-        title={header.title}
-        description={header.description}
-        onClose={onClose}
-      />
+      <SheetHeader title={title} description={description} onClose={onClose} />
       <section
         aria-label="Rule change"
         data-rule-change-panel={

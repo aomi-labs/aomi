@@ -1,44 +1,31 @@
-import { AomiApiError } from "@aomi-labs/client";
-
-/** `23 h`, `40 min`, or null once the time has passed. */
-export function timeUntil(
-  unixSeconds: number,
-  now = Date.now(),
-): string | null {
-  const seconds = unixSeconds - Math.floor(now / 1000);
-  if (seconds <= 0) return null;
-  if (seconds >= 3600) return `${Math.floor(seconds / 3600)} h`;
-  return `${Math.max(1, Math.floor(seconds / 60))} min`;
-}
+import { AomiApiError, RULE_ERROR_CODES as CODES } from "@aomi-labs/client";
 
 /** A failed rules request's code, or undefined for anything else. */
 export const rulesErrorCode = (error: unknown): string | undefined =>
   error instanceof AomiApiError ? error.code : undefined;
 
+const SIGN_IN = "Sign in on Aomi to change rules.";
 const FAILURES: Record<string, string> = {
-  rules_app_unknown: "That app isn't available.",
-  rules_token_unknown: "That token isn't supported.",
-  rules_address_invalid: "That isn't a valid address.",
-  rules_chain_invalid: "That chain isn't supported.",
-  rules_duplicate: "That rule is already there.",
-  rules_already_ended: "Pick an end date in the future.",
-  rules_limit_incomplete: "A limit needs a token.",
-  rules_amount_invalid: "Enter an amount above zero.",
-  rules_action_place_mismatch: "Send goes only to an address.",
-  rules_name_too_long: "Keep the name under 60 characters.",
-  rules_too_many: "A wallet holds at most 100 rules.",
-  rules_change_rate_limited:
-    "Too many changes were filed in the last hour. Try again later.",
-  rules_connection_invalid: "That connection can't use this wallet.",
-  agent_wallet_not_found: "This wallet no longer exists.",
-  rules_change_not_found: "This change doesn't exist.",
-  rules_change_not_open: "This change was already decided.",
-  rules_changed: "The rules changed. Review them again.",
-  rules_change_pending:
-    "A change is already waiting. Approve or decline it first.",
-  scope_denied: "Sign in on Aomi to change rules.",
-  owner_session_required: "Sign in on Aomi to change rules.",
-  guest_account: "Sign in on Aomi to change rules.",
+  [CODES.changed]: "The rules changed. Check them again.",
+  [CODES.unchanged]: "Nothing changed.",
+  [CODES.changeNotFound]: "This change doesn’t exist.",
+  [CODES.changeNotOpen]: "This change was already decided.",
+  [CODES.changeExpired]: "This change expired.",
+  [CODES.walletNotFound]: "This wallet no longer exists.",
+  [CODES.walletArchived]: "This wallet is archived.",
+  [CODES.tooMany]: "A wallet holds at most 100 rules.",
+  [CODES.twice]: "That is already there.",
+  [CODES.action]: "That limit doesn’t work here.",
+  [CODES.amount]: "Enter an amount above zero.",
+  [CODES.token]: "Choose a token.",
+  [CODES.position]: "That market isn’t in this app.",
+  [CODES.chain]: "That chain isn’t supported.",
+  [CODES.address]: "That isn’t a valid address.",
+  [CODES.addressChain]: "That address isn’t on this chain.",
+  [CODES.name]: "Keep the name under 60 characters.",
+  scope_denied: SIGN_IN,
+  owner_session_required: SIGN_IN,
+  guest_account: SIGN_IN,
 };
 
 /** What a refused rules request means for the person on the page. */

@@ -1,6 +1,13 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RuleChangePanel } from "./rule-change-card";
+import { changeOf, rulesOf } from "./test-fixtures";
 
 const kit = vi.hoisted(() => ({
   signOutAccount: vi.fn(async () => undefined),
@@ -8,55 +15,20 @@ const kit = vi.hoisted(() => ({
 }));
 vi.mock("@/wallet/context", () => ({ useAomiWalletKit: () => kit }));
 
-const WALLET = { id: "g-trading", name: "Trading wallet" };
-const uniswap = (amount: string) => ({
-  id: "r-1",
-  action: "spend",
-  token: "usdc",
-  symbol: "USDC",
-  limit: { amount, per: "day" },
-  place: { kind: "app", id: "uniswap" },
-  chains: ["eip155:8453"],
-});
-const change = (extra: object = {}) => ({
-  id: "ch-1",
-  agent_wallet_id: WALLET.id,
-  wallet_name: WALLET.name,
-  lines: [
-    {
-      text: "Uniswap: 200 → 400 USDC a day",
-      loosens: true,
-      before: uniswap("200"),
-      after: uniswap("400"),
-    },
-  ],
-  state: "awaiting_owner",
-  proposed_by: "portal",
-  expires_at: Math.floor(Date.now() / 1000) + 23 * 3600 + 600,
-  ...extra,
-});
-const rules = {
-  agent_wallet_id: WALLET.id,
-  wallet_name: WALLET.name,
-  revision: 4,
-  rules: [],
-  stopped_until: null,
-  pending: null,
-  ask_mode: "ask_aomi",
-};
-
-let held: ReturnType<typeof change>;
+let held: ReturnType<typeof changeOf>;
+let answers: unknown[];
 let respond: (method: string, path: string) => Response | undefined;
 beforeEach(() => {
-  held = change();
+  held = changeOf();
+  answers = [];
   respond = () => undefined;
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input), "https://portal.test");
-      return (
-        respond(init?.method ?? "GET", url.pathname) ?? Response.json(held)
-      );
+      const method = init?.method ?? "GET";
+      if (method === "POST") answers.push(JSON.parse(String(init?.body)));
+      return respond(method, url.pathname) ?? Response.json(held);
     }),
   );
 });
@@ -65,63 +37,88 @@ afterEach(() => {
 });
 
 describe("RuleChangePanel", () => {
-  const client = async () =>
-    (await import("@/account/transport")).createShellTransport().aomi;
   const show = async () =>
     render(
       <RuleChangePanel
-        client={await client()}
+        client={
+          (await import("@/account/transport")).createShellTransport().aomi
+        }
         changeId="ch-1"
         onClose={vi.fn()}
       />,
     );
+  const saved = () =>
+    Response.json({ status: "applied", rules: rulesOf(), sign: [] });
 
-  it("renders the waiting change's card as a rule change, and its outcome once approved", async () => {
+  it("shows what the agent asks for in the server's words, and saves it", async () => {
     await show();
     const card = await screen.findByRole("region", {
-      name: "Rule change for Trading wallet",
+      name: "Rule change for Trading",
     });
-    expect(
-      within(card).getByRole("heading", { name: "Raise Uniswap limit" }),
-    ).toBeTruthy();
     expect(within(card).getByTestId("rule-change-row")).toHaveTextContent(
-      "USDCUniswap · a day · Base200 → 400",
+      "Aave: Spend 150 USDC a weekWas: Spend 100 USDC a week",
     );
-    expect(screen.getByText("Review rule change")).toBeTruthy();
-    // It gives the agent more: the server's exact line is there to read.
-    expect(
-      within(card).getByText("Uniswap: 200 → 400 USDC a day"),
-    ).toBeVisible();
-    expect(within(card).getByText("Trading wallet")).toBeTruthy();
-    // The steps are for the chat's To sign group only.
-    expect(screen.queryByText("Proposed")).toBeNull();
+    // The same progress a trade has.
+    for (const phase of ["Review", "Save", "Active"])
+      expect(within(card).getAllByText(phase).length).toBeGreaterThan(0);
+    expect(within(card).getByText("Trading")).toBeVisible();
+    respond = (method) => (method === "POST" ? saved() : undefined);
+    fireEvent.click(within(card).getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Saved")).toBeVisible();
+    expect(answers).toEqual([{ answer: "approve" }]);
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+  });
+
+  it("rejects it", async () => {
+    await show();
+    respond = (method) => (method === "POST" ? saved() : undefined);
+    fireEvent.click(await screen.findByRole("button", { name: "Reject" }));
+    expect(await screen.findByText("Rejected")).toBeVisible();
+    expect(answers).toEqual([{ answer: "decline" }]);
+  });
+
+  it("reads the change again when it was answered elsewhere", async () => {
+    await show();
+    await screen.findByRole("button", { name: "Save" });
+    held = changeOf({ state: "replaced" });
     respond = (method) =>
-      method === "POST" ? Response.json(rules) : undefined;
-    fireEvent.click(
-      within(card).getByRole("button", { name: "Approve rule change" }),
-    );
-    expect(await screen.findByText("Approved")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Approve/ })).toBeNull();
-    expect(screen.getByText("200 → 400")).toBeTruthy();
+      method === "POST"
+        ? Response.json({ error: "rule_change_not_open" }, { status: 409 })
+        : undefined;
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Replaced by a newer change")).toBeVisible();
   });
 
   it.each([
-    ["applied", "Approved"],
-    ["declined", "Declined"],
+    ["applied", "Saved"],
+    ["declined", "Rejected"],
     ["expired", "Expired"],
-    ["superseded", "Replaced by a newer change"],
-  ])("shows a %s change as %s", async (state, title) => {
-    held = change({ state });
+    ["replaced", "Replaced by a newer change"],
+  ] as const)("shows a %s change as %s", async (state, title) => {
+    held = changeOf({ state });
     await show();
-    expect(await screen.findByText(title)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Approve/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Decline" })).toBeNull();
+    expect(await screen.findByText(title)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reject" })).toBeNull();
   });
 
   it("says when the change does not exist", async () => {
     respond = () =>
-      Response.json({ error: "rules_change_not_found" }, { status: 404 });
+      Response.json({ error: "rule_change_not_found" }, { status: 404 });
     await show();
-    expect(await screen.findByText("This change doesn’t exist")).toBeTruthy();
+    expect(await screen.findByText("This change doesn’t exist")).toBeVisible();
+  });
+
+  it("offers to try again when it could not be read", async () => {
+    let fail = true;
+    respond = () =>
+      fail ? Response.json({ error: "down" }, { status: 503 }) : undefined;
+    await show();
+    const again = await screen.findByRole("button", { name: "Try again" });
+    fail = false;
+    fireEvent.click(again);
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Save" })).toBeVisible(),
+    );
   });
 });

@@ -157,6 +157,17 @@ export function ago(unixSeconds: number, now = Date.now()): string {
   return `${days} ${days === 1 ? "day" : "days"} ago`;
 }
 
+/** `23 h`, `40 min`, or null once the time has passed. */
+export function timeUntil(
+  unixSeconds: number,
+  now = Date.now(),
+): string | null {
+  const seconds = unixSeconds - Math.floor(now / 1000);
+  if (seconds <= 0) return null;
+  if (seconds >= 3600) return `${Math.floor(seconds / 3600)} h`;
+  return `${Math.max(1, Math.floor(seconds / 60))} min`;
+}
+
 /** The first seven hex digits of a commit or a `sha256:` digest. */
 export const shortDigest = (digest: string | null | undefined): string =>
   digest ? digest.replace(/^sha256:/, "").slice(0, 7) : NONE;

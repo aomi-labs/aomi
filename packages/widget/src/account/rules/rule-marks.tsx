@@ -2,44 +2,27 @@
 
 import {
   tokenChainLabel,
-  type AomiRule,
+  type AomiRuleAction,
   type AomiRuleCatalog,
   type AomiRulePer,
   type AomiRulePlace,
 } from "@aomi-labs/client";
 import {
-  ArrowsLeftRightIcon,
-  CalendarDotIcon,
-  CalendarDotsIcon,
   AddressBookIcon,
   GlobeIcon,
   HandCoinsIcon,
-  InfinityIcon,
   PaperPlaneTiltIcon,
-  SquaresFourIcon,
   TrayArrowDownIcon,
   TrayArrowUpIcon,
-  VaultIcon,
   type IconComponent,
 } from "@/icons/ui-icons";
 import { MarkStack } from "@/icons/mark-stack";
 import { cn } from "@/lib/cn";
 import { traceIcon } from "@/thread/trace-icons";
-import type { DraftAction } from "./rules-model";
-
-const PLACE_ICONS: Record<
-  Exclude<AomiRulePlace["kind"], "app">,
-  IconComponent
-> = {
-  any_app: SquaresFourIcon,
-  position: VaultIcon,
-  address: AddressBookIcon,
-  any_address: PaperPlaneTiltIcon,
-};
+import { tokenLabel } from "./rules-model";
 
 /** What the agent does: money out of the wallet, back in, borrowed or sent. */
-export const ACTION_ICONS: Record<DraftAction, IconComponent> = {
-  any: InfinityIcon,
+export const ACTION_ICONS: Record<AomiRuleAction, IconComponent> = {
   spend: TrayArrowUpIcon,
   take_out: TrayArrowDownIcon,
   borrow: HandCoinsIcon,
@@ -58,78 +41,75 @@ export function PlaceMark({
   const Mark =
     place.kind === "app"
       ? traceIcon(
-          `package:${place.id.includes("/") ? place.id : `aomi/${place.id}`}`,
+          `package:${place.who.includes("/") ? place.who : `aomi/${place.who}`}`,
         )
-      : PLACE_ICONS[place.kind];
+      : place.kind === "address"
+        ? AddressBookIcon
+        : GlobeIcon;
   return <Mark aria-hidden className={cn("shrink-0", className)} />;
 }
 
-/** A rule's token: its logo from the catalog, else the disc with its symbol. */
+/** A token's logo from the catalog, else the disc with its symbol. */
 export function RuleTokenMark({
-  rule,
+  token,
+  symbol,
   catalog,
   className = "size-4",
 }: {
-  rule: Pick<AomiRule, "token" | "symbol">;
+  token: string;
+  symbol?: string;
   catalog: AomiRuleCatalog | null;
   className?: string;
 }) {
-  const known = catalog?.tokens.find((token) => token.id === rule.token);
+  const known = catalog?.tokens.find(({ id }) => id === token);
   const Mark = traceIcon(known?.icon ?? "token:generic", undefined, {
-    symbol: rule.symbol ?? known?.symbol,
+    symbol: symbol ?? tokenLabel(token, catalog),
   });
   return <Mark aria-hidden className={cn("shrink-0", className)} />;
 }
 
-function ChainMark({ chain, className }: { chain: string; className: string }) {
+export function ChainMark({
+  chain,
+  className = "size-4",
+}: {
+  chain: string;
+  className?: string;
+}) {
   const Mark = traceIcon(`chain:${chain}`);
   return <Mark aria-hidden className={cn("shrink-0", className)} />;
 }
 
-/** The chains a rule counts together: `All chains`, one by name, or `3 chains`. */
-export function RuleChains({ chains = [] }: { chains?: readonly string[] }) {
+/** The chains of a row: one by name, or `3 chains`. */
+export function RuleChains({ chains }: { chains: readonly string[] }) {
   const [only] = chains;
+  if (!only) return <span className="text-aomi-muted">Choose</span>;
   return (
     <span
       className="flex min-w-0 items-center gap-1.5 whitespace-nowrap"
-      title={chains.map(tokenChainLabel).join(", ") || undefined}
+      title={chains.map(tokenChainLabel).join(", ")}
     >
-      {!only ? (
-        <GlobeIcon aria-hidden className="size-4 shrink-0" />
-      ) : chains.length === 1 ? (
-        <ChainMark chain={only} className="size-4" />
+      {chains.length === 1 ? (
+        <ChainMark chain={only} />
       ) : (
-        <ChainStack chains={chains} />
+        <MarkStack
+          marks={chains.map((chain) => (
+            <ChainMark key={chain} chain={chain} className="size-3" />
+          ))}
+        />
       )}
       <span className="truncate">
-        {!only
-          ? "All chains"
-          : chains.length === 1
-            ? tokenChainLabel(only)
-            : `${chains.length} chains`}
+        {chains.length === 1
+          ? tokenChainLabel(only)
+          : `${chains.length} chains`}
       </span>
     </span>
   );
 }
 
-export function ChainStack({ chains }: { chains: readonly string[] }) {
-  return (
-    <MarkStack
-      marks={chains.map((chain) => (
-        <ChainMark key={chain} chain={chain} className="size-3" />
-      ))}
-    />
-  );
-}
-
 /** How often a limit counts, in the order the form offers it. */
-export const PERIODS: {
-  value: AomiRulePer;
-  label: string;
-  Icon: IconComponent;
-}[] = [
-  { value: "day", label: "Daily", Icon: CalendarDotIcon },
-  { value: "week", label: "Weekly", Icon: CalendarDotsIcon },
-  { value: "transaction", label: "Per transaction", Icon: ArrowsLeftRightIcon },
-  { value: "total", label: "In total", Icon: InfinityIcon },
+export const PERIODS: { id: AomiRulePer; label: string }[] = [
+  { id: "day", label: "Daily" },
+  { id: "week", label: "Weekly" },
+  { id: "transaction", label: "Per transaction" },
+  { id: "total", label: "In total" },
 ];

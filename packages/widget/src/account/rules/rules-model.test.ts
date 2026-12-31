@@ -1,147 +1,153 @@
-import type { AomiRule, AomiRuleView } from "@aomi-labs/client";
+import { rulesDraft } from "@aomi-labs/client";
 import { describe, expect, it } from "vitest";
 import {
-  actionsAt,
-  changeRows,
-  changeTitle,
-  defaultsLabel,
-  draftOf,
-  draftRule,
-  draftSentence,
-  emptyDraft,
-  ownRules,
-  ruleDefaults,
-  withDefault,
+  addressFamily,
+  amountFits,
+  askEveryTime,
+  dropEntry,
+  dropEverywhere,
+  editLimit,
+  entryViews,
+  everywhereLimits,
+  grouped,
+  newLimit,
+  putEntry,
+  putEverywhere,
+  readyLimits,
+  tokenLabel,
 } from "./rules-model";
+import { CATALOG, entry, FRIEND, limit, rulesOf } from "./test-fixtures";
 
-const DEFAULT: AomiRule = { id: "r1", place: { kind: "any_app" } };
-const DAILY: AomiRule = {
-  id: "r2",
-  action: "take_out",
-  token: "usdc",
-  limit: { amount: "500", per: "day" },
-  place: { kind: "app", id: "aave" },
-  chains: ["eip155:8453"],
-};
+const three = [
+  limit("a", { token: "usdc" }),
+  limit("b", { token: "eth" }),
+  limit("c", { token: "weth" }),
+];
 
-const view = (rule: AomiRule) =>
-  ({ rule, used: "0", held: "0", sentence: "" }) as AomiRuleView;
-
-describe("a rule's form", () => {
-  it.each([DEFAULT, DAILY])("saves an untouched rule as it was", (rule) => {
-    expect(draftRule(draftOf(rule))).toEqual(rule);
-  });
-
-  it("offers everything only without a limit", () => {
-    const place = { kind: "any_app" } as const;
-    expect(actionsAt({ place, per: null }, null)).toContain("any");
-    expect(actionsAt({ place, per: "day" }, null)).not.toContain("any");
-    expect(
-      actionsAt({ place: { kind: "any_address" }, per: null }, null),
-    ).toEqual(["send"]);
-  });
-
-  it("is incomplete until a limit has an amount and a token", () => {
-    expect(draftRule(emptyDraft())).toBeNull();
-    expect(
-      draftRule({ ...emptyDraft(), token: "usdc", amount: "0" }),
-    ).toBeNull();
-    // A comma is a decimal point to some and a thousands mark to others.
-    for (const amount of ["1,5", "1,200"])
-      expect(draftRule({ ...emptyDraft(), token: "usdc", amount })).toBeNull();
-    expect(
-      draftRule({ ...emptyDraft(), token: "usdc", amount: "1.5" })?.limit,
-    ).toEqual({ amount: "1.5", per: "day" });
-  });
-
-  it("reads as one sentence", () => {
-    expect(draftSentence(draftOf(DEFAULT), null)).toBe(
-      "Use any token without a limit in Any app.",
+describe("the order of a list", () => {
+  it("puts the limit that is almost used up first", () => {
+    const views = everywhereLimits(
+      rulesOf({ everywhere: three }, { a: "10", b: "95", c: "50" }),
     );
-    expect(draftSentence(draftOf(DAILY), null)).toBe(
-      "Take out up to 500 USDC a day from Aave on Base, back to this wallet. Resets at 00:00 UTC.",
+    expect(views.map(({ limit }) => limit.id)).toEqual(["b", "c", "a"]);
+  });
+
+  it("puts what waits for the owner before everything else", () => {
+    const rules = rulesOf({ everywhere: three }, { b: "95" });
+    rules.coverage.everywhere[2]!.waiting = ["eip155:8453"];
+    expect(everywhereLimits(rules).map(({ limit }) => limit.id)).toEqual([
+      "c",
+      "b",
+      "a",
+    ]);
+  });
+
+  it("orders apps by their fullest limit and keeps each with its own numbers", () => {
+    const views = entryViews(
+      rulesOf(
+        {
+          apps: [
+            entry("uniswap", { limits: [limit("u")] }),
+            entry("aave", { limits: [limit("x"), limit("y")] }),
+          ],
+        },
+        { u: "20", x: "5", y: "80" },
+      ),
+      "app",
     );
+    expect(
+      views.map(({ name, limits }) => [
+        name,
+        limits.map(({ limit, cover }) => `${limit.id} ${cover.used}`),
+      ]),
+    ).toEqual([
+      ["Aave", ["y 80", "x 5"]],
+      ["Uniswap", ["u 20"]],
+    ]);
+  });
+
+  it("names an address without a name by the address", () => {
+    const [view] = entryViews(
+      rulesOf({ addresses: [entry(FRIEND)] }),
+      "address",
+    );
+    expect(view!.name).toMatch(/^0x4e27…0001$/i);
   });
 });
 
-describe("a rule change", () => {
-  const raised: AomiRule = { ...DAILY, limit: { amount: "800", per: "day" } };
-  const line = (extra: object) => ({
-    text: "",
-    loosens: true,
-    before: null,
-    after: null,
-    ...extra,
-  });
-
-  it("shows a rule once, with everything that changes on it", () => {
-    const lines = [
-      line({ before: DAILY, after: { ...raised, until: 1_800_000_000 } }),
-      line({ before: DAILY, after: { ...raised, until: 1_800_000_000 } }),
-    ];
-    const [row, ...others] = changeRows({ lines }, null);
-    expect(others).toEqual([]);
-    expect(row).toMatchObject({ value: "500 → 800", loosens: true });
-    expect(row!.line).toMatch(/^Aave · taking out · a day · Base · ends /);
-  });
-
+describe("a limit being typed", () => {
   it.each([
-    ["Raise Aave limit", [line({ before: DAILY, after: raised })]],
-    ["Lower Aave limit", [line({ before: raised, after: DAILY })]],
-    ["Add Aave rule", [line({ after: DAILY })]],
-    [
-      "Change any app rule",
-      [line({ before: DEFAULT, after: { ...DEFAULT, until: 1_800_000_000 } })],
-    ],
-    ["Remove any app rule", [line({ before: DEFAULT })]],
-    ["Instant for Claude", [line({ text: "Instant for Claude" })]],
-    [
-      "2 rule changes",
-      [line({ after: DAILY }), line({ text: "Instant for Claude" })],
-    ],
-  ])("is called %s", (title, lines) => {
-    expect(changeTitle({ lines }, null)).toBe(title);
+    ["1.5", true],
+    [" 200 ", true],
+    ["0", false],
+    ["", false],
+    ["1,5", false],
+    ["1e3", false],
+    ["-1", false],
+  ])("takes %j: %s", (amount, fits) => {
+    expect(amountFits(amount)).toBe(fits);
+  });
+
+  it("is ready once every amount is, without the form's own key", () => {
+    const typed = newLimit("spend");
+    expect(readyLimits([typed])).toBeNull();
+    expect(readyLimits([{ ...typed, amount: " 5 " }])).toEqual([
+      { action: "spend", token: "usdc", amount: "5", per: "week" },
+    ]);
+    expect(readyLimits([editLimit(limit("a"))])).toEqual([
+      { id: "a", action: "spend", token: "usdc", amount: "100", per: "week" },
+    ]);
   });
 });
 
-describe("a wallet's defaults", () => {
-  const sends: AomiRule = {
-    id: "r3",
-    action: "send",
-    place: { kind: "any_address" },
-  };
+describe("an edit", () => {
+  const draft = rulesDraft(
+    rulesOf({ everywhere: three, apps: [entry("aave"), entry("uniswap")] }),
+  ).rules;
 
-  it("are not among the rules someone set", () => {
-    const views = [view(DEFAULT), view(sends), view(DAILY)];
-    expect(ownRules(views).map(({ rule }) => rule.id)).toEqual(["r2"]);
-    expect(ruleDefaults(views)).toEqual({ apps: true, sends: true });
+  it("keeps a changed limit in its place and adds new ones at the end", () => {
+    const [, second] = draft.everywhere;
+    const fresh = {
+      action: "spend",
+      token: "sol",
+      amount: "1",
+      per: "day",
+    } as const;
+    const next = putEverywhere([{ ...second!, amount: "7" }, fresh])(draft);
+    expect(next.everywhere).toEqual([
+      draft.everywhere[0],
+      { ...second, amount: "7" },
+      draft.everywhere[2],
+      fresh,
+    ]);
+    expect(next.apps).toEqual(draft.apps);
   });
 
-  it("no longer count once a rule has ended", () => {
-    const views = [
-      view({ ...DEFAULT, until: 50 }),
-      view({ ...DAILY, until: 50 }),
-    ];
-    expect(ownRules(views, 100)).toEqual([]);
-    expect(ruleDefaults(views, 100).apps).toBe(false);
+  it("touches only its own row", () => {
+    const [aave, uniswap] = draft.apps;
+    const edited = { ...aave!, access: "ask" as const };
+    expect(putEntry("app", edited, "aave")(draft).apps).toEqual([
+      edited,
+      uniswap,
+    ]);
+    expect(askEveryTime("app", "aave")(draft).apps).toEqual([edited, uniswap]);
+    expect(dropEntry("app", "aave")(draft).apps).toEqual([uniswap]);
+    expect(dropEverywhere("b")(draft).everywhere.map(({ id }) => id)).toEqual([
+      "a",
+      "c",
+    ]);
   });
+});
 
-  it("change without touching the other rules", () => {
-    const off = withDefault([DEFAULT, DAILY], "apps", false);
-    expect(off).toEqual([DAILY]);
-    const on = withDefault(off, "sends", true);
-    expect(on[0]).toBe(DAILY);
-    expect(ruleDefaults(on.map((rule) => view(rule)))).toEqual({
-      apps: false,
-      sends: true,
-    });
-  });
-
-  it.each([
-    ["always ask", { apps: false, sends: false }],
-    ["always go ahead", { apps: true, sends: true }],
-    ["apps go ahead, sends ask", { apps: true, sends: false }],
-  ])("read as %s", (label, defaults) => {
-    expect(defaultsLabel(defaults)).toBe(label);
-  });
+it("reads addresses and tokens", () => {
+  expect(addressFamily(FRIEND)).toBe("evm");
+  expect(addressFamily("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v")).toBe(
+    "solana",
+  );
+  expect(addressFamily("0x12")).toBeNull();
+  expect(tokenLabel("usdc", CATALOG)).toBe("USDC");
+  expect(tokenLabel(`eip155:8453/${FRIEND}`, CATALOG)).toMatch(
+    /^0x4e27…0001$/i,
+  );
+  expect(grouped("1234567.50")).toBe("1,234,567.50");
 });

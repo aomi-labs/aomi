@@ -52,7 +52,7 @@ describe("an approve the service couldn't check", () => {
     const { result } = renderHook(() => useApprovalStep());
     await act(() => result.current.run(() => Promise.reject(unavailable)));
     expect(unavailable.retryable).toBe(true);
-    expect(result.current.error).toBe("Couldn't approve right now. Try again.");
+    expect(result.current.error).toBe("Couldn’t sign right now. Try again.");
     const waiting = { state: "awaiting_approval" } as CommitView;
     expect(projectCommitLifecycle(waiting).phase).toBe("awaiting_approval");
   });

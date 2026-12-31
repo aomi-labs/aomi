@@ -725,7 +725,7 @@ describe("sidebar wallet disclosures", () => {
     expect(warning).toHaveClass("text-aomi-warning-ink");
     expect(warning).toHaveAttribute("role", "alert");
     expect(
-      screen.getByRole("button", { name: "Send transaction" }),
+      screen.getByRole("button", { name: "Sign transaction" }),
     ).toBeEnabled();
   });
 

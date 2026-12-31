@@ -6,7 +6,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { WalletActionRequest } from "@aomi-labs/client";
+import type { AomiCommitRules, WalletActionRequest } from "@aomi-labs/client";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
 import { TransactionReview } from "./transaction-review";
 import { simulation, transactionSafety } from "./test-fixtures";
@@ -62,6 +62,16 @@ function show(
   );
 }
 
+const judged = (extra: Partial<AomiCommitRules> = {}): AomiCommitRules => ({
+  verdict: "go",
+  revision: 3,
+  title: "Within your rules",
+  coverage: "full",
+  reasons: [],
+  checks: [],
+  ...extra,
+});
+
 describe("TransactionReview labels", () => {
   afterEach(cleanup);
 
@@ -105,16 +115,16 @@ describe("TransactionReview labels", () => {
   it("names what the group does, singular and plural", () => {
     show(transactions(1));
     expect(
-      screen.getByRole("button", { name: "Send transaction" }),
+      screen.getByRole("button", { name: "Sign transaction" }),
     ).toBeEnabled();
     cleanup();
     show(transactions(3));
-    const send = screen.getByRole("button", { name: "Send 3 transactions" });
+    const send = screen.getByRole("button", { name: "Sign 3 transactions" });
     expect(send).toBeEnabled();
-    expect(within(send).getByText("Send 3")).toHaveClass(
+    expect(within(send).getByText("Sign 3")).toHaveClass(
       "@max-[14.5rem]/review:inline",
     );
-    expect(within(send).getByText("Send 3 transactions")).toHaveClass(
+    expect(within(send).getByText("Sign 3 transactions")).toHaveClass(
       "@max-[14.5rem]/review:hidden",
     );
     cleanup();
@@ -128,8 +138,8 @@ describe("TransactionReview labels", () => {
       batchProgress: { current: 1, total: 2 },
     };
     const { rerender } = show(transactions(2), queued);
-    expect(screen.getByRole("button", { name: "Send 1 of 2" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Send all" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Sign 1 of 2" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Sign all" })).toBeEnabled();
 
     rerender(
       <TransactionReview
@@ -141,7 +151,7 @@ describe("TransactionReview labels", () => {
       />,
     );
     expect(screen.getByRole("button", { name: "Signing…" })).toBeDisabled();
-    expect(screen.queryByRole("button", { name: "Send all" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sign all" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Working/ })).toBeNull();
   });
 
@@ -255,7 +265,7 @@ describe("TransactionReview labels", () => {
       },
     });
     expect(
-      screen.getByRole("button", { name: "Send transaction" }),
+      screen.getByRole("button", { name: "Sign transaction" }),
     ).toBeEnabled();
     expect(screen.getByRole("button", { name: "Reject" })).toBeEnabled();
   });
@@ -285,7 +295,7 @@ describe("TransactionReview labels", () => {
     );
     expect(screen.getAllByText("This contract is new.")).toHaveLength(1);
     expect(
-      screen.getByRole("button", { name: "Send transaction" }),
+      screen.getByRole("button", { name: "Sign transaction" }),
     ).toBeEnabled();
   });
 
@@ -358,16 +368,19 @@ describe("TransactionReview labels", () => {
       },
     } as unknown as WalletActionRequest;
     // No rules, or rules that do not ask about it.
-    for (const rules of [undefined, { asks: [], limits: [] }]) {
+    for (const rules of [undefined, judged()]) {
       show(request, { rules });
       expect(screen.getAllByText(drain)).toHaveLength(1);
       cleanup();
     }
     show(request, {
-      rules: {
-        asks: [{ reason: "warning", title: "Warning", detail: drain }],
-        limits: [],
-      },
+      rules: judged({
+        verdict: "owner",
+        title: "Needs you",
+        reasons: [
+          { kind: "warning", needs: "owner", text: drain, chain: null },
+        ],
+      }),
     });
     expect(screen.getAllByText(drain)).toHaveLength(1);
   });
@@ -444,7 +457,7 @@ describe("TransactionReview labels", () => {
     screen.getByRole("button", { name: "No coverage · Simulation passed" });
     expect(rows()).toEqual(["ContractNo package knows it"]);
     expect(
-      screen.getByRole("button", { name: "Send transaction" }),
+      screen.getByRole("button", { name: "Sign transaction" }),
     ).toBeEnabled();
   });
 
@@ -488,78 +501,133 @@ describe("TransactionReview labels", () => {
     expect(screen.getByText("To Test, your agent wallet")).toBeInTheDocument();
   });
 
-  it("opens by itself only over a limit, and offers to raise it", () => {
-    const limit = (adds: string) => ({
-      rule: "aave",
-      label: "Aave · 0.03 USDC a day",
-      symbol: "USDC",
-      limit: "0.03",
-      used: "0.01",
-      adds,
-    });
-    const safe = {
+  const aave = (asked: string, over: boolean) => ({
+    limit: "aave",
+    name: "Aave today",
+    token: "usdc",
+    symbol: "USDC",
+    amount: "0.03",
+    used: "0.01",
+    asked,
+    over,
+    on_chain: false,
+  });
+  const safe = () =>
+    ({
       ...transactions(1),
       transactionSafety: transactionSafety([[]]),
-    } as WalletActionRequest;
-    show(safe, {
-      rules: { asks: [], limits: [limit("0.01")] },
-      onAllow: vi.fn(),
-    });
-    expect(
-      screen.getByRole("button", { name: "Full coverage · Within your rules" }),
-    ).toHaveAttribute("aria-expanded", "false");
-    expect(screen.getByLabelText("Rules")).toHaveTextContent(
-      "Aave today0.02 of 0.03 USDC",
-    );
-    cleanup();
+    }) as WalletActionRequest;
 
-    const onAllow = vi.fn();
+  it("says one thing for a request within the rules, and opens to its limits", () => {
+    show(safe(), { rules: judged({ checks: [aave("0.01", false)] }) });
+    expect(
+      screen.getByRole("button", { name: "Within your rules · Full coverage" }),
+    ).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText(/Simulation passed/)).toBeNull();
+    expect(screen.getByLabelText("Rules").textContent).toBe(
+      "Aave today0.02 / 0.03 USDC",
+    );
+    expect(
+      screen.getByRole("button", { name: "Sign transaction" }),
+    ).toBeEnabled();
+  });
+
+  it("opens by itself over a limit, and offers to raise it", () => {
+    const onRaise = vi.fn();
     const onApprove = vi.fn();
-    const { container } = show(safe, {
-      rules: {
-        asks: [
+    show(safe(), {
+      rules: judged({
+        verdict: "ask",
+        title: "Over your Aave limit",
+        reasons: [
           {
-            reason: "over_rule",
-            title: "Above your rule · 0.01 USDC over",
-            detail: "0.02 USDC fits now",
-            allow: {
-              id: "aave",
-              action: "spend",
-              token: "usdc",
-              symbol: "USDC",
-              limit: { amount: "0.04", per: "day" },
-              place: { kind: "app", id: "aave" },
-              since: 1,
-            },
+            kind: "limit",
+            needs: "tap",
+            text: 'Over the limit "Spend 0.03 USDC a day" (Aave)',
+            chain: null,
+            limit: "aave",
+            raise: { limit: "aave", amount: "0.04" },
           },
         ],
-        // The one it breaks shows; the ones it keeps to do not.
-        limits: [
-          { ...limit("0.03"), rule: "any", label: "Any app · 100 USDC a day" },
-          limit("0.03"),
+        checks: [
+          { ...aave("0.03", false), limit: "all", name: "USDC", amount: "100" },
+          aave("0.03", true),
         ],
-      },
-      approveLabel: "Approve once",
+      }),
       onApprove,
-      onAllow,
+      onRaise,
     });
     expect(
-      screen.getByRole("button", {
-        name: "Full coverage · Over your Aave limit",
-      }),
+      screen.getByRole("button", { name: "Over your Aave limit" }),
     ).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("region", { name: "Rules" }).textContent).toBe(
-      "Aave today0.04 of 0.03 USDCRaising sets it to 0.04 USDC a day.",
-    );
-    // Shares of the whole bar: amounts under 1 still fill it.
-    const shares = [
-      ...container.querySelectorAll<HTMLElement>("[style*='flex']"),
-    ].map((part) => Number(part.style.flexGrow));
-    expect(shares.reduce((sum, share) => sum + share)).toBeCloseTo(100);
-    fireEvent.click(screen.getByRole("button", { name: "Approve once" }));
+    // What it is over comes first.
+    expect(
+      within(screen.getByRole("list", { name: "Rules" }))
+        .getAllByRole("listitem")
+        .map((row) => row.textContent),
+    ).toEqual(["Aave today0.04 / 0.03 USDC", "USDC0.04 / 100 USDC"]);
+    fireEvent.click(screen.getByRole("button", { name: "Sign once" }));
     expect(onApprove).toHaveBeenCalledOnce();
-    fireEvent.click(screen.getByRole("button", { name: "Approve and raise" }));
-    expect(onAllow).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("button", { name: "Raise limit" }));
+    expect(onRaise).toHaveBeenCalledOnce();
+  });
+
+  it("lists every reason to ask", () => {
+    show(safe(), {
+      rules: judged({
+        verdict: "owner",
+        coverage: "partial",
+        title: "New address",
+        reasons: [
+          {
+            kind: "address",
+            needs: "owner",
+            text: "0x4E27…0001 may not get money without asking on Base",
+            chain: "eip155:8453",
+          },
+          {
+            kind: "app_asks",
+            needs: "tap",
+            text: "Aave asks you first on Base",
+            chain: "eip155:8453",
+          },
+        ],
+      }),
+    });
+    screen.getByRole("button", {
+      name: "New address · Partial coverage",
+      expanded: true,
+    });
+    expect(
+      within(screen.getByRole("list", { name: "Rules" }))
+        .getAllByRole("listitem")
+        .map((row) => row.textContent),
+    ).toEqual([
+      "0x4E27…0001 may not get money without asking on Base",
+      "Aave asks you first on Base",
+    ]);
+  });
+
+  it("offers no signature for what the rules refuse", () => {
+    show(safe(), {
+      rules: judged({
+        verdict: "refuse",
+        title: "Wallet paused",
+        reasons: [
+          {
+            kind: "paused",
+            needs: "owner",
+            text: "This wallet is paused",
+            chain: null,
+          },
+        ],
+      }),
+    });
+    expect(screen.getByText("This wallet is paused")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /Sign/ })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Reject request" }),
+    ).toBeEnabled();
   });
 });
 
@@ -571,8 +639,8 @@ describe("TransactionReview labels stay on one line", () => {
 
   it("has a short form for each label and never lets a button wrap", () => {
     const { container } = show(transactions(3));
-    const send = screen.getByRole("button", { name: "Send 3 transactions" });
-    expect(send).toHaveTextContent("Send 3 transactionsSend 3");
+    const send = screen.getByRole("button", { name: "Sign 3 transactions" });
+    expect(send).toHaveTextContent("Sign 3 transactionsSign 3");
     expect(send.className).toMatch(/(^|\s)h-9(\s|$)/);
     expect(send.className).toMatch(/\bwhitespace-nowrap\b/);
     expect(send.className).not.toMatch(/\bwhitespace-normal\b/);
@@ -583,7 +651,7 @@ describe("TransactionReview labels stay on one line", () => {
     expect(screen.getByTestId("aomi-tx-review").className).toContain(
       "@container/review",
     );
-    const short = within(send).getByText("Send 3");
+    const short = within(send).getByText("Sign 3");
     expect(short).toHaveAttribute("aria-hidden", "true");
     expect(short.className).toContain("@max-[14.5rem]/review:inline");
     // The meta line: the address short (6…4), then truncated.
@@ -600,17 +668,17 @@ describe("TransactionReview labels stay on one line", () => {
     expect(screen.getByRole("button", { name: "Signing…" })).toBeDisabled();
   });
 
-  it("splits into Send 1 of 3 | Send all, short form 1 of 3", () => {
+  it("splits into Sign 1 of 3 | Sign all, short form 1 of 3", () => {
     show(transactions(2), {
       onApproveAll: vi.fn(),
       batchProgress: { current: 1, total: 3 },
     });
-    const one = screen.getByRole("button", { name: "Send 1 of 3" });
+    const one = screen.getByRole("button", { name: "Sign 1 of 3" });
     expect(within(one).getByText("1 of 3")).toHaveAttribute(
       "aria-hidden",
       "true",
     );
-    expect(screen.getByRole("button", { name: "Send all" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Sign all" })).toBeEnabled();
   });
 
   it("names the checks in full and shows the short form when narrow", () => {

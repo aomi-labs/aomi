@@ -1,82 +1,54 @@
 "use client";
 
-import { Fragment, useContext, useEffect, useMemo, useState } from "react";
-import {
-  perWords,
-  ruleChangePath,
-  ruleUse,
-  shortAddress,
-  tokenChainLabel,
-  type AomiAgentWallet,
-  type AomiRule,
-  type AomiRuleCatalog,
-  type AomiRuleHistoryLine,
-  type AomiRuleView,
-  type AomiWalletRules,
-} from "@aomi-labs/client";
+import { useContext, useMemo, useState, type ReactNode } from "react";
+import type { AomiAgentWallet, AomiRules } from "@aomi-labs/client";
 import { useDisplayQuery } from "@aomi-labs/react";
 import { BrandMark } from "@/account/account-management/controls";
 import { AGENT_WALLET } from "@/account/account-management/wallet-model";
-import { agentWalletsQuery, ruleCatalogQuery } from "@/account/account-queries";
+import { agentWalletsQuery } from "@/account/account-queries";
 import { requestSettingsOpen } from "@/account/settings-events";
 import { useShellAomi } from "@/account/transport";
-import { WalletMenu } from "@/account/wallet-menu";
-import { useApprovalAuthority } from "@/commit/approval-authority";
 import { useFrameNavigation } from "@/frame/navigation";
 import {
-  GaugeIcon,
-  HandIcon,
-  PaperPlaneTiltIcon,
+  GlobeIcon,
   PlusIcon,
-  ReceiptIcon,
   ScrollIcon,
+  SquaresFourIcon,
+  UserIcon,
 } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
-import { ago, plural } from "@/lib/format";
+import { ShowMoreButton } from "@/portfolio/parts";
 import { ScheduledContext } from "@/scheduled/frame";
 import { LoadState } from "@/scheduled/load-state";
 import { testIds } from "@/test-ids";
 import { AomiButton } from "@/ui/aomi/button";
 import { EmptyState } from "@/ui/aomi/empty-state";
-import { LedgerGroup, LedgerRow, ledgerTable } from "@/ui/aomi/ledger-table";
-import { Menu, MenuCaret } from "@/ui/aomi/menu";
+import { ledgerTable } from "@/ui/aomi/ledger-table";
+import { listGroupClass } from "@/ui/aomi/list-group";
+import { Menu } from "@/ui/aomi/menu";
 import { Notice } from "@/ui/aomi/notice";
 import { PageBar, PageTools } from "@/ui/aomi/page-bar";
 import { PageTitle, pageLayout } from "@/ui/aomi/page-layout";
+import { ScrollRows } from "@/ui/aomi/scroll-rows";
 import { SectionTabs } from "@/ui/aomi/section-tabs";
-import { StartCards } from "@/ui/aomi/start-cards";
 import { SignInPrompt } from "@/wallet/picker/sign-in-prompt";
-import { approveOwnChange } from "./rule-change-card";
-import { RuleForm } from "./rule-form";
-import { PlaceMark, RuleChains, RuleTokenMark } from "./rule-marks";
+import { RuleChangePanel } from "./rule-change-card";
+import { RuleChanges } from "./rule-changes";
+import type { CatalogRead } from "./rule-form";
+import { PlaceMark, RuleTokenMark } from "./rule-marks";
+import { EntryRow, LimitTile, RestRow, rowColumns } from "./rule-row";
 import {
-  actionWords,
-  defaultsLabel,
-  draftOf,
-  emptyDraft,
-  NEAR,
-  ownRules,
-  placeLabel,
-  RULE_STARTS,
-  ruleAction,
-  ruleDefaults,
-  tokenLabel,
-  walletPositions,
-  withDefault,
-  type RuleDefaults,
-  type RuleDraft,
-  type RulePosition,
-} from "./rules-model";
-import { rulesErrorCode, rulesFailure } from "./rules-format";
+  RuleSheet,
+  useRuleCatalog,
+  useSaveRules,
+  type RuleTarget,
+} from "./rule-sheet";
+import { entryViews, everywhereLimits, type EntryView } from "./rules-model";
 import { useRules } from "./use-rules";
 
-const TABS = ["Rules", "History"] as const;
-const START_ICONS = [GaugeIcon, ReceiptIcon, PaperPlaneTiltIcon];
+const TABS = ["Rules", "Changes"] as const;
 
-/**
- * What each agent wallet's agent may do without asking, for every agent wallet
- * or the one picked. A change made here is approved by saving it.
- */
+/** What one agent wallet's agent may do without asking, and who changed it. */
 export function RulesPage({ wallet }: { wallet?: string }) {
   const { viewer, restoring } = useContext(ScheduledContext)!;
   return (
@@ -85,655 +57,387 @@ export function RulesPage({ wallet }: { wallet?: string }) {
       className="text-aomi-fg @container min-h-0 flex-1 overflow-y-auto"
     >
       <div className={pageLayout}>
+        <PageTitle title="Rules" />
         {viewer ? (
-          <Rules key={viewer} picked={wallet} />
+          <Wallets key={viewer} picked={wallet} />
+        ) : restoring ? (
+          <LoadState list what="your rules" />
         ) : (
-          <>
-            <PageTitle title="Rules" />
-            {restoring ? (
-              <LoadState list what="your rules" />
-            ) : (
-              <SignInPrompt
-                icon={<ScrollIcon />}
-                title="Your rules are private"
-              />
-            )}
-          </>
+          <SignInPrompt icon={<ScrollIcon />} title="Your rules are private" />
         )}
       </div>
     </div>
   );
 }
 
-function Rules({ picked }: { picked?: string }) {
-  const aomi = useShellAomi();
-  const { navigate } = useFrameNavigation();
-  const agents = useDisplayQuery(agentWalletsQuery(aomi));
-  const wallets = useMemo(
-    () =>
-      (agents.data?.wallets ?? []).filter(
-        (wallet) => wallet.archived_at === null,
-      ),
-    [agents.data],
-  );
-  const { held, read, set } = useRules(
-    aomi,
-    wallets.map(({ id }) => id),
-  );
-  const catalog = useDisplayQuery(ruleCatalogQuery(aomi)).data ?? null;
-  const [tab, setTab] = useState<(typeof TABS)[number]>("Rules");
-  const [query, setQuery] = useState("");
-  const [form, setForm] = useState<{ wallet: string; draft: RuleDraft }>();
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string>();
-  const positions = usePositions(
-    aomi,
-    wallets.find(({ id }) => id === form?.wallet),
-  );
-
-  const chosen = wallets.find(({ id }) => id === picked);
-  const pages = wallets.flatMap((wallet) => {
-    const rules = held.get(wallet.id);
-    if (!rules || rules === "failed") return [];
-    return [{ wallet, rules, own: ownRules(rules.rules) }];
-  });
-  const failed = wallets.filter(({ id }) => held.get(id) === "failed");
-  const loading = !agents.data || pages.length + failed.length < wallets.length;
-  // A wallet as it came has nothing to show, unless it was picked.
-  const changed = pages.filter(({ rules, own }) => {
-    const { apps, sends } = ruleDefaults(rules.rules);
-    return own.length || !apps || sends || rules.pending || rules.stopped_until;
-  });
-  const listed = chosen
-    ? pages.filter(({ wallet }) => wallet.id === chosen.id)
-    : changed;
-  const fresh = !failed.length && !changed.length;
-
-  const open = (draft: RuleDraft, wallet = chosen?.id ?? wallets[0]?.id) => {
-    if (!wallet) return;
-    setError(undefined);
-    setForm({ wallet, draft });
-  };
-  /** Writes over the rules shown here: ones changed elsewhere since are read
-   * again, not overwritten. */
-  const change = async (
-    wallet: string,
-    write: (
-      held: AomiWalletRules,
-    ) => Promise<{ status: string; rules: AomiWalletRules }>,
-    fallback = "Couldn’t save that rule. Try again.",
-  ) => {
-    const now = held.get(wallet);
-    if (!now || now === "failed") return;
-    setSaving(true);
-    setError(undefined);
-    try {
-      const { status, rules } = await write(now);
-      // The owner asked for it here, so saving it is approving it.
-      const pending = status === "waiting" ? rules.pending : null;
-      set(pending ? await approveOwnChange(aomi, pending) : rules);
-      setForm(undefined);
-    } catch (caught) {
-      // The form holds a rule as it was: it starts again from what is there now.
-      if (rulesErrorCode(caught) === "rules_changed") setForm(undefined);
-      setError(rulesFailure(caught, fallback));
-      read(wallet);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const body = () => {
-    if (agents.isError && !agents.data)
-      return (
-        <LoadState
-          what="your agent wallets"
-          failed
-          retry={() => void agents.refetch()}
-        />
-      );
-    if (loading) return <LoadState list what="your rules" />;
-    if (!wallets.length)
-      return (
-        <EmptyState
-          icon={<ScrollIcon />}
-          title="No agent wallets yet"
-          description="Rules say what an agent may do with its wallet."
-          action={
-            <AomiButton onClick={() => requestSettingsOpen("account")}>
-              Open wallets
-            </AomiButton>
-          }
-        />
-      );
-    if (fresh)
-      return (
-        <>
-          <p className="type-body text-aomi-muted -mt-2">
-            Your agent can use apps on its own and asks before it sends money to
-            anyone. Add a rule to set your own limits.
-          </p>
-          <StartCards
-            title="Start with a rule"
-            cards={RULE_STARTS.map(({ draft, ...card }, index) => ({
-              ...card,
-              kind: actionWords(draft.action),
-              Icon: START_ICONS[index]!,
-              onPick: () => open(draft),
-            }))}
-          />
-        </>
-      );
-    return (
-      <>
-        <PageBar
-          tabs={
-            <SectionTabs
-              label="Rules"
-              items={TABS}
-              value={tab}
-              onChange={setTab}
-              counts={{
-                Rules: listed.reduce((sum, { own }) => sum + own.length, 0),
-              }}
-            />
-          }
-        >
-          <PageTools
-            search={{
-              label: `Search ${tab.toLowerCase()}`,
-              query,
-              onChange: setQuery,
-            }}
-          >
-            <WalletMenu
-              wallets={wallets.map(({ id, name, addresses }) => ({
-                id,
-                name,
-                brand: AGENT_WALLET,
-                addresses: addresses.map(({ address }) => address),
-              }))}
-              totals={
-                new Map(pages.map(({ wallet, own }) => [wallet.id, own.length]))
-              }
-              format={(count) => plural(count, "rule")}
-              value={chosen?.id ?? "all"}
-              onChange={(id) =>
-                navigate({
-                  name: "rules",
-                  wallet: id === "all" ? undefined : id,
-                })
-              }
-            />
-          </PageTools>
-        </PageBar>
-        {failed.length ? (
-          <Notice onRetry={() => failed.forEach(({ id }) => read(id))}>
-            Couldn’t load the rules of{" "}
-            {failed.map(({ name }) => name).join(", ")}.
-          </Notice>
-        ) : null}
-        {tab === "History" ? (
-          <RuleHistory
-            aomi={aomi}
-            wallets={chosen ? [chosen] : wallets}
-            catalog={catalog}
-            query={query}
-          />
-        ) : (
-          <RuleLedger
-            listed={listed}
-            catalog={catalog}
-            query={query}
-            onClear={() => setQuery("")}
-            busy={saving}
-            onOpen={(wallet, rule) => open(draftOf(rule), wallet)}
-            onDefault={(wallet, key, on) =>
-              void change(wallet, (now) =>
-                aomi.account.rules.change(wallet, {
-                  revision: now.revision,
-                  rules: withDefault(
-                    now.rules.map(({ rule }) => rule),
-                    key,
-                    on,
-                  ),
-                }),
-              )
-            }
-          />
-        )}
-      </>
+function Wallets({ picked }: { picked?: string }) {
+  const agents = useDisplayQuery(agentWalletsQuery(useShellAomi()));
+  const { wallets, chosen } = useMemo(() => {
+    const all = agents.data?.wallets ?? [];
+    // An archived wallet's rules can still be read, by its own link.
+    const wallets = all.filter(
+      ({ id, archived_at }) => archived_at === null || id === picked,
     );
-  };
-
-  return (
-    <>
-      <PageTitle title="Rules">
-        <AomiButton
-          variant="primary"
-          disabled={loading || !wallets.length}
-          onClick={() => open(emptyDraft())}
-        >
-          <PlusIcon />
-          Add rule
-        </AomiButton>
-      </PageTitle>
-      {error && !form ? <Notice>{error}</Notice> : null}
-      {body()}
-      {form ? (
-        <RuleForm
-          onClose={() => setForm(undefined)}
-          wallets={wallets}
-          wallet={form.wallet}
-          onWallet={(wallet) => setForm({ ...form, wallet })}
-          initial={form.draft}
-          catalog={catalog}
-          positions={positions}
-          saving={saving}
-          error={error}
-          onSave={(rule) =>
-            void change(form.wallet, (now) =>
-              aomi.account.rules.save(now, rule),
-            )
-          }
-          onDelete={() =>
-            void change(
-              form.wallet,
-              (now) => aomi.account.rules.remove(now, form.draft.id!),
-              "Couldn’t delete that rule. Try again.",
-            )
-          }
-        />
-      ) : null}
-    </>
-  );
-}
-
-/** The wallet's positions: Take out can name one of them. */
-function usePositions(
-  aomi: ReturnType<typeof useShellAomi>,
-  wallet?: AomiAgentWallet,
-) {
-  const [positions, setPositions] = useState<RulePosition[]>([]);
-  const addresses = wallet?.addresses.map(({ address }) => address).join();
-  useEffect(() => {
-    setPositions([]);
-    if (!addresses) return;
-    let live = true;
-    aomi.portfolio.get({ wallets: addresses.split(","), stored: true }).then(
-      (read) => live && setPositions(walletPositions(read.wallets)),
-      () => undefined,
-    );
-    return () => {
-      live = false;
+    return {
+      wallets,
+      chosen: wallets.find(({ id }) => id === picked) ?? wallets[0],
     };
-  }, [aomi, addresses]);
-  return positions;
-}
-
-const mark =
-  "bg-aomi-surface rounded-control text-aomi-fg grid size-8 shrink-0 place-items-center";
-const columns = cn(ledgerTable.columns, ledgerTable.head);
-
-function RuleLedger({
-  listed,
-  catalog,
-  query,
-  onClear,
-  busy,
-  onOpen,
-  onDefault,
-}: {
-  listed: {
-    wallet: AomiAgentWallet;
-    rules: AomiWalletRules;
-    own: AomiRuleView[];
-  }[];
-  catalog: AomiRuleCatalog | null;
-  query: string;
-  onClear: () => void;
-  busy: boolean;
-  onOpen: (wallet: string, rule: AomiRule) => void;
-  onDefault: (wallet: string, key: keyof RuleDefaults, on: boolean) => void;
-}) {
-  const wanted = query.trim().toLowerCase();
-  const groups = listed
-    .map((group) => ({
-      ...group,
-      own: group.own.filter(({ rule, label }) =>
-        [
-          label,
-          rule.name,
-          placeLabel(rule.place, catalog),
-          tokenLabel(rule),
-          ...(rule.chains?.map(tokenChainLabel) ?? ["All chains"]),
-        ]
-          .join(" ")
-          .toLowerCase()
-          .includes(wanted),
-      ),
-    }))
-    .filter(({ own }) => !wanted || own.length);
-  if (!groups.length)
+  }, [agents.data, picked]);
+  if (!agents.data)
+    return (
+      <LoadState
+        list
+        what="your agent wallets"
+        failed={agents.isError}
+        retry={() => void agents.refetch()}
+      />
+    );
+  if (!chosen)
     return (
       <EmptyState
-        compact
-        title="No matching rules"
+        icon={<ScrollIcon />}
+        title="No agent wallets yet"
+        description="Rules say what an agent may do with its wallet."
         action={
-          <AomiButton size="sm" onClick={onClear}>
-            Show all
+          <AomiButton onClick={() => requestSettingsOpen("account")}>
+            Open wallets
           </AomiButton>
         }
       />
     );
-  return (
-    <div>
-      <div className={columns}>
-        <span>Rule</span>
-        <span>Limit</span>
-        <span>Chains</span>
-        <span className="pr-[22px] text-right">Used</span>
-      </div>
-      {groups.map(({ wallet, rules, own }) => (
-        <Fragment key={wallet.id}>
-          <LedgerGroup>
-            <BrandMark brand={AGENT_WALLET} size={16} box={16} />
-            <span className="text-aomi-fg truncate">{wallet.name}</span>
-            <span className="font-normal whitespace-nowrap max-sm:hidden">
-              {wallet.addresses
-                .map(({ address }) => shortAddress(address))
-                .join(" · ")}
-            </span>
-            <Defaults
-              value={ruleDefaults(rules.rules)}
-              wallet={wallet.name}
-              disabled={busy}
-              onChange={(key, on) => onDefault(wallet.id, key, on)}
-            />
-          </LedgerGroup>
-          <WalletNote rules={rules} />
-          {own.map(({ rule, ...view }) => (
-            <LedgerRow
-              key={rule.id}
-              mark={
-                <span className={mark}>
-                  <PlaceMark place={rule.place} className="size-5" />
-                </span>
-              }
-              name={rule.name ?? placeLabel(rule.place, catalog)}
-              description={
-                <span className="truncate">
-                  {actionWords(ruleAction(rule))}
-                  {rule.name ? ` · ${placeLabel(rule.place, catalog)}` : null}
-                </span>
-              }
-              detail={
-                <span className="flex items-center gap-1.5">
-                  <RuleLimit rule={rule} />
-                  {rule.chains ? <RuleChains chains={rule.chains} /> : null}
-                </span>
-              }
-              cells={[
-                <>
-                  <RuleTokenMark
-                    rule={rule}
-                    catalog={catalog}
-                    className="text-aomi-fg size-4"
-                  />
-                  <RuleLimit rule={rule} />
-                </>,
-                <RuleChains key="chains" chains={rule.chains} />,
-              ]}
-              end={<RuleUsage view={{ rule, ...view }} />}
-              open={() => onOpen(wallet.id, rule)}
-            />
-          ))}
-          {own.length ? null : (
-            <p className="type-meta text-aomi-muted py-3.5">
-              No rules for this wallet.
-            </p>
-          )}
-        </Fragment>
-      ))}
-    </div>
-  );
+  return <WalletPage key={chosen.id} wallets={wallets} wallet={chosen} />;
 }
 
-const RuleLimit = ({ rule }: { rule: AomiRule }) => (
-  <span>
-    <span className="text-aomi-fg">
-      {rule.limit ? `${rule.limit.amount} ` : null}
-      {tokenLabel(rule)}
-    </span>{" "}
-    {rule.limit ? perWords(rule.limit.per) : "no limit"}
-  </span>
-);
-
-/** `0.02 / 0.03` over a small bar, amber near the limit. */
-function RuleUsage({ view }: { view: AomiRuleView }) {
-  const use = ruleUse(view);
-  if (use === null) return <span>–</span>;
-  const near = use >= NEAR;
-  return (
-    <span className="flex flex-col items-end gap-1.5 whitespace-nowrap tabular-nums">
-      <span>
-        <span className={near ? "text-aomi-warning-ink" : "text-aomi-fg"}>
-          {view.used}
-        </span>{" "}
-        / {view.rule.limit!.amount}
-      </span>
-      <span className="bg-aomi-border block h-1 w-20 overflow-hidden rounded-full">
-        <span
-          className={cn(
-            "block h-full rounded-full",
-            near ? "bg-aomi-warning" : "bg-aomi-accent",
-          )}
-          style={{ width: `${use * 100}%` }}
-        />
-      </span>
-    </span>
-  );
-}
-
-/** What the agent does where no rule says, and the menu that changes it. */
-function Defaults({
-  value,
+function WalletPage({
+  wallets,
   wallet,
-  disabled,
-  onChange,
 }: {
-  value: RuleDefaults;
-  wallet: string;
-  disabled: boolean;
-  onChange: (key: keyof RuleDefaults, on: boolean) => void;
+  wallets: readonly AomiAgentWallet[];
+  wallet: AomiAgentWallet;
 }) {
-  const options = (key: keyof RuleDefaults) =>
-    [true, false].map((on) => ({
-      id: `${key}:${on}`,
-      label: on ? "Go ahead" : "Ask me",
-      onSelect: () => {
-        if (value[key] !== on) onChange(key, on);
-      },
-    }));
-  return (
-    <Menu
-      label={`What ${wallet} does without a rule`}
-      align="end"
-      disabled={disabled}
-      value={[`apps:${value.apps}`, `sends:${value.sends}`]}
-      groups={[
-        { label: "Apps", options: options("apps") },
-        { label: "Sends", options: options("sends") },
-      ]}
-    >
-      <button
-        type="button"
-        className="hover:text-aomi-fg data-[state=open]:text-aomi-fg ml-auto flex min-w-0 items-center gap-1 text-left font-normal transition-colors"
-      >
-        <span className="truncate">Otherwise: {defaultsLabel(value)}</span>
-        <MenuCaret className="size-3 text-current" />
-      </button>
-    </Menu>
-  );
-}
+  const aomi = useShellAomi();
+  const { navigate } = useFrameNavigation();
+  const catalog = useRuleCatalog();
+  const { rules, read, retry, set } = useRules(aomi, wallet.id);
+  const { saving, error, clear, save } = useSaveRules(set);
+  const [tab, setTab] = useState<(typeof TABS)[number]>("Rules");
+  const [target, setTarget] = useState<RuleTarget | null>(null);
+  const [change, setChange] = useState<string>();
+  const ready = rules && rules !== "failed" ? rules : null;
+  const open = (next: RuleTarget | null) => {
+    clear();
+    setTarget(next);
+  };
+  const readOnly =
+    ready?.wallet.standing === "archived" || wallet.archived_at !== null;
+  const waiting = ready?.waiting;
 
-/** What holds a wallet up: the agent stopped it, or a change waits. */
-function WalletNote({ rules }: { rules: AomiWalletRules }) {
-  const authority = useApprovalAuthority();
-  const line =
-    "type-meta text-aomi-muted border-aomi-border-soft flex items-center gap-1.5 border-b py-2.5";
   return (
     <>
-      {rules.stopped_until ? (
-        <p className={line}>
-          <HandIcon className="size-4 shrink-0" />
-          Stopped by the agent until 00:00 UTC
-        </p>
+      <PageBar
+        tabs={
+          <SectionTabs
+            label="Rules"
+            items={TABS}
+            value={tab}
+            onChange={setTab}
+            waiting={waiting ? { Changes: 1 } : undefined}
+          />
+        }
+      >
+        <PageTools>
+          <Menu
+            label="Wallet"
+            align="end"
+            search={wallets.length > 7 ? "wallets" : undefined}
+            value={wallet.id}
+            options={wallets.map(({ id, name }) => ({
+              id,
+              label: name,
+              leading: <BrandMark brand={AGENT_WALLET} size={14} box={16} />,
+            }))}
+            onChange={(id) => navigate({ name: "rules", wallet: id })}
+          />
+        </PageTools>
+      </PageBar>
+      {error && !target ? <Notice>{error}</Notice> : null}
+      {tab === "Changes" ? (
+        <RuleChanges
+          walletId={wallet.id}
+          revision={`${ready?.revision}:${waiting?.id}`}
+          onOpen={setChange}
+        />
+      ) : ready ? (
+        <RuleSections
+          rules={ready}
+          catalog={catalog}
+          readOnly={readOnly}
+          onOpen={open}
+        />
+      ) : (
+        <LoadState
+          list
+          what="your rules"
+          failed={rules === "failed"}
+          retry={() => retry(wallet.id)}
+        />
+      )}
+      {ready && target ? (
+        <RuleSheet
+          target={target}
+          onTarget={open}
+          rules={ready}
+          catalog={catalog}
+          readOnly={readOnly}
+          saving={saving}
+          error={error}
+          onSave={(edit) =>
+            void save(ready, edit).then((outcome) => {
+              if (outcome === "failed") return;
+              // What the form was made from is gone: the page shows what is.
+              setTarget(null);
+              if (outcome === "moved") read(wallet.id);
+            })
+          }
+        />
       ) : null}
-      {rules.pending ? (
-        <p className={line}>
-          A change is waiting for approval
-          {authority ? (
-            <a
-              href={ruleChangePath(rules.pending.id)}
-              className="text-aomi-fg ml-auto font-medium"
-            >
-              Review
-            </a>
-          ) : null}
-        </p>
+      {change ? (
+        <RuleChangePanel
+          backdrop
+          client={aomi}
+          changeId={change}
+          onDecided={set}
+          onClose={() => setChange(undefined)}
+        />
       ) : null}
     </>
   );
 }
 
-/** What the wallets did that their rules counted, newest first. */
-function RuleHistory({
-  aomi,
-  wallets,
-  catalog,
-  query,
+function Section({
+  title,
+  add,
+  onAdd,
+  children,
 }: {
-  aomi: ReturnType<typeof useShellAomi>;
-  wallets: readonly AomiAgentWallet[];
-  catalog: AomiRuleCatalog | null;
-  query: string;
+  title: string;
+  add: string;
+  /** Left out for rules that can only be read. */
+  onAdd?: () => void;
+  children: ReactNode;
 }) {
-  const [lines, setLines] = useState<
-    (AomiRuleHistoryLine & { wallet: string })[] | "failed"
-  >();
-  const [reads, setReads] = useState(0);
-  const ids = wallets.map(({ id }) => id).join();
-  useEffect(() => {
-    let live = true;
-    setLines(undefined);
-    Promise.all(
-      wallets.map(async ({ id, name }) =>
-        (await aomi.account.rules.history(id)).map((line) => ({
-          ...line,
-          wallet: name,
-        })),
-      ),
-    ).then(
-      (all) => live && setLines(all.flat().sort((a, b) => b.at - a.at)),
-      () => live && setLines("failed"),
-    );
-    return () => {
-      live = false;
-    };
-    // The wallets by id: a refreshed list of the same ones is no new read.
-  }, [aomi, ids, reads]);
-  if (!lines || lines === "failed")
-    return (
-      <LoadState
-        list
-        what="the history"
-        failed={lines === "failed"}
-        retry={() => setReads((count) => count + 1)}
-      />
-    );
-  const wanted = query.trim().toLowerCase();
-  const shown = lines.filter(({ place, symbol, chain }) =>
-    `${place} ${symbol} ${tokenChainLabel(chain)}`
-      .toLowerCase()
-      .includes(wanted),
-  );
-  if (!shown.length)
-    return (
-      <EmptyState
-        compact
-        title={lines.length ? "No matches" : "Nothing here yet"}
-        description={
-          lines.length ? undefined : "What counts against a rule shows up here."
-        }
-      />
-    );
   return (
-    <div>
-      <div className={columns}>
-        <span>Where</span>
-        <span>Amount</span>
-        <span>Chain</span>
-        <span className="text-right">When</span>
+    <section aria-label={title} className="flex flex-col gap-2">
+      <div className="flex min-h-7 items-center justify-between">
+        <h2 className="type-row">{title}</h2>
+        {onAdd ? (
+          <AomiButton
+            variant="ghost"
+            size="sm"
+            className="-mr-2"
+            onClick={onAdd}
+          >
+            <PlusIcon />
+            {add}
+          </AomiButton>
+        ) : null}
       </div>
-      {shown.map((line, index) => {
-        const app = catalog?.apps.find(({ label }) => label === line.place);
-        const token = catalog?.tokens.find(
-          ({ symbol }) => symbol === line.symbol,
-        );
-        const amount = (
-          <span className="text-aomi-fg">
-            {line.amount} {line.symbol}
-          </span>
-        );
-        return (
-          <LedgerRow
-            key={`${line.at}-${index}`}
-            mark={
-              <span className={mark}>
-                <PlaceMark
-                  className="size-5"
-                  place={
-                    app
-                      ? { kind: "app", id: app.id }
-                      : line.action === "send"
-                        ? { kind: "address", address: line.place }
-                        : { kind: "any_app" }
-                  }
-                />
-              </span>
-            }
-            name={
-              (line.action === "send"
-                ? shortAddress(line.place)
-                : line.place) || "–"
-            }
-            description={
-              <span className="truncate">
-                {actionWords(line.action)}
-                {wallets.length > 1 ? ` · ${line.wallet}` : null}
-              </span>
-            }
-            detail={amount}
-            cells={[
-              <>
-                <RuleTokenMark
-                  rule={{ token: token?.id, symbol: line.symbol }}
-                  catalog={catalog}
-                  className="text-aomi-fg size-4"
-                />
-                {amount}
-              </>,
-              <RuleChains key="chains" chains={[line.chain]} />,
-            ]}
-            end={
-              <span title={new Date(line.at * 1000).toLocaleString()}>
-                {ago(line.at)}
-              </span>
+      {children}
+    </section>
+  );
+}
+
+/** The first few, then the rest behind a button, scrolling inside itself. */
+function Few<T>({
+  items,
+  first,
+  label,
+  mark,
+  children,
+}: {
+  items: readonly T[];
+  first: number;
+  label: string;
+  mark: (item: T) => ReactNode;
+  children: (shown: readonly T[]) => ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  if (items.length <= first) return children(items);
+  return (
+    <>
+      {open ? (
+        <ScrollRows max={420} label={label} className="-mx-2 px-2">
+          {children(items)}
+        </ScrollRows>
+      ) : (
+        children(items.slice(0, first))
+      )}
+      <div className="pt-2">
+        <ShowMoreButton
+          open={open}
+          count={items.length - first}
+          usd={null}
+          marks={items.slice(first, first + 3).map((item, index) => (
+            <span
+              key={index}
+              className="flex size-[18px] items-center justify-center"
+            >
+              {mark(item)}
+            </span>
+          ))}
+          onToggle={() => setOpen(!open)}
+        />
+      </div>
+    </>
+  );
+}
+
+const Head = ({ first }: { first: string }) => (
+  <div className={cn(rowColumns, ledgerTable.head)}>
+    <span>{first}</span>
+    <span>Access</span>
+    <span>Limit</span>
+    <span className="pr-[22px] text-right">Used</span>
+  </div>
+);
+
+function RuleSections({
+  rules,
+  catalog: { data: catalog },
+  readOnly,
+  onOpen,
+}: {
+  rules: AomiRules;
+  catalog: CatalogRead;
+  readOnly: boolean;
+  onOpen: (target: RuleTarget) => void;
+}) {
+  const limits = everywhereLimits(rules);
+  const apps = entryViews(rules, "app");
+  const everywhere = limits.length > 0;
+  const add = (target: RuleTarget) =>
+    readOnly ? undefined : () => onOpen(target);
+  const rows = (kind: EntryView["kind"], first: number, label: string) => (
+    <Few
+      items={kind === "app" ? apps : entryViews(rules, "address")}
+      first={first}
+      label={label}
+      mark={({ entry }) => (
+        <PlaceMark place={{ kind, who: entry.who }} className="size-3" />
+      )}
+    >
+      {(shown) =>
+        shown.map((view) => (
+          <EntryRow
+            key={view.entry.who}
+            view={view}
+            everywhere={everywhere}
+            catalog={catalog}
+            onOpen={() =>
+              onOpen({ on: "entry", kind, who: view.entry.who, step: "view" })
             }
           />
-        );
-      })}
-    </div>
+        ))
+      }
+    </Few>
+  );
+  return (
+    <>
+      <Section
+        title="Everywhere"
+        add="Add token"
+        onAdd={add({ on: "new-limit" })}
+      >
+        {everywhere ? (
+          <Few
+            items={limits}
+            first={3}
+            label="Everywhere limits"
+            mark={({ limit }) => (
+              <RuleTokenMark token={limit.token} catalog={catalog} />
+            )}
+          >
+            {(shown) => (
+              <div className="grid grid-cols-1 gap-3 @[34rem]:grid-cols-2 @[52rem]:grid-cols-3">
+                {shown.map((view) => (
+                  <LimitTile
+                    key={view.limit.id}
+                    view={view}
+                    catalog={catalog}
+                    onOpen={() =>
+                      onOpen({ on: "limit", id: view.limit.id, step: "view" })
+                    }
+                  />
+                ))}
+              </div>
+            )}
+          </Few>
+        ) : (
+          <div
+            className={cn(
+              listGroupClass,
+              "flex min-h-16 items-center gap-3 px-4 py-3",
+            )}
+          >
+            <GlobeIcon
+              aria-hidden
+              className="text-aomi-muted size-5 shrink-0"
+            />
+            <span className="type-row min-w-0 flex-1 font-medium">
+              No limit
+            </span>
+            {readOnly ? null : (
+              <AomiButton
+                variant="primary"
+                size="sm"
+                onClick={() => onOpen({ on: "new-limit" })}
+              >
+                Set a limit
+              </AomiButton>
+            )}
+          </div>
+        )}
+      </Section>
+      <Section
+        title="Apps"
+        add="Add app"
+        onAdd={add({ on: "new-entry", kind: "app" })}
+      >
+        <div>
+          <Head first="App" />
+          <RestRow
+            icon={<SquaresFourIcon className="size-4" />}
+            name="Other supported apps"
+            description={
+              apps.length
+                ? "Every app without a row"
+                : "Every app Aomi supports"
+            }
+            access={rules.coverage.other_apps.text}
+            limit={
+              rules.rules.other_apps === "run" ? { everywhere } : undefined
+            }
+            onOpen={add({ on: "other-apps" })}
+          />
+          {rows("app", 5, "Apps")}
+        </div>
+      </Section>
+      <Section
+        title="Addresses"
+        add="Add address"
+        onAdd={add({ on: "new-entry", kind: "address" })}
+      >
+        <div>
+          <Head first="Address" />
+          <RestRow
+            icon={<UserIcon className="size-4" />}
+            name="New addresses"
+            description="And unknown contracts"
+            access="Asks you first"
+          />
+          {rows("address", 3, "Addresses")}
+        </div>
+      </Section>
+    </>
   );
 }

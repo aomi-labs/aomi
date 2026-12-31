@@ -14,6 +14,7 @@ import {
   seedAccountOverview,
 } from "@/test/account-overview-fixture";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
+import { entry, rulesOf } from "@/account/rules/test-fixtures";
 import { AgentWalletsSection } from "./agent-wallets-section";
 
 const navigate = vi.hoisted(() => vi.fn());
@@ -177,17 +178,6 @@ const agentRow = (
 const rows = [agentRow(EVM, "12"), agentRow(SVM, "13", true)];
 
 /** `GET /v1/account/agent-wallets/g-trading/rules`. */
-const walletRules = (extra: object = {}) => ({
-  agent_wallet_id: "g-trading",
-  wallet_name: "Trading",
-  revision: 1,
-  rules: [],
-  stopped_until: null,
-  pending: null,
-  ask_mode: "ask_aomi",
-  ...extra,
-});
-
 let list: { pause_all: boolean; wallets: object[] };
 let calls: { method: string; path: string; body: unknown }[] = [];
 let respond: (method: string, path: string) => Response | undefined;
@@ -635,29 +625,11 @@ describe("Agent wallets band", () => {
   });
 
   it("leads from a wallet to its connections and its live rules, and has no rules once archived", async () => {
-    const rule = (id: string, extra: object = {}) => ({
-      rule: {
-        id,
-        action: "spend",
-        place: { kind: "app", id },
-        since: 1_760_000_000,
-        ...extra,
-      },
-      label: id,
-      sentence: `Spend on ${id}`,
-      used: "0",
-      held: "0",
-    });
     respond = (_method, path) =>
       path.endsWith("/rules")
         ? Response.json(
-            walletRules({
-              rules: [
-                rule("jupiter"),
-                rule("kamino"),
-                // Ended: listed in Rules, not counted here.
-                rule("orca", { until: 1_760_000_100 }),
-              ],
+            rulesOf({
+              apps: [entry("jupiter"), entry("kamino")],
             }),
           )
         : undefined;
@@ -668,7 +640,6 @@ describe("Agent wallets band", () => {
     try {
       await renderSection();
       const sheet = await manage("Trading");
-      // Orca's has ended, so it is not counted.
       const rules = await within(sheet).findByRole("button", {
         name: "Rules 2",
       });
@@ -678,7 +649,7 @@ describe("Agent wallets band", () => {
       ).toBeNull();
       expect(
         calls.some(
-          (call) => call.path === "/v1/account/agent-wallets/g-trading/rules",
+          (call) => call.path === "/v1/account/wallets/g-trading/rules",
         ),
       ).toBe(true);
       fireEvent.click(rules);
