@@ -32,12 +32,20 @@ type Asset = {
 export const askLines = (view: Pick<CommitRefView, "rules">): string[] =>
   (view.rules?.reasons ?? []).map(({ text }) => plain(text));
 
-/** Whether guards cover the request, and why not when they don't. */
-export function guardLine(review: CommitReview | undefined): string {
+/** How the wallet's rules judged the request and whether everything was
+ * checked; without rules, whether guards cover it, and why not. */
+export function guardLine(
+  review: CommitReview | undefined,
+  rules?: CommitRefView["rules"],
+): string {
   const eligibility = reviewEligibility(review);
   const reason = plain(eligibility?.reason ?? "no reason given");
   if (eligibility?.state === "blocked") return `Blocked: ${reason}`;
   if (eligibility?.state === "unresolved") return `Not cleared: ${reason}`;
+  if (rules)
+    return plain(
+      `${rules.title} · ${rules.coverage === "full" ? "Full" : "Partial"} coverage`,
+    );
   const coverage = review?.transactionSafety?.assessment.coverage;
   if (coverage === "supported") return "Full coverage";
   return coverage === "partial" ? `Partial coverage: ${reason}` : "No coverage";
@@ -138,7 +146,7 @@ export class Card {
     readonly view: CommitRefView,
     review: CommitReview | undefined,
   ) {
-    this.guard = guardLine(review);
+    this.guard = guardLine(review, view.rules);
     this.asks = askLines(view);
     this.count = view.batch?.ordered_commit_ids.length ?? 1;
     if (this.count > 1) this.lines.push(`Decides all ${this.count}, in order`);

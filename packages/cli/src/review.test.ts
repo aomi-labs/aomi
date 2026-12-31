@@ -397,6 +397,7 @@ it("shows what the rules ask, and what a debt grows by", () => {
     "Over the limit: 80 USDC left, this takes 150 USDC",
     "Aave asks you first on Base",
   ]);
+  expect(card.guard).toBe("Over your Aave limit · Full coverage");
   const text = card.lines.join("\n");
   expect(text).toContain("! Over the limit: 80 USDC left");
   expect(text).toContain("! Aave asks you first on Base");
