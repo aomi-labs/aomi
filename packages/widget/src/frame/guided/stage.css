@@ -767,6 +767,55 @@
   }
 }
 
+/* On a laptop's short window the next step of a result stays in view: Back
+   stands in the bar, what opens shares one line, and the headline follows the
+   height. */
+@media (max-height: 59.99rem) {
+  @container (min-width: 1040px) {
+    .aomi-guided-stage .aui-guided-back {
+      position: relative;
+      width: fit-content;
+      margin-block: -3.875rem 1.125rem;
+      padding-inline: max(var(--guided-side), var(--guided-pad) + 7.5rem) 0;
+    }
+    .aomi-guided-stage
+      .aui-exchange
+      .aomi-guided[data-layout][data-kind="outcome"] {
+      --guided-h1: clamp(
+        3rem,
+        var(--guided-h) * 0.11 - 1.95rem,
+        var(--guided-w) * 0.047
+      );
+      padding-top: 1.25rem;
+    }
+    .aomi-guided-stage .aomi-guided-body {
+      display: grid;
+      grid-template-columns: max-content 1fr;
+      align-items: baseline;
+      justify-items: start;
+      column-gap: 1.5rem;
+      margin-top: 1.25rem;
+    }
+    .aomi-guided-stage
+      .aomi-guided-body
+      > :not(
+        .aui-guided-details:not([open]),
+        .aui-md:has(> .aui-guided-details:only-child:not([open]))
+      ) {
+      grid-column: 1 / -1;
+    }
+    .aomi-guided-stage .aomi-guided-body .aui-guided-details {
+      margin-bottom: 0;
+    }
+    .aomi-guided-stage .aomi-guided-body summary {
+      font-size: var(--guided-small);
+    }
+    .aomi-guided-stage .aomi-guided-body .aui-guest-invite {
+      margin-top: 0;
+    }
+  }
+}
+
 /* A question of its own: the words and its buttons go on in the words' column,
    and the choices stand where an answer has its picture. */
 @container (min-width: 1040px) {

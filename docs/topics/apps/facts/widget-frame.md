@@ -390,7 +390,9 @@ paths resolve evidence within their own block. Only complete role sets drive a
 relationship, with single readings or the pearl as fallbacks. Readings keep
 their units, times and sources in a disclosure, in plain words
 (`frame/guided/words.ts`). The backend names each subject. A raw id is left out.
-On a phone the sign-in button of a result stays above the composer. A result has up
+On a phone the sign-in button of a result stays above the composer. In a wide
+window under 60rem high, Back moves into the bar and the result closes its gaps.
+A result has up
 to two facts, and with none its headline, picture and button stay. An invalid
 summary leaves the ordinary answer available. Messages without a block keep their
 ordinary Markdown and the `{{offer_sign_in}}` invitation.

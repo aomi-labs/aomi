@@ -1265,6 +1265,81 @@ test("guided result and guest exit", async ({ widget, agent, page }, info) => {
   expect(agent.starts().map((s) => s.message)).toEqual([question]);
 });
 
+test("a result's next step is in view on a laptop", async ({
+  widget,
+  agent,
+  page,
+}) => {
+  const question = "Where will BTC's price go after the ETF outflows?";
+  const story = {
+    ...suggestions[0]!,
+    label: "Bitcoin (BTC) ETF Outflows Hit $7.3B in 2026, a First Losing Year",
+    prompt: question + " Ask my view first, then help me decide.",
+    // [wallets] holds the fake turn open for appendTurnEvents.
+    url: "https://news.example/btc#[wallets]",
+    askView: true,
+  };
+  await showStory(widget, story);
+  await button(page, story.label + ". " + question).click();
+  await button(page, "Bullish").click();
+  await expect(widget.stop).toBeVisible();
+  agent.appendTurnEvents(agent.sessions()[0]!.id, [
+    { ...holdingsRead, type: "tool_complete", result: {} },
+    {
+      type: "message",
+      sender: "agent",
+      message_key: "laptop-answer",
+      content: "Source and time for this example.",
+      onboarding: {
+        facts: [
+          {
+            text: "Recent price strength contrasts with a difficult year for ETF flows.",
+          },
+          {
+            text: "Improving flows could support a recovery, but they do not guarantee one.",
+          },
+        ],
+        result: {
+          status: "found",
+          // Three lines at every size here.
+          headline:
+            "Cautiously bullish on Bitcoin, with fund flows still a risk",
+          action: {
+            kind: "explore",
+            target: "conversation",
+            gate: "guest",
+            label: "Explore alternatives",
+          },
+        },
+        visual: { relation: "single", refs: { value: "price" } },
+        evidence: {
+          price: {
+            subject: "coingecko:bitcoin",
+            metric: "price",
+            value: "50961",
+            unit: "usd",
+            basis: "read",
+            source: "defillama_prices",
+            asOf: "2026-12-31T08:58:07.000Z",
+          },
+        },
+      },
+    },
+    { type: "turn_state_changed", state: "complete" },
+  ]);
+  const next = button(page, "Explore alternatives");
+  await expect(next).toBeVisible();
+  for (const [width, height] of [
+    [1366, 768],
+    [1280, 720],
+    [1440, 780],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    // No scrolling first.
+    await expect(next).toBeInViewport({ ratio: 1 });
+  }
+});
+
 test("the opening scene moves with the guest's motion preference", async ({
   widget,
   page,
