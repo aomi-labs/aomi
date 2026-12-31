@@ -425,10 +425,15 @@ shown as the host printed it, with its sign, precision and period, or not at all
 The time is the source's own. A result without one backs no card. The story must be a search result from the last two days
 about the same asset. A card that fails any of this is dropped.
 
-A batch lasts up to 30 minutes per location and ends before its oldest figure
-turns an hour old. While one is researched, or for up to five minutes after
-one fails, others get 503 with `retry-after`. The page asks again every 20
-seconds for that long.
+A batch stays fresh per location for up to 30 minutes, until its oldest
+figure turns one hour old or its oldest story turns 48 hours old.
+`GET /api/onboarding?allowStale=1` prefers fresh ideas and uses `no-store`.
+Only a fallback carries `X-Aomi-Stale: 1`. It keeps each card until six hours
+after its original reading or 48 hours after publication, whichever comes
+first. Source times stay unchanged and `expiresAt` marks the first remaining
+expiry. A plain GET refreshes the batch. If another request is researching
+it, Edge returns 503 with `Retry-After: 20` and `X-Aomi-Pending: 1`. Failures,
+their cooldown (up to five minutes) and rate limits omit the pending header.
 `OPENING_LIMIT` bounds starts. The dial shows the whole batch. A new
 batch arrives by itself when the old one ends. It waits until the visitor has stopped turning the
 dial, and takes the same places. A card links to its story. The panel also lists editable starters for
