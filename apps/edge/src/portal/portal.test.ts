@@ -2809,7 +2809,7 @@ describe("Build REST OAuth", () => {
   }
 
   it.each([
-    ["/v1/run", "aomi:read"],
+    ["/v1/run", "aomi:read aomi:execute"],
     [build, "aomi:read"],
     [build + "/retrieve", "aomi:act"],
     [build + "/commit", "aomi:execute"],
@@ -2820,7 +2820,11 @@ describe("Build REST OAuth", () => {
     expect(payload).toMatchObject({ sub: "acct-user", auth_source: "oauth", scope, client_id: "client-1", resource: PORTAL + "/v1/pipeline" });
     expect(payload.grant_id).toBeUndefined();
     expect(seen[0].headers.cookie).toBeUndefined();
-    expect(seen[0].headers["x-aomi-grant-budget-microusd"]).toBe(scope === "aomi:read" ? undefined : "5000000");
+    expect(seen[0].headers["x-aomi-grant-budget-microusd"]).toBe(scope.startsWith("aomi:read") ? undefined : "5000000");
+  });
+  it.each(["aomi:read", "aomi:act"])("forwards a run from a grant holding %s with aomi:read only", async (scope) => {
+    expect((await send("/v1/run", scope)).status).toBe(200);
+    expect((await upstreamBearer(seen[0])).payload.scope).toBe("aomi:read");
   });
   it("rejects cross-audience, guest, insufficient and unbudgeted grants before forwarding", async () => {
     expect((await send(build, "aomi:read", { audience: "/v1/mcp" })).status).toBe(401);
