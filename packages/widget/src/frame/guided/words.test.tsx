@@ -67,7 +67,7 @@ it("names both ends of the fan, the higher rate on top", () => {
 it("lists readings in plain words", () => {
   const block = {
     facts: [],
-    evidence: { a: reading(), b: compound },
+    evidence: { a: reading(), b: { ...compound, basis: "user" } },
     visual: {
       relation: "comparison",
       event: "rates",
@@ -77,5 +77,8 @@ it("lists readings in plain words", () => {
   render(<GuidedEvidence block={block} />);
   expect(screen.getAllByRole("listitem")[0]).toHaveTextContent(
     /^Base USDC\/Aave · yearly rate · 3\.72%evm call at Base block 77353795 · Dec 30, 8:05 PM UTC$/,
+  );
+  expect(screen.getAllByRole("listitem")[1]).toHaveTextContent(
+    "2.97%user · evm call",
   );
 });

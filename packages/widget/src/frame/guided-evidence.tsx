@@ -138,7 +138,7 @@ function Reading({ value }: { value: Evidence }) {
         </small>
       )}
       <small className="block">
-        {value.basis === "estimate" && "estimate · "}
+        {/estimate|user|example/.test(value.basis) && `${value.basis} · `}
         {plainSource(value.source)} ·{" "}
         <time dateTime={value.asOf}>{formatTime(value.asOf)}</time>
       </small>
