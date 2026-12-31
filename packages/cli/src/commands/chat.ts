@@ -99,7 +99,7 @@ export function commitEvent(commit: CommitHandle) {
     kind: commit.kind,
     state: commit.state,
     signUrl: commit.signUrl,
-    asks: commit.view.rules?.asks ?? [],
+    reasons: commit.view.rules?.reasons ?? [],
   };
 }
 

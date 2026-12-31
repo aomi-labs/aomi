@@ -1,13 +1,22 @@
 import {
   AomiApiError,
+  limitPlace,
+  RULE_ACTIONS,
   RULE_ERROR_CODES,
+  RULE_PERS,
+  rulesDraft,
   tokenChainLabel,
   type Aomi,
-  type AomiRule,
+  type AomiAgentWallet,
+  type AomiRuleAction,
+  type AomiRuleCatalog,
   type AomiRuleChange,
-  type AomiRulesChangeResult,
-  type AomiRulesProposal,
-  type AomiWalletRules,
+  type AomiRuleEntry,
+  type AomiRuleLimitCover,
+  type AomiRuleLimitDraft,
+  type AomiRulePer,
+  type AomiRules,
+  type AomiRulesDraft,
 } from "@aomi-labs/client";
 import {
   CliError,
@@ -19,10 +28,18 @@ import {
   usage,
   type ConnectFlags,
 } from "../context";
-import { readArgs } from "./pipeline";
+import { plain } from "../trace";
 
 export type Flags = ConnectFlags & { json?: boolean; wallet?: string };
-type WriteFlags = Flags & { yes?: boolean };
+export type SetFlags = Flags & {
+  action?: string;
+  market?: string;
+  on?: string[];
+  name?: string;
+  ask?: boolean;
+};
+type Draft = AomiRulesDraft["rules"];
+type Row = AomiRuleEntry<AomiRuleLimitDraft>;
 
 function timeLeft(expiresAt: number): string {
   const seconds = expiresAt - Math.floor(Date.now() / 1000);
@@ -32,52 +49,65 @@ function timeLeft(expiresAt: number): string {
     : `${Math.max(1, Math.floor(seconds / 60))} min left`;
 }
 
-const changeLines = (change: AomiRuleChange) =>
-  change.lines.map((line) => `${line.loosens ? "↑" : "-"} ${line.text}`);
+const changeLines = (change: Pick<AomiRuleChange, "lines">) =>
+  change.lines.map(({ text, was, looser }) =>
+    plain(`${looser ? "↑" : "-"} ${text}${was ? ` (was: ${was})` : ""}`),
+  );
 
-const day = (seconds: number) =>
-  `${new Date(seconds * 1000).toISOString().slice(0, 10)} UTC`;
+const chainsOf = (chains: readonly string[]) =>
+  chains.map(tokenChainLabel).join(", ");
 
-/** One wallet: its rules with what they used, any waiting change. */
-export function rulesLines(rules: AomiWalletRules): string[] {
-  const lines = [`${rules.wallet_name}  ${rules.agent_wallet_id}`];
-  if (!rules.rules.length) lines.push("  No rules: every request asks you");
-  else
-    lines.push(
-      ...table([
-        ["ID", "RULE", "USED", "UNTIL"],
-        ...rules.rules.map(({ rule, sentence, used, held }) => [
-          rule.id ?? "-",
-          sentence,
-          rule.limit
-            ? `${used} / ${rule.limit.amount}${Number(held) ? ` (+${held} held)` : ""}`
-            : "-",
-          rule.until ? day(rule.until) : "always",
-        ]),
-      ]).map((row) => `  ${row}`),
-    );
-  if (rules.stopped_until)
-    lines.push(`  Stopped by the agent until ${day(rules.stopped_until)}`);
-  const pending = rules.pending;
-  if (pending) {
-    lines.push(`  Pending ${pending.id} · ${timeLeft(pending.expires_at)}`);
-    for (const line of changeLines(pending)) lines.push(`    ${line}`);
-  }
-  return lines;
+/** Every place with what runs there, its limits and what they used. */
+export function rulesLines(rules: AomiRules): string[] {
+  const { everywhere, apps, addresses, other_apps } = rules.coverage;
+  const rows: string[][] = [];
+  const add = (
+    place: string,
+    access: string | undefined,
+    limits: readonly AomiRuleLimitCover[],
+  ) => {
+    const lines = [
+      ...(access ? [[access, ""]] : []),
+      ...limits.map(({ text, used }) => [text, used ? `${used} used` : ""]),
+    ];
+    lines.forEach((line, at) => rows.push([at ? "" : place, ...line]));
+  };
+  add("Everywhere", everywhere.length ? undefined : "No limit", everywhere);
+  for (const { name, access, chains, limits } of apps)
+    add(name, `${access.text} · ${chainsOf(chains)}`, limits);
+  add("Other apps", other_apps.text, []);
+  for (const { address, name, access, chains, limits } of addresses)
+    add(name ?? address, `${access.text} · ${chainsOf(chains)}`, limits);
+  add("New addresses", "Asks you first", []);
+  const { waiting, wallet } = rules;
+  return [
+    `${wallet.name}${wallet.standing === "active" ? "" : ` · ${wallet.standing}`}`,
+    ...table(rows).map((row) => `  ${row}`),
+    ...(waiting?.expires_at
+      ? [
+          `  Waiting for you · ${waiting.id} · ${timeLeft(waiting.expires_at)}`,
+          ...changeLines(waiting).map((line) => `    ${line}`),
+        ]
+      : []),
+  ].map(plain);
 }
 
 const changeUrl = (flags: ConnectFlags, id: string) =>
   `${baseUrlOf(flags)}/rules/${encodeURIComponent(id)}`;
 
-const active = async (aomi: Aomi) =>
+const active = async (aomi: Aomi): Promise<AomiAgentWallet[]> =>
   (await aomi.account.wallets.agentWallets()).wallets.filter(
     (wallet) => wallet.archived_at === null,
   );
 
-/** `--wallet`, else the account's one agent wallet. */
+/** `--wallet` by id or name, else the account's one agent wallet. */
 export async function walletOf(aomi: Aomi, flags: Flags): Promise<string> {
-  if (flags.wallet) return flags.wallet;
+  const { wallet: asked } = flags;
   const wallets = await active(aomi);
+  if (asked) {
+    const named = wallets.filter(({ name }) => same(name, asked));
+    return named.length === 1 ? named[0]!.id : asked;
+  }
   if (wallets.length === 1) return wallets[0]!.id;
   throw usage(
     wallets.length
@@ -90,7 +120,7 @@ export async function walletOf(aomi: Aomi, flags: Flags): Promise<string> {
 export async function list(flags: Flags): Promise<void> {
   const aomi = await connect(flags);
   const ids = flags.wallet
-    ? [flags.wallet]
+    ? [await walletOf(aomi, flags)]
     : (await active(aomi)).map((wallet) => wallet.id);
   if (!ids.length) return out(flags.json ? "" : "No agent wallets yet");
   for (const [index, id] of ids.entries()) {
@@ -104,19 +134,29 @@ export async function list(flags: Flags): Promise<void> {
   }
 }
 
-/** `aomi rules history`: what the wallet did lately that its rules counted. */
-export async function history(flags: Flags): Promise<void> {
+/** `aomi rules changes`: what changed, and who did it. */
+export async function changes(flags: Flags): Promise<void> {
   const aomi = await connect(flags);
-  const lines = await aomi.account.rules.history(await walletOf(aomi, flags));
-  if (flags.json) return json(lines);
-  if (!lines.length) return out("Nothing counted yet");
+  const page = await aomi.account.rules.changes(await walletOf(aomi, flags));
+  if (flags.json) return json(page);
+  if (!page.changes.length) return out("No changes yet");
   table([
-    ["WHEN", "WHAT", "WHERE"],
-    ...lines.map((line) => [
-      new Date(line.at * 1000).toISOString().slice(0, 16).replace("T", " "),
-      `${line.action} ${line.amount} ${line.symbol}${line.held ? " (held)" : ""}`,
-      `${line.place} · ${tokenChainLabel(line.chain)}`,
-    ]),
+    ["WHEN", "BY", "STATE", "WHAT"],
+    ...page.changes.flatMap((change) =>
+      changeLines(change).map((line, at) =>
+        at
+          ? ["", "", "", line]
+          : [
+              new Date(change.made_at * 1000)
+                .toISOString()
+                .slice(0, 16)
+                .replace("T", " "),
+              plain(change.by.name),
+              change.state,
+              line,
+            ],
+      ),
+    ),
   ]).forEach((row) => out(row));
 }
 
@@ -124,7 +164,7 @@ export async function history(flags: Flags): Promise<void> {
 async function open(
   aomi: Aomi,
   id: string,
-  { wallet }: Flags,
+  flags: Flags,
 ): Promise<AomiRuleChange> {
   let change: AomiRuleChange;
   try {
@@ -137,13 +177,12 @@ async function open(
       throw new CliError(`No rule change ${id} on this account`);
     throw error;
   }
-  if (change.state !== "awaiting_owner")
+  if (change.state !== "waiting")
+    throw new CliError(`This change isn't waiting for you (${change.state})`);
+  const wallet = flags.wallet && (await walletOf(aomi, flags));
+  if (wallet && wallet !== change.wallet.id)
     throw new CliError(
-      `This change isn't waiting for approval (${change.state})`,
-    );
-  if (wallet && wallet !== change.agent_wallet_id)
-    throw new CliError(
-      `Change ${id} is for wallet ${change.agent_wallet_id}, not ${wallet}. Nothing was decided`,
+      `Change ${id} is for wallet ${change.wallet.id}, not ${wallet}. Nothing was decided`,
     );
   return change;
 }
@@ -156,136 +195,324 @@ const notOwner = (error: unknown) =>
 /** What a refused write or decision means here; anything else is rethrown. */
 function refusal(error: unknown, url: string): never {
   if (error instanceof AomiApiError) {
-    if (
-      error.code === RULE_ERROR_CODES.changeNotOpen ||
-      error.code === RULE_ERROR_CODES.changed
-    )
-      throw new CliError(
-        "It was already decided, or the rules changed: aomi rules",
-      );
+    if (error.code === RULE_ERROR_CODES.changed)
+      throw new CliError("The rules changed: aomi rules");
+    if (error.code === RULE_ERROR_CODES.changeNotOpen)
+      throw new CliError("It was already decided: aomi rules");
+    if (error.code === RULE_ERROR_CODES.changeExpired)
+      throw new CliError("It expired: aomi rules");
     if (notOwner(error))
-      throw new CliError(`This sign-in can't approve; open ${url}`, 3);
+      throw new CliError(`This sign-in can't decide it; open ${url}`, 3);
   }
   throw error;
 }
 
 const decide =
-  (verb: "approve" | "decline", done: string) =>
+  (answer: "approve" | "decline", done: string) =>
   async (flags: Flags, id: string): Promise<void> => {
     const aomi = await connect(flags);
     await open(aomi, id, flags);
     try {
-      const rules = await aomi.account.rules[`${verb}Change`](id);
-      if (flags.json) return json(rules);
+      const result = await aomi.account.rules.answerChange(id, answer);
+      if (flags.json) return json(result);
       out(done);
-      rulesLines(rules).forEach((line) => out(line));
+      rulesLines(result.rules).forEach((line) => out(line));
     } catch (error) {
       refusal(error, changeUrl(flags, id));
     }
   };
 
 /** `aomi rules approve <id>`: the change applies. */
-export const approve = decide("approve", "Approved");
+export const approve = decide("approve", "Saved");
 
 /** `aomi rules decline <id>`: the rules stay as they are. */
-export const decline = decide("decline", "Declined");
+export const decline = decide("decline", "Rejected");
 
 /**
- * Writes, or asks for `proposal` where this sign-in may not write, and says
- * how it landed: applied, unchanged, or waiting for approval. With `--yes` a
- * waiting change is approved here too. Waiting exits 3.
+ * Saves an edit with the owner's own session. Another sign-in asks for it
+ * instead, and prints the page where the owner answers. Waiting exits 3.
  */
-async function report(
-  flags: WriteFlags,
+async function change(
+  flags: Flags,
   aomi: Aomi,
-  walletId: string,
-  write: () => Promise<AomiRulesChangeResult>,
-  proposal: AomiRulesProposal,
+  held: AomiRules,
+  edit: (rules: Draft) => Draft,
 ): Promise<void> {
-  let asked = false;
-  const result = await write()
+  const { rules } = aomi.account;
+  const { id } = held.wallet;
+  const draft = rulesDraft(held);
+  const next = { ...draft, rules: edit(draft.rules) };
+  const result = await rules
+    .save(id, next)
     .catch((error: unknown) => {
       if (!notOwner(error)) throw error;
-      asked = true;
-      return aomi.account.rules.propose(walletId, proposal);
+      return rules.propose(id, next);
     })
-    .catch((error: unknown) => refusal(error, baseUrlOf(flags)));
-  let { status, rules } = result;
-  const filed = status === "waiting" ? rules.pending : null;
-  if (filed && flags.yes)
-    try {
-      rules = await aomi.account.rules.approveChange(filed.id);
-      status = "applied";
-    } catch (error) {
-      // It stays filed: say so, with where the owner approves it.
-      if (!notOwner(error)) refusal(error, changeUrl(flags, filed.id));
-      asked = true;
-    }
-  if (flags.json)
-    json({ status, ...(filed ? { change_id: filed.id } : {}), rules });
-  else {
-    out(
-      status === "unchanged"
-        ? "No change"
-        : status === "applied"
-          ? "Applied"
-          : `Filed as ${filed!.id} · waiting for approval`,
-    );
-    if (status === "waiting" && filed) {
-      changeLines(filed).forEach((line) => out(`  ${line}`));
-      out(
-        asked
-          ? `Approve at ${changeUrl(flags, filed.id)}`
-          : `aomi rules approve ${filed.id}`,
-      );
-    }
+    .catch((error: unknown) => {
+      if (
+        error instanceof AomiApiError &&
+        error.code === RULE_ERROR_CODES.unchanged
+      )
+        return { status: "unchanged" as const, rules: held, sign: [] };
+      return refusal(error, baseUrlOf(flags));
+    });
+  const filed = result.status === "waiting" ? result.rules.waiting : null;
+  if (filed) process.exitCode = 3;
+  if (flags.json) return json(result);
+  if (filed) {
+    out("Waiting for you");
+    changeLines(filed).forEach((line) => out(`  ${line}`));
+    return out(`Save or reject it at ${changeUrl(flags, filed.id)}`);
   }
-  if (status === "waiting") process.exitCode = 3;
+  out(result.status === "unchanged" ? "No change" : "Saved");
+  rulesLines(result.rules).forEach((line) => out(line));
 }
 
-/**
- * `aomi rules add <json | path>`: add one rule, or put it in place of the one
- * with its id. The server checks it and says what it means.
- */
-export async function add(flags: WriteFlags, input?: string): Promise<void> {
-  if (!input) throw usage("aomi rules add <json | path>");
-  let rule: AomiRule;
-  try {
-    rule = (await readArgs(input)) as AomiRule;
-  } catch (error) {
-    if (error instanceof SyntaxError)
-      throw usage(`rule: not JSON (${error.message})`);
-    throw error;
-  }
-  if (!rule || typeof rule.place !== "object" || !rule.place)
-    throw usage(
-      'rule: needs a place, e.g. {"action":"spend","token":"usdc","limit":{"amount":"200","per":"day"},"place":{"kind":"app","id":"uniswap"}}',
-    );
-  const aomi = await connect(flags);
-  const walletId = await walletOf(aomi, flags);
-  const held = await aomi.account.rules.get(walletId);
-  const replaces = held.rules.some((view) => view.rule.id === rule.id);
-  await report(
-    flags,
-    aomi,
-    walletId,
-    () => aomi.account.rules.save(held, rule),
-    { set: [rule], ...(replaces ? { remove: [rule.id!] } : {}) },
+const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+/** A token by its symbol or catalog id; an asset id goes as it is. */
+function tokenOf({ tokens }: AomiRuleCatalog, asked: string): string {
+  const token = tokens.find(
+    ({ id, symbol }) => same(id, asked) || same(symbol, asked),
+  );
+  if (token) return token.id;
+  if (asked.includes("/")) return asked;
+  throw usage(
+    `No token ${asked}. Use a symbol, or an asset id like eip155:8453/erc20:0x…`,
   );
 }
 
-/** `aomi rules remove <rule-id>`. */
-export async function remove(flags: WriteFlags, id: string) {
+function chainOf({ chains }: AomiRuleCatalog, asked: string): string {
+  const chain = chains.find(
+    ({ id, name }) => same(id, asked) || same(name, asked),
+  );
+  if (chain) return chain.id;
+  throw usage(
+    `No chain ${asked}. Use ${chains.map(({ name }) => name.toLowerCase()).join(", ")}`,
+  );
+}
+
+const isAddress = (value: string) =>
+  /^0x[0-9a-fA-F]{40}$/.test(value) ||
+  /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(value);
+
+type Place =
+  | { kind: "everywhere" }
+  | { kind: "other-apps" }
+  | { kind: "apps" | "addresses"; who: string; name: string; chains: string[] };
+
+/** The place a command names: everywhere, other-apps, an app or an address. */
+function placeOf(
+  asked: string,
+  held: AomiRules,
+  catalog: AomiRuleCatalog,
+): Place {
+  if (same(asked, "everywhere")) return { kind: "everywhere" };
+  if (same(asked, "other-apps")) return { kind: "other-apps" };
+  const app = catalog.apps.find(
+    ({ id, name }) => same(id, asked) || same(name, asked),
+  );
+  if (app)
+    return { kind: "apps", who: app.id, name: app.name, chains: app.chains };
+  const known = held.rules.addresses.find(
+    ({ who, name }) => who === asked || (name && same(name, asked)),
+  );
+  const who = known?.who ?? asked;
+  if (known || isAddress(who))
+    return {
+      kind: "addresses",
+      who,
+      name: known?.name ?? who,
+      // Every chain it can be on.
+      chains: catalog.chains
+        .map(({ id }) => id)
+        .filter((id) => id.startsWith("solana:") !== who.startsWith("0x")),
+    };
+  // One the catalog no longer lists can still be removed.
+  const gone = held.rules.apps.find(({ who }) => same(who, asked));
+  if (gone)
+    return { kind: "apps", who: gone.who, name: gone.who, chains: gone.chains };
+  throw usage(
+    `No place ${asked}. Use everywhere, other-apps, an app or an address`,
+  );
+}
+
+const PLURAL: Record<string, AomiRulePer> = {
+  tx: "transaction",
+  daily: "day",
+  weekly: "week",
+};
+function perOf(asked: string): AomiRulePer {
+  const word = asked.toLowerCase();
+  const per = PLURAL[word] ?? (word as AomiRulePer);
+  if (RULE_PERS.includes(per)) return per;
+  throw usage(`How often is one of ${RULE_PERS.join(", ")}`);
+}
+function actionOf(asked: string | undefined, { kind }: Place): AomiRuleAction {
+  if (!asked) return kind === "addresses" ? "send" : "spend";
+  const action = asked.toLowerCase().replace("-", "_") as AomiRuleAction;
+  if (RULE_ACTIONS.includes(action)) return action;
+  throw usage(
+    `--action is one of ${RULE_ACTIONS.join(", ").replace("_", "-")}`,
+  );
+}
+
+/** The limits with this one in place of the one that counts the same. */
+function putLimit(
+  limits: readonly AomiRuleLimitDraft[],
+  limit: AomiRuleLimitDraft,
+): AomiRuleLimitDraft[] {
+  const counts = ({ action, token, per, position }: AomiRuleLimitDraft) =>
+    [action, token, per, position].join();
+  const at = limits.findIndex((one) => counts(one) === counts(limit));
+  return at < 0
+    ? [...limits, limit]
+    : limits.map((one, index) =>
+        index === at ? { ...one, amount: limit.amount } : one,
+      );
+}
+
+async function reading(flags: Flags) {
   const aomi = await connect(flags);
-  const walletId = await walletOf(aomi, flags);
-  const held = await aomi.account.rules.get(walletId);
-  if (!held.rules.some((view) => view.rule.id === id))
-    throw new CliError(`No rule ${id} on this wallet: aomi rules`);
-  await report(
-    flags,
-    aomi,
-    walletId,
-    () => aomi.account.rules.remove(held, id),
-    { remove: [id] },
+  const [held, catalog] = await Promise.all([
+    walletOf(aomi, flags).then((id) => aomi.account.rules.get(id)),
+    aomi.account.rules.catalog(),
+  ]);
+  return { aomi, held, catalog };
+}
+
+/**
+ * `aomi rules set <place> [<amount> <token> <per>]`: a limit, whether it asks,
+ * and on which chains. A new app or address runs without asking.
+ */
+export async function set(
+  flags: SetFlags,
+  asked: string,
+  amount?: string,
+  token?: string,
+  per?: string,
+): Promise<void> {
+  if (amount !== undefined && (!token || !per))
+    throw usage("A limit is <amount> <token> <per>, like 100 USDC week");
+  if (amount !== undefined && !(Number(amount) > 0 && /^[\d.]+$/.test(amount)))
+    throw usage(`Not an amount: ${amount}`);
+  const { aomi, held, catalog } = await reading(flags);
+  const place = placeOf(asked, held, catalog);
+  const limit: AomiRuleLimitDraft | undefined =
+    amount === undefined
+      ? undefined
+      : {
+          action: actionOf(flags.action, place),
+          token: tokenOf(catalog, token!),
+          amount,
+          per: perOf(per!),
+          ...(flags.market ? { position: flags.market } : {}),
+        };
+  const access =
+    flags.ask === undefined ? undefined : flags.ask ? "ask" : "run";
+  const chains = flags.on?.map((chain) => chainOf(catalog, chain));
+
+  if (place.kind === "other-apps") {
+    if (!access || limit)
+      throw usage("aomi rules set other-apps --ask|--no-ask");
+    return change(flags, aomi, held, (rules) => ({
+      ...rules,
+      other_apps: access,
+    }));
+  }
+  if (place.kind === "everywhere") {
+    if (!limit || access || chains)
+      throw usage("aomi rules set everywhere <amount> <token> <per>");
+    return change(flags, aomi, held, (rules) => ({
+      ...rules,
+      everywhere: putLimit(rules.everywhere, limit),
+    }));
+  }
+  const { kind, who } = place;
+  return change(flags, aomi, held, (rules) => {
+    const was: Row | undefined = rules[kind].find((row) => row.who === who);
+    const row: Row = {
+      ...(was ?? { who, chains: place.chains, access: "run", limits: [] }),
+      ...(flags.name ? { name: flags.name } : {}),
+      ...(chains ? { chains } : {}),
+      ...(access ? { access } : {}),
+    };
+    if (limit) row.limits = putLimit(row.limits, limit);
+    return {
+      ...rules,
+      [kind]: was
+        ? rules[kind].map((one) => (one === was ? row : one))
+        : [...rules[kind], row],
+    };
+  });
+}
+
+/** `aomi rules raise <limit-id> <amount>`, as a trade over a limit names it. */
+export async function raise(
+  flags: Flags,
+  id: string,
+  amount: string,
+): Promise<void> {
+  const aomi = await connect(flags);
+  const held = await aomi.account.rules.get(await walletOf(aomi, flags));
+  if (!limitPlace(held.rules, id))
+    throw new CliError(`No limit ${id} on this wallet: aomi rules`);
+  const put = (limits: AomiRuleLimitDraft[]) =>
+    limits.map((limit) => (limit.id === id ? { ...limit, amount } : limit));
+  const rows = (list: Row[]) =>
+    list.map((row) => ({ ...row, limits: put(row.limits) }));
+  await change(flags, aomi, held, (rules) => ({
+    ...rules,
+    everywhere: put(rules.everywhere),
+    apps: rows(rules.apps),
+    addresses: rows(rules.addresses),
+  }));
+}
+
+/**
+ * `aomi rules remove <place> [<token>]`: an app or address with its limits,
+ * or only its limits on one token.
+ */
+export async function remove(
+  flags: SetFlags,
+  asked: string,
+  token?: string,
+): Promise<void> {
+  const { aomi, held, catalog } = await reading(flags);
+  const place = placeOf(asked, held, catalog);
+  if (place.kind === "other-apps")
+    throw usage("aomi rules set other-apps --ask|--no-ask");
+  if (place.kind === "everywhere" && !token)
+    throw usage("aomi rules remove everywhere <token>");
+  const row =
+    place.kind === "everywhere"
+      ? undefined
+      : held.rules[place.kind].find(({ who }) => who === place.who);
+  if (place.kind !== "everywhere" && !row)
+    throw new CliError(`No rule for ${asked} on this wallet: aomi rules`);
+  if (!token) {
+    const { kind, who } = place as Extract<Place, { who: string }>;
+    return change(flags, aomi, held, (rules) => ({
+      ...rules,
+      [kind]: rules[kind].filter((one) => one.who !== who),
+    }));
+  }
+  const id = tokenOf(catalog, token);
+  const action = flags.action && actionOf(flags.action, place);
+  const goes = (limit: AomiRuleLimitDraft) =>
+    limit.token === id && (!action || limit.action === action);
+  if (!(row?.limits ?? held.rules.everywhere).some(goes))
+    throw new CliError(`No limit on ${token} there: aomi rules`);
+  const keep = (limits: AomiRuleLimitDraft[]) =>
+    limits.filter((limit) => !goes(limit));
+  return change(flags, aomi, held, (rules) =>
+    place.kind === "everywhere"
+      ? { ...rules, everywhere: keep(rules.everywhere) }
+      : {
+          ...rules,
+          [place.kind]: rules[place.kind].map((one) =>
+            one.who === place.who ? { ...one, limits: keep(one.limits) } : one,
+          ),
+        },
   );
 }

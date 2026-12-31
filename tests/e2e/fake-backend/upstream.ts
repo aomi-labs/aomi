@@ -7,12 +7,19 @@ import type {
   CreditBalance,
   CreditLedger,
 } from "../../../packages/client/src/account/credits";
+import type { AomiRulesDraft } from "../../../packages/client/src/account/rules";
 import {
   createServer,
   type IncomingMessage,
   type ServerResponse,
 } from "node:http";
 import { FakeAgentBackend, type FakeRequest } from "./backend";
+import {
+  FakeRulesError,
+  FakeWalletRules,
+  RULE_CATALOG,
+  type FakeTrade,
+} from "./rules";
 import { readBody, sendFakeResponse } from "./server";
 
 import { bffPrivateKey, trustedDevIssuers } from "../edge-keys";
@@ -60,17 +67,32 @@ export type UpstreamOptions = {
 export async function startAgentUpstream(options: UpstreamOptions = {}) {
   const records: UpstreamRecord[] = [];
   const owners = new Map<string, string>();
-  /** Commits by ref for `/v1/commits/:ref`, seeded with POST /__commits. */
-  const commits = new Map<string, { owner: string; view: unknown }>();
+  /** Commits by ref for `/v1/commits/:ref`, seeded with POST /__commits. One
+   * with a `trade` is judged by the owner's rules each time it is read. */
+  const commits = new Map<
+    string,
+    { owner: string; view: unknown; trade?: FakeTrade }
+  >();
   /** Each account's pause all over its agent wallets. */
   const pausedAll = new Map<string, boolean>();
   /** Each account's connection settings, by connection key. */
   const settings = new Map<string, ConnectionSetting>();
   /** Each connection's ask mode per agent wallet, by account and connection key. */
   const askModes = new Map<string, { id: string; ask_mode: string }[]>();
-  /** Each account's rules on its one agent wallet, and its rule changes by id. */
-  const walletRules = new Map<string, FakeRules>();
-  const ruleChanges = new Map<string, { owner: string; change: FakeChange }>();
+  /** Each account's rules on its one agent wallet. */
+  const walletRules = new Map<string, FakeWalletRules>();
+  const rulesFor = (owner: string) => {
+    let rules = walletRules.get(owner);
+    if (!rules) {
+      const block = String(walletRules.size).padStart(4, "0");
+      rules = new FakeWalletRules(
+        { id: AGENT_GROUP.id, name: AGENT_GROUP.name },
+        `00000000-${block}-4000-8000-`,
+      );
+      walletRules.set(owner, rules);
+    }
+    return rules;
+  };
   const agents = new Map<string, FakeAgentBackend>();
   const streams = new Set<ServerResponse>();
   const agentFor = (owner: string) => {
@@ -107,7 +129,6 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
       settings.clear();
       askModes.clear();
       walletRules.clear();
-      ruleChanges.clear();
       for (const agent of agents.values()) agent.reset();
       return json(response, 204);
     }
@@ -117,9 +138,48 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
         ref: string;
         owner: string;
         view: unknown;
+        trade?: FakeTrade;
       };
-      commits.set(seed.ref, { owner: seed.owner, view: seed.view });
-      return json(response, 204);
+      // Within the rules a trade asks nobody: it goes and is counted.
+      const rules = rulesFor(seed.owner);
+      const goes = seed.trade && rules.judge(seed.trade).verdict === "go";
+      if (goes) {
+        rules.count(seed.trade!);
+        seed.view = {
+          ...(seed.view as object),
+          state: "confirmed",
+          transaction_id: `0x${"ab".repeat(32)}`,
+        };
+      }
+      commits.set(seed.ref, {
+        owner: seed.owner,
+        view: seed.view,
+        trade: goes ? undefined : seed.trade,
+      });
+      return json(response, 200, { state: goes ? "confirmed" : "waiting" });
+    }
+
+    // What the wallet's agent asks for, and the wallet's own standing.
+    if (url.pathname === "/__rules" && method === "POST") {
+      const seed = JSON.parse(await readBody(request)) as {
+        owner: string;
+        draft?: AomiRulesDraft;
+        note?: string;
+        standing?: FakeWalletRules["standing"];
+      };
+      const rules = rulesFor(seed.owner);
+      if (seed.standing) rules.standing = seed.standing;
+      return json(
+        response,
+        200,
+        seed.draft
+          ? rules.save(
+              seed.draft,
+              { kind: "agent", name: "Claude" },
+              seed.note ?? null,
+            )
+          : rules.read(),
+      );
     }
 
     // Thread-less commit refs: the BFF forwards them like /api/commits, with
@@ -133,7 +193,12 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
       const commit = commits.get(decodeURIComponent(ref));
       if (!commit || commit.owner !== principal.sub)
         return json(response, 404, { code: "commit_not_found", status: 404 });
-      const view = commit.view as Record<string, unknown>;
+      const view = {
+        ...(commit.view as Record<string, unknown>),
+        ...(commit.trade
+          ? { rules: rulesFor(principal.sub).judge(commit.trade) }
+          : {}),
+      } as Record<string, unknown>;
       // A portal or CLI login approves a parked commit; an OAuth connection
       // only its own, where its ask mode on the wallet is Ask in that client.
       const own = `oauth:${principal.client_id}`;
@@ -193,6 +258,8 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
           },
         };
         commit.view = approved;
+        if (commit.trade) rulesFor(principal.sub).count(commit.trade);
+        commit.trade = undefined;
         return json(response, 200, { ...approved, can_approve: false });
       }
       return json(response, 404, {
@@ -200,15 +267,15 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
       });
     }
 
-    // The agent wallet's rules: a change that only takes power away applies
-    // at once; one that gives power, or names an admin or an Instant
-    // connection, waits as a rule change the owner's own session decides.
-    const rulesPath =
-      url.pathname === `/v1/account/agent-wallets/${AGENT_GROUP.id}/rules`;
-    const changePath =
-      /^\/v1\/account\/rule-changes\/([^/]+)(?:\/(approve|decline))?$/.exec(
-        url.pathname,
-      );
+    // The agent wallet's rules: the owner's own session, the Portal or a CLI
+    // login, saves and answers; a connection proposes, and what lets it do
+    // more waits for the owner.
+    const rulesPath = /^\/v1\/account\/wallets\/([^/]+)\/rules(\/\w+)?$/.exec(
+      url.pathname,
+    );
+    const changePath = /^\/v1\/account\/rule-changes\/([^/]+)$/.exec(
+      url.pathname,
+    );
     if (
       rulesPath ||
       changePath ||
@@ -218,130 +285,57 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
       record(principal);
       if (!principal)
         return json(response, 401, { error: { code: "invalid_token" } });
-      const owner = principal.sub;
-      const state = walletRules.get(owner) ?? {
-        revision: 0,
-        rules: [],
-        admin: { kind: "aomi_managed" },
-      };
-      walletRules.set(owner, state);
-      // A change nobody decided in time is closed before anything reads it.
-      const now = Math.floor(Date.now() / 1000);
-      for (const { change } of ruleChanges.values())
-        if (change.state === "awaiting_owner" && change.expires_at <= now)
-          change.state = "expired";
-      const pending = [...ruleChanges.values()].find(
-        (entry) =>
-          entry.owner === owner && entry.change.state === "awaiting_owner",
-      )?.change;
-      // The backend's check that the caller is the owner's own session.
-      // True once it has answered 403: `json` returns nothing to test.
-      const ownerOnly = () => {
-        const error =
-          principal.principal_class === "guest"
-            ? "guest_account"
-            : principal.auth_source === "session" ||
-                principal.auth_source === "cli_session"
-              ? null
-              : "scope_denied";
-        if (error) json(response, 403, { error });
-        return error !== null;
-      };
-      if (method === "GET" && !rulesPath && !changePath)
-        return json(response, 200, RULES_CATALOG);
-      if (method === "GET" && rulesPath)
-        return json(response, 200, rulesBody(state, pending ?? null));
-      if (method === "POST" && rulesPath) {
-        if (ownerOnly()) return;
-        const sent = JSON.parse(await readBody(request)) as {
-          rules?: FakeRule[];
-          admin?: FakeAdmin;
-          instant?: string[];
-          revision?: number;
-        };
-        // Built from rules that moved since: refused, never overwritten.
-        if (sent.revision !== undefined && sent.revision !== state.revision)
-          return json(response, 409, { error: "rules_changed" });
-        const next = sent.rules
-          ? sent.rules.map((rule) => ({
-              ...rule,
-              id: fakeRuleId(rule),
-              since: rule.since ?? now,
-            }))
-          : state.rules;
-        const waits =
-          Boolean(sent.admin || sent.instant?.length) ||
-          loosens(state.rules, next);
-        if (!waits) {
-          if (JSON.stringify(next) === JSON.stringify(state.rules))
-            return json(response, 200, {
-              status: "unchanged",
-              rules: rulesBody(state, pending ?? null),
-            });
-          state.rules = next;
-          state.revision += 1;
-          return json(response, 200, {
-            status: "applied",
-            rules: rulesBody(state, pending ?? null),
-          });
-        }
-        if (pending)
-          return json(response, 409, { error: "rules_change_pending" });
-        const change: FakeChange = {
-          id: `00000000-0000-4000-8000-${String(ruleChanges.size + 1).padStart(12, "0")}`,
-          agent_wallet_id: AGENT_GROUP.id,
-          wallet_name: AGENT_GROUP.name,
-          lines: [{ text: "Rules: gives the agent more", loosens: true }],
-          state: "awaiting_owner",
-          proposed_by:
-            principal.auth_source === "cli_session" ? "cli" : "portal",
-          expires_at: now + 24 * 3600,
-          signer: state.admin.kind === "wallet" ? state.admin : null,
-          sign_message:
-            state.admin.kind === "wallet" ? "Aomi rule change" : null,
-          apply: {
-            rules: next,
-            admin: sent.admin ?? state.admin,
-            instant: sent.instant ?? [],
-            revision: state.revision,
-          },
-        };
-        ruleChanges.set(change.id, { owner, change });
-        return json(response, 200, {
-          status: "waiting",
-          rules: rulesBody(state, change),
-        });
-      }
-      const entry = changePath && ruleChanges.get(changePath[1]!);
-      // A stranger's change answers 404, never 403.
-      if (!entry || entry.owner !== owner)
-        return json(response, 404, { error: "rules_change_not_found" });
-      const { apply, ...view } = entry.change;
-      if (method === "GET" && !changePath![2]) return json(response, 200, view);
-      if (method === "POST" && changePath![2]) {
-        if (ownerOnly()) return;
-        if (view.state !== "awaiting_owner")
-          return json(response, 409, { error: "rules_change_not_open" });
-        if (changePath![2] === "decline") entry.change.state = "declined";
-        else if (apply.revision !== state.revision) {
-          // A cut applied while it waited: approving would undo that cut.
-          return json(response, 409, { error: "rules_changed" });
-        } else {
-          const sent = JSON.parse((await readBody(request)) || "{}") as {
-            signature?: string;
-          };
-          if (view.signer && !sent.signature)
-            return json(response, 403, { error: "rules_signature_required" });
-          entry.change.state = "applied";
-          state.rules = apply.rules;
-          state.admin = apply.admin;
-          state.revision += 1;
-          for (const key of apply.instant)
-            askModes.set(`${owner}\0${key}`, [
-              { id: AGENT_GROUP.id, ask_mode: "instant" },
-            ]);
-        }
-        return json(response, 200, rulesBody(state, null));
+      const own =
+        principal.auth_source === "session" ||
+        principal.auth_source === "cli_session";
+      const refused =
+        principal.principal_class === "guest"
+          ? "guest_account"
+          : own
+            ? null
+            : "scope_denied";
+      const rules = rulesFor(principal.sub);
+      const by = own
+        ? ({ kind: "owner", name: "You" } as const)
+        : ({ kind: "agent", name: principal.client_id ?? "Agent" } as const);
+      const body = async () => JSON.parse((await readBody(request)) || "{}");
+      try {
+        if (rulesPath) {
+          const [, wallet, step = ""] = rulesPath;
+          if (wallet !== AGENT_GROUP.id)
+            return json(response, 404, { error: "wallet_not_found" });
+          if (method === "GET" && !step)
+            return json(response, 200, rules.read());
+          if (method === "GET" && step === "/changes")
+            return json(
+              response,
+              200,
+              rules.changes(url.searchParams.get("before") ?? undefined),
+            );
+          if (method === "POST" && step === "/preview")
+            return json(response, 200, rules.preview(await body()));
+          if (method === "POST" && (!step || step === "/propose")) {
+            if (rules.standing === "archived")
+              return json(response, 409, { error: "wallet_archived" });
+            if (!step && refused)
+              return json(response, 403, { error: refused });
+            const { note, ...draft } = await body();
+            return json(response, 200, rules.save(draft, by, note ?? null));
+          }
+        } else if (changePath) {
+          // A stranger's change answers 404, never 403.
+          const change = rules.change(changePath[1]!);
+          if (!change)
+            return json(response, 404, { error: "rule_change_not_found" });
+          if (method === "GET") return json(response, 200, change);
+          if (refused) return json(response, 403, { error: refused });
+          const { answer } = await body();
+          return json(response, 200, rules.answer(change.id, answer));
+        } else return json(response, 200, RULE_CATALOG);
+      } catch (error) {
+        if (error instanceof FakeRulesError)
+          return json(response, error.status, { error: error.code });
+        throw error;
       }
       return json(response, 404, { error: "not_found" });
     }
@@ -570,118 +564,6 @@ const AGENT_GROUP = {
   ],
   connections: [],
 };
-
-/** A rule as the wire carries it; the fake gives it an id when it has none. */
-type FakeRule = {
-  id?: string;
-  action?: string;
-  token?: string;
-  limit?: { amount: string; per: string };
-  place: { kind: string; id?: string; address?: string };
-  chains?: string[];
-  name?: string;
-  until?: number;
-  since?: number;
-};
-type FakeAdmin =
-  | { kind: "aomi_managed" }
-  | { kind: "wallet"; family: "evm" | "svm"; address: string };
-type FakeRules = { revision: number; rules: FakeRule[]; admin: FakeAdmin };
-type FakeChange = {
-  id: string;
-  agent_wallet_id: string;
-  wallet_name: string;
-  lines: { text: string; loosens: boolean }[];
-  state: string;
-  proposed_by: string;
-  expires_at: number;
-  signer: FakeAdmin | null;
-  sign_message: string | null;
-  /** What approving applies, and the revision it was filed against. */
-  apply: {
-    rules: FakeRule[];
-    admin: FakeAdmin;
-    instant: string[];
-    revision: number;
-  };
-};
-
-const RULES_CATALOG = {
-  apps: [
-    {
-      id: "uniswap",
-      label: "Uniswap",
-      chains: ["eip155:8453"],
-      actions: ["spend"],
-    },
-    {
-      id: "aave",
-      label: "Aave",
-      chains: ["eip155:8453"],
-      actions: ["spend", "take_out", "borrow"],
-    },
-  ],
-  tokens: [
-    {
-      id: "usdc",
-      symbol: "USDC",
-      name: "USD Coin",
-      icon: null,
-      chains: ["eip155:8453"],
-    },
-  ],
-};
-
-/** A rule's id as the backend writes it: what it does, where, with what. */
-const fakeRuleId = (rule: FakeRule) =>
-  [
-    rule.action ?? "any",
-    rule.place.kind,
-    rule.place.id ?? rule.place.address ?? "",
-    rule.token ?? "any",
-  ].join(":");
-
-/** Gives the agent more: a new rule, or a higher limit, or one taken off. */
-function loosens(current: FakeRule[], next: FakeRule[]): boolean {
-  const was = new Map(current.map((rule) => [fakeRuleId(rule), rule]));
-  return next.some((rule) => {
-    const before = was.get(fakeRuleId(rule));
-    if (!before) return true;
-    if (!rule.limit) return Boolean(before.limit);
-    return (
-      Boolean(before.limit) &&
-      Number(rule.limit.amount) > Number(before.limit!.amount)
-    );
-  });
-}
-
-function rulesBody(state: FakeRules, pending: FakeChange | null) {
-  const { apply: _, ...view } = pending ?? ({} as FakeChange);
-  return {
-    agent_wallet_id: AGENT_GROUP.id,
-    wallet_name: AGENT_GROUP.name,
-    revision: state.revision,
-    rules: state.rules.map((rule) => ({
-      rule,
-      label: rule.name ?? fakeRuleId(rule),
-      sentence: rule.name ?? fakeRuleId(rule),
-      used: "0",
-      held: "0",
-    })),
-    admin: state.admin,
-    // One linked wallet, so the admin picker has a wallet to choose.
-    admin_wallets: [
-      {
-        kind: "wallet",
-        family: "evm",
-        address: "0x00000000000000000000000000000000000000a1",
-      },
-    ],
-    stopped_until: null,
-    pending: pending ? view : null,
-    ask_mode: "ask_aomi",
-  };
-}
 
 type ConnectionSetting = {
   key: string;

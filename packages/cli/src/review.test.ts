@@ -353,22 +353,27 @@ it("shows what the rules ask, and what a debt grows by", () => {
   const card = new Card(
     view({
       rules: {
-        asks: [
+        verdict: "ask",
+        revision: 3,
+        title: "Over your Aave limit",
+        coverage: "full",
+        reasons: [
           {
-            reason: "over_rule",
-            title: "Above your rule",
-            detail: "120 used today · 80 USDC fits now",
-            allow: { id: "b" },
+            kind: "limit",
+            needs: "tap",
+            text: "Over the limit: 80 USDC left, this takes 150 USDC",
+            chain: null,
+            limit: "b",
+            raise: { limit: "b", amount: "270" },
+          },
+          {
+            kind: "asks",
+            needs: "tap",
+            text: "Aave asks you first on Base",
+            chain: "eip155:8453",
           },
         ],
-        limits: ["a", "b"].map((rule) => ({
-          rule,
-          label: `Rule ${rule}`,
-          symbol: "USDC",
-          limit: "200",
-          used: "120",
-          adds: "150",
-        })),
+        checks: [],
       },
     }),
     evm([leg(transfer)], {
@@ -389,11 +394,13 @@ it("shows what the rules ask, and what a debt grows by", () => {
     }),
   );
   expect(card.asks).toEqual([
-    "Over your Rule b limit: Rule b",
-    "120 used today, 80 USDC fits now",
+    "Over the limit: 80 USDC left, this takes 150 USDC",
+    "Aave asks you first on Base",
   ]);
   const text = card.lines.join("\n");
-  expect(text).toContain("! Over your Rule b limit: Rule b");
+  expect(text).toContain("! Over the limit: 80 USDC left");
+  expect(text).toContain("! Aave asks you first on Base");
+  expect(text).toContain("Raise limit  aomi rules raise b 270");
   expect(text).toContain("debt USDC borrowed: +5 USDC");
 });
 

@@ -1,5 +1,4 @@
 import {
-  askName,
   CHAIN_NAMES,
   isMessageReview,
   positionDelta,
@@ -28,24 +27,10 @@ type Asset = {
   uiMultiplier?: string;
 };
 
-/**
- * What the wallet's rules ask about the commit, as the owner reads it:
- * `Over your Uniswap limit: 200 USDC a day`, then what is used and what fits.
- * Empty when it is within the rules.
- */
-export function askLines(view: CommitRefView): string[] {
-  return (view.rules?.asks ?? []).flatMap((ask) => {
-    const over =
-      ask.reason === "over_rule" &&
-      view.rules!.limits.find((line) => line.rule === ask.allow?.id);
-    return [
-      over
-        ? `${askName(view.rules!, ask)}: ${over.label.replace(/^.*? · /, "")}`
-        : ask.title,
-      ...(ask.detail ? [ask.detail.replaceAll(" · ", ", ")] : []),
-    ].map(plain);
-  });
-}
+/** Every reason the wallet's rules ask, in the server's words. Empty when the
+ * commit is within the rules. */
+export const askLines = (view: Pick<CommitRefView, "rules">): string[] =>
+  (view.rules?.reasons ?? []).map(({ text }) => plain(text));
 
 /** Whether guards cover the request, and why not when they don't. */
 export function guardLine(review: CommitReview | undefined): string {
@@ -143,7 +128,7 @@ function payloadLines(payload: Payload): string[] {
 export class Card {
   readonly lines: string[] = [];
   readonly guard: string;
-  /** What the wallet's rules ask; approving lets it through once. */
+  /** Why the wallet's rules ask; signing lets it through once. */
   readonly asks: string[];
   /** How many commits the decision is for. */
   readonly count: number;
@@ -169,8 +154,13 @@ export class Card {
     for (const finding of review?.transactionSafety?.assessment.findings ?? [])
       if (finding.severity !== "info") this.lines.push(`! ${finding.message}`);
     this.lines.push(...this.asks.map((line) => `! ${line}`));
+    const raise = view.rules?.reasons.find((reason) => reason.raise)?.raise;
+    if (raise)
+      this.lines.push(
+        `Raise limit  aomi rules raise ${raise.limit} ${raise.amount}`,
+      );
     if (!this.whole) this.lines.push("! Review this on the sign page");
-    // A finding, a simulation warning and an ask can name the same risk.
+    // A finding, a simulation warning and a reason can name the same risk.
     this.lines = [...metaLines(view), ...this.lines]
       .map(plain)
       .filter(

@@ -89,7 +89,7 @@ const HELP = [
   "/new                   start a new thread",
   "/login                 sign in with a device code",
   "esc stops a turn · ctrl+o expands steps · ctrl+c quits",
-  "a s r o on a waiting transaction: approve, sign, reject, open",
+  "s r o on a waiting transaction: sign, reject, open",
 ].join("\n");
 
 const short = (address: string) =>
@@ -452,7 +452,7 @@ export async function runTui(flags: ChatFlags): Promise<void> {
       openUrl(signing.url);
       return { consume: true };
     }
-    if (!drawn || picking || editor.getText() || !/^[asro]$/.test(key))
+    if (!drawn || picking || editor.getText() || !/^[sro]$/.test(key))
       return undefined;
     const { commit, card } = drawn;
     const approves = card.view.state === "awaiting_approval";
@@ -460,9 +460,9 @@ export async function runTui(flags: ChatFlags): Promise<void> {
       ? undefined
       : key === "r"
         ? "reject"
-        : key === "a" && approves
+        : key === "s" && approves
           ? "approve"
-          : key === "s" && !approves && commit.canSign()
+          : key === "s" && commit.canSign()
             ? "sign"
             : undefined;
     // These keys also start a message, so a decision takes a second, explicit key.
@@ -472,7 +472,7 @@ export async function runTui(flags: ChatFlags): Promise<void> {
           { value: "no", label: "Cancel" },
           {
             value: "yes",
-            label: `${{ approve: card.asks.length ? "Approve once" : "Approve", sign: "Sign", reject: "Reject" }[action]}${card.scope}`,
+            label: `${action === "reject" ? "Reject" : signWords(card)}${card.scope}`,
             description: `with ${short(card.view.signer)}`,
           },
         ],
@@ -1117,6 +1117,9 @@ function signInBox(
   ];
 }
 
+/** Over the rules, one signature lets one commit through. */
+const signWords = (card: Card) => (card.asks.length ? "Sign once" : "Sign");
+
 /** The commit waiting for you: what it does, what checks it, and its keys. */
 function commitBox(card: Card, local: boolean, width: number): string[] {
   const { view, guard } = card;
@@ -1127,7 +1130,7 @@ function commitBox(card: Card, local: boolean, width: number): string[] {
         `${paint.yellow("│")} ${truncateToWidth(line, inner, "…", true)} ${paint.yellow("│")}`,
     );
   const approves = view.state === "awaiting_approval";
-  const titleText = `┌ ${approves ? "Approve" : "Sign"}${card.scope || " this"} `;
+  const titleText = `┌ Sign${card.scope || " this"} `;
   const color = guard.startsWith("Covered")
     ? paint.green
     : /^(Blocked|Not cleared)/.test(guard)
@@ -1148,10 +1151,7 @@ function commitBox(card: Card, local: boolean, width: number): string[] {
         ...(!card.whole
           ? []
           : approves
-            ? [
-                key("a", card.asks.length ? "Approve once" : "Approve"),
-                key("r", "Reject"),
-              ]
+            ? [key("s", signWords(card)), key("r", "Reject")]
             : [...(local ? [key("s", "Sign")] : []), key("r", "Reject")]),
         key("o", "Open sign page"),
       ].join("   "),

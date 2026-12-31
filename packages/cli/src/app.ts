@@ -144,14 +144,14 @@ const many = (brief: string, placeholder: string) =>
 const rulesFlags = {
   ...json,
   ...conn,
-  wallet: text("Agent wallet (default: the account's only one)", {
+  wallet: text("Agent wallet, by id or name (default: the only one)", {
     placeholder: "id",
   }),
 };
-const rulesWrite = {
-  ...rulesFlags,
-  yes: yes("Approve it too, when you approve on Aomi"),
-};
+const ruleAction = text(
+  "What it counts: spend (default), take-out or borrow in an app",
+  { placeholder: "action" },
+);
 
 const arg = (brief: string, placeholder: string, optional = false) => ({
   brief,
@@ -240,7 +240,7 @@ const BRIEFS = {
   portfolio: "What your wallets hold",
   workflows: "Saved workflows, runs and schedules",
   rules: "What the agent may do without asking",
-  tx: "Review, approve, sign, export",
+  tx: "Review, sign, export",
   library: "Find packages, turn them on or off, add your secrets",
   pipeline: "Call operations directly",
   build: "Make, check and publish packages and agents",
@@ -603,32 +603,59 @@ const commands = {
     BRIEFS.rules,
     {
       list: command("Each agent wallet's rules", rulesFlags, [], rules.list),
-      add: command(
-        "Add one rule, or replace the one with its id",
-        rulesWrite,
-        [arg("Rule JSON or its file", "rule")],
-        rules.add,
+      set: command(
+        "Set a limit, or whether a place asks you every time",
+        {
+          ...rulesFlags,
+          action: ruleAction,
+          market: text("Only in this market of the app", {
+            placeholder: "id",
+          }),
+          on: many("Only on this chain (repeatable; default: all)", "chain"),
+          name: text("Name an address", { placeholder: "name" }),
+          ask: yes("Ask me every time (--no-ask: run without asking)"),
+        },
+        [
+          arg("everywhere, other-apps, an app or an address", "place"),
+          arg("At most this much", "amount", true),
+          arg("Of this token", "token", true),
+          arg("Every transaction, day, week or in total", "per", true),
+        ],
+        rules.set,
+        {
+          fullDescription:
+            "aomi rules set everywhere 200 USDC week\naomi rules set aave 100 USDC week\naomi rules set aave --ask",
+        },
+      ),
+      raise: command(
+        "Change one limit's amount, as a trade over it names it",
+        rulesFlags,
+        [arg("Limit id", "limit-id"), arg("New amount", "amount")],
+        rules.raise,
       ),
       remove: command(
-        "Remove one rule",
-        rulesWrite,
-        [arg("Rule id", "rule-id")],
+        "Remove an app or address, or only its limits on a token",
+        { ...rulesFlags, action: ruleAction },
+        [
+          arg("everywhere, an app or an address", "place"),
+          arg("Only the limits on this token", "token", true),
+        ],
         rules.remove,
       ),
-      history: command(
-        "What the wallet did that its rules counted",
+      changes: command(
+        "What changed, and who changed it",
         rulesFlags,
         [],
-        rules.history,
+        rules.changes,
       ),
       approve: command(
-        "Approve a rule change waiting for you",
+        "Save a rule change waiting for you",
         rulesFlags,
         [arg("Change id", "change-id")],
         rules.approve,
       ),
       decline: command(
-        "Decline a rule change",
+        "Reject a rule change",
         rulesFlags,
         [arg("Change id", "change-id")],
         rules.decline,
@@ -640,7 +667,7 @@ const commands = {
     BRIEFS.tx,
     {
       list: command(
-        "What the thread left to sign or approve",
+        "What the thread left to sign",
         {
           ...json,
           ...conn,
@@ -656,7 +683,7 @@ const commands = {
         tx.review,
       ),
       approve: command(
-        "Approve a commit waiting for you",
+        "Sign a commit waiting for you with its agent wallet",
         {
           ...json,
           ...conn,

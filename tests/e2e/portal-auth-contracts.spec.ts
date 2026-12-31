@@ -371,7 +371,7 @@ test("a sign link is login-only and returns to its review after sign-in", async 
   ).toBeVisible();
   await expect(request.getByText("Simulation passed")).toBeVisible();
   await expect(
-    request.getByRole("button", { name: "Send transaction", exact: true }),
+    request.getByRole("button", { name: "Sign transaction", exact: true }),
   ).toBeVisible();
   await expect(
     request.getByRole("button", { name: "Reject", exact: true }),
@@ -512,14 +512,14 @@ test("a portal session approves a parked agent-wallet commit on its sign page", 
   await page.goto(`${portalOrigin}/sign/${ref}`);
   const request = page.getByRole("region", { name: "Transaction request" });
   await expect(request).toBeVisible({ timeout: 30_000 });
-  // No wallet to connect: Aomi signs with the agent wallet after Approve.
+  // No wallet to connect: Aomi signs with the agent wallet.
   await expect(
     request.getByRole("button", { name: /Connect wallet|Switch to/ }),
   ).toHaveCount(0);
   await request
-    .getByRole("button", { name: "Send transaction", exact: true })
+    .getByRole("button", { name: "Sign transaction", exact: true })
     .click();
-  // Approve spins in place while Aomi signs; there is no "Signing…" screen.
+  // Sign spins in place while Aomi signs; there is no "Signing…" screen.
   await expect(request.getByRole("button", { name: /Signing…/ })).toBeVisible({
     timeout: 30_000,
   });

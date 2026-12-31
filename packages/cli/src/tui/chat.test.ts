@@ -336,7 +336,7 @@ describe("a commit that waits for you", () => {
 
   it.each([
     ["s", "sign", "Sign", {}, review()],
-    ["a", "approve", "Approve", parked, hosted()],
+    ["s", "approve", "Sign", parked, hosted()],
     ["r", "reject", "Reject", {}, review()],
     ["r", "reject", "Reject", parked, hosted()],
   ])(
@@ -371,10 +371,10 @@ describe("a commit that waits for you", () => {
   it("says one decision is for the whole batch", async () => {
     const batch = { ordered_commit_ids: ["c1", "c2"] };
     const { drawn, close } = await open({ ...parked, batch }, hosted(2));
-    expect(drawn()).toContain("Approve all 2");
+    expect(drawn()).toContain("Sign all 2");
     expect(drawn()).toContain("2. Pay");
-    screen.input!("a");
-    expect(screen.list!.items[1]).toMatchObject({ label: "Approve all 2" });
+    screen.input!("s");
+    expect(screen.list!.items[1]).toMatchObject({ label: "Sign all 2" });
     await close();
   });
 

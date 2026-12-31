@@ -419,8 +419,8 @@ describe("aomi -p", () => {
           "type": "reply",
         },
         {
-          "asks": [],
           "kind": "evm_tx",
+          "reasons": [],
           "ref": "7f3c",
           "signUrl": "https://chat.example/sign/7f3c",
           "state": "awaiting_approval",
@@ -1343,32 +1343,29 @@ describe("aomi tx", () => {
     routes[`GET /v1/commits/${ref}`] = {
       ...parked,
       rules: {
-        asks: [
+        verdict: "ask",
+        revision: 3,
+        title: "Over your Uniswap limit",
+        coverage: "full",
+        reasons: [
           {
-            reason: "over_rule",
-            title: "Above your rule · 70 USDC over",
-            detail: "120 used today · 80 USDC fits now",
-            allow: { id: "spend:app:uniswap:usdc" },
+            kind: "limit",
+            needs: "tap",
+            text: "Over the limit: 80 USDC left, this takes 150 USDC",
+            chain: null,
+            limit: "uni",
+            raise: { limit: "uni", amount: "270" },
           },
         ],
-        limits: [
-          {
-            rule: "spend:app:uniswap:usdc",
-            label: "Uniswap · 200 USDC a day",
-            symbol: "USDC",
-            limit: "200",
-            used: "120",
-            adds: "150",
-          },
-        ],
+        checks: [],
       },
     };
     const { code, stderr } = await tx("approve", ...yes);
     expect(code).toBe(3);
     expect(stderr).toContain(
-      "! Over your Uniswap limit: 200 USDC a day\n! 120 used today, 80 USDC fits now",
+      "! Over the limit: 80 USDC left, this takes 150 USDC\nRaise limit  aomi rules raise uni 270",
     );
-    expect(stderr).toContain("It asks you: approve it in a terminal");
+    expect(stderr).toContain("It asks you: sign it in a terminal");
     expect(wrote()).toEqual([]);
   });
 
@@ -2084,66 +2081,152 @@ describe("aomi library", () => {
 describe("aomi rules", () => {
   const WALLET = "6f1c2b8e-0000-4000-8000-000000000001";
   const CHANGE = "9a000000-0000-4000-8000-000000000009";
-  const ID = "spend:app:uniswap:usdc";
-  const UNTIL = Date.UTC(2099, 11, 11, 23, 59, 59) / 1000;
+  const FRIEND = "0x4e27000000000000000000000000000000000001";
+  const [BASE_ID, SOLANA_ID] = ["eip155:8453", "solana:main"];
   const change = {
     id: CHANGE,
-    agent_wallet_id: WALLET,
-    wallet_name: "Trading wallet",
-    lines: [{ text: "Uniswap · a day: 200 → 400 USDC", loosens: true }],
-    state: "awaiting_owner",
-    proposed_by: "cli",
+    wallet: { id: WALLET, name: "Trading" },
+    state: "waiting",
+    by: { kind: "agent", name: "Claude" },
+    note: null,
+    base: 3,
+    made_at: Date.UTC(2026, 11, 22, 9, 30) / 1000,
     expires_at: Math.floor(Date.now() / 1000) + 23 * 3600 + 600,
-  };
-  const uniswap = {
-    id: ID,
-    action: "spend",
-    token: "usdc",
-    limit: { amount: "200", per: "day" },
-    place: { kind: "app", id: "uniswap" },
-    until: UNTIL,
-    since: 1,
-    symbol: "USDC",
-  };
-  const body = {
-    agent_wallet_id: WALLET,
-    wallet_name: "Trading wallet",
-    revision: 3,
-    rules: [
+    decided_at: null,
+    lines: [
       {
-        rule: uniswap,
-        label: "Uniswap · 200 USDC a day",
-        sentence: "Spend up to 200 USDC a day on Uniswap",
-        used: "120",
-        held: "8",
+        text: "Aave: Spend 150 USDC a week",
+        was: "Spend 100 USDC a week",
+        looser: true,
       },
     ],
-    stopped_until: null,
-    pending: null as object | null,
-    ask_mode: "ask_aomi",
+    sign: [],
   };
+  const all = {
+    id: "all",
+    action: "spend",
+    token: "usdc",
+    amount: "200",
+    per: "week",
+  };
+  const aave = { ...all, id: "aave-usdc", amount: "100" };
+  const app = { who: "aave", chains: [BASE_ID], access: "run", limits: [aave] };
+  const access = (value: string) => ({
+    value,
+    text: value === "run" ? "Runs without asking" : "Asks you first",
+    on_chain: [],
+    waiting: [],
+    you_sign: [],
+  });
+  const cover = (id: string, text: string, used: string) => ({
+    id,
+    text,
+    used,
+    left: "0",
+    on_chain: [],
+    waiting: [],
+  });
+  const held = {
+    everywhere: [{ ...all, since: 1 }],
+    apps: [{ ...app, limits: [{ ...aave, since: 1 }] }],
+    addresses: [],
+    other_apps: "run",
+  };
+  const body = {
+    wallet: { id: WALLET, name: "Trading", standing: "active" },
+    revision: 3,
+    rules: held,
+    coverage: {
+      everywhere: [cover("all", "Spend 200 USDC a week", "85")],
+      apps: [
+        {
+          app: "aave",
+          name: "Aave",
+          chains: [BASE_ID],
+          access: access("run"),
+          limits: [cover("aave-usdc", "Spend 100 USDC a week", "40")],
+        },
+      ],
+      addresses: [],
+      other_apps: access("run"),
+      unread: [],
+    },
+    waiting: null as object | null,
+    read_at: {},
+  };
+  const catalog = {
+    apps: [
+      {
+        id: "aave",
+        name: "Aave",
+        icon: null,
+        chains: [BASE_ID],
+        actions: ["spend"],
+        markets: [],
+        protectable: [],
+      },
+      {
+        id: "jupiter",
+        name: "Jupiter",
+        icon: null,
+        chains: [SOLANA_ID],
+        actions: ["spend"],
+        markets: [],
+        protectable: [],
+      },
+    ],
+    tokens: [
+      {
+        id: "usdc",
+        symbol: "USDC",
+        name: "USD Coin",
+        icon: null,
+        chains: [BASE_ID],
+      },
+      {
+        id: "eth",
+        symbol: "ETH",
+        name: "Ether",
+        icon: null,
+        chains: [BASE_ID],
+      },
+    ],
+    chains: [
+      { id: BASE_ID, name: "Base", protectable: true },
+      { id: SOLANA_ID, name: "Solana", protectable: true },
+    ],
+  };
+  const at = `/v1/account/wallets/${WALLET}/rules`;
   const paths = {
     wallets: "GET /v1/account/agent-wallets",
-    rules: `GET /v1/account/agent-wallets/${WALLET}/rules`,
-    write: `POST /v1/account/agent-wallets/${WALLET}/rules`,
-    propose: `POST /v1/account/agent-wallets/${WALLET}/rules/propose`,
-    history: `GET /v1/account/agent-wallets/${WALLET}/rules/history`,
+    rules: `GET ${at}`,
+    write: `POST ${at}`,
+    propose: `POST ${at}/propose`,
+    changes: `GET ${at}/changes`,
+    catalog: "GET /v1/account/rules/catalog",
     change: `GET /v1/account/rule-changes/${CHANGE}`,
-    approve: `POST /v1/account/rule-changes/${CHANGE}/approve`,
-    decline: `POST /v1/account/rule-changes/${CHANGE}/decline`,
+    answer: `POST /v1/account/rule-changes/${CHANGE}`,
   };
   const rules = (...argv: string[]) =>
     cli("rules", ...argv, "--private-key", KEY);
-  const written = () =>
+  const sentTo = (key: string) =>
     requests
-      .filter((request) => request.key === paths.write)
+      .filter((request) => request.key === key)
       .map((request) => JSON.parse(request.body));
-  const raised = { ...uniswap, limit: { amount: "400", per: "day" } };
-  const waiting = { ...body, pending: change };
+  const saved = { status: "applied", rules: body, sign: [] };
+  const waiting = {
+    status: "waiting",
+    rules: { ...body, waiting: change },
+    sign: [],
+  };
+  const fail = (status: number, error: string) => () =>
+    Response.json({ error }, { status });
+  // The rules as they are sent back: the server owns `since`.
+  const sent = { ...held, everywhere: [all], apps: [app] };
   beforeEach(() => {
-    const wallet = (id: string, archived_at: number | null) => ({
+    const wallet = (id: string, name: string, archived_at: number | null) => ({
       id,
-      name: "Trading wallet",
+      name,
       paused: false,
       archived_at,
       agent: null,
@@ -2154,160 +2237,200 @@ describe("aomi rules", () => {
     });
     routes[paths.wallets] = {
       pause_all: false,
-      wallets: [wallet(WALLET, null), wallet("archived", 5)],
+      wallets: [wallet(WALLET, "Trading", null), wallet("archived", "Old", 5)],
     };
     routes[paths.rules] = body;
+    routes[paths.write] = saved;
+    routes[paths.catalog] = catalog;
     routes[paths.change] = change;
-    routes[paths.approve] = { ...body, revision: 4 };
-    routes[paths.decline] = body;
+    routes[paths.answer] = saved;
   });
   afterEach(() => {
     for (const key of Object.values(paths)) delete routes[key];
   });
 
-  it("lists each rule with what it used, and a waiting change", async () => {
-    routes[paths.rules] = waiting;
+  it("says for every place what runs, its limits and what they used", async () => {
+    routes[paths.rules] = { ...body, waiting: change };
     const { code, stdout } = await rules();
     expect(code).toBe(0);
     expect(stdout.split("\n")).toEqual([
-      `Trading wallet  ${WALLET}`,
-      `  ${"ID".padEnd(ID.length)}  RULE                                   USED                 UNTIL`,
-      `  ${ID}  Spend up to 200 USDC a day on Uniswap  120 / 200 (+8 held)  2099-12-11 UTC`,
-      `  Pending ${CHANGE} · 23 h left`,
-      "    ↑ Uniswap · a day: 200 → 400 USDC",
+      "Trading",
+      "  Everywhere     Spend 200 USDC a week       85 used",
+      "  Aave           Runs without asking · Base",
+      "                 Spend 100 USDC a week       40 used",
+      "  Other apps     Runs without asking",
+      "  New addresses  Asks you first",
+      `  Waiting for you · ${CHANGE} · 23 h left`,
+      "    ↑ Aave: Spend 150 USDC a week (was: Spend 100 USDC a week)",
       "",
     ]);
-    // Archived wallets have no rules to show.
     expect(requests.some((r) => r.key.includes("archived"))).toBe(false);
   });
 
-  it("adds a rule from JSON or a file, in place of the one with its id", async () => {
-    routes[paths.write] = { status: "applied", rules: body };
-    const inline = await rules("add", JSON.stringify(raised));
-    expect(inline.stdout).toBe("Applied\n");
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, "rule.json"), JSON.stringify(raised));
-    await rules("add", join(dir, "rule.json"));
-    const [first, second] = written();
-    expect(first).toEqual({ rules: [raised], revision: 3 });
-    expect(second).toEqual(first);
+  it.each<[string, string[], object]>([
+    [
+      "a new Everywhere limit",
+      ["everywhere", "1", "eth", "day"],
+      {
+        ...sent,
+        everywhere: [
+          all,
+          { action: "spend", token: "eth", amount: "1", per: "day" },
+        ],
+      },
+    ],
+    [
+      "one that counts the same in its place",
+      ["aave", "150", "USDC", "week"],
+      { ...sent, apps: [{ ...app, limits: [{ ...aave, amount: "150" }] }] },
+    ],
+    [
+      "a new app on all its chains",
+      ["Jupiter", "50", "usdc", "week"],
+      {
+        ...sent,
+        apps: [
+          app,
+          {
+            who: "jupiter",
+            chains: [SOLANA_ID],
+            access: "run",
+            limits: [
+              { action: "spend", token: "usdc", amount: "50", per: "week" },
+            ],
+          },
+        ],
+      },
+    ],
+    [
+      "ask me every time, with the limits kept",
+      ["aave", "--ask"],
+      { ...sent, apps: [{ ...app, access: "ask" }] },
+    ],
+    [
+      "a named address",
+      [FRIEND, "20", "usdc", "week", "--name", "Rent", "--on", "base"],
+      {
+        ...sent,
+        addresses: [
+          {
+            who: FRIEND,
+            name: "Rent",
+            chains: [BASE_ID],
+            access: "run",
+            limits: [
+              { action: "send", token: "usdc", amount: "20", per: "week" },
+            ],
+          },
+        ],
+      },
+    ],
+    ["the other apps", ["other-apps", "--ask"], { ...sent, other_apps: "ask" }],
+  ])("sets %s", async (_what, argv, next) => {
+    const { code, stdout } = await rules("set", ...argv);
+    expect(code).toBe(0);
+    expect(stdout).toMatch(/^Saved\nTrading\n/);
+    expect(sentTo(paths.write)).toEqual([{ revision: 3, rules: next }]);
   });
 
-  it.each([["{not json"], [JSON.stringify({ action: "spend" })]])(
-    "refuses a rule it cannot read, and sends nothing (%#)",
-    async (input) => {
-      const { code } = await rules("add", input);
+  it.each([
+    ["everywhere", "100"],
+    ["everywhere", "100", "usdc", "month"],
+    ["everywhere", "0", "usdc", "week"],
+    ["everywhere", "1", "nope", "week"],
+    ["nowhere", "1", "usdc", "week"],
+    ["aave", "--on", "mars"],
+    ["other-apps"],
+  ])(
+    "sends nothing for what it cannot read: set %s %s %s %s",
+    async (...argv) => {
+      const { code } = await rules("set", ...argv.filter(Boolean));
       expect(code).toBe(2);
-      expect(written()).toEqual([]);
+      expect(sentTo(paths.write)).toEqual([]);
     },
   );
 
-  it("says the rules changed when they moved since it read them, and writes over nothing", async () => {
-    routes[paths.write] = () =>
-      Response.json({ error: "rules_changed" }, { status: 409 });
-    const { code, stderr } = await rules("add", JSON.stringify(raised));
-    expect(code).toBe(1);
-    expect(stderr).toContain("the rules changed: aomi rules");
-    expect(written()).toHaveLength(1);
-  });
-
-  it("files a change that gives more, and approves it too with --yes", async () => {
-    routes[paths.write] = { status: "waiting", rules: waiting };
-    const filed = await rules("add", JSON.stringify(raised));
-    expect(filed.code).toBe(3);
-    expect(filed.stdout).toContain(
-      `Filed as ${CHANGE} · waiting for approval\n  ↑ Uniswap · a day: 200 → 400 USDC\naomi rules approve ${CHANGE}`,
-    );
-    const approved = await rules("add", JSON.stringify(raised), "--yes");
-    expect(approved.code).toBe(0);
-    expect(requests.at(-1)).toMatchObject({ key: paths.approve, body: "{}" });
-    expect(approved.stdout).toBe("Applied\n");
-  });
-
-  it("asks for the change where this sign-in may not write, with the page to approve it", async () => {
-    routes[paths.write] = () =>
-      Response.json({ error: "scope_denied" }, { status: 403 });
-    routes[paths.propose] = { status: "waiting", rules: waiting };
-    const added = await rules("add", JSON.stringify(raised));
-    expect(added.code).toBe(3);
-    expect(added.stdout).toContain(
-      `Filed as ${CHANGE} · waiting for approval\n  ↑ Uniswap · a day: 200 → 400 USDC\nApprove at ${BASE}/rules/${CHANGE}`,
-    );
-    routes[paths.propose] = { status: "applied", rules: body };
-    expect((await rules("remove", ID)).stdout).toBe("Applied\n");
-    expect(
-      requests
-        .filter((request) => request.key === paths.propose)
-        .map((request) => JSON.parse(request.body)),
-    ).toEqual([{ set: [raised], remove: [ID] }, { remove: [ID] }]);
-  });
-
-  it("keeps the filed change in --json when --yes can't approve it", async () => {
-    routes[paths.write] = { status: "waiting", rules: waiting };
-    routes[paths.approve] = () =>
-      Response.json({ error: "scope_denied" }, { status: 403 });
-    const { code, stdout } = await rules(
-      "add",
-      JSON.stringify(raised),
-      "--yes",
-      "--json",
-    );
-    expect(code).toBe(3);
-    expect(JSON.parse(stdout)).toMatchObject({
-      status: "waiting",
-      change_id: CHANGE,
-    });
-  });
-
-  it("removes a rule by id, and refuses one the wallet doesn't hold", async () => {
-    routes[paths.write] = { status: "applied", rules: { ...body, rules: [] } };
-    expect((await rules("remove", ID)).code).toBe(0);
-    expect(written()).toEqual([{ rules: [], revision: 3 }]);
-    const missing = await rules("remove", "nope");
+  it("raises the limit a trade names, and refuses one that is gone", async () => {
+    expect((await rules("raise", "aave-usdc", "150")).code).toBe(0);
+    expect(sentTo(paths.write)).toMatchObject([
+      { rules: { apps: [{ limits: [{ id: "aave-usdc", amount: "150" }] }] } },
+    ]);
+    const missing = await rules("raise", "gone", "150");
     expect(missing.code).toBe(1);
-    expect(missing.stderr).toContain("No rule nope on this wallet");
-    expect(written()).toHaveLength(1);
+    expect(missing.stderr).toContain("No limit gone on this wallet");
+    expect(sentTo(paths.write)).toHaveLength(1);
   });
 
-  it("shows what the rules counted", async () => {
-    routes[paths.history] = {
-      history: [
-        {
-          at: Date.UTC(2026, 11, 22, 9, 30) / 1000,
-          action: "spend",
-          amount: "50",
-          symbol: "USDC",
-          place: "Uniswap",
-          chain: "eip155:8453",
-          held: true,
-        },
-      ],
-    };
-    const { stdout } = await rules("history");
+  it("removes a place with its limits, or only its limits on one token", async () => {
+    await rules("remove", "aave");
+    await rules("remove", "aave", "usdc");
+    await rules("remove", "everywhere", "usdc");
+    expect(sentTo(paths.write).map((write) => write.rules)).toEqual([
+      { ...sent, apps: [] },
+      { ...sent, apps: [{ ...app, limits: [] }] },
+      { ...sent, everywhere: [] },
+    ]);
+    const missing = await rules("remove", "jupiter");
+    expect(missing.code).toBe(1);
+    expect((await rules("remove", "everywhere", "eth")).code).toBe(1);
+    expect(sentTo(paths.write)).toHaveLength(3);
+  });
+
+  it("asks for the change where this sign-in may not save, with the page to answer it", async () => {
+    routes[paths.write] = fail(403, "scope_denied");
+    routes[paths.propose] = waiting;
+    const { code, stdout } = await rules("set", "aave", "150", "usdc", "week");
+    expect(code).toBe(3);
+    expect(stdout).toBe(
+      `Waiting for you\n  ↑ Aave: Spend 150 USDC a week (was: Spend 100 USDC a week)\nSave or reject it at ${BASE}/rules/${CHANGE}\n`,
+    );
+    expect(sentTo(paths.propose)).toEqual(sentTo(paths.write));
+  });
+
+  it("says when the rules moved, and when nothing changed", async () => {
+    routes[paths.write] = fail(409, "rules_changed");
+    const moved = await rules("set", "aave", "150", "usdc", "week");
+    expect(moved.code).toBe(1);
+    expect(moved.stderr).toContain("The rules changed: aomi rules");
+    expect(sentTo(paths.write)).toHaveLength(1);
+    routes[paths.write] = fail(409, "rules_unchanged");
+    const same = await rules("set", "aave", "100", "usdc", "week");
+    expect(same.code).toBe(0);
+    expect(same.stdout).toContain("No change");
+  });
+
+  it("lists what changed and who did it", async () => {
+    routes[paths.changes] = { changes: [change], next: null };
+    const { stdout } = await rules("changes");
     expect(stdout.split("\n")).toEqual([
-      "WHEN              WHAT                  WHERE",
-      "2026-12-22 09:30  spend 50 USDC (held)  Uniswap · Base",
+      "WHEN              BY      STATE    WHAT",
+      "2026-12-22 09:30  Claude  waiting  ↑ Aave: Spend 150 USDC a week (was: Spend 100 USDC a week)",
       "",
     ]);
   });
 
-  it("approves a change with the session it signed in with", async () => {
-    const { code, stdout } = await rules("approve", CHANGE);
-    expect(code).toBe(0);
-    expect(stdout).toContain("Approved\nTrading wallet");
-    const sent = requests.find((r) => r.key === paths.approve);
-    expect(sent).toMatchObject({ auth: "Bearer session-token", body: "{}" });
-  });
+  it.each([
+    ["approve", "approve", "Saved"],
+    ["decline", "decline", "Rejected"],
+  ])(
+    "%ss a change with the session it signed in with",
+    async (verb, answer, done) => {
+      const { code, stdout } = await rules(verb, CHANGE);
+      expect(code).toBe(0);
+      expect(stdout).toContain(`${done}\nTrading`);
+      expect(requests.find((r) => r.key === paths.answer)).toMatchObject({
+        auth: "Bearer session-token",
+        body: JSON.stringify({ answer }),
+      });
+    },
+  );
 
-  it("declines a change, and refuses one that is no longer waiting", async () => {
-    const declined = await rules("decline", CHANGE);
-    expect(declined.code).toBe(0);
-    expect(declined.stdout).toContain("Declined");
+  it("refuses a change that no longer waits", async () => {
     routes[paths.change] = { ...change, state: "applied" };
     const late = await rules("approve", CHANGE);
     expect(late.code).toBe(1);
     expect(late.stderr).toContain(
-      "This change isn't waiting for approval (applied)",
+      "This change isn't waiting for you (applied)",
     );
   });
 
@@ -2320,8 +2443,8 @@ describe("aomi rules", () => {
       expect(stderr).toContain(
         `error: Change ${CHANGE} is for wallet ${WALLET}, not ${OTHER}. Nothing was decided`,
       );
-      expect(requests.some((r) => r.key.endsWith(`/${verb}`))).toBe(false);
-      expect((await rules(verb, CHANGE, "--wallet", WALLET)).code).toBe(0);
+      expect(requests.some((r) => r.key === paths.answer)).toBe(false);
+      expect((await rules(verb, CHANGE, "--wallet", "trading")).code).toBe(0);
     },
   );
 });
