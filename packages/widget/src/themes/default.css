@@ -734,8 +734,10 @@
 }
 
 /* Messages out of view skip layout. Their height is remembered from the first
-   one, during restore; a row in use may draw past its edge. */
+   one, during restore; without flex-shrink the column would squash them. A row
+   in use may draw past its edge. */
 .aui-thread-viewport > [data-role] {
+  flex-shrink: 0;
   contain-intrinsic-block-size: auto 120px;
 }
 
