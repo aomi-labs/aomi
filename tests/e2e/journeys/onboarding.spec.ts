@@ -799,7 +799,7 @@ test("q04 BTC funding draws on replay and one guest tap starts one read", async 
     await expect(result.getByRole("heading", { name: headline })).toBeVisible();
     await expect(chart).toBeInViewport();
     await expect(chart).toHaveAccessibleName(
-      /BTC, funding rate: 3 readings .*−0\.004%/,
+      /BTC · funding rate: 3 readings .*−0\.004%/,
     );
     await expect
       .poll(() =>

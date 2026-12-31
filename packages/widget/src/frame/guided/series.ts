@@ -14,45 +14,35 @@ export const numberOf = (reading: Reading | undefined) => {
   return Number.isFinite(value) ? value : undefined;
 };
 
-const isPercent = (unit: string) => /(^|_)(pct|percent)$|^%$/i.test(unit);
-
-/** Percentages and dollars get two decimals. A percentage below 0.1, such as a
- * funding rate, and an estimated amount get three digits instead, and a price
- * below a dollar gets four. Every other reading keeps each digit as it came. */
-function roundedValue({ value, unit, metric }: Reading) {
+/** Two decimals, or four digits for a number so small that two would lose it. */
+function rounded(value: string, small: number, cents = false) {
   const number = Number(value);
-  const estimate = metric === "estimated_output";
-  const dollars = /^usd$/i.test(unit);
-  if (
-    !number ||
-    !Number.isFinite(number) ||
-    (!estimate && !dollars && !isPercent(unit))
-  )
-    return value;
-  const size = Math.abs(number);
-  const digits = (count: number) => count - 1 - Math.floor(Math.log10(size));
-  let places = 2;
-  if (estimate || (!dollars && size < 0.1)) places = digits(3);
-  else if (dollars && size < 1) places = digits(4);
-  const text = number.toFixed(Math.min(100, Math.max(0, places)));
-  if (dollars && size >= 1) return text.replace(/\.00$/, "");
-  return text.includes(".") ? text.replace(/\.?0+$/, "") : text;
+  if (!Number.isFinite(number)) return value;
+  return number.toLocaleString("en-US", {
+    useGrouping: false,
+    ...(Math.abs(number) < small
+      ? { maximumSignificantDigits: 4 }
+      : {
+          minimumFractionDigits: cents && !Number.isInteger(number) ? 2 : 0,
+          maximumFractionDigits: 2,
+        }),
+  });
 }
 
-/** The token a quote pays out, from a subject such as "USDC → NVDAx on Solana". */
-const paidIn = (subject: string) =>
-  /^\S+ → (\S+)(?: on \S+)?$/.exec(subject)?.[1];
-
-/** Writes a reading with its unit. */
-export function formatReading(reading: Reading) {
-  if (reading.unit === "entity") return reading.value;
-  const estimate = reading.metric === "estimated_output";
-  const unit =
-    (estimate && reading.unit === "tokens" && paidIn(reading.subject)) ||
-    reading.unit;
-  const text = withUnit(roundedValue(reading), unit);
-  return estimate ? `≈ ${text}` : text;
+/** Writes a reading with its unit. Percentages, dollars and quotes are rounded.
+ * Every other reading keeps each digit as it came. */
+export function formatReading({ subject, metric, value, unit }: Reading) {
+  if (metric === "estimated_output") {
+    // "USDC → NVDAx on Solana" pays out NVDAx.
+    const token = / → (\S+)/.exec(subject)?.[1];
+    return `≈ ${withUnit(rounded(value, 1), token ?? unit)}`;
+  }
+  if (isPercent(unit)) return withUnit(rounded(value, 0.1), unit);
+  if (/^usd$/i.test(unit)) return withUnit(rounded(value, 1, true), unit);
+  return withUnit(value, unit);
 }
+
+const isPercent = (unit: string) => /(^|_)(pct|percent)$|^%$/i.test(unit);
 
 function withUnit(value: string, unit: string) {
   const [, sign = "", whole = "", rest = ""] =

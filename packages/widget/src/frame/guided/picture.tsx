@@ -2,7 +2,6 @@ import { useMemo, useRef, type CSSProperties } from "react";
 import { useLayer } from "./canvas";
 import { formatReading, formatTime, type GuidedVisual } from "./series";
 import { drawingOf } from "./pictures";
-import { useNamed } from "./names";
 import { plainTitle } from "./words";
 
 /** The picture beside an answer. It keeps room for the canvas, which draws in
@@ -16,10 +15,7 @@ export function GuidedPicture({
 }) {
   // A parent that renders again hands over an equal visual, not the same one.
   const key = JSON.stringify(visual);
-  const { layer } = useMemo(() => drawingOf(visual), [key]);
-  const rows = useNamed(visual?.rows ?? []);
-  // A name that arrives late changes the words, not the drawing.
-  const drawing = { ...drawingOf(visual && { ...visual, rows }), layer };
+  const drawing = useMemo(() => drawingOf(visual), [key]);
   return question && drawing.name === "pearl" ? null : <Figure {...drawing} />;
 }
 
@@ -59,19 +55,19 @@ function Figure({
           ))}
         </ul>
       )}
-      {(caption || reading || ends) && (
+      {(caption || reading) && (
         <figcaption className="aomi-guided-in">
           {caption ||
-            (ends && (
-              <>
-                {ends.note} ·{" "}
-                <time dateTime={ends.asOf}>{formatTime(ends.asOf)}</time>
-              </>
-            )) ||
             (reading && (
               <>
-                <b>{formatReading(reading)}</b>
-                <span>{plainTitle(reading, true)}</span>
+                {ends ? (
+                  <>{ends.note} · </>
+                ) : (
+                  <>
+                    <b>{formatReading(reading)}</b>
+                    <span>{plainTitle(reading)}</span>
+                  </>
+                )}
                 <time dateTime={reading.asOf}>{formatTime(reading.asOf)}</time>
               </>
             ))}

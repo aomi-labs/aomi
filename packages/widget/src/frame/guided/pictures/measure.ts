@@ -8,7 +8,7 @@ import {
   type Reading,
   type Series,
 } from "../series";
-import { plainMetric, plainSubject } from "../words";
+import { plainTitle } from "../words";
 
 export type Drawing = {
   /** For styles and tests, as data-picture. */
@@ -20,17 +20,15 @@ export type Drawing = {
   reading?: Reading;
   caption?: string;
   /** Words beside two ends of the drawing, the upper one first. */
-  ends?: Ends;
-};
-export type Ends = {
-  rows: { name: string; value: string }[];
-  /** How far the middle of the two is below the middle of the room, and half
-   * the way between them, both as shares of the drawing's height. */
-  middle: number;
-  half: number;
-  /** What the two share, and when the older one was read. */
-  note: string;
-  asOf: string;
+  ends?: {
+    rows: { name: string; value: string }[];
+    /** How far the middle of the two is below the middle of the room, and half
+     * the way between them, both as shares of the drawing's height. */
+    middle: number;
+    half: number;
+    /** What the two share. It stands under the picture. */
+    note: string;
+  };
 };
 
 /** Turns checked data into a drawing. Undefined when the readings cannot be
@@ -75,7 +73,7 @@ export const settle = (value: number, scale: number) =>
 
 /** One reading in words. */
 export const say = (reading: Reading) =>
-  `${plainSubject(reading)}, ${plainMetric(reading.metric)}: ${formatReading(reading)}`;
+  `${plainTitle(reading)}: ${formatReading(reading)}`;
 
 export const saySeries = (
   { blades, missing, earlier }: Series,
@@ -83,7 +81,7 @@ export const saySeries = (
 ) => {
   const latest = readings.at(-1)!;
   return [
-    `${plainSubject(latest)}, ${plainMetric(latest.metric)}: ${blades.length} readings from ${formatTime(readings[earlier]!.asOf)} to ${formatTime(latest.asOf)}.`,
+    `${plainTitle(latest)}: ${blades.length} readings from ${formatTime(readings[earlier]!.asOf)} to ${formatTime(latest.asOf)}.`,
     `The latest is ${formatReading(latest)}.`,
     missing > 0 &&
       `${missing} ${missing === 1 ? "period has" : "periods have"} no reading.`,

@@ -387,8 +387,9 @@ with that revision and reappear on its history page. The result page reads
 the optional `onboarding` block from the completed assistant message. Both
 paths resolve evidence within their own block. Only complete role sets drive a
 relationship, with single readings or the pearl as fallbacks. Readings keep
-their original units, times and sources in a disclosure. On a phone the
-sign-in button of a result stays above the composer. A result has up
+their units, times and sources in a disclosure, in plain words
+(`frame/guided/words.ts`). The backend names each subject. A raw id is left out.
+On a phone the sign-in button of a result stays above the composer. A result has up
 to two facts, and with none its headline, picture and button stay. An invalid
 summary leaves the ordinary answer available. Messages without a block keep their
 ordinary Markdown and the `{{offer_sign_in}}` invitation.
@@ -408,14 +409,6 @@ handoff the user can still tap “Check now” after signing in.
 A trailing Markdown sign-in marker cannot add a second invitation. “Try another idea” returns to page zero in the same
 thread, even when the agent omitted follow-ups. Only the newest completed
 answer has active actions. Signing in never changes market limits.
-
-Pictures and readings use plain words, never ids (`frame/guided/words.ts`).
-A token or vault that arrives as an address takes its symbol from the token
-search, on an exact match only. Without one it reads as a neutral phrase such
-as "Token on Base". A chain's own coin is named from the chain's data.
-Percentages and prices show two decimals. Percentages below 0.1 and estimated
-amounts show three digits, and prices below a dollar show four. Two rates carry
-their names and values beside the ends of the fan.
 
 Portal fetches public ideas from `GET /api/onboarding` without credentials.
 When no batch is cached, Edge signs in its own guest and sends one ordinary

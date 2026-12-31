@@ -2,8 +2,8 @@ import type { Box, Layer, View } from "../canvas";
 import { ball, css, cut, smooth, stroke, WHITE } from "../paint";
 import { mix, paintBlush, paintPearl } from "../pearl";
 import { formatReading, type Reading } from "../series";
-import { plainMetric, plainPair } from "../words";
-import { measured, type Draw, type Ends } from "./measure";
+import { plainMetric, venueOf } from "../words";
+import { measured, type Draw } from "./measure";
 
 const THREADS = 9;
 
@@ -95,29 +95,26 @@ const fanLayer = (values: Pair): Layer => {
 export const fan: Draw = (visual) => {
   const pair = measured(visual, ["chosen", "other"]);
   if (!pair) return;
-  const readings = pair.readings as [Reading, Reading];
+  const [first, second] = pair.readings as [Reading, Reading];
   const values = pair.numbers as [number, number];
   const { chosen, other, spread, centre } = scaleOf(values);
-  const { names, where } = plainPair(readings);
-  const rows = readings.map((reading, i) => ({
-    name: names[i]!,
+  const rows = [first, second].map((reading) => ({
+    name: venueOf(reading).name,
     value: formatReading(reading),
   }));
   if (other > chosen) rows.reverse();
-  const [older] = [...readings].sort(
-    (a, b) => Date.parse(a.asOf) - Date.parse(b.asOf),
-  );
-  const ends: Ends = {
-    rows,
-    middle: (centre - (chosen + other) / 2) / spread,
-    half: Math.abs(chosen - other) / 2 / spread,
-    note: [where, plainMetric(readings[0].metric)].filter(Boolean).join(" · "),
-    asOf: older!.asOf,
-  };
+  const { where } = venueOf(first);
+  const metric = plainMetric(first.metric);
   return {
     name: "fan",
     layer: fanLayer(values),
     label: "Two lines leave one pearl at zero and end at their values.",
-    ends,
+    reading: first,
+    ends: {
+      rows,
+      middle: (centre - (chosen + other) / 2) / spread,
+      half: Math.abs(chosen - other) / 2 / spread,
+      note: where ? `${where} · ${metric}` : metric,
+    },
   };
 };
