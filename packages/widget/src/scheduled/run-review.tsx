@@ -214,7 +214,13 @@ function Batch({
       {chain && (multiple || settled) && (
         <Settlement batch={handle.batch} chain={chain} at={at} />
       )}
-      {!settled && panel}
+      {/* Expiry blocks this batch even if another still needs a status check. */}
+      {!settled &&
+        (expiry === "expired" ? (
+          <Statement>Request expired.</Statement>
+        ) : (
+          panel
+        ))}
     </div>
   );
 }

@@ -135,6 +135,14 @@ const parked = (overrides: Partial<CommitRefView> = {}) =>
     ...overrides,
   });
 
+const pendingAttempt = {
+  attempt_id: "attempt-1",
+  transport: "send_calls",
+  state: "awaiting_wallet",
+  transaction_id: null,
+  failure_code: null,
+} as const;
+
 let handle: CommitHandle | undefined;
 async function open(
   initial: CommitRefView,
@@ -378,13 +386,7 @@ describe("CommitSignPanel", () => {
     const { handle, writes } = await open(
       view({
         broadcaster: "wallet",
-        wallet_attempt: {
-          attempt_id: "attempt-1",
-          transport: "send_calls",
-          state: "awaiting_wallet",
-          transaction_id: null,
-          failure_code: null,
-        },
+        wallet_attempt: pendingAttempt,
       }),
     );
     kit.identity.address = undefined;
@@ -435,13 +437,7 @@ describe("CommitSignPanel", () => {
         state: "expired",
         failure_code: "commit_expired",
         action: null,
-        wallet_attempt: {
-          attempt_id: "attempt-1",
-          transport: "send_calls",
-          state: "awaiting_wallet",
-          transaction_id: null,
-          failure_code: null,
-        },
+        wallet_attempt: pendingAttempt,
       }),
     );
     render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
@@ -749,6 +745,43 @@ describe("CommitSignPanel · sequential batch", () => {
       batch: "batch_1",
     })),
   };
+
+  it.each([ref, second])(
+    "keeps only status checks when %s was asked and both batches expired",
+    async (asked) => {
+      const transactions = receipt.transactions!.map((tx) => ({
+        ...tx,
+        batch: tx.ref,
+        expires_at: 1,
+      }));
+      vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+        const id = transactions.find((tx) =>
+          String(input).includes(tx.ref),
+        )?.ref;
+        if (!id) return Response.json({ connections: [] });
+        return Response.json(
+          view({
+            commit_id: id,
+            wallet_attempt: id === asked ? pendingAttempt : null,
+          }),
+        );
+      });
+      const onExpiry = vi.fn();
+      render(
+        <RunReview
+          run={{ ...receipt, transactions }}
+          close={vi.fn()}
+          onExpiry={onExpiry}
+        />,
+      );
+      expect(
+        await screen.findByRole("button", { name: "Check status" }),
+      ).toBeEnabled();
+      expect(await screen.findByText("Request expired.")).toBeVisible();
+      expect(screen.queryByRole("button", { name: SEND })).toBeNull();
+      expect(onExpiry).toHaveBeenLastCalledWith("check_wallet");
+    },
+  );
 
   it("queues a later member only while it needs a separate request", async () => {
     const { handle } = await openBatch("confirmed");

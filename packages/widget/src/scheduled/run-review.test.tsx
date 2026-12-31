@@ -99,9 +99,10 @@ it.each([
   },
 );
 
-it("leaves a request that cannot be renewed as it is", async () => {
+it("removes approval at expiry even without a renewal callback", async () => {
   await review();
-  expect(screen.getByText("Approve")).toBeVisible();
+  expect(screen.queryByText("Approve")).toBeNull();
+  expect(screen.getByText("Request expired.")).toBeVisible();
 });
 
 it.each([
