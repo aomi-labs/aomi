@@ -8,6 +8,7 @@ import {
   type Reading,
   type Series,
 } from "../series";
+import { plainTitle } from "../words";
 
 export type Drawing = {
   /** For styles and tests, as data-picture. */
@@ -18,6 +19,16 @@ export type Drawing = {
   /** The reading written under the picture when it has no caption. */
   reading?: Reading;
   caption?: string;
+  /** Words beside two ends of the drawing, the upper one first. */
+  ends?: {
+    rows: { name: string; value: string }[];
+    /** How far the middle of the two is below the middle of the room, and half
+     * the way between them, both as shares of the drawing's height. */
+    middle: number;
+    half: number;
+    /** What the two share. It stands under the picture. */
+    note: string;
+  };
 };
 
 /** Turns checked data into a drawing. Undefined when the readings cannot be
@@ -62,7 +73,7 @@ export const settle = (value: number, scale: number) =>
 
 /** One reading in words. */
 export const say = (reading: Reading) =>
-  `${reading.subject}, ${reading.metric}: ${formatReading(reading)}`;
+  `${plainTitle(reading)}: ${formatReading(reading)}`;
 
 export const saySeries = (
   { blades, missing, earlier }: Series,
@@ -70,7 +81,7 @@ export const saySeries = (
 ) => {
   const latest = readings.at(-1)!;
   return [
-    `${latest.subject}, ${latest.metric}: ${blades.length} readings from ${formatTime(readings[earlier]!.asOf)} to ${formatTime(latest.asOf)}.`,
+    `${plainTitle(latest)}: ${blades.length} readings from ${formatTime(readings[earlier]!.asOf)} to ${formatTime(latest.asOf)}.`,
     `The latest is ${formatReading(latest)}.`,
     missing > 0 &&
       `${missing} ${missing === 1 ? "period has" : "periods have"} no reading.`,

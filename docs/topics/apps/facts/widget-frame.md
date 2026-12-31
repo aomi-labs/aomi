@@ -145,7 +145,8 @@ React chat widget and for first-party host composition.
   are not in the URL.
 - The widget reads linked wallets and watched addresses from `GET /v1/portfolio`.
   A single skeleton covers account restoration and the wait for the first
-  holdings. Cached tokens or positions appear immediately with the filters
+  holdings. It has the page's own layout, down to the token and position
+  tiles, so nothing moves when they land. Cached tokens or positions appear immediately with the filters
   and total, even if a chain is partial. An empty cache can also reveal the
   first holdings from a poll before the fresh request finishes. During
   discovery `aomi.portfolio.refresh` polls the stored revision every 1.5 seconds until
@@ -204,7 +205,7 @@ React chat widget and for first-party host composition.
 - Cards and Ledger combine matching lending markets, vaults, pool shares,
   receipts and stakes across wallets on the same chain. Requests, NFTs and
   trades stay separate. Pool fees appear as claimable amounts and count in
-  the position total. Rates join across wallets weighted by value.
+  the position total. A claim offers Claim for a payout or a reward. Rates join across wallets weighted by value.
 - Lending with debt shows a health scale that marks 1.00 as the liquidation
   threshold and stops at 3.00+; the number keeps the reported value. Debt /
   supply appears when both sides have prices. Interest over a year appears
@@ -387,8 +388,11 @@ with that revision and reappear on its history page. The result page reads
 the optional `onboarding` block from the completed assistant message. Both
 paths resolve evidence within their own block. Only complete role sets drive a
 relationship, with single readings or the pearl as fallbacks. Readings keep
-their original units, times and sources in a disclosure. On a phone the
-sign-in button of a result stays above the composer. A result has up
+their units, times and sources in a disclosure, in plain words
+(`frame/guided/words.ts`). The backend names each subject. A raw id is left out.
+On a phone the sign-in button of a result stays above the composer. In a wide
+window under 60rem high, Back moves into the bar and the result closes its gaps.
+A result has up
 to two facts, and with none its headline, picture and button stay. An invalid
 summary leaves the ordinary answer available. Messages without a block keep their
 ordinary Markdown and the `{{offer_sign_in}}` invitation.
@@ -421,10 +425,15 @@ shown as the host printed it, with its sign, precision and period, or not at all
 The time is the source's own. A result without one backs no card. The story must be a search result from the last two days
 about the same asset. A card that fails any of this is dropped.
 
-A batch lasts up to 30 minutes per location and ends before its oldest figure
-turns an hour old. While one is researched, or for up to five minutes after
-one fails, others get 503 with `retry-after`. The page asks again every 20
-seconds for that long.
+A batch stays fresh per location for up to 30 minutes, until its oldest
+figure turns one hour old or its oldest story turns 48 hours old.
+`GET /api/onboarding?allowStale=1` prefers fresh ideas and uses `no-store`.
+Only a fallback carries `X-Aomi-Stale: 1`. It keeps each card until six hours
+after its original reading or 48 hours after publication, whichever comes
+first. Source times stay unchanged and `expiresAt` marks the first remaining
+expiry. A plain GET refreshes the batch. If another request is researching
+it, Edge returns 503 with `Retry-After: 20` and `X-Aomi-Pending: 1`. Failures,
+their cooldown (up to five minutes) and rate limits omit the pending header.
 `OPENING_LIMIT` bounds starts. The dial shows the whole batch. A new
 batch arrives by itself when the old one ends. It waits until the visitor has stopped turning the
 dial, and takes the same places. A card links to its story. The panel also lists editable starters for
@@ -432,6 +441,9 @@ perpetuals, prediction markets, lending and spot. While stories load or after th
 fail, the same dial holds the starters under one title, with a short line on how
 the stories are doing and “Try again” once they have failed. After 15 seconds it
 says that a try failed, or that the stories are taking a while. Trying goes on.
+The first request accepts an ended batch (`allowStale=1`). The Portal shows it at
+once and asks for a new one. That one waits until the visitor asks for new ideas,
+sends a question or the old batch ends.
 Selecting a starter fills the composer without sending a request.
 
 For a neutral price direction question the opening agent can request a local

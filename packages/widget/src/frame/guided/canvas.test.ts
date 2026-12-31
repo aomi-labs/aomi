@@ -178,6 +178,36 @@ describe("a picture that leaves", () => {
   });
 });
 
+describe.each([
+  ["reduced motion", true],
+  ["motion", false],
+])("an empty canvas with %s", (_, calm) => {
+  // Chromium can keep old pixels on screen when a frame only clears.
+  it("leaves the page until something is drawn again", () => {
+    reduced = calm;
+    const { canvas, root } = mount();
+    const art = root.querySelector("canvas")!;
+    const show = () => {
+      const host = boxed(document.createElement("div"));
+      root.append(host);
+      return canvas.add(host, () => ({
+        kind: "picture",
+        rest: () => ({ x: 0, y: 0, r: 0, turn: 0 }),
+        draw: () => {},
+      }));
+    };
+    const leave = show();
+    frames(200);
+    expect(art.hidden).toBe(false);
+    leave();
+    frames(200);
+    expect(art.hidden).toBe(true);
+    show();
+    frames();
+    expect(art.hidden).toBe(false);
+  });
+});
+
 describe("the large pearl", () => {
   /** A page whose one picture keeps the pearl in the middle of its room. */
   function pearlPage() {

@@ -37,7 +37,7 @@ export type Card = {
   /** The story behind the headline. The figure's source is named in `source`. */
   url: string;
 };
-type Dated = { card: Card; observedAt: number };
+type Dated = { card: Card; observedAt: number; validUntil: number };
 
 export const HOUR = 3_600_000;
 const STORY_AGE = 48 * HOUR;
@@ -279,16 +279,15 @@ function evidence(
     : null;
 }
 
-/** Whether a search result says its page is from the last two days. */
-function recent(age: unknown, at: number, now: number): boolean {
-  if (typeof age !== "string") return false;
+/** Resolve relative dates once, at the time of the search. */
+function publishedAt(age: unknown, at: number): number {
+  if (typeof age !== "string") return NaN;
   const [, count, unit] =
     /^(\d+|an?) (minute|hour|day)s? ago$/i.exec(age.trim()) ?? [];
   const span = { minute: 60_000, hour: HOUR, day: 24 * HOUR };
-  const published = unit
+  return unit
     ? at - (Number(count) || 1) * span[unit.toLowerCase() as keyof typeof span]
     : Date.parse(age);
-  return published <= now + SKEW && now - published <= STORY_AGE;
 }
 
 /** The headline a search gave for this page, when it is recent and names the asset. */
@@ -297,14 +296,16 @@ function headline(
   url: string,
   asset: string,
   now: number,
-): string | null {
+): { label: string; published: number } | null {
   for (const { tool, result, at } of reads) {
     const rows = result.results;
     if (tool !== "web_search" || !Array.isArray(rows)) continue;
-    for (const row of rows as Fields[])
+    for (const row of rows as Fields[]) {
+      if (row?.url !== url) continue;
+      const published = publishedAt(row.age, at);
       if (
-        row?.url === url &&
-        recent(row.age, at, now) &&
+        published <= now + SKEW &&
+        now - published < STORY_AGE &&
         mentions(`${row.title ?? ""} ${row.snippet ?? ""}`, asset)
       ) {
         const title = typeof row.title === "string" ? row.title.trim() : "";
@@ -314,8 +315,9 @@ function headline(
           title.length <= LIMITS.headline &&
           !/[\p{C}{}<>`]|~~~/u.test(title)
         )
-          return title;
+          return { label: title, published };
       }
+    }
   }
   return null;
 }
@@ -383,8 +385,8 @@ export function cardsFrom(
         read = candidate;
     }
     const held = read && evidence(read, asset, row.metric, now);
-    const label = headline(reads, url, asset, now);
-    if (!read || !held?.figure || now - held.observedAt >= HOUR || !label)
+    const story = headline(reads, url, asset, now);
+    if (!read || !held?.figure || now - held.observedAt >= HOUR || !story)
       return [];
     const askView = row.askView === true;
     taken.add(prompt);
@@ -392,8 +394,12 @@ export function cardsFrom(
     return [
       {
         observedAt: held.observedAt,
+        validUntil: Math.min(
+          held.observedAt + 6 * HOUR,
+          story.published + STORY_AGE,
+        ),
         card: {
-          label,
+          label: story.label,
           prompt: askView ? prompt + INVITATION : prompt,
           ...(askView && { askView: true as const }),
           context: `${asset} ${held.figure}`,

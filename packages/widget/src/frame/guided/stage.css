@@ -369,6 +369,66 @@
   letter-spacing: -0.03em;
   overflow-wrap: anywhere;
 }
+/* Two rates keep a column at the right for their names. */
+.aomi-guided-picture[data-picture="fan"] {
+  --guided-names: 10rem;
+  grid-template-columns: minmax(0, 1fr) var(--guided-names);
+}
+.aomi-guided-picture[data-picture="fan"] figcaption {
+  grid-column: 1 / -1;
+  max-width: none;
+}
+.aomi-guided-picture[data-picture="fan"] time {
+  display: inline-block;
+}
+.aomi-guided-picture[data-picture="fan"]
+  > :is(.aomi-guided-room, .aomi-guided-ends) {
+  grid-area: 1 / 1;
+}
+.aomi-guided-ends {
+  position: relative;
+  container-type: size;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Each name stands beside its end of the fan. These are the sizes that
+   pictures/fan.ts draws with. Two close rates move their names apart, and a
+   name on more lines grows away from the other one. */
+.aomi-guided-ends li {
+  --fan-width: min(86cqw, var(--guided-rem) * 34);
+  --fan-height: min(70cqh, var(--fan-width) * 0.78, var(--guided-rem) * 28);
+  --fan-y: calc(50cqh + var(--fan-height) * var(--fan-middle));
+  --fan-apart: max(var(--fan-height) * var(--fan-half), 0.75em);
+  position: absolute;
+  left: calc(50cqw + var(--fan-width) / 2 + var(--guided-rem) * 0.55);
+  right: calc(var(--guided-names) * -1);
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: var(--guided-body, 1.125rem);
+  font-weight: 500;
+  line-height: 1.35;
+}
+.aomi-guided-ends li:first-child {
+  bottom: calc(100cqh - var(--fan-y) + var(--fan-apart) - 0.675em);
+  align-items: last baseline;
+}
+.aomi-guided-ends li:last-child {
+  top: calc(var(--fan-y) + var(--fan-apart) - 0.675em);
+  align-items: baseline;
+}
+.aomi-guided-ends span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.aomi-guided-ends b {
+  flex: none;
+  font-family: var(--font-geist-mono, monospace);
+  font-size: 0.95em;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
 /* Above a question the picture is one band, and the choices stay below. */
 .aomi-guided:not([data-layout]) > .aomi-guided-picture {
   width: 100%;
@@ -693,6 +753,66 @@
       var(--guided-rem) * 36
     );
     margin: 0;
+  }
+  /* The names reach the right edge of the bar. */
+  .aomi-guided-stage
+    .aomi-guided-split
+    > .aomi-guided-picture[data-picture="fan"] {
+    --guided-names: clamp(
+      10rem,
+      var(--guided-w) * 0.18 - 1.7rem,
+      var(--guided-rem) * 14.5
+    );
+    right: max(var(--guided-pad), var(--guided-side) - var(--guided-rem) * 8.5);
+  }
+}
+
+/* On a laptop's short window the next step of a result stays in view: Back
+   stands in the bar, what opens shares one line, and the headline follows the
+   height. */
+@media (max-height: 59.99rem) {
+  @container (min-width: 1040px) {
+    .aomi-guided-stage .aui-guided-back {
+      position: relative;
+      width: fit-content;
+      margin-block: -3.875rem 1.125rem;
+      padding-inline: max(var(--guided-side), var(--guided-pad) + 7.5rem) 0;
+    }
+    .aomi-guided-stage
+      .aui-exchange
+      .aomi-guided[data-layout][data-kind="outcome"] {
+      --guided-h1: clamp(
+        3rem,
+        var(--guided-h) * 0.11 - 1.95rem,
+        var(--guided-w) * 0.047
+      );
+      padding-top: 1.25rem;
+    }
+    .aomi-guided-stage .aomi-guided-body {
+      display: grid;
+      grid-template-columns: max-content 1fr;
+      align-items: baseline;
+      justify-items: start;
+      column-gap: 1.5rem;
+      margin-top: 1.25rem;
+    }
+    .aomi-guided-stage
+      .aomi-guided-body
+      > :not(
+        .aui-guided-details:not([open]),
+        .aui-md:has(> .aui-guided-details:only-child:not([open]))
+      ) {
+      grid-column: 1 / -1;
+    }
+    .aomi-guided-stage .aomi-guided-body .aui-guided-details {
+      margin-bottom: 0;
+    }
+    .aomi-guided-stage .aomi-guided-body summary {
+      font-size: var(--guided-small);
+    }
+    .aomi-guided-stage .aomi-guided-body .aui-guest-invite {
+      margin-top: 0;
+    }
   }
 }
 
