@@ -13,6 +13,7 @@ import { useShellAomi } from "@/account/transport";
 import { CommitSignPanel } from "@/commit/commit-sign-panel";
 import { AomiButton } from "@/ui/aomi/button";
 import { ReviewLoading } from "./run-details";
+import { usePassed } from "@/commit/use-expiry";
 import { noTokensMoved, Settlement } from "@/commit/settlement";
 import { Statement } from "./dialog";
 import { runResult, sentence } from "./model";
@@ -74,14 +75,19 @@ function Batch({
   close,
   multiple,
   at,
+  hidden,
   onSettled,
+  onLapsed,
 }: {
   requests: Requests;
   thread: string;
   close: () => void;
   multiple: boolean;
   at: number;
+  /** The whole request lapsed, so nothing here can be signed. */
+  hidden: boolean;
   onSettled: (moved: boolean) => void;
+  onLapsed: (lapsed: boolean) => void;
 }) {
   const { commits } = useShellAomi();
   const first = requests[0]!;
@@ -134,6 +140,24 @@ function Batch({
   useEffect(() => {
     if (moved !== undefined) report.current(moved);
   }, [moved]);
+  // A wallet that was already asked keeps its review: its answer still counts.
+  const waiting = requests.every(
+    (tx) => tx.state === "needs_signature" || tx.state === "awaiting_approval",
+  );
+  const asked = handle?.members.some(
+    ({ view, submissionPhase }) =>
+      submissionPhase ||
+      view.wallet_attempt ||
+      (view.state !== "needs_signature" &&
+        view.state !== "awaiting_approval" &&
+        view.state !== "expired"),
+  );
+  const passed = usePassed(Math.min(...requests.map((tx) => tx.expires_at)));
+  const lapsed = waiting && passed && !asked;
+  const reportLapsed = useRef(onLapsed);
+  reportLapsed.current = onLapsed;
+  useEffect(() => reportLapsed.current(lapsed), [lapsed]);
+  if (hidden) return null;
   if (error || state === "invalid") {
     return <Notice onRetry={retry}>Couldn’t verify this request.</Notice>;
   }
@@ -183,9 +207,13 @@ function Batch({
 export function RunReview({
   run,
   close,
+  onLapsed,
 }: {
   run: WorkflowRun;
   close: () => void;
+  /** Set where an expired request can be renewed. It then replaces the review
+   * as soon as its time passes, before the server closes it. */
+  onLapsed?: (lapsed: boolean) => void;
 }) {
   const batches = new Map<string, Requests>();
   for (const tx of run.transactions ?? []) {
@@ -196,6 +224,9 @@ export function RunReview({
   const thread = run.source === "chat" ? run.parent_thread_id : run.thread_id;
   // Only the settled commits themselves say whether anything moved.
   const [moved, setMoved] = useState<Record<string, boolean>>({});
+  const [lapses, setLapses] = useState<Record<string, boolean>>({});
+  const lapsed = !!onLapsed && [...batches.keys()].every((key) => lapses[key]);
+  useEffect(() => onLapsed?.(lapsed), [onLapsed, lapsed]);
   if (!thread || run.test || run.permission === "read") return null;
   return (
     <>
@@ -214,6 +245,12 @@ export function RunReview({
           close={close}
           multiple={batches.size > 1}
           at={run.last_active_at}
+          hidden={lapsed}
+          onLapsed={(value) =>
+            setLapses((all) =>
+              !!all[key] === value ? all : { ...all, [key]: value },
+            )
+          }
           onSettled={(value) =>
             setMoved((all) =>
               all[key] === value ? all : { ...all, [key]: value },

@@ -50,6 +50,8 @@ it("calls every workflow and schedule route with the account's session", async (
   expect(await workflows.schedules.runs("job/1")).toEqual(["r"]);
   expect(await workflows.schedules.pause("job/1")).toBeUndefined();
   expect(await workflows.schedules.resume("job/1")).toBeUndefined();
+  await workflows.schedules.renew("job/1");
+  await workflows.schedules.dismiss("job/1");
   await workflows.schedules.remove("job/1");
   expect(
     fetch.mock.calls.map(([url, init]) => {
@@ -78,6 +80,8 @@ it("calls every workflow and schedule route with the account's session", async (
     ["GET", "schedules/job%2F1/runs"],
     ["POST", "schedules/job%2F1/pause", { paused: true }],
     ["POST", "schedules/job%2F1/pause", { paused: false }],
+    ["POST", "schedules/job%2F1/renew"],
+    ["POST", "schedules/job%2F1/dismiss"],
     ["DELETE", "schedules/job%2F1"],
   ]);
 });

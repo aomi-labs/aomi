@@ -43,6 +43,7 @@ import {
   runState,
   runTitle,
   sources,
+  updates,
 } from "./model";
 import { Mark } from "./mark";
 import { NotificationToggle } from "./notifications";
@@ -116,6 +117,9 @@ export function Hub({
     name: string;
     run?: string;
   }>();
+  /** The run “Get a new price” just opened. */
+  const [renewed, setRenewed] = useState<{ id: string; name: string }>();
+  const repriced = tab === "runs" && !!id && renewed?.id === id;
   const runId = pending?.job ?? (tab === "runs" ? id : undefined);
   const { data, isError, refetch } = useWorkflows(owner, { active: !runId });
   // The list rests while a run is open. Leaving it, with Back too, catches up.
@@ -225,7 +229,12 @@ export function Hub({
         key={runId}
         id={runId}
         initial={receipt}
-        launching={!!pending}
+        launching={!!pending || repriced}
+        fresh={repriced}
+        renewed={(run, name) => {
+          setRenewed({ id: run, name });
+          open("runs", run);
+        }}
         started={(run) => {
           setPending((launch) => launch && { ...launch, run });
           open("runs", run);
@@ -239,7 +248,7 @@ export function Hub({
                 setPanel({ step: "launch", item, run: entry, previous: run })
             : undefined;
         }}
-        name={pending?.name ?? "Workflow run"}
+        name={pending?.name ?? (repriced ? renewed!.name : "Workflow run")}
         runs={runs}
         tasks={tasks}
         select={(run) => open("runs", run.thread_id)}
@@ -370,11 +379,17 @@ export function Hub({
             const status = runState(r);
             const source = r.test ? "Test run" : sources[r.source];
             const item = workflow(r.workflow_id);
+            const renewals = updates(r);
             return {
               id: r.thread_id,
               name: runTitle(r.name, r.workflow_run, item),
               mark: <Mark workflow={item} kind={r.kind} />,
-              description: <When at={r.started_at} />,
+              description: (
+                <span>
+                  <When at={r.started_at} />
+                  {renewals && " · " + renewals}
+                </span>
+              ),
               source,
               icon: <Icon size={16} />,
               detail:

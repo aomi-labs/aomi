@@ -679,7 +679,7 @@ export const ROUTES: readonly Route[] = [
     GET: workflowRead,
     DELETE: workflowAct,
   }),
-  schedules(/^\/v1\/account\/schedules\/[^/]+\/pause$/, {
+  schedules(/^\/v1\/account\/schedules\/[^/]+\/(?:pause|renew|dismiss)$/, {
     POST: workflowAct,
   }),
   {

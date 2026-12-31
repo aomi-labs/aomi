@@ -81,6 +81,27 @@ function sourceOf(
   );
 }
 
+/** A condition's expired request gets its new price on the run's own page. */
+function RenewRequest({ run, fallback }: { run: string; fallback: ReactNode }) {
+  const { workflows } = useShellAomi();
+  const { data } = useDisplayQuery({
+    resource: "scheduled",
+    parameters: ["run", run],
+    staleTime: 0,
+    fetcher: (signal) => workflows.runs.get(run, { signal }),
+  });
+  if (!data?.request?.can_renew) return fallback;
+  return (
+    <a
+      href={`/workflows/runs/${encodeURIComponent(run)}`}
+      data-variant="primary"
+      className={`${aomiButton({ variant: "primary", size: "lg" })} w-full`}
+    >
+      Get a new price
+    </a>
+  );
+}
+
 export type CommitSignPanelProps = {
   /** The commit, opened with `aomi.commits.get(ref)`. */
   handle: CommitHandle;
@@ -456,6 +477,7 @@ export function CommitSignPanel({
     description: ReactNode,
     body: ReactNode,
     primary = false,
+    back: ReactNode = backButton(primary),
   ) => (
     <SheetStack depth={1} backdrop={false}>
       <SheetHeader title={title} description={description} onClose={onClose} />
@@ -465,7 +487,7 @@ export function CommitSignPanel({
         className={sheetBody}
       >
         {body}
-        {backButton(primary)}
+        {back}
       </div>
     </SheetStack>
   );
@@ -519,6 +541,10 @@ export function CommitSignPanel({
         {rows}
         {settlement}
       </>,
+      false,
+      !asked && view.origin === "cron" ? (
+        <RenewRequest run={view.thread_id} fallback={backButton(false)} />
+      ) : undefined,
     );
   if (allSent)
     return done(

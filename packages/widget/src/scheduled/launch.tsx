@@ -43,7 +43,13 @@ import {
   runOf,
   runTitle,
 } from "./model";
-import { PackageNames, repeats, TriggerIcon, whenCondition } from "./plan";
+import {
+  asksUntilAnswered,
+  PackageNames,
+  repeats,
+  TriggerIcon,
+  whenCondition,
+} from "./plan";
 import { RunFields, SignerLabel } from "./run-details";
 import {
   ScheduleFields,
@@ -140,6 +146,12 @@ export function Launch({
       }),
   );
   const reuse = previous.find((t) => t.id === form.reuse?.id);
+  // The new schedule asks as the one its condition comes from would.
+  const asks =
+    !automatic &&
+    !!reuse &&
+    scriptsCanSign &&
+    asksUntilAnswered({ ...reuse, permission: "ask" });
   const sources = inputs.filter((i) => i.role === "source");
   const signers = available.filter((w) =>
     sources.every((i) => values[i.name] === w.row.address),
@@ -324,7 +336,7 @@ export function Launch({
               }
             >
               {review.condition ? (
-                <Statement detail={repeats(review.condition.recurring)}>
+                <Statement detail={repeats(review.condition.recurring, asks)}>
                   {whenCondition(review.condition.summary)}
                 </Statement>
               ) : (
@@ -401,6 +413,7 @@ export function Launch({
               <h3 className="font-medium">When to run</h3>
               <ScheduleFields
                 form={{ ...form, reuse }}
+                asks={asks}
                 previous={previous}
                 compose={() => ask(`Run “${name}” on a condition with`)}
               />

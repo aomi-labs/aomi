@@ -103,6 +103,12 @@ export const plain = (text?: string | null) =>
 export const sentence = (text: string) =>
   text && text.replace(/[.\s]*$/, "").replace(/([!?…])?$/, (end) => end || ".");
 
+/** How often a request was renewed before this one. */
+export function updates(run: AnyRun) {
+  const count = run.request?.updates;
+  if (count) return count === 1 ? "updated once" : `updated ${count} times`;
+}
+
 /** What a run found or how it ended, in one line. Nothing when its state
  * already says all there is. */
 export function runResult(run: AnyRun): string | undefined {
@@ -128,6 +134,11 @@ export function runResult(run: AnyRun): string | undefined {
         : undefined;
     // The summary was written before anything was signed.
     case "confirmed":
+      if (run.request?.after?.matched) return "Confirmed, but it’s still true";
+      if (run.request?.after?.observed) {
+        const { observed } = run.request.after;
+        return reading(observed) ? "Now " + observed.trim() : observed;
+      }
       return count > 1
         ? plural(count, "transaction") + " confirmed"
         : "Transaction confirmed";
@@ -138,6 +149,8 @@ export function runResult(run: AnyRun): string | undefined {
           ? "Transaction failed"
           : summary;
     case "expired":
+      if (run.request?.check_wallet) return "Not confirmed in time";
+      if (run.request?.after?.matched === false) return "No longer needed";
       // A schedule's own rows do not say which of the two it was.
       return run.can_prepare_again === undefined
         ? undefined
@@ -239,6 +252,17 @@ export function shortTime(seconds: number, now = Date.now() / 1000) {
   const date = new Date(seconds * 1000);
   return dayOf(date, new Date(now * 1000)) + ", " + formatTime(seconds);
 }
+
+/** "14:02", or "Yesterday, 14:02" on another day. It never counts. */
+export function clockTime(seconds: number) {
+  const day = dayLabel(seconds);
+  return (day === "Today" ? "" : day + ", ") + formatTime(seconds);
+}
+
+/** Why a condition's last reading is old, once checks fail. */
+export const unreadableFor = (task: ScheduledThreadView) =>
+  `Couldn’t read this since ${clockTime(task.unreadable_since!)}.` +
+  (task.paused || task.retired ? "" : " Aomi is still trying.");
 
 function dayOf(date: Date, today = new Date()) {
   const days = Math.round(

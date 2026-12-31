@@ -535,6 +535,34 @@ describe("CommitSignPanel", () => {
     expect(screen.getByText(/Nothing was signed/)).toBeTruthy();
   });
 
+  it.each([true, false])(
+    "links a workflow's expired request to its run when it can be renewed: %s",
+    async (can_renew) => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => Response.json({ run: { request: { can_renew } } })),
+      );
+      const { handle } = await open(
+        view({
+          state: "expired",
+          failure_code: "commit_expired",
+          action: null,
+          origin: "cron",
+          thread_id: "run/1",
+        }),
+      );
+      render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
+      await waitFor(() => expect(fetch).toHaveBeenCalled());
+      await act(async () => {});
+      expect(
+        screen
+          .queryByRole("link", { name: "Get a new price" })
+          ?.getAttribute("href"),
+      ).toBe(can_renew ? "/workflows/runs/run%2F1" : undefined);
+      vi.unstubAllGlobals();
+    },
+  );
+
   it("asks for exactly the commit's signer before signing", async () => {
     kit.identity.address = "0x9999999999999999999999999999999999999999";
     const { handle } = await open(view());

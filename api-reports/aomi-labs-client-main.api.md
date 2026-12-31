@@ -2354,6 +2354,9 @@ export class AomiWorkflowSchedules {
     create(workflowId: string, schedule: WorkflowSchedule): Promise<{
         id: string;
     }>;
+    dismiss(id: string): Promise<{
+        id: string;
+    }>;
     // (undocumented)
     get(id: string, options?: Opts): Promise<ScheduledThreadView>;
     // (undocumented)
@@ -2363,6 +2366,9 @@ export class AomiWorkflowSchedules {
     // (undocumented)
     remove(id: string): Promise<{
         deleted: boolean;
+    }>;
+    renew(id: string): Promise<{
+        id: string;
     }>;
     // (undocumented)
     resume(id: string): Promise<void>;
@@ -4343,6 +4349,21 @@ export type RunOptions = RequestOptions & {
     replay?: BuildHandle;
 };
 
+// @public
+export type RunRequest = {
+    updates: number;
+    reading: Reading;
+    previous: (Reading & {
+        summary: string | null;
+    }) | null;
+    after: (Reading & {
+        matched: boolean;
+    }) | null;
+    next_request_at: number | null;
+    can_renew: boolean;
+    check_wallet: boolean;
+};
+
 // @public (undocumented)
 export class RunResult<T = unknown> {
     constructor(value: T | null | undefined, builds: readonly Build[], warnings: readonly string[], replayed?: boolean);
@@ -4362,10 +4383,14 @@ export class RunResult<T = unknown> {
 export function safeEnv(read: () => string | undefined): string | undefined;
 
 // @public (undocumented)
-export type ScheduledRun = Backend$1["ScheduledRun"];
+export type ScheduledRun = Backend$1["ScheduledRun"] & Requested;
 
 // @public (undocumented)
-export type ScheduledThreadView = Backend$1["ScheduledThreadView"];
+export type ScheduledThreadView = Omit<Backend$1["ScheduledThreadView"], "last_run"> & {
+    last_run: ScheduledRun | null;
+    last_reading_at?: number | null;
+    unreadable_since?: number | null;
+};
 
 // @public (undocumented)
 export type ScopedStorage = {
@@ -5353,7 +5378,7 @@ export type WorkflowInput = Backend$1["WorkflowInput"];
 export type WorkflowPermission = Backend$1["WorkflowPermission"];
 
 // @public (undocumented)
-export type WorkflowRun = Omit<Backend$1["WorkflowRun"], "steps"> & {
+export type WorkflowRun = Omit<Backend$1["WorkflowRun"], "steps"> & Requested & {
     steps: (Omit<Backend$1["WorkflowStep"], "display"> & {
         display?: Display | null;
     })[];

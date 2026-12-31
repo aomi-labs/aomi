@@ -10,6 +10,7 @@ import {
   within,
 } from "@testing-library/react";
 import {
+  AomiApiError,
   AomiWorkflowRuns,
   type Event,
   type SpawnedThreadCompletedEvent,
@@ -96,7 +97,11 @@ const runtime = vi.hoisted(() => ({
     wallets: { agentWallets: vi.fn() },
   },
 }));
-vi.mock("./run-review", () => ({ RunReview: () => <div>Wallet review</div> }));
+vi.mock("./run-review", () => ({
+  RunReview: ({ onLapsed }: { onLapsed?: (lapsed: boolean) => void }) => (
+    <div onClick={() => onLapsed?.(true)}>Wallet review</div>
+  ),
+}));
 const searchTokens = vi.hoisted(() => vi.fn());
 const aomi = vi.hoisted(() => ({
   raw: { searchTokens },
@@ -117,6 +122,8 @@ const aomi = vi.hoisted(() => ({
       create: vi.fn(),
       remove: vi.fn(),
       pause: vi.fn(),
+      renew: vi.fn(),
+      dismiss: vi.fn(),
     },
   },
 }));
@@ -2222,4 +2229,295 @@ it("puts the run to sign above the workflow's schedule and recent runs", async (
   expect(
     card.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
+});
+
+const unix = (minutes: number) => Math.floor(Date.now() / 1000) + minutes * 60;
+const guard = {
+  ...job,
+  intent: workflow.name,
+  kind: "condition" as const,
+  action_kind: "script",
+  permission: "ask",
+  condition_summary: "SOL short is within 10% of liquidation.",
+  condition_recurring: true,
+  last_observed: "SOL 66.80, 6.7% from liquidation",
+};
+/** A condition's run and its schedule, as the server states both. */
+function openRequest({
+  request = {},
+  task = {},
+  ...rest
+}: {
+  request?: Record<string, unknown>;
+  task?: Record<string, unknown>;
+} & Record<string, unknown>) {
+  const receipt = {
+    ...sampleRun,
+    source: "schedule",
+    permission: "ask",
+    status: "expired",
+    summary: "Move to 2.5x, 264 USDC margin",
+    started_at: unix(-9),
+    transactions: [{ state: "expired", expires_at: unix(-7) }],
+    can_prepare_again: true,
+    ...rest,
+    request: {
+      updates: 2,
+      reading: { at: unix(-9), observed: "SOL 66.10, 7.8% from liquidation" },
+      previous: {
+        at: unix(-39),
+        observed: "SOL 65.10, 9.5% from liquidation",
+        summary: "Move to 2.5x, 260 USDC margin",
+      },
+      after: null,
+      next_request_at: unix(21),
+      can_renew: true,
+      check_wallet: false,
+      ...request,
+    },
+  };
+  aomi.workflows.list.mockResolvedValue({
+    workflows: [workflow],
+    runs: [receipt],
+  });
+  aomi.workflows.runs.get.mockImplementation(async (id: string) =>
+    id === receipt.thread_id ? receipt : null,
+  );
+  aomi.workflows.schedules.list.mockResolvedValue([
+    {
+      ...guard,
+      last_checked_at: unix(-1),
+      last_reading_at: unix(-1),
+      unreadable_since: null,
+      last_run: receipt,
+      ...task,
+    },
+  ]);
+  render(
+    <ScheduledProvider viewer="alice">
+      <Nav />
+    </ScheduledProvider>,
+  );
+  fireEvent.click(screen.getByText(/^Tasks/));
+  fireEvent.click(screen.getByText("Runs"));
+  return receipt;
+}
+const openRun = async () =>
+  fireEvent.click(await screen.findByText(workflow.name));
+
+it("says an expired request still holds and swaps it for one at a new price", async () => {
+  const old = openRequest({});
+  await openRun();
+  expect(
+    await screen.findByText(
+      "The price expired. Still true: SOL short is within 10% of liquidation.",
+    ),
+  ).toBeVisible();
+  expect(screen.getByText(guard.last_observed)).toBeVisible();
+  expect(screen.getByText(/, if still true$/)).toBeVisible();
+  expect(screen.getByText(/nothing was sent/)).toBeVisible();
+  expect(screen.queryByText("Wallet review")).toBeNull();
+  expect(screen.queryByText("Run again")).toBeNull();
+  const next = {
+    ...old,
+    thread_id: "child-2",
+    status: "needs_signature",
+    started_at: unix(0),
+    summary: "Move to 2.5x, 267 USDC margin",
+    transactions: [{ state: "needs_signature", expires_at: unix(2) }],
+    request: {
+      ...old.request,
+      updates: 3,
+      can_renew: false,
+      reading: { at: unix(0), observed: guard.last_observed },
+      previous: { ...old.request.reading, summary: old.summary },
+    },
+  };
+  aomi.workflows.schedules.renew.mockResolvedValue({ id: next.thread_id });
+  aomi.workflows.runs.get.mockResolvedValue(next);
+  fireEvent.click(screen.getByText("Get a new price"));
+  expect(await screen.findByText(/^New price at \d\d:\d\d\.$/)).toBeVisible();
+  expect(aomi.workflows.schedules.renew).toHaveBeenCalledWith("job");
+  const rows = within(screen.getByRole("table")).getAllByRole("row");
+  expect(rows[1]).toHaveTextContent(
+    "ReadingSOL 66.10, 7.8% from liquidationSOL 66.80, 6.7% from liquidation",
+  );
+  expect(rows[2]).toHaveTextContent(
+    "TradeMove to 2.5x, 264 USDC marginMove to 2.5x, 267 USDC margin",
+  );
+  expect(await screen.findByText("Wallet review")).toBeVisible();
+});
+
+it("puts Get a new price in Approve's place once the price expires on screen", async () => {
+  openRequest({
+    status: "needs_signature",
+    transactions: [{ state: "needs_signature", expires_at: unix(2) }],
+    request: { can_renew: false, next_request_at: null },
+  });
+  await openRun();
+  const review = await screen.findByText("Wallet review");
+  expect(screen.queryByText("Get a new price")).toBeNull();
+  expect(screen.getByText(/^This one replaces the/)).toBeVisible();
+  fireEvent.click(review);
+  expect(screen.getByText("Get a new price")).toBeVisible();
+  expect(screen.getByText(/^The price expired\./)).toBeVisible();
+  aomi.workflows.schedules.renew.mockRejectedValue(
+    new AomiApiError(409, "request_live", ""),
+  );
+  fireEvent.click(screen.getByText("Get a new price"));
+  expect(await screen.findByRole("alert")).toHaveTextContent(/Try again/);
+});
+
+it("rejects an expired request", async () => {
+  openRequest({});
+  aomi.workflows.schedules.dismiss.mockResolvedValue({ id: "child" });
+  await openRun();
+  fireEvent.click(await screen.findByText("Reject"));
+  await waitFor(() =>
+    expect(aomi.workflows.schedules.dismiss).toHaveBeenCalledWith("job"),
+  );
+});
+
+it.each([
+  [
+    "confirmed",
+    {
+      status: "confirmed",
+      request: {
+        can_renew: false,
+        next_request_at: null,
+        after: { at: 1, observed: "34% from liquidation", matched: false },
+      },
+    },
+    [
+      "34% from liquidation.",
+      "Before: SOL 66.10, 7.8% from liquidation. Aomi is still watching.",
+    ],
+    false,
+  ],
+  [
+    "confirmed without effect",
+    {
+      status: "confirmed",
+      request: {
+        can_renew: false,
+        next_request_at: null,
+        after: { at: 1, observed: "4.2%", matched: true },
+      },
+    },
+    [
+      "Confirmed, but still true: SOL short is within 10% of liquidation.",
+      "Check the position before you try again.",
+    ],
+    false,
+  ],
+  [
+    "rejected",
+    { status: "rejected", request: { next_request_at: null } },
+    [
+      "Still true: SOL short is within 10% of liquidation.",
+      "Aomi won’t ask again until this clears and comes back.",
+    ],
+    true,
+  ],
+  [
+    "no longer needed",
+    {
+      request: {
+        next_request_at: null,
+        after: { at: 1, observed: "11.5%", matched: false },
+      },
+    },
+    ["No longer needed. Now 11.5%.", "Aomi asks again if this becomes true."],
+    false,
+  ],
+  [
+    "failed",
+    { status: "failed" },
+    [
+      "Still true: SOL short is within 10% of liquidation.",
+      /^Aomi asks again at .* if it’s still true\.$/,
+    ],
+    true,
+  ],
+  [
+    "unknown",
+    {
+      request: { can_renew: false, next_request_at: null, check_wallet: true },
+    },
+    ["Check your wallet."],
+    false,
+  ],
+] as const)(
+  "says where a request that ended %s leaves the danger",
+  async (_, state, lines, renewable) => {
+    openRequest(state as never);
+    await openRun();
+    for (const line of lines)
+      expect(await screen.findByText(line)).toBeVisible();
+    expect(!!screen.queryByText("Get a new price")).toBe(renewable);
+  },
+);
+
+it("never puts a new check time on an old reading", async () => {
+  openRequest({
+    task: {
+      last_reading_at: unix(-20),
+      last_checked_at: unix(0),
+      unreadable_since: unix(-19),
+      last_error: "rpc timeout",
+    },
+  });
+  await openRun();
+  expect(await screen.findByText("The price expired.")).toBeVisible();
+  expect(screen.queryByText(/Still true/)).toBeNull();
+  expect(screen.getByText(/^Last reading/)).toHaveTextContent("20 min ago");
+  expect(screen.getByText(/^Couldn’t read this since/)).toBeVisible();
+});
+
+it("sends an old request to the one that replaced it", async () => {
+  openRequest({
+    request: { can_renew: false, next_request_at: null },
+    task: {
+      last_run: {
+        ...run,
+        thread_id: "child-2",
+        status: "needs_signature",
+        started_at: unix(0),
+        request: { updates: 3 },
+      },
+    },
+  });
+  await openRun();
+  fireEvent.click(await screen.findByText("A newer request replaced this"));
+  await waitFor(() =>
+    expect(aomi.workflows.runs.get).toHaveBeenCalledWith(
+      "child-2",
+      expect.anything(),
+    ),
+  );
+});
+
+it("counts updates in the run list and in the schedule", async () => {
+  const receipt = openRequest({});
+  aomi.workflows.schedules.runs.mockResolvedValue([receipt]);
+  expect(await screen.findByText(/updated 2 times/)).toBeVisible();
+  fireEvent.click(screen.getByText("Scheduled"));
+  await openRun();
+  expect(await screen.findByText(/updated 2 times/)).toBeVisible();
+});
+
+it.each([
+  [true, "Once, until you answer"],
+  [false, "The first time this is true"],
+])("words a single run by what the server does (%s)", async (renews, words) => {
+  openRequest({
+    task: {
+      condition_recurring: false,
+      ...(!renews && { last_reading_at: undefined }),
+    },
+  });
+  fireEvent.click(await screen.findByText("Scheduled"));
+  await openRun();
+  expect(await screen.findByText(words)).toBeVisible();
 });

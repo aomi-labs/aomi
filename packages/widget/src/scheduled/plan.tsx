@@ -29,8 +29,19 @@ export const whenCondition = (summary?: string | null) =>
         )
     : "When its saved condition is met";
 
-export const repeats = (recurring?: boolean | null) =>
-  recurring ? "Every time this becomes true" : "The first time this is true";
+/** `asks`: an unanswered request does not use the schedule up. */
+export const repeats = (recurring?: boolean | null, asks?: boolean) =>
+  recurring
+    ? "Every time this becomes true"
+    : asks
+      ? "Once, until you answer"
+      : "The first time this is true";
+
+/** The schedule asks for approval, on a server that renews such requests. */
+export const asksUntilAnswered = (task: ScheduledThreadView) =>
+  task.last_reading_at !== undefined &&
+  task.action_kind === "script" &&
+  task.permission === "ask";
 
 export function PackageNames({ ids }: { ids: string[] }) {
   return (

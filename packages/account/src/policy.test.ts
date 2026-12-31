@@ -96,6 +96,8 @@ describe("workflows and schedules", () => {
     ["GET", "/s1/runs", read],
     ["DELETE", "/s1", act],
     ["POST", "/s1/pause", act],
+    ["POST", "/s1/renew", act],
+    ["POST", "/s1/dismiss", act],
   ])("%s /v1/account/schedules%s", (method, path, need) => {
     expect(served(method, `/v1/account/schedules${path}`)).toEqual(["agentRest", `/api/account/scheduled-intents${path}`, need]);
   });

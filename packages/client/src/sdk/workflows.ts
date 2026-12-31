@@ -256,6 +256,22 @@ export class AomiWorkflowSchedules {
     return this.setPaused(id, false);
   }
 
+  /** Check the condition now and replace a request that expired or failed.
+   * Returns the run to show: a new one, or the old one when its condition no
+   * longer holds. Takes up to about 15 s. */
+  renew(id: string): Promise<{ id: string }> {
+    return accountRequest(this.transport, `${at(SCHEDULES, id)}/renew`, {
+      method: "POST",
+    });
+  }
+
+  /** Reject a request that already expired or failed. */
+  dismiss(id: string): Promise<{ id: string }> {
+    return accountRequest(this.transport, `${at(SCHEDULES, id)}/dismiss`, {
+      method: "POST",
+    });
+  }
+
   remove(id: string): Promise<{ deleted: boolean }> {
     return accountRequest(this.transport, at(SCHEDULES, id), {
       method: "DELETE",
