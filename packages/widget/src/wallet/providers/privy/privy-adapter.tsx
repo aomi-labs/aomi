@@ -1,5 +1,6 @@
 "use client";
 
+import { Buffer } from "buffer";
 import { type ReactNode, useMemo } from "react";
 import { registerWalletBrand } from "@/wallet/catalog/wallet-branding";
 import {
@@ -12,6 +13,11 @@ import { buildPrivyClientConfig, toPrivyLoginMethods } from "./privy-auth";
 import { privySdk } from "./privy-sdk";
 import type { Chain } from "viem";
 import type { AuthConfig, ProvidersConfig } from "@/wallet/config/types";
+
+// Privy signs with the global Buffer, which browsers do not have. Both the lazy
+// loader and the eager entry evaluate this module before Privy renders. Keep it
+// here: host bundlers may drop a separate module imported only for its effect.
+globalThis.Buffer ??= Buffer;
 
 const PRIVY_BRAND_KEY = "privy";
 

@@ -9,6 +9,7 @@ import { handleBuildRequest } from "./build/routes";
 import type { EdgeEnv } from "./env";
 import { withSecurityHeaders } from "./kernel/cors";
 import { config } from "./kernel/config";
+import { countryResponse } from "./kernel/country";
 import { EdgeError, errorResponse } from "./kernel/errors";
 import { analyticsAccepted, sendAccountAnalytics } from "./kernel/posthog";
 import { wait, type FetchLike, type WaitLike } from "./kernel/proxy";
@@ -31,6 +32,9 @@ export async function handleRequest(
   waitImpl: WaitLike = wait,
   waitUntil?: (promise: Promise<unknown>) => void,
 ): Promise<Response> {
+  // Before startTrace and any database or proxy: Cloudflare metadata lives on the original request.
+  const country = countryResponse(incoming, env);
+  if (country) return withSecurityHeaders(country);
   const request = startTrace(incoming);
   const requestUrl = new URL(request.url);
   const redirect = config(env).portal.redirects.get(requestUrl.host.toLowerCase());
