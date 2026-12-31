@@ -18,6 +18,11 @@ export const test = base.extend<
   JourneyOptions
 >({
   portal: ["", { option: true, scope: "worker" }],
+  // The Edge sends a browser it doesn't know from `/` to onboarding.
+  context: async ({ context, portal }, use) => {
+    await context.addCookies([{ name: "aomi-seen", value: "1", url: portal }]);
+    await use(context);
+  },
   guestOwner: async ({ page, baseURL, portal }, use) => {
     const request = page.context().request;
     if (baseURL && new URL(baseURL).origin === new URL(portal).origin) {

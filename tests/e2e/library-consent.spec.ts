@@ -112,6 +112,9 @@ async function openLibrary(
       return route.fulfill({ json: { packages: [] } });
     return route.fulfill({ status: 404, json: { error: "not_found" } });
   });
+  // Through the Edge, a new browser would get onboarding instead of home.
+  const url = process.env.PORTAL_URL!;
+  await page.context().addCookies([{ name: "aomi-seen", value: "1", url }]);
   await page.goto("/");
   await expect(
     page.getByText("Includes unverified packages", { exact: true }),

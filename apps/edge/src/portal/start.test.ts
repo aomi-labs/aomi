@@ -21,7 +21,10 @@ const env = {
 
 function open(path: string, cookie?: string, method = "GET", origin = ORIGIN) {
   return handleRequest(
-    new Request(origin + path, { method, headers: cookie ? { cookie } : {} }),
+    new Request(origin + path, {
+      method,
+      headers: { accept: "text/html,*/*", ...(cookie && { cookie }) },
+    }),
     env,
   );
 }
@@ -57,12 +60,36 @@ it.each([
   expect(pages).not.toHaveBeenCalled();
 });
 
+it("sends a new browser from home to onboarding with its campaign tags", async () => {
+  for (const query of ["", "?utm_source=x&utm_campaign=y"]) {
+    const response = await open(`/${query}`);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe(`/start${query}`);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.getSetCookie()).toEqual([]);
+  }
+});
+
+it.each([
+  ["a session, live or ended", "/", LIVE],
+  ["the mark after sign-out", "/?utm_source=x", SEEN],
+  ["an agent link", "/?agent=aomi%2Fhoodit&utm_source=x", undefined],
+  ["a sign-in return", "/?privy_oauth_code=c", undefined],
+  ["another page", "/chat/a", undefined],
+])("does not redirect %s", async (_what, path, cookie) => {
+  expect((await open(path, cookie)).status).toBe(200);
+});
+
+it("redirects only page loads of home", async () => {
+  expect((await open("/", undefined, "HEAD")).status).toBe(200);
+  expect((await handleRequest(new Request(`${ORIGIN}/`), env)).status).toBe(200);
+});
+
 it("opens onboarding for a known browser when it is forced", async () => {
   expect((await open("/start?show=1", `${LIVE}; ${SEEN}`)).status).toBe(200);
 });
 
-it("does not mark a new browser that opens home, and renews a known one", async () => {
-  expect((await open("/")).headers.getSetCookie()).toEqual([]);
+it("renews the mark on a known browser's pages", async () => {
   for (const cookie of [LIVE, SEEN])
     expect((await open("/chat/a", cookie)).headers.getSetCookie()).toEqual([
       `${SEEN}; Path=/; HttpOnly; SameSite=Lax; Max-Age=34560000; Secure`,
