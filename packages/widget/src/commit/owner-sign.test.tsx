@@ -282,6 +282,49 @@ it("takes a second click for a second signature", async () => {
   expect(kit.signTypedData).toHaveBeenCalledTimes(2);
 });
 
+it("comes back for the owner when the chain refuses what Aomi let through", async () => {
+  const { rules } = commit();
+  held = commit({
+    owner_sign: undefined,
+    rules: {
+      ...rules!,
+      verdict: "ask",
+      title: "Asks you first",
+      reasons: [
+        { kind: "list", needs: "tap", text: "Asks you first", chain: null },
+      ],
+      checks: [],
+    },
+  });
+  instead = (path) => {
+    if (!path.endsWith("/approve")) return undefined;
+    held = {
+      ...held,
+      version: 3,
+      state: "needs_signature",
+      approval: { ...held.approval!, state: "approved" },
+    };
+    return Response.json(held);
+  };
+  await open();
+  fireEvent.click(await button("Sign transaction"));
+  await waitFor(() => expect(handle.view.state).toBe("needs_signature"));
+  held = commit({ version: 4 });
+  await act(async () => void (await handle.refresh()));
+  const sign = await button("Sign transaction");
+  expect(sign.querySelector("[data-wallet-brand]")).toHaveAttribute(
+    "data-wallet-brand",
+    "rabby",
+  );
+  expect(screen.getByRole("list", { name: "Rules" })).toHaveTextContent(TEXT);
+  // Nothing was asked by itself, and the tap before counts for nothing.
+  expect(kit.signTypedData).not.toHaveBeenCalled();
+  await waitFor(() => expect(sign).toBeEnabled());
+  fireEvent.click(sign);
+  await waitFor(() => expect(held.state).toBe("confirmed"));
+  expect(kit.signTypedData).toHaveBeenCalledTimes(1);
+});
+
 it("sends a signature Aomi never got again without another question", async () => {
   await open();
   let lost = 1;

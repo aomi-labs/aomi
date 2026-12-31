@@ -80,7 +80,8 @@ per family. The code is in `packages/widget/src/account/agent-wallets/`.
 - Gas is free except on Ethereum, where it comes from the wallet's own ETH
   (`paysOwnGas`). Send and the transaction review warn only there.
 - Send is the owner's own action: no rule or limit applies to it, and it works
-  while a wallet is paused or archived.
+  while a wallet is paused or archived. From a chain with on-chain protection
+  the owner's wallet signs it.
 - An archived wallet keeps Receive, Send and Restore.
 
 ## Delegated agent wallets
