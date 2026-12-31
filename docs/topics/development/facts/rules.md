@@ -9,6 +9,7 @@ sources_of_truth:
   - packages/client/src/commit-lifecycle.ts
   - packages/widget/src/account/rules/rules-page.tsx
   - packages/widget/src/account/rules/rule-change-card.tsx
+  - packages/widget/src/account/rules/rule-sheet.tsx
   - packages/widget/src/account/rules/rule-note.tsx
   - packages/widget/src/sidebar/activity/transaction-review.tsx
   - packages/widget/src/sidebar/activity/guard-steps.tsx
@@ -21,94 +22,102 @@ sources_of_truth:
 # Agent wallet rules
 
 An agent wallet's **rules** say what the agent may do without asking the
-owner. A rule is one sentence: an action (`spend`, `take_out`, `borrow` or
-`send`), an optional token, an optional limit (`amount` in token units, `per`
-`day`, `week`, `transaction` or `total`), a place and the chains it counts on.
-A place is `any_app`, one `app`, one Portfolio `position`, one `address` or
-`any_address`. Rules have an optional name and end date. There are no modes,
-no on-chain limits and no per-chat safety level: Aomi checks every commit
-against the wallet's rules.
+owner. They have three places and one answer for the rest:
+
+| Place        | What it holds                                                      |
+| ------------ | ------------------------------------------------------------------ |
+| `everywhere` | Limits on a token that every app and address counts toward         |
+| `apps`       | An app on its chains: `access` `run` or `ask`, and its own limits  |
+| `addresses`  | An address on its chains, with a name, `access` and its own limits |
+| `other_apps` | `run` or `ask` for every supported app without a row               |
+
+New addresses and unknown contracts always ask. A limit is an `action`
+(`spend`, `take_out`, `borrow` or `send`), a `token`, an `amount` in token
+units, `per` `transaction`, `day`, `week` or `total`, and optionally one market
+of the app (`position`). Aomi checks every commit against the wallet's rules.
+
+The server writes every sentence: a limit's `text`, an access's `text`, a
+change's lines and a trade's reasons. Clients show them and build none.
 
 The SDK's `aomi.account.rules` reads and writes them:
 
-| Call                                          | Route                                              |
-| --------------------------------------------- | -------------------------------------------------- |
-| `get`, `change`, `save`, `remove`, `allow`    | `GET`/`POST /v1/account/agent-wallets/:id/rules`   |
-| `history`                                     | `GET /v1/account/agent-wallets/:id/rules/history`  |
-| `catalog`                                     | `GET /v1/account/rules/catalog`                    |
-| `getChange`, `approveChange`, `declineChange` | `/v1/account/rule-changes/:id[/approve\|/decline]` |
+| Call                        | Route                                      |
+| --------------------------- | ------------------------------------------ |
+| `get`, `save`               | `GET`/`POST /v1/account/wallets/:id/rules` |
+| `preview`, `propose`        | `POST …/rules/preview`, `…/rules/propose`  |
+| `changes`                   | `GET …/rules/changes`                      |
+| `catalog`                   | `GET /v1/account/rules/catalog`            |
+| `getChange`, `answerChange` | `GET`/`POST /v1/account/rule-changes/:id`  |
 
-A write sends the full new list with the `revision` it read, and fails with
-`rules_changed` when the rules moved since. `save` puts a rule in place of the
-one with its `id`, or adds it, in the rules as read. `allow` saves the rule a
-review offered, while the limit it raises is still the one reviewed. Every signed-in connection reads rules. Only the
-owner's own session (the Portal or a key-signed CLI session, `OWNER_SESSION` in
-`packages/account/src/policy.ts`) writes them. An OAuth `aomi:act` client
-proposes a change with `POST …/rules/propose`.
+A read carries the `rules` and their `coverage`: for each limit what is `used`
+and `left`, or `null` when it couldn't be read. A write sends the whole rules
+with the `revision` it read (`rulesDraft` makes it), and fails with
+`rules_changed` when they moved since. Every signed-in connection reads rules.
+Only the owner's own session (the Portal or a key-signed CLI session,
+`OWNER_SESSION` in `packages/account/src/policy.ts`) saves them. An OAuth
+`aomi:act` client proposes a change instead. `on_chain`, `waiting`, `you_sign`
+and `sign` are part of the types and nothing in the clients shows them.
 
 ## Rule changes
 
-A write that only takes power away applies at once. One that gives the agent
-more is filed as a **rule change** and waits for the owner, signed in on Aomi or
-in their own Telegram chat. Each line of a change carries its `text`, whether it `loosens`, and
-the rule `before` and `after` it. The change card has one row per rule with the
-value before → after (amber when it gives more), and Decline and Approve rule
-change. It appears on `/rules/:id` and, when the agent filed the change, in the
-chat's To sign group. The wallet and the exact lines follow, behind "Rule
-checked", open when the change gives the agent more. In chat its steps
-(Proposed, Approve, Active) are on top.
+What the owner saves applies at once. What an agent asks for applies at once
+when it gives no more power, and waits for the owner otherwise. A change is
+`waiting`, `applied`, `declined`, `expired` or `replaced`, says who made it
+(`by`), and has lines with a `text`, what it `was` and whether it is `looser`.
+The owner answers with Save or Reject on one card: at `/rules/:id`, from the
+page's Changes tab, and in the chat's To sign group when the agent asked there.
 
-The Rules page has no approval step: a change the owner makes there is approved
-by saving it. It is written over the rules on screen: when they moved meanwhile
-nothing is saved and they are read again.
-
-When the agent changes rules at once (`rules_tighten`, or `rules_propose` with
-`status: applied`), its answer ends with a small card naming the rule and what
-happened, with Undo and Open. It reads the tool result's `changes`, the lines of
-the change. Undo puts the rules back as they were and is offered only to the
-owner's own session, while the wallet still holds what the agent left. A change
-that waits has no such card, only its approval in To sign.
+When the agent's change applied at once, its answer ends with a small card,
+"Rules changed" with the wallet's name and Open. A change that waits has no
+such card.
 
 ## The Rules page
 
 Rules is a page of the frame (`{ name: "rules", wallet? }`), at `/rules` in the
-Portal with `?wallet=<id>` to pick a wallet; `/rules/:id` is a rule change. It
-lists the rules of every agent wallet that has some, one group per wallet, or
-of the picked one, with the tabs Rules and History and a search. A row shows the
-app or address, what the agent may do, the limit, the chains and what it used,
-and opens the rule to edit or delete. The two rules without a limit that every
-wallet starts from are not rows: the group's heading says them as "Otherwise:
-apps go ahead, sends ask", and its menu changes them. While no wallet has a rule
-the page offers three to start from. A form offers Take out and Borrow only at
-an app whose catalog `actions` include them; Take out also offers the wallet's
-Portfolio positions.
+Portal with `?wallet=<id>` to pick a wallet. It shows one wallet at a time, with
+the tabs Rules and Changes. An archived wallet opens only by its own link, to
+read.
+
+- **Everywhere**: a tile per limit with what is left, three before "Show more".
+- **Apps**: "Other supported apps" first, then five rows before "Show more".
+- **Addresses**: "New addresses" first, then three rows.
+
+Rows that need the owner come first, then those almost used up. A row names its
+fullest limit, and "+1" for the others. A click opens the detail; Edit is
+there. Removing asks once. "Ask me every time" is one switch and keeps the
+limits. A form reads the catalog for the app's chains, actions and markets. When
+the rules moved since the page read them, the form closes, the page reads them
+again and says so. Rules that can't be read say so with Try again; they never
+look like no rules.
 
 ## To sign
 
-The card has one check line with two parts. The first is what the guards cover,
-from `assessment.coverage`: "Full coverage", "Partial coverage" or "No
-coverage". The second is the rules: "Within your rules", what a request asks
-("Over your Aave limit", "New address"), or "Simulation passed" where no rules
-apply. The line is open when there is an ask and folded otherwise. It opens to
-the limit the request counts against, one row per step with what its guards made
-sure of (a check's `says`) or what they leave out, and the gas. A send to one of
-the person's own wallets says so.
+The card has one check line: "Within your rules · Full coverage", or the
+judgement's `title` ("Over your Aave limit"). It opens to a list: every reason
+that is not already a limit below, then each limit the trade counts toward with
+used and allowed, the ones it goes over first. The guards' steps and gas follow
+in Pro, or when coverage is partial. Without an agent wallet's rules the line is
+what the guards cover, from `assessment.coverage`, and "Simulation passed".
 
-The buttons are Reject / Send transaction. With an ask they are one split
-button, Approve once and Approve and raise (or Always allow), over Reject:
-approving once lets this commit through and changes no rule. The second half is
-there when it is the only ask: it saves the ask's `allow`, approves the
-resulting change, then approves the commit. A limit changed since the review is
-not raised: the card says so and leaves Approve once. A rule that can't be saved
-leaves nothing waiting; the card says why and stays open. An MCP or OAuth
-session that approves a commit that asks gets 403 `commit_approval_forbidden`.
+The primary button says Sign and what gets signed: Sign transaction, Sign 3
+transactions, Sign message. It carries the logo of the wallet that signs. When
+another wallet is active it is "Switch to Rabby", "Switch wallet" for a name over
+12 characters, or "Switch account" within the same wallet. A rule change says
+Save. A `verdict` of `refuse` leaves only Reject request.
+
+A trade that asks says Sign once when its reasons carry a `raise`, split with
+Raise limit. Signing once lets this commit through and changes no rule. Raise
+limit opens that limit's form with the needed amount filled in; saving it changes
+the rule, and the trade is read again and still waits to be signed. An MCP or
+OAuth session that approves a commit that asks gets 403
+`commit_approval_forbidden`.
 
 A simulation's `positions` appear under "What changes", and the receipt tokens
 that stand for a position carry its token and app. An allowance the batch itself
 uses up is not listed.
 
 An agent wallet that can't pay for an ordinary EVM transaction shows "Needs ETH
-on Base for gas" with Add ETH in place of Send. Smart-account and Solana
+on Base for gas" with Add ETH in place of Sign. Smart-account and Solana
 transactions may be sponsored, so they show nothing.
 
 An approved commit reads as signed only once the network took it. One that came
@@ -124,12 +133,15 @@ or a new turn starts:
 Any other code before the commit ends, or 30 seconds without a signature, shows
 "Signing is slower than usual".
 
-`aomi tx review`, `aomi tx approve` and the terminal chat's card use the same
-words for coverage and print the asks (`Over your Uniswap limit: 200 USDC a day`,
-then what is used and what fits). `aomi tx approve` asks `Approve once? [y/N]`. Outside a
-terminal it exits 3 with the asks and approves nothing, even with `--yes`.
-`aomi rules` lists, adds, removes, shows history and approves or declines
-changes.
+`aomi tx review`, `aomi tx approve` and the terminal chat's card print the
+coverage, every reason and, when raising one limit is enough, the
+`aomi rules raise` command for it. `aomi tx approve` asks `Sign once? [y/N]`.
+Outside a terminal it exits 3 with the reasons and signs nothing, even with
+`--yes`.
+
+`aomi rules` lists every place with what it used, and has `set`, `raise`,
+`remove`, `changes`, `approve` and `decline`. With the owner's own key a change
+is saved. Another sign-in files it, prints its page and exits 3.
 
 ## Commits and reviews
 

@@ -345,7 +345,7 @@ hosts while reusing the same presentation and interaction implementation.
 
 The sign page links broadcast transaction hashes to supported explorers while confirmation is pending and after it is indexed. It shows **Retrying…** while an approved hosted commit reports a signing failure. A paymaster failure identifies gas sponsorship as the blocked step. Its result names the outcome (“1 of 2 transactions confirmed” for a batch that stopped), then each transaction with its state and explorer link, what moved, the wallet and the network fee once.
 
-When a parked commit is over the wallet's rules, its card shows what it asks and offers **Approve once**; an ask's `allow` adds a button that saves the rule, approves the change and then the commit ([rules](../../development/facts/rules.md)).
+When a parked commit is over the wallet's rules, its card lists every reason and offers **Sign once**; when raising one limit is enough, **Raise limit** opens that limit's form with the needed amount ([rules](../../development/facts/rules.md)).
 
 The Portal's `/sign/:ref` page reads the commit and loads the review sheet's code, Approve step included (`preloadCommitSignPanel`), while the session restores, so the review renders when the commit arrives.
 

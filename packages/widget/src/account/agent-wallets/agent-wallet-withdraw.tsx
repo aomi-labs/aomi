@@ -32,6 +32,7 @@ import type { WalletRow } from "@/wallet/composer/wallet-state";
 import { useShellAomi } from "@/account/transport";
 import { BrandMark } from "@/account/account-management/controls";
 import {
+  AGENT_WALLET,
   walletName,
   rowTitle,
 } from "@/account/account-management/wallet-model";
@@ -39,6 +40,7 @@ import { FamilyLabel } from "./family-label";
 import { useRefreshWallets } from "./use-refresh-wallets";
 import { formatUsd, plural } from "@/lib/format";
 import { commitSent } from "@/sidebar/activity/presentation";
+import { SignerLogo } from "@/sidebar/activity/sign-button";
 import { STATES } from "@/ui/aomi/states";
 
 /** One asset line in step 2; `balance` is unknown for a token added by address. */
@@ -471,7 +473,7 @@ function Destination({
     }
   };
 
-  /** Approve `id` if it still waits; otherwise show where it is. */
+  /** Sign `id` if it still waits; otherwise show where it is. */
   const settle = async (id: string) => {
     try {
       handle.current ??= await aomi.commits.get(id);
@@ -495,7 +497,7 @@ function Destination({
       }
       setError(
         state === "awaiting_approval"
-          ? "The send is waiting for your approval. Try again to approve it."
+          ? "The send is waiting for you. Try again to sign it."
           : "Couldn’t confirm the send. Try again to check it; it won’t be sent twice.",
       );
     }
@@ -568,7 +570,8 @@ function Destination({
           disabled={!valid && !ref}
           onClick={() => void withdraw()}
         >
-          {busy ? STATES.signing.label : ref ? "Try again" : "Send"}
+          <SignerLogo brand={AGENT_WALLET} />
+          {busy ? STATES.signing.label : ref ? "Try again" : "Sign transaction"}
         </AomiButton>
       </SheetFooter>
     </>

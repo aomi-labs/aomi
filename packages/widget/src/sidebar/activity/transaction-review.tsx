@@ -172,6 +172,7 @@ export function TransactionReview({
   batchProgress,
   submitting = false,
   rules,
+  agent,
   onRaise,
   trouble,
   onReject,
@@ -206,6 +207,8 @@ export function TransactionReview({
   submitting?: boolean;
   /** How the agent wallet's rules judged the request. */
   rules?: AomiCommitRules;
+  /** The agent wallet that signs, by name. */
+  agent?: string;
   /** Over one Aomi limit: opens that limit's form instead. */
   onRaise?: () => void;
   /** What stands between the request and the network, under the facts. */
@@ -342,7 +345,11 @@ export function TransactionReview({
   );
   const logo = (
     <SignerLogo
-      brand={signerBrand(signers[0] ?? "", kit.wallets, chips ?? [])}
+      brand={
+        agent
+          ? AGENT_WALLET
+          : signerBrand(signers[0] ?? "", kit.wallets, chips ?? [])
+      }
     />
   );
   // The simulation reports every account the transaction touches; the card
@@ -402,6 +409,7 @@ export function TransactionReview({
               }
               simulation={simulation}
               rules={simulationFailed ? undefined : rules}
+              agent={agent}
               trouble={trouble}
             />
           )}
@@ -882,6 +890,7 @@ function ReviewFacts({
   recipient,
   simulation,
   rules,
+  agent,
   trouble,
 }: {
   request: ReviewedRequest;
@@ -893,6 +902,7 @@ function ReviewFacts({
   recipient?: DisplayChip;
   simulation?: Simulation;
   rules?: AomiCommitRules;
+  agent?: string;
   /** What stands between the request and the network, under the facts. */
   trouble?: Trouble;
 }) {
@@ -909,10 +919,15 @@ function ReviewFacts({
   const one = signers.length === 1 ? signers[0]! : undefined;
   // A trading key signs for its owner; the details name the key.
   const wallet = (action?.signer === "delegate" && action.owner) || one;
-  const brand = wallet ? signerBrand(wallet, rows, wallets) : undefined;
+  const brand = agent
+    ? AGENT_WALLET
+    : wallet
+      ? signerBrand(wallet, rows, wallets)
+      : undefined;
   const label =
     wallet && brand === AGENT_WALLET
-      ? rows.find((row) => sameAccount(row.address, wallet))?.label || "Aomi"
+      ? (agent ??
+        (rows.find((row) => sameAccount(row.address, wallet))?.label || "Aomi"))
       : brand;
   return (
     <div className="type-meta flex min-w-0 flex-col">

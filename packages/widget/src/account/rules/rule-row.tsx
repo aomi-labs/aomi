@@ -62,7 +62,7 @@ export function LimitTile({
         </span>
         <CaretRightIcon size={14} className="ml-auto shrink-0" />
       </span>
-      <span className="type-title-page mt-3 max-w-full truncate leading-8 font-medium tabular-nums">
+      <span className="mt-3 max-w-full truncate text-2xl leading-8 font-medium tracking-tight">
         {use === null
           ? `At most ${grouped(limit.amount)}`
           : `${grouped(cover.left ?? "0")} left`}

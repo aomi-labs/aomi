@@ -45,4 +45,4 @@ sources_of_truth:
 - [client-runtime/facts/transport-client.md](../../client-runtime/facts/transport-client.md)
 - [apps/facts/app-surfaces.md](../../apps/facts/app-surfaces.md)
 - [frontend-invariants.md](frontend-invariants.md) — protected consumer compatibility and CI ownership.
-- [rules.md](rules.md) — agent wallet rules, rule changes and asks on To sign.
+- [rules.md](rules.md) — agent wallet rules, rule changes and what a trade asks on To sign.

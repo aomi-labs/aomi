@@ -839,7 +839,9 @@ describe("Agent wallets band", () => {
     expect(sheet).toHaveTextContent("2 transfers on Base");
     commit.second = "submitted";
     await act(async () =>
-      fireEvent.click(within(sheet).getByRole("button", { name: "Send" })),
+      fireEvent.click(
+        within(sheet).getByRole("button", { name: "Sign transaction" }),
+      ),
     );
     expect(writes().at(-1)).toEqual({
       method: "POST",
@@ -912,7 +914,9 @@ describe("Agent wallets band", () => {
       { target: { value: SVM } },
     );
     await act(async () =>
-      fireEvent.click(within(sheet).getByRole("button", { name: "Send" })),
+      fireEvent.click(
+        within(sheet).getByRole("button", { name: "Sign transaction" }),
+      ),
     );
     // Solana withdraws carry no chain id.
     expect(writes().at(-1)).toEqual({
@@ -926,7 +930,7 @@ describe("Agent wallets band", () => {
     });
     expect(
       await within(sheet).findByText(
-        "The send is waiting for your approval. Try again to approve it.",
+        "The send is waiting for you. Try again to sign it.",
       ),
     ).toBeInTheDocument();
     expect(sheet).not.toHaveTextContent("Nothing was sent");

@@ -172,6 +172,7 @@ export function ParkedReview({ commit }: { commit: CommitView }) {
         status={error}
         statusIsError={Boolean(error)}
         rules={commit.rules}
+        agent={wallet?.name}
         onRaise={linkOnly ? undefined : raise.open}
         trouble={gas.trouble}
         connect={gas.add}
@@ -254,6 +255,7 @@ export function StoppedReview({
         // It ended: neither its quote nor its check decides anything now.
         recoveringExistingAttempt
         rules={commit.rules}
+        agent={wallet?.name}
         trouble={{
           ...trouble,
           detail:
@@ -393,6 +395,7 @@ export function CommitApprovePanel({
         status={error}
         statusIsError={Boolean(error)}
         rules={view.rules}
+        agent={wallet?.name}
         onRaise={raise.open}
         trouble={gas.trouble}
         connect={gas.add}
