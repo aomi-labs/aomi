@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PortalContext } from "./context";
 import { opening } from "./opening";
-import { cardsFrom, readOf, type ToolEvent } from "./opening-cards";
+import { HOUR, cardsFrom, readOf, type ToolEvent } from "./opening-cards";
 
 const NOW = Date.parse("2026-12-18T13:32:00Z");
 const PORTAL = "https://portal.example";
@@ -97,6 +97,7 @@ it("prints the figure, unit, source and time of the asset's own record", () => {
   expect(cards({})).toEqual([
     {
       observedAt: Date.parse(copper.updated_at),
+      validUntil: Date.parse(copper.updated_at) + 6 * HOUR,
       card: {
         label: HEADLINE,
         prompt: idea.prompt,
@@ -400,9 +401,9 @@ function fixture(...pages: Response[]) {
     env: {} as PortalContext["env"],
     auth: () => ({ api: { signInAnonymous } }),
   } as unknown as PortalContext;
-  const visit = () =>
+  const visit = (query = "") =>
     opening(
-      new Request(`${PORTAL}/api/onboarding?wallet=private`, {
+      new Request(`${PORTAL}/api/onboarding?wallet=private${query}`, {
         headers: { cookie: "session=visitor" },
       }),
       ctx,
@@ -455,22 +456,115 @@ it("ends a batch before its oldest figure turns an hour old", async () => {
   expect(send).toHaveBeenCalledTimes(2);
 });
 
-it("holds other visitors off while a batch is researched and after it fails", async () => {
-  const { send, visit } = fixture(
-    page([{ type: "turn_state_changed", state: "failed" }]),
+const allowStale = "&allowStale=1";
+
+it("ends freshness when the first story turns two days old", async () => {
+  const events = finished();
+  events[1] = news({ age: "2026-12-16T13:40:00Z" });
+  const { visit } = fixture(page(events));
+  expect((await (await visit()).json()).expiresAt).toBe(
+    "2026-12-18T13:40:00.000Z",
   );
-  const researching = visit();
-  await vi.waitFor(() =>
-    expect(stored.has(`${PORTAL}/api/onboarding/busy`)).toBe(true),
-  );
-  const [second, first] = [await visit(), await researching];
-  for (const response of [first, second, await visit()]) {
-    expect(response!.status).toBe(503);
-    expect(response!.headers.get("cache-control")).toBe("no-store");
-    expect(response!.headers.get("retry-after")).toBe("20");
-  }
-  expect(send).toHaveBeenCalledTimes(1);
 });
+
+it("keeps the original source times and expires fallback cards individually", async () => {
+  const other = {
+    ...idea,
+    asset: "TIN",
+    prompt: "Will TIN fall?",
+    url: "https://news.example/tin",
+  };
+  const { ctx, send, visit } = fixture(
+    page([
+      answered(prices(copper, tin)),
+      news({ age: "47 hours ago" }),
+      news({ title: "TIN falls", url: other.url }),
+      { type: "message", sender: "agent", content: reply(idea, other) },
+      { type: "turn_state_changed", state: "complete" },
+    ]),
+  );
+  const fresh = await visit(allowStale);
+  expect(fresh.headers.has("X-Aomi-Stale")).toBe(false);
+  const original = await fresh.json();
+  expect(original.suggestions).toHaveLength(2);
+  expect(original.expiresAt).toBe("2026-12-18T14:02:00.000Z");
+  await ctx.wait(30 * 60_000);
+  const fallback = await visit(allowStale);
+  expect(fallback.headers.get("X-Aomi-Stale")).toBe("1");
+  expect(fallback.headers.get("cache-control")).toBe("no-store");
+  expect(await fallback.json()).toEqual({
+    ...original,
+    expiresAt: "2026-12-18T14:32:00.000Z",
+  });
+  await ctx.wait(30 * 60_000);
+  expect(await (await visit(allowStale)).json()).toEqual({
+    ...original,
+    suggestions: [original.suggestions[1]],
+    expiresAt: "2026-12-18T19:20:00.000Z",
+  });
+  expect(send).toHaveBeenCalledTimes(1);
+  await ctx.wait(Date.parse(copper.updated_at) + 6 * HOUR - ctx.now());
+  ctx.env.OPENING_LIMIT = { limit: async () => ({ success: false }) };
+  expect((await visit(allowStale)).status).toBe(503);
+});
+
+it("refreshes on plain GET and prefers the new batch", async () => {
+  const { ctx, send, visit } = fixture(
+    page(finished()),
+    page(finished({ ...idea, askView: true })),
+  );
+  await visit();
+  await ctx.wait(30 * 60_000);
+  const updated = await (await visit()).json();
+  expect(updated.suggestions[0].askView).toBe(true);
+  const hit = await visit(allowStale);
+  expect(hit.headers.has("X-Aomi-Stale")).toBe(false);
+  expect(await hit.json()).toEqual(updated);
+  expect(send).toHaveBeenCalledTimes(2);
+});
+
+it("uses a legacy batch only until its original expiry", async () => {
+  const { ctx, visit } = fixture(page(finished()));
+  const old = await (await visit()).json();
+  stored.set(`${PORTAL}/api/onboarding`, Response.json(old));
+  expect(await (await visit(allowStale)).json()).toEqual(old);
+  await ctx.wait(30 * 60_000);
+  ctx.env.OPENING_LIMIT = { limit: async () => ({ success: false }) };
+  expect((await visit(allowStale)).status).toBe(503);
+});
+
+it.each([0, 240_000])(
+  "distinguishes active research from cooldown after %i ms",
+  async (elapsed) => {
+    const { ctx, send, visit } = fixture();
+    let finish!: (response: Response) => void;
+    send.mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const researching = visit();
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    // An interrupted Worker may never replace its pending marker.
+    await ctx.wait(elapsed);
+    const second = await visit(allowStale);
+    expect(second.headers.get("X-Aomi-Pending")).toBe(
+      elapsed === 0 ? "1" : null,
+    );
+    finish(page([{ type: "turn_state_changed", state: "failed" }]));
+    const first = await researching;
+    const cooldown = await visit();
+    for (const response of [first, cooldown])
+      expect(response.headers.has("X-Aomi-Pending")).toBe(false);
+    for (const response of [first, second, cooldown]) {
+      expect(response!.status).toBe(503);
+      expect(response!.headers.get("cache-control")).toBe("no-store");
+      expect(response!.headers.get("retry-after")).toBe("20");
+    }
+    expect(send).toHaveBeenCalledTimes(1);
+  },
+);
 
 it.each([
   [
@@ -489,7 +583,9 @@ it.each([
 it("starts nothing past the spend limit", async () => {
   const { ctx, send, signInAnonymous, visit } = fixture();
   ctx.env.OPENING_LIMIT = { limit: async () => ({ success: false }) };
-  expect((await visit()).status).toBe(503);
+  const response = await visit();
+  expect(response.status).toBe(503);
+  expect(response.headers.has("X-Aomi-Pending")).toBe(false);
   expect(signInAnonymous).not.toHaveBeenCalled();
   expect(send).not.toHaveBeenCalled();
 });
