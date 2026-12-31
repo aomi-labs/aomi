@@ -24,7 +24,7 @@ export default defineConfig({
       // Started by scripts/test-browser-contracts.mjs.
       name: "browser-contracts",
       testMatch:
-        /(?:portal-auth-contracts|visual-signing-contracts|widget-browser-contracts)\.spec\.ts/,
+        /(?:portal-auth-contracts|rules-contracts|visual-signing-contracts|widget-browser-contracts)\.spec\.ts/,
       retries: 0,
       workers: 1,
       use: { colorScheme: "light" },
