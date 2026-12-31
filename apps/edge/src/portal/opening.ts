@@ -96,6 +96,47 @@ async function research(ctx: PortalContext, send: Send) {
   }
 }
 
+type Batch = { generatedAt: number; ideas: ReturnType<typeof cardsFrom> };
+
+function serve(
+  { generatedAt, ideas }: Batch,
+  now: number,
+  allowStale: boolean,
+) {
+  const freshUntil = Math.min(
+    generatedAt + TTL_MS,
+    ...ideas.map(({ observedAt, validUntil }) =>
+      Math.min(observedAt + HOUR, validUntil),
+    ),
+  );
+  const stale = now >= freshUntil;
+  if (stale && !allowStale) return;
+  const usable = ideas.filter(({ validUntil }) => validUntil > now);
+  if (!usable.length) return;
+  const expires = new Date(
+    stale
+      ? Math.min(...usable.map(({ validUntil }) => validUntil))
+      : freshUntil,
+  );
+  return Response.json(
+    {
+      headline: "What’s on your mind this week?",
+      suggestions: usable.map(({ card }) => card),
+      generatedAt: new Date(generatedAt).toISOString(),
+      expiresAt: expires.toISOString(),
+    },
+    {
+      headers: {
+        "cache-control": allowStale
+          ? "no-store"
+          : `public, max-age=${Math.floor((freshUntil - now) / 1000)}`,
+        expires: expires.toUTCString(),
+        ...(stale && { "X-Aomi-Stale": "1" }),
+      },
+    },
+  );
+}
+
 /**
  * Today's ideas, researched once by the guest agent and shared by everyone.
  * One visitor's request does the research. Later ones are told to come back, and
@@ -113,52 +154,76 @@ export async function opening(
   )?.default;
   const key = new Request(new URL("/api/onboarding", ctx.portalOrigin));
   const busy = new Request(new URL("/api/onboarding/busy", ctx.portalOrigin));
-  const later = () =>
+  const allowStale =
+    new URL(request.url).searchParams.get("allowStale") === "1";
+  const later = (pending = false) =>
     new Response(null, {
       status: 503,
-      headers: { "cache-control": "no-store", "retry-after": "20" },
+      headers: {
+        "cache-control": "no-store",
+        "retry-after": "20",
+        ...(pending && { "X-Aomi-Pending": "1" }),
+      },
     });
+  const hold = (seconds: number, pendingUntil?: number) =>
+    cache?.put(
+      busy,
+      new Response("", {
+        headers: {
+          "cache-control": `max-age=${seconds}`,
+          ...(pendingUntil && { "X-Aomi-Pending-Until": String(pendingUntil) }),
+        },
+      }),
+    );
+  let holdUntil = 0;
   try {
     const hit = await cache?.match(key);
-    if (hit && Date.parse(hit.headers.get("expires") ?? "") > ctx.now())
-      return hit;
-    if (await cache?.match(busy)) return later();
+    if (hit) {
+      const batch: Batch | { expiresAt: string } = await hit.json();
+      // Legacy public responses have no per-story dates. Never extend them.
+      if ("expiresAt" in batch) {
+        if (Date.parse(batch.expiresAt) > ctx.now())
+          return Response.json(batch, {
+            headers: { "cache-control": "no-store" },
+          });
+      } else {
+        const response = serve(batch, ctx.now(), allowStale);
+        if (response) return response;
+      }
+    }
+    const marker = await cache?.match(busy);
+    // A disconnected researcher can leave the marker until cooldown ends.
+    if (marker)
+      return later(
+        Number(marker.headers.get("X-Aomi-Pending-Until")) > ctx.now(),
+      );
     // Bounds model spend when several visitors miss both entries together.
     const limit = ctx.env.OPENING_LIMIT;
     if (limit && !(await limit.limit({ key: "opening" })).success)
       return later();
-    await cache?.put(
-      busy,
-      new Response("", {
-        headers: { "cache-control": `max-age=${HOLD_S}` },
-      }),
-    );
+    const started = ctx.now();
+    holdUntil = started + HOLD_S * 1000;
+    await hold(HOLD_S, started + TURN_MS);
     const { reply, reads } = await research(ctx, send);
     const now = ctx.now();
     const ideas = cardsFrom(reply, reads, now);
     if (!ideas.length) throw new Error("No idea had a current source");
-    const oldest = Math.min(...ideas.map(({ observedAt }) => observedAt));
-    const expires = new Date(Math.min(now + TTL_MS, oldest + HOUR));
-    const seconds = Math.floor((expires.getTime() - ctx.now()) / 1000);
-    const response = Response.json(
-      {
-        headline: "What’s on your mind this week?",
-        suggestions: ideas.map(({ card }) => card),
-        generatedAt: new Date(now).toISOString(),
-        expiresAt: expires.toISOString(),
-      },
-      {
-        headers: {
-          "cache-control": `public, max-age=${seconds}`,
-          expires: expires.toUTCString(),
-        },
-      },
+    const batch = { ideas, generatedAt: now };
+    const seconds = Math.ceil(
+      (Math.max(...ideas.map(({ validUntil }) => validUntil)) - now) / 1000,
     );
-    await cache?.put(key, response.clone());
+    await cache?.put(
+      key,
+      Response.json(batch, {
+        headers: { "cache-control": `max-age=${seconds}` },
+      }),
+    );
     await cache?.delete(busy);
-    return response;
+    return serve(batch, ctx.now(), allowStale) ?? later();
   } catch (error) {
     console.warn("edge.opening.failed", { error: String(error) });
+    const seconds = Math.ceil((holdUntil - ctx.now()) / 1000);
+    if (seconds > 0) await hold(seconds)?.catch(() => undefined);
     return later();
   }
 }
