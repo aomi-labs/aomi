@@ -6,7 +6,7 @@ import { useThreadSafety } from "@/controls/safety-select";
 import { useComposerControl } from "@/frame/aomi-frame";
 import { GuidedChoice, GuidedStories } from "@/frame/guided";
 import { HELP } from "@/frame/guided-rates";
-import { ideaMessage, type Onboarding } from "@/frame/onboarding";
+import { ideaMessage, StoriesNote, type Onboarding } from "@/frame/onboarding";
 import { HELP_REQUEST } from "./guided-question";
 import { AomiButton } from "@/ui/aomi/button";
 
@@ -188,19 +188,20 @@ export function OpeningStories({
   );
 }
 
-/** Why there are no stories for now. */
-export const storiesNote = (loading?: boolean) =>
-  loading ? "Reading today’s markets." : "Today’s stories didn’t load.";
-
 function News({
   onboarding: { loading, refresh },
 }: {
   onboarding: Onboarding;
 }) {
-  if (loading) return <span>{storiesNote(true)}</span>;
+  const note = (
+    <span>
+      <StoriesNote loading={loading} />
+    </span>
+  );
+  if (loading) return note;
   return (
     <>
-      <span>{storiesNote()}</span>
+      {note}
       <button
         type="button"
         onClick={(event) => {
