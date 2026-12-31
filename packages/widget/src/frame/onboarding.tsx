@@ -24,9 +24,6 @@ export const GuidedQuestionSlot = createContext<HTMLElement | null>(null);
 export const SignInSlot = createContext<HTMLElement | null | undefined>(
   undefined,
 );
-/** The same place on a laptop's short window. A next step goes there only when
- * the words above leave it no room. Null everywhere else. */
-export const ShortPageSlot = createContext<HTMLElement | null>(null);
 export const ExploreIdeas = createContext<(() => void) | null>(null);
 
 export type Onboarding = {

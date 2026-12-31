@@ -529,7 +529,6 @@
     .aui-guided-back,
     .aui-exchange,
     .aui-question-slot,
-    .aui-sign-in-slot,
     .aomi-guided[data-layout="split"]
   ) {
   --guided-column: calc(var(--guided-rem) * 33);
@@ -655,7 +654,6 @@
       .aui-guided-back,
       .aui-exchange,
       .aui-question-slot,
-      .aui-sign-in-slot,
       .aomi-guided[data-layout="split"]
     ) {
     --guided-side: max(
@@ -698,76 +696,48 @@
   }
 }
 
-/* A laptop's window is short. Back moves up into the bar, the gaps close a
-   little and the headline follows the height, so the next step of a result is
-   in view. thread.tsx knows the same height. */
+/* On a laptop's short window the next step of a result stays in view: Back
+   stands in the bar, what opens shares one line, and the headline follows the
+   height. */
 @media (max-height: 59.99rem) {
   @container (min-width: 1040px) {
     .aomi-guided-stage .aui-guided-back {
-      --guided-bar: max(
-        var(--guided-pad),
-        var(--guided-w) / 2 - var(--guided-rem) * 44
-      );
       position: relative;
-      z-index: 1;
       width: fit-content;
-      height: 2.75rem;
       margin-block: -3.875rem 1.125rem;
-      padding-inline: max(var(--guided-side), var(--guided-bar) + 7.5rem) 0;
-    }
-    .aomi-guided-stage
-      :is(
-        .aui-exchange,
-        .aui-question-slot,
-        .aomi-guided[data-layout="split"]
-      ) {
-      --guided-lead: clamp(
-        var(--guided-rem) * 1.25,
-        (var(--guided-h) - var(--guided-rem) * 44.25) / 3,
-        var(--guided-rem) * 12
-      );
-    }
-    .aomi-guided-stage .aomi-guided[data-kind="outcome"] {
-      --guided-h1: clamp(
-        var(--guided-rem) * 3,
-        var(--guided-h) * 0.11 - var(--guided-rem) * 1.95,
-        min(var(--guided-w) * 0.047, var(--guided-rem) * 4.45)
-      );
+      padding-inline: max(var(--guided-side), var(--guided-pad) + 7.5rem) 0;
     }
     .aomi-guided-stage
       .aui-exchange
       .aomi-guided[data-layout][data-kind="outcome"] {
+      --guided-h1: clamp(
+        3rem,
+        var(--guided-h) * 0.11 - 1.95rem,
+        var(--guided-w) * 0.047
+      );
       padding-top: 1.25rem;
     }
-    .aomi-guided-stage .aomi-guided-prose {
-      margin-top: var(--guided-rem);
-    }
-    /* What opens shares one line until it is open. */
     .aomi-guided-stage .aomi-guided-body {
       display: grid;
       grid-template-columns: max-content 1fr;
       align-items: baseline;
       justify-items: start;
-      gap: calc(var(--guided-rem) * 0.875) calc(var(--guided-rem) * 1.5);
-      margin-top: calc(var(--guided-rem) * 1.25);
-    }
-    .aomi-guided-stage .aomi-guided-body > * {
-      grid-column: 1 / -1;
+      column-gap: 1.5rem;
+      margin-top: 1.25rem;
     }
     .aomi-guided-stage
       .aomi-guided-body
-      > :is(
+      > :not(
         .aui-guided-details:not([open]),
         .aui-md:has(> .aui-guided-details:only-child:not([open]))
       ) {
-      grid-column: auto;
+      grid-column: 1 / -1;
     }
     .aomi-guided-stage .aomi-guided-body .aui-guided-details {
       margin-bottom: 0;
     }
-    .aomi-guided-stage .aomi-guided-body .aui-guided-details > summary {
+    .aomi-guided-stage .aomi-guided-body summary {
       font-size: var(--guided-small);
-      line-height: 1.5;
     }
     .aomi-guided-stage .aomi-guided-body .aui-guest-invite {
       margin-top: 0;
