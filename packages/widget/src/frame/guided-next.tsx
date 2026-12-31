@@ -1,9 +1,16 @@
+import { useContext, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useMessage } from "@assistant-ui/react";
 import { useOptionalAomiRuntime } from "@aomi-labs/react";
 import { useReplySend } from "@/thread/reply-prompts";
 import { AomiButton } from "@/ui/aomi/button";
 import { guidedVisual, type GuidedBlock } from "./guided-evidence";
-import { CONTINUE_REQUEST, SignInOffer, useOnboarding } from "./onboarding";
+import {
+  CONTINUE_REQUEST,
+  SignInOffer,
+  SignInSlot,
+  useOnboarding,
+} from "./onboarding";
 import { useRuntimeAccount } from "./runtime-account";
 
 type Next = NonNullable<GuidedBlock["result"]>["action"];
@@ -91,6 +98,12 @@ export function fixedRequestLabel(text: string, answer?: GuidedBlock) {
   return action.gate === "sign_in" ? "Continue" : label;
 }
 
+function InSignInSlot({ children }: { children: ReactNode }) {
+  const slot = useContext(SignInSlot);
+  if (slot === undefined) return children;
+  return slot && createPortal(children, slot);
+}
+
 export function GuidedNext({ block }: { block: GuidedBlock }) {
   const guest = useOnboarding();
   const account = useRuntimeAccount();
@@ -105,24 +118,34 @@ export function GuidedNext({ block }: { block: GuidedBlock }) {
   const text = request + READ_ONLY;
   if (action.gate === "sign_in") {
     if (action.kind === "swap" || action.kind === "lend")
-      return <SignInOffer continueRequest={text} />;
+      return (
+        <InSignInSlot>
+          <SignInOffer continueRequest={text} />
+        </InSignInSlot>
+      );
     const target =
       action.kind === "inspect" && checks.has(action.target)
         ? action.target
         : undefined;
     if (!target || !thread || typeof reply !== "string" || !reply)
-      return <SignInOffer />;
+      return (
+        <InSignInSlot>
+          <SignInOffer />
+        </InSignInSlot>
+      );
     return (
-      <SignInOffer
-        check={{
-          key: JSON.stringify([thread, reply, target]),
-          ...checkFor(target),
-          ready:
-            runtime?.isRemoteThread?.(thread) === true &&
-            !(runtime.threadListRevalidating ?? runtime.threadListLoading) &&
-            !runtime.threadListError,
-        }}
-      />
+      <InSignInSlot>
+        <SignInOffer
+          check={{
+            key: JSON.stringify([thread, reply, target]),
+            ...checkFor(target),
+            ready:
+              runtime?.isRemoteThread?.(thread) === true &&
+              !(runtime.threadListRevalidating ?? runtime.threadListLoading) &&
+              !runtime.threadListError,
+          }}
+        />
+      </InSignInSlot>
     );
   }
   if (!guest && account?.kind !== "user") return null;

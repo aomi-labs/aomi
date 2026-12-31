@@ -12,6 +12,12 @@ import {
 
 // Navigation is local to the current transcript and never posts a chat turn.
 export const GuidedQuestionSlot = createContext<HTMLElement | null>(null);
+/** Where a phone keeps a result's sign-in button: above the message box, so a
+ * long answer can't push it out of view. Undefined when it stays in the answer,
+ * null until the place is on the page. */
+export const SignInSlot = createContext<HTMLElement | null | undefined>(
+  undefined,
+);
 export const ExploreIdeas = createContext<(() => void) | null>(null);
 
 export type Onboarding = {

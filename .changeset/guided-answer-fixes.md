@@ -3,3 +3,4 @@
 ---
 
 A guided result keeps its card and button with no facts, one or two.
+On a phone, a guided result keeps its sign-in button above the message box, in view at any length.
