@@ -43,7 +43,7 @@ const SHAPES: Record<MarkState, Shape> = {
   work: RING,
   wait: { ...RING, radius: 100, hole: 62, fill: 0.56 },
   ask: { ...RING, ask: 1 },
-  done: { ...RING, star: 1, radius: 134, hole: 0 },
+  done: { ...RING, star: 1, radius: 108, hole: 0 },
   fail: { ...RING, gap: 97, turn: 24 },
 };
 
@@ -86,21 +86,25 @@ function outline({ star, radius, hole, fill, gap }: Shape, solid = false) {
   return `${ring}M${x} ${y}A${r} ${r} 0 ${level > 0.5 ? 1 : 0} 1 ${-x} ${y}Z`;
 }
 
-/** Everything that moves, and its speed. Laps count in whole turns. */
-type Body = { shape: Shape; speed: Shape; lap: number; lapSpeed: number };
+/** Everything that moves, and its speed. `sway` is in degrees round the logo. */
+type Body = { shape: Shape; speed: Shape; sway: number; swaySpeed: number };
+
+/** While it works the small ring rocks this far each way, once in this long. */
+const SWAY = { degrees: 17, seconds: 5.6 };
 const ZERO = Object.fromEntries(KEYS.map((key) => [key, 0])) as Shape;
 
-const lapped = (lap: number) => `rotate(${(lap * 360).toFixed(2)} 181 181)`;
+const swayed = (sway: number) => `rotate(${sway.toFixed(2)} 181 181)`;
 const placed = ({ turn }: Shape) =>
   `translate(267.765 94.235) rotate(${turn.toFixed(2)})`;
 const grown = (scale: number) => `scale(${Math.max(0, scale).toFixed(3)})`;
 
-function draw(svg: SVGSVGElement, { shape, lap }: Body) {
+function draw(svg: SVGSVGElement, { shape, sway }: Body, swayOnly = false) {
   const set = (part: string, name: string, value: string) =>
     svg
       .querySelectorAll(`[data-part="${part}"]`)
       .forEach((element) => element.setAttribute(name, value));
-  set("lap", "transform", lapped(lap));
+  set("sway", "transform", swayed(sway));
+  if (swayOnly) return;
   set("place", "transform", placed(shape));
   set("cut", "d", outline({ ...shape, gap: 0 }, true));
   set("ring", "d", outline(shape));
@@ -108,17 +112,18 @@ function draw(svg: SVGSVGElement, { shape, lap }: Body) {
   set("ask", "transform", grown(shape.ask));
 }
 
-/** Springs `body` to `target` and the lap to `laps`; returns what stops it. */
+/** Springs `body` to `target`, swaying for as long as it works; returns what
+ * stops it. */
 function settle(
   svg: SVGSVGElement,
   body: Body,
   target: Shape,
-  laps: { current: number },
+  working: boolean,
 ) {
   const rest = () => {
     body.shape = { ...target };
     body.speed = { ...ZERO };
-    body.lap = body.lapSpeed = laps.current = 0;
+    body.sway = body.swaySpeed = 0;
     draw(svg, body);
   };
   if (still()) {
@@ -127,10 +132,15 @@ function settle(
   }
   let frame = 0;
   let last = performance.now();
+  let worked = 0;
   const step = (now: number) => {
     // Four small steps a frame keep the springs steady on a slow device.
     const dt = Math.min(0.04, (now - last) / 1000) / 4;
     last = now;
+    worked += dt * 4;
+    const sway = working
+      ? SWAY.degrees * Math.sin((2 * Math.PI * worked) / SWAY.seconds)
+      : 0;
     for (let i = 0; i < 4; i++) {
       for (const key of KEYS) {
         const pull = (target[key] - body.shape[key]) * 170;
@@ -139,17 +149,17 @@ function settle(
         body.speed[key] += (pull - body.speed[key] * drag) * dt;
         body.shape[key] += body.speed[key] * dt;
       }
-      const pull = (laps.current - body.lap) * 34;
-      body.lapSpeed += (pull - body.lapSpeed * 11.5) * dt;
-      body.lap += body.lapSpeed * dt;
+      const pull = (sway - body.sway) * 34;
+      body.swaySpeed += (pull - body.swaySpeed * 11.5) * dt;
+      body.sway += body.swaySpeed * dt;
     }
     const near = KEYS.every(
       (key) =>
         Math.abs(target[key] - body.shape[key]) < 0.004 &&
         Math.abs(body.speed[key]) < 0.05,
     );
-    if (near && Math.abs(laps.current - body.lap) < 0.001) return rest();
-    draw(svg, body);
+    if (near && !working && Math.abs(body.sway) < 0.3) return rest();
+    draw(svg, body, near);
     frame = requestAnimationFrame(step);
   };
   frame = requestAnimationFrame(step);
@@ -158,54 +168,53 @@ function settle(
 
 /**
  * The Aomi mark, the only thing that acts out a turn. It is always our two
- * rings in one colour. The small one goes round once for each new step, fills
- * half way when there is something to sign, turns into a question mark or, when
- * the work came off, a star, and breaks open when it failed. The gap between
- * the rings is a mask on the big one, so it follows whatever the small one is.
+ * rings in one colour. The small one sways while it works, at one pace however
+ * many steps there are. It fills half way when there is something to sign,
+ * turns into a question mark or, when the work came off, a star, and breaks
+ * open when it failed. The gap between the rings is a mask on the big one, so
+ * it follows whatever the small one is.
  */
 export function LivingMark({
   state = "idle",
-  step = 0,
   size = 26,
   className,
 }: {
   state?: MarkState;
-  /** Steps so far: each new one is a lap. */
-  step?: number;
   size?: number;
   className?: string;
 }) {
   const mask = `aomi-mark-${useId().replace(/\W/g, "")}`;
   const svg = useRef<SVGSVGElement>(null);
-  // React draws the first shape only; from there the springs do.
-  const [first] = useState(SHAPES[state]);
+  // React draws the first shape only; from there the springs do. Its outlines
+  // are 160 points each, too many to work out again on every render.
+  const [{ first, cut, ring }] = useState(() => {
+    const first = SHAPES[state];
+    return {
+      first,
+      cut: outline({ ...first, gap: 0 }, true),
+      ring: outline(first),
+    };
+  });
   const body = useRef<Body>({
     shape: { ...first },
     speed: { ...ZERO },
-    lap: 0,
-    lapSpeed: 0,
+    sway: 0,
+    swaySpeed: 0,
   });
-  const laps = useRef(0);
   // It finishes arriving when the work starts under it.
   const arriving = useRef(false);
   arriving.current =
     state === "hello" || (arriving.current && state === "work");
-  const seen = useRef({ state, step });
+  const seen = useRef<MarkState | null>(null);
   useEffect(() => {
     const before = seen.current;
-    seen.current = { state, step };
-    if (!svg.current || (before.state === state && before.step === step))
-      return;
-    // One lap at a time, with at most one more to come.
-    if (state === "work" && (before.state !== "work" || step > before.step))
-      laps.current = Math.min(
-        laps.current + 1,
-        Math.ceil(body.current.lap + 0.01) + 1,
-      );
-    if (state === "done" && before.state !== "done")
-      body.current.shape.turn = -90;
-    return settle(svg.current, body.current, SHAPES[state], laps);
-  }, [state, step]);
+    seen.current = state;
+    const working = state === "work";
+    // History is drawn as it ended; only live work moves from the start.
+    if (!svg.current || (!working && (before ?? state) === state)) return;
+    if (state === "done") body.current.shape.turn = -90;
+    return settle(svg.current, body.current, SHAPES[state], working);
+  }, [state]);
 
   return (
     <svg
@@ -229,11 +238,11 @@ export function LivingMark({
       >
         <rect x="-60" y="-60" width="482" height="482" fill="white" />
         <g data-mark="ring">
-          <g data-part="lap">
+          <g data-part="sway">
             <g data-part="place" transform={placed(first)}>
               <path
                 data-part="cut"
-                d={outline({ ...first, gap: 0 }, true)}
+                d={cut}
                 fill="black"
                 stroke="black"
                 strokeWidth="51"
@@ -255,13 +264,9 @@ export function LivingMark({
         />
       </g>
       <g data-mark="ring">
-        <g data-part="lap">
+        <g data-part="sway">
           <g data-part="place" transform={placed(first)}>
-            <path
-              data-part="ring"
-              d={outline(first)}
-              transform={grown(1 - first.ask)}
-            />
+            <path data-part="ring" d={ring} transform={grown(1 - first.ask)} />
             <g data-part="ask" transform={grown(first.ask)}>
               <path
                 d="M-46-50A46 46 0 1 1 18-4C2 5 0 14 0 28"

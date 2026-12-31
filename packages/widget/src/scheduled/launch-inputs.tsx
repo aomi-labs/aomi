@@ -1,6 +1,12 @@
 "use client";
 
-import { type Workflow, shortAddress, walletRef } from "@aomi-labs/client";
+import {
+  serviceName,
+  type WorkflowEntry,
+  type WorkflowInput,
+  shortAddress,
+  walletRef,
+} from "@aomi-labs/client";
 import { useAomiRuntime, useDisplayQuery } from "@aomi-labs/react";
 import { BrandMark } from "@/account/account-management/controls";
 import {
@@ -9,6 +15,7 @@ import {
 } from "@/account/account-management/wallet-model";
 import { walletPickerItems } from "@/composer/capability-composer/catalog";
 import { mainNetworks } from "@/controls/network-metadata";
+import { ServiceMark } from "@/icons/service-mark";
 import { StackIcon, WalletIcon } from "@/icons/ui-icons";
 import { Menu } from "@/ui/aomi/menu";
 import { fieldClass, FormField as Field } from "@/ui/aomi/form-field";
@@ -22,7 +29,7 @@ import { WorkflowAmount, WorkflowOptions, deployment } from "./quantity";
 type Networks = ReturnType<typeof useNetworkOptions>;
 
 /** Input choices and signing authorization are independent. */
-export function useLaunchWallets(scriptsCanSign: boolean) {
+export function useLaunchWallets(scriptsCanSign: boolean, run: WorkflowEntry) {
   const { account } = useAomiRuntime();
   const kit = useAomiWalletKit();
   const rows = kit.wallets.filter((w) => w.linked && w.linkedWalletId);
@@ -48,33 +55,64 @@ export function useLaunchWallets(scriptsCanSign: boolean) {
       : [];
   });
   const checkAccess =
-    scriptsCanSign && rows.some((row) => row.kind === "agent");
+    scriptsCanSign &&
+    (run.packages.length > 0 || rows.some((row) => row.kind === "agent"));
   const access = useDisplayQuery({
-    ...agentWalletsQuery({ account }),
+    ...agentWalletsQuery({ account }, true),
     enabled: checkAccess,
     staleTime: 0,
   });
-  const signers =
+  const authorized =
     !checkAccess ||
     access.isError ||
     access.isFetching ||
     access.data?.pause_all
       ? []
-      : wallets.filter(
-          ({ row }) =>
-            row.kind === "agent" &&
-            access.data?.wallets.some(
-              (w) =>
-                !w.paused &&
-                !w.archived_at &&
-                w.connections.some(
-                  (c) => c.key === "portal" && c.ask_mode === "instant",
-                ) &&
-                w.addresses.some(
-                  (a) => a.wallet_id === walletRef(row.linkedWalletId!),
-                ),
+      : (access.data?.wallets ?? []).filter(
+          (w) =>
+            !w.paused &&
+            !w.archived_at &&
+            w.connections.some(
+              (c) => c.key === "portal" && c.ask_mode === "instant",
             ),
         );
+  // A scoped key can sign only for its owner and package. Never list that
+  // key as a funding address or a destination for an unrelated workflow.
+  const signers = wallets.filter(
+    ({ row }) =>
+      row.kind === "agent" &&
+      authorized.some(
+        (w) =>
+          !w.delegation &&
+          w.addresses.some(
+            (a) => a.wallet_id === walletRef(row.linkedWalletId!),
+          ),
+      ),
+  );
+  for (const wallet of authorized) {
+    const d = wallet.delegation;
+    if (
+      !d ||
+      d.ask_only ||
+      d.status !== "active" ||
+      d.expires_at_ms <= Date.now() ||
+      !run.packages.includes(d.package)
+    )
+      continue;
+    const owner = wallets.find(
+      (w) =>
+        w.row.family === "evm" && w.id.toLowerCase() === d.owner.toLowerCase(),
+    );
+    if (!owner) continue;
+    signers.push({
+      ...owner,
+      id: "delegation:" + wallet.id,
+      label: serviceName(d),
+      keywords: d.name + " " + owner.id,
+      leading: <ServiceMark location={d} className="size-4" />,
+      detail: "Owner " + shortAddress(owner.id),
+    });
+  }
   return { wallets, signers, checking: checkAccess && access.isFetching };
 }
 
@@ -83,7 +121,7 @@ export type Wallets = ReturnType<typeof useLaunchWallets>["wallets"];
 export function InputFields({
   scheduled,
   onIssue,
-  workflow,
+  inputs,
   values,
   wallets,
   networks,
@@ -92,7 +130,7 @@ export function InputFields({
   onInput,
   onToken,
 }: {
-  workflow: Workflow;
+  inputs: WorkflowInput[];
   scheduled: boolean;
   onIssue: (name: string, issue?: string) => void;
   values: Record<string, string>;
@@ -105,9 +143,7 @@ export function InputFields({
 }) {
   const main = new Set(mainNetworks(networks, (n) => n.label));
   const amountNetworks = new Set(
-    workflow.inputs
-      .map((i) => deployment(i, values)?.split("/")[0])
-      .filter(Boolean),
+    inputs.map((i) => deployment(i, values)?.split("/")[0]).filter(Boolean),
   );
   const walletId = (name: string) => {
     const linked = wallets.find((w) => w.id === values[name])?.row
@@ -116,7 +152,7 @@ export function InputFields({
   };
   return (
     <div className="grid gap-3">
-      {workflow.inputs.map((i) => (
+      {inputs.map((i) => (
         <div key={i.name} className="min-w-0">
           {i.type === "amount" ? (
             <WorkflowAmount
@@ -127,12 +163,12 @@ export function InputFields({
               tokens={tokens}
               onInput={onInput}
               onIssue={onIssue}
-              wallet={i.max && walletId(i.max.balanceOf.input)}
+              wallet={i.max ? walletId(i.max.balanceOf.input) : undefined}
             />
           ) : i.type === "split" || i.type === "choice" ? (
             <WorkflowOptions
               input={i}
-              total={workflow.inputs.find((t) => t.name === i.total?.input)}
+              total={inputs.find((t) => t.name === i.total?.input)}
               values={values}
               tokens={tokens}
               onInput={onInput}

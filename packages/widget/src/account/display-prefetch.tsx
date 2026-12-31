@@ -8,10 +8,7 @@ import {
   type DisplayQuery,
 } from "@aomi-labs/react";
 import { useShellTransport } from "./transport";
-import {
-  packageCatalogQuery,
-  publicPackageQuery,
-} from "@/library/use-package-catalog";
+import { publicPackageQuery } from "@/library/use-package-catalog";
 import { accountProfileQuery } from "./account-overview";
 import {
   accountWalletsQuery,
@@ -21,7 +18,8 @@ import {
 
 /**
  * Warm Library and Settings during idle time, with the same query
- * definitions their hooks use. No session creation or signing work.
+ * definitions their hooks use. No session creation or signing work. The open
+ * chat already reads the account's packages for its header and "@".
  */
 export function DisplayPrefetch() {
   const cache = useAomiDisplayCache();
@@ -36,7 +34,6 @@ export function DisplayPrefetch() {
       ? [
           accountProfileQuery(transport, userId),
           displayQueries.credits(api),
-          packageCatalogQuery(shell, userId),
           agentWalletsQuery(shell),
           accountWalletsQuery(shell),
           connectionsQuery(shell),

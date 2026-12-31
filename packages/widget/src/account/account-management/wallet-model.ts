@@ -21,6 +21,10 @@ export const providerName = (provider: LoginProvider) =>
 export const familyTag = (family: WalletFamily) =>
   family === "evm" ? "EVM" : "SVM";
 
+/** Wallet identity uses the address, independent of the selected app. */
+export const sameAccount = (a: string, b: string) =>
+  a.startsWith("0x") ? a.toLowerCase() === b.toLowerCase() : a === b;
+
 /** What an agent wallet is called where a wallet app's name would go. */
 export const AGENT_WALLET = "Agent wallet";
 
@@ -56,13 +60,21 @@ export const rowEmail = (row: WalletRow) =>
     ? row.loginEmail
     : undefined;
 
-/** What clicking a row that needs a step will do, shown on hover. */
+/** The step a wallet needs before it can sign, in full. */
 export function pendingHint(row: WalletRow): string | null {
   if (row.pendingStep === "switch") return `Switch in ${walletName(row)}`;
   if (row.pendingStep === "connect")
     return loginProvider(row.provider)
       ? `Sign in with ${walletName(row)}`
       : `Connect ${walletName(row)}`;
+  return null;
+}
+
+/** The same step as a row's button: the row already names the wallet. */
+export function pendingVerb(row: WalletRow): string | null {
+  if (row.pendingStep === "switch") return "Switch";
+  if (row.pendingStep === "connect")
+    return loginProvider(row.provider) ? "Sign in" : "Connect";
   return null;
 }
 
@@ -89,7 +101,7 @@ export function familySlots(rows: readonly WalletRow[]) {
  * not say which login owns an embedded address, so a provider's addresses
  * sit under its first login.
  */
-export function walletSections(
+function walletSections(
   rows: readonly WalletRow[],
   unlinked: WalletRow | undefined,
   signInMethods: readonly LinkedAuthAccount[],
@@ -137,6 +149,52 @@ export function walletSections(
     ],
     logins,
   };
+}
+
+/** One wallet you sign with: a wallet app, or a Privy login. */
+export type SignInWallet = {
+  key: string;
+  name: string;
+  brand: string;
+  /** The app behind a renamed wallet, or the login's email. */
+  note?: string;
+  rows: WalletRow[];
+  login?: LoginGroup;
+  /** Connected here, but not in the account yet. */
+  unlinked?: boolean;
+};
+
+/** Every wallet you sign with, wallet apps first, as the account lists them. */
+export function signInWallets(
+  ...sources: Parameters<typeof walletSections>
+): SignInWallet[] {
+  const { wallets, logins } = walletSections(...sources);
+  return [
+    ...wallets.map((rows): SignInWallet => {
+      const first = rows[0]!;
+      const { title } = rowTitle(first);
+      const brand = walletName(first);
+      return {
+        key: first.key,
+        name: title,
+        brand,
+        note: title === brand ? undefined : brand,
+        rows,
+        unlinked: !first.linked,
+      };
+    }),
+    ...logins.map((login): SignInWallet => {
+      const name = providerName(login.provider);
+      return {
+        key: login.key,
+        name,
+        brand: name,
+        note: login.rows.map(rowEmail).find(Boolean) ?? login.identity?.email,
+        rows: login.rows,
+        login,
+      };
+    }),
+  ];
 }
 
 /** One wallet as the account list shows it: its addresses, EVM first. */

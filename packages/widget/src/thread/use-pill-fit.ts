@@ -61,14 +61,20 @@ export function usePillFit(
       // An empty box would still hold a gap.
       if (hidden === items.length) pills.style.display = "none";
     };
-    fit();
-    if (typeof ResizeObserver === "undefined") return;
+    // Measured in the next frame, before it is painted: reading widths inside
+    // React's commit would force a layout of the whole page there.
+    const frame = requestAnimationFrame(fit);
+    if (typeof ResizeObserver === "undefined")
+      return () => cancelAnimationFrame(frame);
     // The parent too: a line that fits hugs its content and would not notice
     // the room it gains back.
     const observer = new ResizeObserver(fit);
     observer.observe(row);
     if (row.parentElement) observer.observe(row.parentElement);
-    return () => observer.disconnect();
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
   }, [shape]);
 
   return { title: text, pills: box };

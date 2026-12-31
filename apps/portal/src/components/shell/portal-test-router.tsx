@@ -50,6 +50,7 @@ export async function mountPortal(Frame: ComponentType) {
           beforeLoad: Home.options.beforeLoad as () => void,
         }),
         page("start"),
+        page("agent/$publisher/$name/{-$thread}"),
         page("chat/$thread"),
         page("portfolio"),
         page("rules"),

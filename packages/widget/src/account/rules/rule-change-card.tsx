@@ -17,10 +17,11 @@ import { CheckLine, Fit, factIcon } from "@/sidebar/activity/check-line";
 import { PhaseBar } from "@/sidebar/activity/phase-bar";
 import { ChangeRow } from "@/sidebar/activity/wallet-impact";
 import { AomiButton } from "@/ui/aomi/button";
-import { AomiSheet, SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
+import { SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
 import { Fold } from "@/ui/aomi/fold";
 import { listGroupClass } from "@/ui/aomi/list-group";
 import { Notice } from "@/ui/aomi/notice";
+import { SheetStack } from "@/ui/aomi/sheet-stack";
 import { WaitingButton } from "@/wallet/picker/sheet-parts";
 import { ChainStack, RuleTokenMark } from "./rule-marks";
 import { changeRows, changeTitle, type ChangeRowView } from "./rules-model";
@@ -454,7 +455,14 @@ export function RuleChangePanel({
   }
 
   return (
-    <AomiSheet backdrop={false}>
+    <SheetStack
+      depth={
+        state.step === "ready" && state.change.state !== "awaiting_owner"
+          ? 1
+          : 0
+      }
+      backdrop={false}
+    >
       <SheetHeader
         title={header.title}
         description={header.description}
@@ -469,6 +477,6 @@ export function RuleChangePanel({
       >
         {body}
       </section>
-    </AomiSheet>
+    </SheetStack>
   );
 }

@@ -29,6 +29,11 @@ export const BURN_ADDRESS = "0x0000000000000000000000000000000000000000";
 export const ONE_WEI_DISPLAY = "0.000000000000000001";
 export type WalletFamily = "evm" | "svm";
 
+export const walletChoice = {
+  evm: "aomi-sign-in-choice-evm-metamask",
+  svm: "aomi-sign-in-choice-svm-phantom",
+} as const;
+
 const HOSTED_TEST_PORTALS = new Set(["staging.aomi.chat", "rc.aomi.chat"]);
 
 export function hostedPortalUrl(): string {

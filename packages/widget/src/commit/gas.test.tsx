@@ -168,7 +168,7 @@ describe("an agent wallet that can't pay gas", () => {
     expect(screen.queryByRole("button", { name: /^Send/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Add ETH" }));
     expect(
-      within(await screen.findByRole("dialog")).getByText(/^Test · send only/),
+      within(await screen.findByRole("dialog")).getByText("To Test"),
     ).toBeVisible();
   });
 

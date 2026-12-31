@@ -1,5 +1,4 @@
 import type { AomiWalletKit, WalletFamily } from "@/wallet/types";
-import { familyTag } from "@/account/account-management/wallet-model";
 import {
   canonicalWalletKey,
   normalizeWalletOptionId,
@@ -15,13 +14,12 @@ export type WalletConnectOption = {
   connect: () => Promise<void>;
 };
 
-/** One wallet app in the sheet; Phantom is one choice with both chains. */
+/** One wallet app in the sheet; Phantom is one choice with both families. */
 export type WalletChoice = {
   /** Canonical brand key, e.g. "rabby". */
   id: string;
   label: string;
   iconUrl?: string;
-  families: WalletFamily[];
   options: Partial<Record<WalletFamily, WalletConnectOption>>;
   /** Installed in this browser; the rest are reached by a QR code or an app. */
   detected: boolean;
@@ -50,11 +48,6 @@ function brandOf(option: { id: string; label: string }): string {
     return key;
   const label = canonicalWalletKey(option.label);
   return label === "injected" ? GENERIC_BROWSER_WALLET : label;
-}
-
-/** "EVM", "SVM" or "EVM/SVM": what a wallet can sign for. */
-export function familiesText(families: readonly WalletFamily[]): string {
-  return families.length > 1 ? "EVM/SVM" : familyTag(families[0] ?? "evm");
 }
 
 /** Every wallet app the kit can connect, one choice per app, installed first. */
@@ -96,9 +89,7 @@ export function buildWalletChoices(kit: AomiWalletKit): WalletChoice[] {
     const id = brandOf(option);
     const choice = choices.get(id);
     if (choice) {
-      if (choice.options[option.family]) continue;
-      choice.options[option.family] = option;
-      choice.families.push(option.family);
+      choice.options[option.family] ??= option;
       continue;
     }
     const more =
@@ -110,7 +101,6 @@ export function buildWalletChoices(kit: AomiWalletKit): WalletChoice[] {
       id,
       label: id === GENERIC_BROWSER_WALLET ? "Browser wallet" : option.label,
       iconUrl: option.iconUrl,
-      families: [option.family],
       options: { [option.family]: option },
       detected: !more,
       description:

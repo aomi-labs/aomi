@@ -42,6 +42,7 @@ import {
 } from "@/components/control-plane/page";
 import { UrlLink as Link } from "@/components/url-link";
 
+import { ArchiveButton, ArchivedNotice } from "./archive";
 import { Chains } from "./chains";
 import { releaseLabel, shortName, type Package } from "./client";
 import { publishCommand } from "./commands";
@@ -56,6 +57,8 @@ import {
 } from "./hooks";
 import { IconCard } from "./icon-card";
 import { ReleaseHistory } from "./release-history";
+import { TokensCard } from "./tokens-card";
+import { TryPackage } from "@/features/try/try-chat";
 import {
   AgentMark,
   Card,
@@ -172,6 +175,7 @@ function SecretRow({ name, slot }: { name: string; slot: Slot }) {
 
 const TABS = [
   "Overview",
+  "Try it",
   "Skills",
   "Tools",
   "Guards",
@@ -285,7 +289,10 @@ function CallsCard({ calls }: { calls: Package["calls"] }) {
   const numbers = [
     [calls.calls.toLocaleString("en-US"), "calls"],
     [calls.errors.toLocaleString("en-US"), "failed"],
-    [formatMs(calls.p95_ms), `95% are faster, ${plural(calls.p95_days, "day")}`],
+    [
+      formatMs(calls.p95_ms),
+      `95% are faster, ${plural(calls.p95_days, "day")}`,
+    ],
   ];
   const caller = (place: (typeof calls.where)[number]) => {
     if (!place.agent)
@@ -390,17 +397,20 @@ const ToolsCard = ({ live }: { live: Live }) => (
 
 /** The hosts the package's code can call. Anything else is blocked. */
 const HostsCard = ({ live }: { live: Live }) => (
-  <Card
-    title="Talks to"
-    help="The package’s code can call only these hosts."
-  >
+  <Card title="Talks to" help="The package’s code can call only these hosts.">
     {live.envelope.hosts.length === 0 ? (
       <EmptyState compact title="No hosts" />
     ) : (
       <ul className="flex flex-col gap-2.5 p-4">
         {live.envelope.hosts.map((host) => (
-          <li key={host} className="type-control flex min-w-0 items-center gap-2">
-            <GlobeIcon className="text-aomi-muted size-4 shrink-0" aria-hidden />
+          <li
+            key={host}
+            className="type-control flex min-w-0 items-center gap-2"
+          >
+            <GlobeIcon
+              className="text-aomi-muted size-4 shrink-0"
+              aria-hidden
+            />
             <span className="min-w-0 break-all">{host}</span>
           </li>
         ))}
@@ -409,9 +419,16 @@ const HostsCard = ({ live }: { live: Live }) => (
   </Card>
 );
 
-const GuardsCards = ({ live }: { live: Live }) => (
+const GuardsCards = ({ live, verified }: { live: Live; verified: boolean }) => (
   <>
-    <Card title="Guards">
+    <Card
+      title="Guards"
+      footer={
+        live.guards && !verified
+          ? "Your rules block bad calls now. They count as approval once Aomi verifies the package."
+          : undefined
+      }
+    >
       <Field label="Its own checks on transactions">
         {live.guards ? "Declared" : "None"}
       </Field>
@@ -447,6 +464,21 @@ function SecretsCard({ data, name }: { data: Package; name: string }) {
     </Card>
   );
 }
+
+/** What a live release does before Aomi has verified it, and after. */
+const UnverifiedCard = ({ live }: { live: Live }) => (
+  <Card
+    title="Until Aomi verifies it"
+    footer={
+      live.guards
+        ? "Once verified, its rules also count as approval."
+        : undefined
+    }
+  >
+    <Field label="Turning it on">Shows a warning first</Field>
+    {live.guards ? <Field label="Its rules">Block bad calls</Field> : null}
+  </Card>
+);
 
 /** What each secret is, on the package's first page. */
 const SecretsSummary = ({
@@ -519,7 +551,7 @@ export function PackageDetailView({ name }: { name: string }) {
   const catalog = usePackageCatalog();
   const releases = useReleases("package", name).data;
   const promote = usePromote("package", name);
-  const [tab, setTab] = useState<Tab>("Overview");
+  const [picked, setTab] = useState<Tab>("Overview");
   if (isPending) return <LoadingPage label="Loading package" />;
   if (error)
     return (
@@ -528,6 +560,8 @@ export function PackageDetailView({ name }: { name: string }) {
       </div>
     );
   const { live } = data;
+  const { active } = data.package;
+  const tab = !active && picked === "Try it" ? "Overview" : picked;
   const chains = live?.chains ?? catalog.data?.get(data.package.id)?.chains;
   const missing = data.slots.filter((slot) => slot.status === "missing").length;
   // A newer upload that is not live yet.
@@ -550,7 +584,9 @@ export function PackageDetailView({ name }: { name: string }) {
             {data.verified || live ? (
               <VerificationMark verified={data.verified} />
             ) : null}
-            {live ? (
+            {!active ? (
+              <StatusPill>Archived</StatusPill>
+            ) : live ? (
               <StatusPill tone="success" dot>
                 Live
               </StatusPill>
@@ -579,7 +615,7 @@ export function PackageDetailView({ name }: { name: string }) {
                 Repo
               </a>
             ) : null}
-            {next && "size" in next ? (
+            {next && "size" in next && active ? (
               <AomiButton
                 variant="primary"
                 busy={promote.isPending}
@@ -597,10 +633,9 @@ export function PackageDetailView({ name }: { name: string }) {
           </>
         }
       />
+      {active ? null : <ArchivedNotice kind="package" name={name} />}
       {promote.error ? <Notice>{promote.error.message}</Notice> : null}
-      {live ? (
-        <LiveCard data={data} live={live} />
-      ) : (
+      {!live && active ? (
         <Notice tone="neutral">
           {next ? (
             "Nothing is live yet. Promote a release to turn it on."
@@ -613,12 +648,12 @@ export function PackageDetailView({ name }: { name: string }) {
             </>
           )}
         </Notice>
-      )}
+      ) : null}
       <PageBar
         tabs={
           <SectionTabs
             label="Package sections"
-            items={TABS}
+            items={active ? TABS : TABS.filter((item) => item !== "Try it")}
             value={tab}
             onChange={setTab}
             counts={
@@ -641,12 +676,14 @@ export function PackageDetailView({ name }: { name: string }) {
           </button>
         ) : null}
       </PageBar>
+      {tab === "Overview" && live ? <LiveCard data={data} live={live} /> : null}
       {tab === "Overview" ? (
         <Columns
           main={
             live ? (
               <>
                 <CallsCard calls={data.calls} />
+                <TokensCard data={data} name={name} />
                 <SkillsCard live={live} />
                 <ToolsCard live={live} />
               </>
@@ -657,6 +694,7 @@ export function PackageDetailView({ name }: { name: string }) {
           side={
             <>
               <LibraryCard data={data} name={name} />
+              {live && !data.verified ? <UnverifiedCard live={live} /> : null}
               {live && data.slots.length ? (
                 <SecretsSummary
                   slots={data.slots}
@@ -664,19 +702,38 @@ export function PackageDetailView({ name }: { name: string }) {
                 />
               ) : null}
               {live ? <HostsCard live={live} /> : null}
-              <IconCard
-                id={data.package.id}
-                iconUrl={data.package.icon_url}
-              />
+              <IconCard id={data.package.id} iconUrl={data.package.icon_url} />
+              {active ? (
+                <ArchiveButton
+                  kind="package"
+                  name={name}
+                  title={data.package.display_name}
+                />
+              ) : null}
             </>
           }
         />
       ) : null}
-      {!live && (tab === "Skills" || tab === "Tools" || tab === "Guards") ? (
+      {tab === "Try it" && live && active ? (
+        <TryPackage
+          id={data.package.id}
+          name={data.package.display_name}
+          iconUrl={data.package.icon_url}
+        />
+      ) : null}
+      {!live &&
+      (tab === "Try it" ||
+        tab === "Skills" ||
+        tab === "Tools" ||
+        tab === "Guards") ? (
         <Card title={tab}>
           <EmptyState
             compact
-            title={`Promote a release to see its ${tab.toLowerCase()}`}
+            title={
+              tab === "Try it"
+                ? "Promote a release to try it"
+                : `Promote a release to see its ${tab.toLowerCase()}`
+            }
             action={
               <AomiButton size="sm" onClick={() => setTab("Releases")}>
                 View releases
@@ -687,9 +744,13 @@ export function PackageDetailView({ name }: { name: string }) {
       ) : null}
       {tab === "Skills" && live ? <SkillsCard live={live} /> : null}
       {tab === "Tools" && live ? <ToolsCard live={live} /> : null}
-      {tab === "Guards" && live ? <GuardsCards live={live} /> : null}
+      {tab === "Guards" && live ? (
+        <GuardsCards live={live} verified={data.verified} />
+      ) : null}
       {tab === "Secrets" ? <SecretsCard data={data} name={name} /> : null}
-      {tab === "Releases" ? <ReleaseHistory kind="package" name={name} /> : null}
+      {tab === "Releases" ? (
+        <ReleaseHistory kind="package" name={name} />
+      ) : null}
     </div>
   );
 }

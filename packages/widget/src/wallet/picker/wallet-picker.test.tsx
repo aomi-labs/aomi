@@ -8,6 +8,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { ExtUserProvider } from "@aomi-labs/react";
 import type { AomiWalletKit } from "@/wallet/types";
@@ -101,10 +102,12 @@ function Open() {
 function Harness({
   initial,
   open = true,
+  thread = "chat",
   children,
 }: {
   initial: AomiWalletKit;
   open?: boolean;
+  thread?: string;
   children?: ReactNode;
 }) {
   const [kit, update] = useState(initial);
@@ -126,7 +129,7 @@ function Harness({
           ]}
         >
           <SheetChannelContext.Provider value={channel}>
-            <WalletPickerProvider>
+            <WalletPickerProvider thread={thread}>
               {open ? <Open /> : null}
               <WalletPicker />
               {children}
@@ -139,28 +142,71 @@ function Harness({
 }
 
 describe("wallet sheet", () => {
-  it("lists every way in at once, installed wallets first, with Phantom once", () => {
+  it("lists every way in at once, each network's wallets together", () => {
     render(<Harness initial={baseKit()} />);
     expect(screen.getByText("Sign in to Aomi")).toBeInTheDocument();
-    expect(
-      screen
+    const rows = (group: string) =>
+      within(screen.getByRole("region", { name: group }))
         .getAllByRole("button")
-        .map((row) => row.textContent)
-        .filter((text) => /Privy|Rabby|Phantom|WalletConnect/.test(text ?? "")),
-    ).toEqual([
-      "PrivyEmail, Google, X or Apple",
-      "RabbyInstalledEVM",
-      "PhantomInstalledEVM/SVM",
-      "WalletConnectScan with a phone walletEVM",
-    ]);
-    expect(screen.getAllByText("Phantom")).toHaveLength(1);
-    expect(screen.getByText("EVM/SVM")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByText("Phantom"));
+        .map((row) => row.textContent);
     expect(
-      screen.getByText("Which network do you want to use?"),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Solana")).toBeInTheDocument();
+      screen.getByRole("button", { name: /Privy/ }).closest("section"),
+    ).toBeNull();
+    expect(rows("EVM networks")).toEqual([
+      "RabbyInstalled",
+      "PhantomInstalled",
+      "WalletConnectScan with a phone wallet",
+    ]);
+    expect(rows("Solana")).toEqual(["PhantomInstalled"]);
+  });
+
+  it.each([
+    ["EVM networks", "connectEvmWallet"],
+    ["Solana", "connectSolanaWallet"],
+  ] as const)(
+    "connects Phantom on %s straight from its list",
+    (group, call) => {
+      const connect = {
+        connectEvmWallet: vi.fn(async () => {}),
+        connectSolanaWallet: vi.fn(async () => {}),
+      };
+      render(<Harness initial={baseKit(connect)} />);
+      fireEvent.click(
+        within(screen.getByRole("region", { name: group })).getByText(
+          "Phantom",
+        ),
+      );
+      expect(screen.getByText("Check Phantom")).toBeInTheDocument();
+      for (const [name, spy] of Object.entries(connect))
+        expect(spy).toHaveBeenCalledTimes(name === call ? 1 : 0);
+    },
+  );
+
+  // Pin the external journey selectors even when both wallets show the same copy.
+  it.each([
+    ["aomi-sign-in-choice-evm-metamask", "connectEvmWallet", "metamask-uid"],
+    ["aomi-sign-in-choice-svm-phantom", "connectSolanaWallet", "Phantom"],
+  ] as const)("routes %s by provider and family", (id, method, wallet) => {
+    const kit = baseKit({
+      connectEvmWallet: vi.fn(),
+      connectSolanaWallet: vi.fn(),
+    });
+    kit.evmWallets = ["metamask-uid", "phantom-uid"].map((id) => ({
+      id,
+      label: "Connect wallet",
+      family: "evm",
+      kind: "evm",
+      status: "available",
+    }));
+    render(<Harness initial={kit} />);
+    fireEvent.click(screen.getByTestId(id));
+    expect(kit[method]).toHaveBeenCalledWith(wallet);
+  });
+
+  it("has no Solana list without a Solana wallet", () => {
+    render(<Harness initial={baseKit({ solanaWallets: [] })} />);
+    expect(screen.getByRole("region", { name: "EVM networks" })).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Solana" })).toBeNull();
   });
 
   it("adds a New agent wallet row on top when adding, which names and creates one", async () => {
@@ -204,6 +250,80 @@ describe("wallet sheet", () => {
     render(<Harness initial={baseKit()} />);
     expect(screen.queryByText("New agent wallet")).toBeNull();
   });
+
+  it.each([
+    "success",
+    "wrong purpose",
+    "different account",
+    "another guest",
+    "changed thread",
+    "changed wallet",
+    "expired",
+    "cancelled",
+  ])(
+    "consumes a check at most once after this sheet authenticates its wallet (%s)",
+    async (result) => {
+      let picker!: ReturnType<typeof useWalletPicker>;
+      function Opener() {
+        picker = useWalletPicker();
+        return null;
+      }
+      const initial = baseKit({
+        accountStatus: "ready",
+        accountGuest: true,
+        accountGuestUserId: "guest",
+        connectEvmWallet: async () =>
+          setKit((kit) => ({ ...kit, wallets: [rabbyRow(MAIN)] })),
+        linkWallet: async () =>
+          setKit((kit) => ({
+            ...kit,
+            accountGuest: false,
+            accountUser: { id: "owner" },
+            accountWallets: [
+              {
+                id: "id",
+                family: "evm",
+                address: result === "changed wallet" ? NEW : MAIN,
+                linkedVia: "siwe",
+              },
+            ],
+          })),
+      });
+      const view = (thread: string) => (
+        <Harness open={false} initial={initial} thread={thread}>
+          <Opener />
+        </Harness>
+      );
+      const { rerender } = render(view("chat"));
+      act(() => picker.openPicker({ continueKey: "chat/turn/positions" }));
+      if (result === "changed thread") {
+        rerender(view("other"));
+        rerender(view("chat"));
+      }
+      if (result === "another guest")
+        act(() => setKit((kit) => ({ ...kit, accountGuestUserId: "another" })));
+      if (result === "cancelled") {
+        act(() => picker.closePicker());
+        act(() => picker.openPicker());
+      }
+      fireEvent.click(screen.getByText("Rabby"));
+      await waitFor(() => expect(picker.open).toBe(false), { timeout: 5000 });
+      const clock = vi.spyOn(Date, "now");
+      if (result === "expired") clock.mockReturnValue(Date.now() + 300001);
+      expect(
+        picker.takeLogin?.(
+          result === "wrong purpose"
+            ? "chat/turn/loans"
+            : "chat/turn/positions",
+          result === "different account" ? "other" : "owner",
+        ) ?? false,
+      ).toBe(result === "success");
+      clock.mockRestore();
+      expect(picker.takeLogin?.("chat/turn/positions", "owner") ?? false).toBe(
+        false,
+      );
+    },
+  );
 
   it("shows the opener's purpose under the header until the sheet closes", () => {
     let open!: ReturnType<typeof useWalletPicker>["openPicker"];

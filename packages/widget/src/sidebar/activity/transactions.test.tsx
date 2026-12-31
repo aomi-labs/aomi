@@ -51,7 +51,7 @@ describe("transaction network chip", () => {
   ])("shows the network for %j as %s", (overrides, label, Icon) => {
     renderTransaction(overrides);
 
-    const chip = screen.getByTitle(label).parentElement;
+    const chip = screen.getByTitle(label);
     expect(chip).toHaveTextContent(label);
     expect(chip?.querySelector("svg")?.outerHTML).toBe(
       render(<Icon className="size-3 shrink-0" />).container.innerHTML,
@@ -72,7 +72,7 @@ describe("transaction network chip", () => {
   it("keeps the generic fallback for an unknown EVM chain", () => {
     renderTransaction({ family: "evm", chainId: 999999 });
 
-    const chip = screen.getByTitle("Chain 999999").parentElement;
+    const chip = screen.getByTitle("Chain 999999");
     expect(chip).toHaveTextContent("Chain 999999");
     expect(hasIcon(chip, CircleIcon)).toBe(true);
   });
@@ -369,6 +369,78 @@ describe("card headings from the host's display", () => {
     expect(expired).not.toHaveTextContent("Failed");
     expect(expired!.querySelector(".text-aomi-danger")).toBeNull();
     expect(failed).toHaveTextContent("Failed");
+  });
+
+  it.each([
+    ["applied", {}, "Partially filled"],
+    ["unknown", {}, "Unconfirmed"],
+    ["pending", {}, "Confirming"],
+    ["rejected", {}, "Rejected"],
+    ["applied", { request_id: "other" }, "Confirming"],
+  ])("shows what the service said for %s %j", (outcome, change, word) => {
+    const { container } = render(
+      <HistoryRow
+        transaction={{
+          id: "service",
+          turnId: "turn",
+          family: "evm",
+          kind: "message",
+          stage: "committed",
+          label: "Open ETH long",
+          raw: {},
+          location: {
+            package: "example/service",
+            name: "Example",
+            network: "testnet",
+          },
+          commit: commit({
+            commit_id: "service",
+            state: "confirmed",
+            service_receipt: {
+              request_id: "service",
+              outcome,
+              presentation: {
+                label: "Partially filled",
+                detail: "0.5 ETH at $1450.10",
+              },
+              ...change,
+            },
+          }),
+        }}
+      />,
+    );
+    expect(screen.getByText(word)).toBeVisible();
+    expect(screen.queryByTitle("0.5 ETH at $1450.10") !== null).toBe(
+      word === "Partially filled",
+    );
+    expect(screen.getByLabelText(/^Example/)).toBeVisible();
+    expect(container.querySelector("a")).toBeNull();
+  });
+
+  it("names the exchange once in a card, so its title fits", () => {
+    render(
+      <TransactionCard
+        transaction={{
+          id: "key",
+          turnId: "turn",
+          family: "evm",
+          label: "Authorize Example",
+          kind: "message",
+          raw: {},
+          stage: "committed",
+          location: {
+            package: "example/service",
+            name: "Example",
+            network: "testnet",
+          },
+          commit: commit({ state: "needs_signature" }),
+        }}
+        executing={false}
+        current={false}
+      />,
+    );
+    expect(screen.getByText("Authorize Example")).toBeInTheDocument();
+    expect(screen.getByTitle("Example Testnet")).toHaveTextContent(/^Testnet$/);
   });
 
   it("paints the commit step red when a sent transaction failed, not Simulate", () => {

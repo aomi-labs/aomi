@@ -811,6 +811,67 @@ describe("WorkingTrace", () => {
     expect(body).toContainElement(text);
   });
 
+  it("freezes active work at admission and starts the quiet timer fresh on resume", () => {
+    vi.useFakeTimers();
+    try {
+      const now = Date.now();
+      const events: Event[] = [
+        {
+          type: "turn_state_changed",
+          state: "processing",
+          turn_id: "turn",
+          event_id: "1",
+          sequence: 1,
+          occurred_at: now - 5_000,
+        },
+        {
+          type: "commit_admitted",
+          operation_id: "op",
+          commit_id: "op",
+          wait: "approval",
+          turn_id: "turn",
+          event_id: "2",
+          sequence: 2,
+          occurred_at: now,
+        },
+      ];
+      const props = {
+        running: true,
+        items: [],
+        phaseTurnIds: ["turn", "broadcast-terminal:op"],
+      };
+      const view = render(
+        <WorkingTrace {...props} waiting phaseEvents={events} />,
+      );
+      act(() => vi.advanceTimersByTime(95_000));
+      expect(view.getByLabelText("Working time")).toHaveTextContent("5s");
+      events.push(
+        {
+          type: "turn_state_changed",
+          state: "complete",
+          turn_id: "turn",
+          event_id: "3",
+          sequence: 3,
+          occurred_at: Date.now(),
+        },
+        {
+          type: "turn_state_changed",
+          state: "processing",
+          turn_id: "broadcast-terminal:op",
+          event_id: "4",
+          sequence: 4,
+          occurred_at: Date.now(),
+        },
+      );
+      view.rerender(<WorkingTrace {...props} phaseEvents={events} />);
+      act(() => vi.advanceTimersByTime(1_000));
+      expect(view.getByLabelText("Working time")).toHaveTextContent("6s");
+      expect(view.queryByText("taking a bit longer")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("stays Working-open while it waits for a signature", () => {
     const { container, queryByText, rerender } = render(
       <WorkingTrace running waiting items={[]} />,
@@ -880,40 +941,6 @@ describe("WorkingTrace", () => {
     expect(header).toHaveAttribute("aria-expanded", "true");
     rerender(<WorkingTrace running={false} outcome="failed" items={items} />);
     expect(header).toHaveAttribute("aria-expanded", "true");
-  });
-
-  it("reflects new live burst steps immediately without artificial dwell", () => {
-    const first = buildTraceItems([tool("tool-1", "get_chain_context")], []);
-    const second = buildTraceItems(
-      [
-        tool("tool-1", "get_chain_context"),
-        {
-          ...tool("tool-2", "get_block_number"),
-          display: {
-            icon: "glyph:search",
-            tier: 1,
-            title: {
-              source: "model",
-              running: "Checking block number",
-              done: "Checked block number",
-            },
-            chips: [],
-          } satisfies Display,
-        },
-      ],
-      [],
-    );
-    const { container, rerender } = render(
-      <WorkingTrace running items={first} />,
-    );
-    const line = container.querySelector<HTMLButtonElement>(
-      ".aui-trace-burst > button",
-    )!;
-    expect(line).not.toHaveTextContent("2 steps");
-
-    rerender(<WorkingTrace running items={second} />);
-    expect(line).toHaveTextContent(/block number/i);
-    expect(line).toHaveTextContent("2 steps");
   });
 
   it("does not read Swap innerHTML on 1s clock ticks while running", () => {

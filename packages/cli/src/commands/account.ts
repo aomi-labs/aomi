@@ -79,13 +79,13 @@ export async function whoami(flags: Flags): Promise<void> {
     );
 }
 
+const webOnly = (flags: Flags) =>
+  `Profile and sign-in methods are managed at ${baseUrlOf(flags)}/settings/account`;
+
 /** Device grants cannot read or change the profile: send those to the web. */
 const onWeb = (flags: Flags, aomi: Aomi) => (error: unknown) => {
   if (aomi.auth.mode === "oauth" && isAomiError(error) && error.status === 401)
-    throw new CliError(
-      `Profile and sign-in methods are managed at ${baseUrlOf(flags)}/settings/account`,
-      3,
-    );
+    throw new CliError(webOnly(flags), 3);
   throw error;
 };
 
@@ -97,8 +97,9 @@ export async function show(flags: Flags): Promise<void> {
     aomi.account.credits.get().catch(() => null),
   ]);
   if (flags.json) return json({ account: me, credits: balance });
-  if (!me.user) throw new CliError("Not signed in: aomi login", 3);
-  out(`Account      ${me.user.displayName ?? ""} (${me.user.id})`);
+  if (me.user) out(`Account      ${me.user.displayName ?? ""} (${me.user.id})`);
+  else if (aomi.auth.mode === "oauth") out(`Signed in. ${webOnly(flags)}`);
+  else throw new CliError("Not signed in: aomi login", 3);
   for (const login of me.linkedAccounts)
     out(`Login        ${loginLine(login)}`);
   for (const wallet of me.wallets)
@@ -119,6 +120,8 @@ export async function connections(flags: Flags): Promise<void> {
   const aomi = await connect(flags);
   const logins = await aomi.account.logins.list().catch(onWeb(flags, aomi));
   if (flags.json) return logins.forEach((item) => json(item));
+  if (!logins.length && aomi.auth.mode === "oauth")
+    throw new CliError(webOnly(flags), 3);
   for (const login of logins) out(loginLine(login));
 }
 

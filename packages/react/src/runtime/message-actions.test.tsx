@@ -75,6 +75,22 @@ function Harness({ send }: { send: ReturnType<typeof vi.fn> }) {
 }
 
 describe("message action wiring", () => {
+  it("keeps a failed onboarding continuation out of ordinary composer sends", async () => {
+    const send = vi.fn().mockRejectedValue(new Error("busy"));
+    const restore = vi.fn();
+    const unavailable = vi.fn();
+    const actions = messageActions({ messages, send, restore, unavailable });
+    await actions.onNew({
+      content: [{ type: "text", text: "Check my balance" }],
+      runConfig: { custom: { aomiOnboardingContinue: true } },
+    } as AppendMessage);
+    expect(send).toHaveBeenCalledWith("Check my balance", {
+      onboardingContinue: true,
+    });
+    expect(restore).not.toHaveBeenCalled();
+    expect(unavailable).toHaveBeenCalledOnce();
+  });
+
   it("reruns an answer by resending the request before it", async () => {
     const send = vi.fn().mockResolvedValue(undefined);
     render(<Harness send={send} />);

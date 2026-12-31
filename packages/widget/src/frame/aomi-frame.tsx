@@ -66,6 +66,8 @@ type ComposerControlContextValue = {
   enabled: boolean;
   controlBarProps?: Omit<ControlBarProps, "children">;
   welcomeTitle?: string;
+  placeholder?: string;
+  suggestions?: readonly string[];
   sendDisabled?: boolean;
   opening?: boolean;
 };
@@ -155,6 +157,8 @@ type ComposerProps = {
   controlBarProps?: Omit<ControlBarProps, "children">;
   /** Optional empty-state title shown beneath the Aomi mark. */
   welcomeTitle?: string;
+  placeholder?: string;
+  suggestions?: readonly string[];
   /** Hold sending (e.g. while the host restores the account session); the
    * rest of the composer stays usable. */
   sendDisabled?: boolean;
@@ -250,7 +254,9 @@ const Root: FC<RootProps> = ({
           {onboarding && <OnboardingHint />}
           <WidgetScope className={className}>
             <CurrentThreadStatus />
-            <WalletPickerProvider>
+            <WalletPickerProvider
+              thread={page?.name === "chat" ? page.thread : undefined}
+            >
               <DisplayPrefetch />
               <ActivityPanelProvider>
                 <FrameNavigationProvider {...{ page, onPageChange }}>
@@ -379,6 +385,8 @@ const Composer: FC<ComposerProps> = ({
   withControl = false,
   controlBarProps,
   welcomeTitle,
+  placeholder,
+  suggestions,
   sendDisabled = false,
   opening = false,
   className,
@@ -393,10 +401,20 @@ const Composer: FC<ComposerProps> = ({
       enabled: withControl,
       controlBarProps: stableControlBarProps,
       welcomeTitle,
+      placeholder,
+      suggestions,
       sendDisabled,
       opening,
     }),
-    [withControl, stableControlBarProps, welcomeTitle, sendDisabled, opening],
+    [
+      withControl,
+      stableControlBarProps,
+      welcomeTitle,
+      placeholder,
+      suggestions,
+      sendDisabled,
+      opening,
+    ],
   );
   return (
     <ComposerControlContext.Provider value={control}>

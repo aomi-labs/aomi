@@ -68,6 +68,15 @@ cross-origin transport. `PortalAomiFrame` owns first-party composition and its
 cookie-aware guest policy. Both consume the same reusable UI without forcing
 these legitimate host differences into one component.
 
+Hosts can set `welcomeTitle`, `placeholder` and `suggestions` on `AomiWidget`.
+An empty list hides welcome suggestions. The placeholder also applies to replies.
+Packaged CSS orders Tailwind layers before flattening them, so focus utilities
+override base styles. A reply's mark returns to idle when its trace leaves.
+
+A widget guest refused on its first chat start keeps the draft and sees a
+sign-in prompt. A previously accepted guest can renew once in a new chat.
+If that retry fails, the new chat receives the unsent draft.
+
 Do not add Portal forwarding files, relative imports into
 `packages/widget/src`, or Portal imports through the widget's internal
 `@/components`, `@/hooks`, and `@/lib` aliases. Those aliases exist only so the

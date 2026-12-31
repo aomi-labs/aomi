@@ -1,5 +1,5 @@
 import { gunzipSync } from "node:zlib";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "../journey-fixture";
 import { WidgetPage } from "../pom/widget";
 
@@ -62,12 +62,59 @@ const serverConsent = async (page: Page) =>
 
 /** A visitor with no session, as an ad click arrives. */
 async function visit(page: Page, search: string) {
-  await page.context().clearCookies();
+  await page.context().clearCookies({ name: /^(?!aomi-seen)/ });
   await page.goto(`/${search}`);
   const widget = new WidgetPage(page);
   await widget.ready();
   return widget;
 }
+
+test("the cookie banner covers neither the sidebar nor Send", async ({
+  page,
+  agent: _agent,
+}) => {
+  const widget = await visit(page, "");
+  const accept = page.getByRole("button", { name: "Accept", exact: true });
+  await expect(accept).toBeVisible();
+  const height = page.viewportSize()!.height;
+  const bottom = async (locator: Locator) => {
+    const box = (await locator.boundingBox())!;
+    return box.y + box.height;
+  };
+  expect(await bottom(widget.frame)).toBeCloseTo(height, 0);
+  expect(await bottom(accept)).toBeLessThanOrEqual(height);
+  expect(await bottom(widget.send)).toBeLessThanOrEqual(
+    (await accept.boundingBox())!.y,
+  );
+});
+
+test("onboarding asks in the copyright line's place and moves nothing", async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto("/start?show=1");
+  const widget = new WidgetPage(page);
+  await widget.ready();
+  const decline = page.getByRole("button", { name: "Decline", exact: true });
+  const rights = page.getByText("All rights reserved.");
+  await expect(decline).toHaveCount(1);
+  await expect(rights).toHaveCount(0);
+  const send = (await widget.send.boundingBox())!;
+  const line = (await decline.boundingBox())!;
+  expect(line.height).toBeGreaterThanOrEqual(24);
+  expect(line.y).toBeGreaterThanOrEqual(send.y + send.height);
+  await decline.click();
+  await expect(rights).toBeVisible();
+  // On a phone the line wraps.
+  if (!isMobile) expect(await widget.send.boundingBox()).toEqual(send);
+});
+
+test("a page outside the frame shows one cookie banner", async ({ page }) => {
+  await page.goto("/privacy");
+  await expect(
+    page.getByRole("button", { name: "Accept", exact: true }),
+  ).toHaveCount(1);
+});
 
 const AD =
   "?utm_source=google&utm_medium=cpc&utm_campaign=journey&gclid=fake-click&wallet=0xfake";

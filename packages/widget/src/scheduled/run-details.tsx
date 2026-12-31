@@ -15,11 +15,11 @@ import {
   walletName,
 } from "@/account/account-management/wallet-model";
 import { tokenMark } from "@/composer/capability-composer/tokens";
-import { Fact } from "@/ui/aomi/fact";
+import { Fact, Facts } from "@/ui/aomi/fact";
 import { LoadingLine } from "@/ui/aomi/loading-pane";
 import { useAomiWalletKit } from "@/wallet/context";
 import type { ChosenToken } from "./assets";
-import { Disclosure, Facts } from "./dialog";
+import { Disclosure } from "./dialog";
 import { inputLabel } from "./inputs";
 import { matchesWalletAddress, permissionLabel, sources } from "./model";
 import { amountUnit, deployment, RegistryAsset } from "./quantity";
@@ -121,13 +121,18 @@ export function RunFields({
       input?.type === "amount" &&
       deployment(input, fields as Record<string, string>);
     const selected =
-      typeof input?.asset === "object"
+      input?.asset && typeof input.asset === "object"
         ? tokens?.[input.asset.input]
         : undefined;
     const renderAmount = (token?: ChosenToken) => {
-      if (!detailed || !asset)
-        return String(value) + " " + amountUnit(asset || undefined, token);
       const Mark = token && tokenMark(token.icon, token.symbol);
+      if (!detailed || !asset)
+        return (
+          <>
+            {Mark && <Mark aria-hidden className="size-3.5" />}
+            {String(value) + " " + amountUnit(asset || undefined, token)}
+          </>
+        );
       return (
         <span
           className="inline-flex flex-wrap items-center justify-end gap-1.5"

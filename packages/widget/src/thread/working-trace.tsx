@@ -141,6 +141,9 @@ export const WorkingTrace: FC<{
   waiting?: boolean;
   /** What it waits for is an answer, not a signature. */
   asking?: boolean;
+  /** A guest page has room for one thing at a time: the trace, then the
+   * question it asks, then the answer. */
+  guest?: boolean;
   /** The chat's newest reply, whose mark keeps showing how it ended. */
   latest?: boolean;
   /** The message is still on its way; nothing counts yet. */
@@ -162,20 +165,33 @@ export const WorkingTrace: FC<{
   paused = false,
   waiting = false,
   asking = false,
+  guest = false,
   latest = true,
   sending = false,
   leaving = false,
   reply,
 }) => {
+  const asks = guest && waiting && asking;
   const [open, setOpen] = useChatViewFlag(
     `${viewKey}:open`,
-    running ||
-      waiting ||
-      paused ||
-      outcome === "failed" ||
-      outcome === "interrupted",
+    !asks &&
+      (running ||
+        waiting ||
+        paused ||
+        outcome === "failed" ||
+        outcome === "interrupted"),
   );
   const header = useFlip<HTMLButtonElement>();
+  /** Focus inside moves up to the line that opens the trace again. */
+  const fold = useCallback(() => {
+    const active = document.activeElement;
+    if (
+      active !== header.current &&
+      header.current?.nextElementSibling?.contains(active)
+    )
+      header.current.focus({ preventScroll: true });
+    setOpen(false);
+  }, [header, setOpen]);
   const [pointerInside, setPointerInside] = useState(false);
   const [keyboardInside, setKeyboardInside] = useState(false);
   const observedLiveWork = useRef(false);
@@ -208,12 +224,12 @@ export const WorkingTrace: FC<{
   }
 
   useEffect(() => {
-    if (!running) return;
+    if (!running || waiting) return;
     const update = () => setClockMs(Date.now());
     update();
     const timer = setInterval(update, 1_000);
     return () => clearInterval(timer);
-  }, [running]);
+  }, [running, waiting]);
 
   // The open interval is server-stamped but measured against this clock. Read
   // the offset off the newest event as it lands (delivery lag is seconds); a
@@ -278,9 +294,9 @@ export const WorkingTrace: FC<{
           (item.kind === "tool" && item.tool.result !== undefined ? 1 : 0)),
     0,
   );
-  const lastNews = useRef({ news: -1, at: Date.now() });
-  if (lastNews.current.news !== news)
-    lastNews.current = { news, at: Date.now() };
+  const lastNews = useRef({ news: -1, waiting, at: Date.now() });
+  if (lastNews.current.news !== news || lastNews.current.waiting !== waiting)
+    lastNews.current = { news, waiting, at: Date.now() };
   const quiet =
     running &&
     !leaving &&
@@ -313,8 +329,17 @@ export const WorkingTrace: FC<{
     setElapsed(Math.max(0, delegatedSpanMs) / 1000);
   }, [running, elapsed, delegatedSpanMs]);
 
+  const asked = useRef(asks);
+  useEffect(() => {
+    if (asked.current === asks) return;
+    asked.current = asks;
+    if (asks) fold();
+    else if (running) setOpen(true);
+  }, [asks, running, fold, setOpen]);
+
   // Fold once per completed turn. Inspecting a step only defers the fold
-  // while the reader is there. A deliberate reopen after the answer sticks.
+  // while the reader is there, but a guest's answer always comes into view. A
+  // deliberate reopen after the answer sticks.
   useEffect(() => {
     if (running || waiting) {
       observedLiveWork.current = true;
@@ -325,20 +350,20 @@ export const WorkingTrace: FC<{
       outcome !== "complete" ||
       paused ||
       !collapseReady ||
-      pointerInside ||
-      keyboardInside
+      (!guest && (pointerInside || keyboardInside))
     )
       return;
     observedLiveWork.current = false;
     holdStill(header.current, 420);
-    setOpen(false);
+    fold();
   }, [
+    fold,
+    guest,
     collapseReady,
     outcome,
     paused,
     running,
     waiting,
-    setOpen,
     pointerInside,
     keyboardInside,
   ]);
@@ -399,7 +424,7 @@ export const WorkingTrace: FC<{
       ? "done"
       : "idle";
   })();
-  useRowMark(mark, stepCount);
+  useRowMark(mark);
 
   return (
     <div
@@ -436,12 +461,7 @@ export const WorkingTrace: FC<{
                 : "focus-visible:outline-aomi-ring rounded-control w-fit outline-offset-[3px] focus-visible:outline-2",
             )}
           >
-            <LivingMark
-              state={mark}
-              step={stepCount}
-              size={18}
-              className="md:hidden"
-            />
+            <LivingMark state={mark} size={18} className="md:hidden" />
             <span
               className={cn(
                 "duration-slow ease-aomi block min-w-0 shrink-0 transition-[opacity,translate] motion-reduce:transition-none",
@@ -463,7 +483,7 @@ export const WorkingTrace: FC<{
                   </span>
                 ) : leaving || outcome === "running" ? (
                   <span
-                    // One thing moves: the running step, or this.
+                    // One line shimmers: the running step, or this.
                     className={
                       stepping ? "text-aomi-muted" : "aui-working-shimmer"
                     }
@@ -531,7 +551,7 @@ export const WorkingTrace: FC<{
                 }
                 onBlurCapture={() => setKeyboardInside(false)}
                 className={cn(
-                  "flex flex-col gap-3",
+                  "aui-working-trace-body flex flex-col gap-3",
                   // Two 28 px rows in a row carry their own air.
                   segments[0]?.kind === "text" ? "pt-3" : "pt-2",
                 )}
@@ -617,10 +637,12 @@ const Upcoming = memo(function Upcoming({
 
 export const RenderedText = memo(function RenderedText({
   text: source,
+  foldDetails = false,
   streaming = false,
   shared,
 }: {
   text: string;
+  foldDetails?: boolean;
   streaming?: boolean;
   /** How far the turn's reply has come, from its trace to its answer. */
   shared?: RefObject<string | undefined>;
@@ -660,7 +682,7 @@ export const RenderedText = memo(function RenderedText({
         text={partial ? closeFrame(text) : text}
         isRunning={streaming && !!text && idleText !== text}
       >
-        <MarkdownText reply partial={partial} />
+        <MarkdownText reply foldDetails={foldDetails} partial={partial} />
       </TextMessagePartProvider>
       {partial && (
         <Upcoming

@@ -194,24 +194,13 @@ test("restores synthetic activity in the local Portal", async ({
         onchain_policy_bindings: [],
       });
     // Only include definitions captured for this synthetic viewer.
-    if (p === "/api/account/workflows" && !u.search)
+    if (p === "/v1/account/workflows" && !u.search)
       return json({ workflows: input.workflows ?? [], runs: [] });
-    if (p === "/api/account/scheduled-intents")
-      return json({ scheduled_threads: [] });
+    if (p === "/v1/account/schedules") return json({ scheduled_threads: [] });
     if (p === "/api/account/packages")
       return json({
         agent: { id: "synthetic", display_name: "Aomi" },
         packages: [],
-      });
-    if (
-      p === "/v1/account/transaction-safety" ||
-      p === "/v1/account/transaction-safety/threads/" + id
-    )
-      return json({
-        mode: "balanced",
-        revision: 1,
-        scope: p.endsWith(id) ? "thread" : "account_default",
-        source: "default",
       });
     if (p === "/v1/account/credits")
       return json({

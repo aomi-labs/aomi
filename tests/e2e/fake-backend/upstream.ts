@@ -228,11 +228,11 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
       // A change nobody decided in time is closed before anything reads it.
       const now = Math.floor(Date.now() / 1000);
       for (const { change } of ruleChanges.values())
-        if (change.state === "awaiting_admin" && change.expires_at <= now)
+        if (change.state === "awaiting_owner" && change.expires_at <= now)
           change.state = "expired";
       const pending = [...ruleChanges.values()].find(
         (entry) =>
-          entry.owner === owner && entry.change.state === "awaiting_admin",
+          entry.owner === owner && entry.change.state === "awaiting_owner",
       )?.change;
       // The backend's check that the caller is the owner's own session.
       // True once it has answered 403: `json` returns nothing to test.
@@ -292,7 +292,7 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
           agent_wallet_id: AGENT_GROUP.id,
           wallet_name: AGENT_GROUP.name,
           lines: [{ text: "Rules: gives the agent more", loosens: true }],
-          state: "awaiting_admin",
+          state: "awaiting_owner",
           proposed_by:
             principal.auth_source === "cli_session" ? "cli" : "portal",
           expires_at: now + 24 * 3600,
@@ -320,7 +320,7 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
       if (method === "GET" && !changePath![2]) return json(response, 200, view);
       if (method === "POST" && changePath![2]) {
         if (ownerOnly()) return;
-        if (view.state !== "awaiting_admin")
+        if (view.state !== "awaiting_owner")
           return json(response, 409, { error: "rules_change_not_open" });
         if (changePath![2] === "decline") entry.change.state = "declined";
         else if (apply.revision !== state.revision) {

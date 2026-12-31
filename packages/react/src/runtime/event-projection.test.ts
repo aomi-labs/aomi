@@ -4,6 +4,7 @@ import {
   type Action,
   type CommitView,
   type Event,
+  type MessageEvent,
   appendCapabilityHints,
 } from "@aomi-labs/client";
 
@@ -1785,5 +1786,130 @@ it("recovers a durable completed report after reloading an origin chat with prio
     role: "assistant",
     content: "ETH crossed $4,000",
     metadata: { custom: { aomiReport: report } },
+  });
+});
+
+it("keeps onboarding with the completed response across stream, replay and replacement", () => {
+  const onboarding: MessageEvent["onboarding"] = {
+    facts: [],
+    result: {
+      headline: "No matching event",
+      status: "blocked",
+      action: {
+        kind: "explore",
+        label: "Compare events",
+        gate: "guest",
+        target: "conversation",
+      },
+    },
+  };
+  const reply: MessageEvent = {
+    ...meta(2, "message", "original"),
+    type: "message",
+    sender: "agent",
+    content: "Different dates.",
+    message_key: "saved-answer",
+    onboarding,
+  };
+  const summary = (events: Event[]) =>
+    projectRuntimeMessages(events).at(-1)?.metadata?.custom?.aomiOnboarding;
+  expect(summary([reply])).toBeUndefined();
+  expect(
+    summary([{ ...reply, is_streaming: true }, edited[2]!]),
+  ).toBeUndefined();
+  expect(summary([reply, edited[2]!])).toEqual(onboarding);
+  expect(
+    summary([{ ...reply, is_streaming: true }, reply, edited[2]!]),
+  ).toEqual(onboarding);
+  expect(summary([reply, edited[1]!, edited[2]!])).toBeUndefined();
+});
+
+it("keeps a host admission live before its tool display and stops a late wallet receipt from restarting it", () => {
+  const events: Event[] = [
+    {
+      ...meta(1, "message", "root"),
+      type: "message",
+      sender: "user",
+      content: "Use my account",
+    },
+    {
+      ...meta(2, "commit_admitted", "root"),
+      type: "commit_admitted",
+      commit_id: "one",
+      operation_id: "one",
+      wait: "signature",
+    },
+    {
+      ...meta(3, "turn_state_changed", "root"),
+      type: "turn_state_changed",
+      state: "awaiting_action",
+    },
+  ];
+  const waiting = projectRuntimeMessages(events);
+  expect(waiting.map((message) => message.id)).toEqual([
+    "aomi-user-0",
+    "turn:root",
+  ]);
+  expect(logicalTurnRunning(events, waiting)).toBe(true);
+  events.push(
+    {
+      ...meta(4, "turn_state_changed", "root"),
+      type: "turn_state_changed",
+      state: "interrupted",
+    },
+    {
+      ...meta(5, "turn_state_changed", "broadcast-terminal:one"),
+      type: "turn_state_changed",
+      state: "processing",
+    },
+  );
+  expect(
+    logicalTurnRunning(events, projectRuntimeMessages(events), "processing"),
+  ).toBe(false);
+});
+
+it("links a historical callback by the parent recovered from its host stage", () => {
+  const events: Event[] = [
+    {
+      ...meta(1, "message", "root"),
+      type: "message",
+      sender: "user",
+      content: "Use my account",
+    },
+    {
+      ...meta(2, "message", "root"),
+      type: "message",
+      sender: "agent",
+      content: "Connecting",
+    },
+    {
+      ...meta(3, "turn_state_changed", "root"),
+      type: "turn_state_changed",
+      state: "complete",
+    },
+    {
+      ...meta(4, "turn_state_changed", "broadcast-terminal:one"),
+      type: "turn_state_changed",
+      parent_turn_id: "root",
+      state: "processing",
+    },
+    {
+      ...meta(5, "message", "broadcast-terminal:one"),
+      type: "message",
+      sender: "agent",
+      content: "Done",
+      message_key: "broadcast-terminal:one:response",
+    },
+    {
+      ...meta(6, "turn_state_changed", "broadcast-terminal:one"),
+      type: "turn_state_changed",
+      state: "complete",
+    },
+  ];
+  const messages = projectRuntimeMessages(events);
+  expect(messages).toHaveLength(2);
+  expect(messages[1]?.metadata?.custom).toMatchObject({
+    aomiContinuationTurnIds: ["broadcast-terminal:one"],
+    aomiContinuationTurnStates: { "broadcast-terminal:one": "complete" },
   });
 });

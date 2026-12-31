@@ -31,15 +31,6 @@ const frameScope = vi.hoisted(() => ({
 const backendUrlState = vi.hoisted(() => ({
   current: "https://api.example.test",
 }));
-const requestedAgentState = vi.hoisted(() => ({
-  current: {
-    agent: null,
-    locked: false,
-  } as {
-    agent: string | null;
-    locked: boolean;
-  },
-}));
 const runtimeState = vi.hoisted(() => ({
   current: {
     currentThreadId: "initial",
@@ -56,8 +47,15 @@ const runtimeState = vi.hoisted(() => ({
     events: [],
   },
 }));
-const analytics = vi.hoisted(() => ({ identifyAccount: vi.fn() }));
+const analytics = vi.hoisted(() => ({
+  identifyAccount: vi.fn(),
+  useCookieConsent: () => ({ showBanner: false }),
+}));
 vi.mock("@aomi-labs/app-kit/analytics", () => analytics);
+vi.mock("@/components/analytics/analytics", () => ({
+  CookieConsent: () => null,
+  CookieLine: () => null,
+}));
 const settingsOpenRequest = vi.hoisted(() => ({
   current: undefined as undefined | ((tab: string) => void),
 }));
@@ -156,7 +154,6 @@ vi.mock("@aomi-labs/widget/frame", async () => {
 
 vi.mock("@/lib/portal-client-options", () => ({
   usePortalClientOptions: () => ({}),
-  useRequestedAgentConfig: () => requestedAgentState.current,
 }));
 
 vi.mock("@aomi-labs/widget/host-composition", async () => {
@@ -264,10 +261,6 @@ describe("PortalAomiFrame account bootstrap", () => {
     walletKitState.current = {
       accountStatus: "loading",
       accountUser: undefined,
-    };
-    requestedAgentState.current = {
-      agent: null,
-      locked: false,
     };
     settingsOpenRequest.current = undefined;
     window.history.replaceState({}, "", "/");
@@ -403,16 +396,15 @@ describe("PortalAomiFrame account bootstrap", () => {
   });
 
   it.each([
-    ["/chat/saved?onboarding=1", null, false, true],
-    ["/chat/saved", null, false, false],
-    ["/start", null, false, true],
-    ["/start", "demo", false, false],
-    ["/start", "demo", true, false],
+    ["/chat/saved?onboarding=1", true],
+    ["/chat/saved", false],
+    ["/start", true],
+    ["/start?agent=demo", false],
+    ["/agent/alice/demo", false],
   ] as const)(
-    "restores guest entry %s agent=%s locked=%s",
-    async (path, agent, locked, guided) => {
+    "restores guest entry %s",
+    async (path, guided) => {
       window.history.replaceState({}, "", path);
-      requestedAgentState.current = { agent, locked };
       walletKitState.current = {
         accountStatus: "ready",
         accountGuest: true,
@@ -757,15 +749,12 @@ describe("PortalAomiFrame account bootstrap", () => {
     );
   });
 
-  it("pre-tags an unlocked ?agent= link instead of routing to it", async () => {
+  it("pre-tags a ?agent= link instead of routing to it", async () => {
     walletKitState.current = {
       accountStatus: "ready",
       accountUser: { id: "acct-a" },
     };
-    requestedAgentState.current = {
-      agent: "aomi/credential-demo",
-      locked: false,
-    };
+    window.history.replaceState({}, "", "/?agent=aomi%2Fcredential-demo");
 
     await show();
 
@@ -1029,15 +1018,12 @@ describe("PortalAomiFrame account bootstrap", () => {
     expect(runtimeState.current.createThread).not.toHaveBeenCalled();
   });
 
-  it("isolates a locked project chat to its agent", async () => {
+  it("sends every chat on an agent’s own page to that agent", async () => {
     walletKitState.current = {
       accountStatus: "ready",
       accountUser: { id: "acct-a" },
     };
-    requestedAgentState.current = {
-      agent: "aomi/goal-digger",
-      locked: true,
-    };
+    window.history.replaceState({}, "", "/agent/aomi/goal-digger");
 
     await show();
 

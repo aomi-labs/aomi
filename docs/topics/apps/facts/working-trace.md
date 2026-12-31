@@ -154,8 +154,8 @@ inside. Parent narration or another step separates attempts. The main trace
 counts each child's visible tools, with a minimum of one. Child headers omit
 step counts, elapsed time and return prose.
 
-The Aomi mark beside a reply is the only status icon of a turn, in one
-colour. Its small ring goes round once per new step, is half full while
+The Aomi mark beside a reply is the only status icon of a turn, in one colour.
+Its small ring sways at one pace while the turn works, is half full while
 something waits to be signed, and is a question mark while the turn waits for
 input. On the chat's newest reply it stays a star once the work succeeded
 (`traceSucceeded`: no failure left standing, nothing rejected, every staged
@@ -222,8 +222,8 @@ A muted “N steps” counts all steps in the list as they arrive, even while
 the heading animates. A single step has no count.
 The old title fades up and out as the new row slides in from below. Every
 open, close, roll and cascade is over within 250 ms, its delays included.
-The heading updates as soon as the step arrives. The open
-header keeps only the icon, title and count because the list shows the pills.
+The open header keeps only the icon, title and count because the list shows
+the pills.
 An expanded holdings step keeps its own title above the balance chips, even
 when it is the only step.
 
@@ -233,6 +233,9 @@ header in the message. On resize, `usePillFit` hides context pills first,
 then counts, targets, status and amounts. A failed status takes priority
 over a long title, as does the first package name on a successful or running
 activation. Open step rows show every chip, wrapping onto further lines.
+While its burst runs, a closed header changes step at most once a second, so
+calls that land together do not flicker past. A failure and the open list
+show at once.
 
 ## When something fails
 

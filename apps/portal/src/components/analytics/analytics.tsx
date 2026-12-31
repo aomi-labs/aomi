@@ -5,6 +5,7 @@ import {
   useProductAnalytics,
 } from "@aomi-labs/app-kit/analytics";
 
+/** In the page's flow, so it never covers a control such as Send. */
 export function CookieConsent() {
   const { showBanner, acceptCookies, declineCookies } = useCookieConsent();
 
@@ -46,6 +47,33 @@ export function CookieConsent() {
         </div>
       </div>
     </div>
+  );
+}
+
+// 24px to click in a 16px line.
+const LINE_ACTION =
+  "-my-1 inline-flex min-h-6 cursor-pointer items-center rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-current";
+
+/** The same choice as one line, for onboarding's place under the composer. */
+export function CookieLine() {
+  const { acceptCookies, declineCookies } = useCookieConsent();
+  return (
+    <>
+      <span>
+        Cookies help us improve Aomi.{" "}
+        <Link to="/privacy" className={LINE_ACTION}>
+          Privacy
+        </Link>
+      </span>
+      <span className="flex gap-5 font-semibold">
+        <button type="button" onClick={declineCookies} className={LINE_ACTION}>
+          Decline
+        </button>
+        <button type="button" onClick={acceptCookies} className={LINE_ACTION}>
+          Accept
+        </button>
+      </span>
+    </>
   );
 }
 

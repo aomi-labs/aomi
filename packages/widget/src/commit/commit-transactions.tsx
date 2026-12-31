@@ -5,7 +5,7 @@ import type { CommitHandle, CommitReview, CommitView } from "@aomi-labs/client";
 import { isMessageReview, projectCommitLifecycle } from "@aomi-labs/client";
 import {
   faceOf,
-  messageChainId,
+  messageCard,
   type ActivityTransaction,
 } from "@/sidebar/activity/model";
 import { svmTransactionLabel } from "@/sidebar/activity/transaction-label";
@@ -51,11 +51,7 @@ export function commitTransactions(
               ...base,
               id: `commit:${view.commit_id}`,
               family: view.chain_family,
-              label: review.description || "Sign message",
-              kind: "message",
-              ...(view.chain_family === "svm"
-                ? { cluster: view.chain_ref }
-                : { chainId: messageChainId(view) }),
+              ...messageCard(review, view),
             },
           ]
         : [];
@@ -73,10 +69,13 @@ export function CommitTransactions({
   handle,
   review,
   history = false,
+  network = true,
 }: {
   handle: CommitHandle;
   review: CommitReview;
   history?: boolean;
+  /** Off where the sheet itself names the network. */
+  network?: boolean;
 }) {
   const members = handle.members;
   const legs = commitTransactions(handle.view, review);
@@ -91,9 +90,15 @@ export function CommitTransactions({
   if (!transactions.length) return null;
   if (history)
     return (
-      <section aria-label="Transactions" className="w-full">
+      <section
+        aria-label="Transactions"
+        className="divide-aomi-border-soft w-full divide-y"
+      >
         {transactions.map(({ tx }) => (
-          <HistoryRow key={tx.id} transaction={tx} />
+          // Its own radius would bend the rule between two rows.
+          <div key={tx.id}>
+            <HistoryRow transaction={tx} network={network} />
+          </div>
         ))}
       </section>
     );

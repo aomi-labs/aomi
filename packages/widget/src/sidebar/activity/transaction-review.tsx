@@ -1,6 +1,7 @@
 "use client";
 import { cn } from "@/lib/cn";
 import {
+  Fragment,
   useEffect,
   useId,
   useRef,
@@ -15,11 +16,14 @@ import type {
   Display,
   DisplayChip,
   MessageReview,
+  MessageActionReview,
 } from "@aomi-labs/client";
 import {
   allowLabel,
   isMessageReview,
+  verifiedMessageAction,
   reviewEligibility,
+  serviceName,
   shortAddress,
 } from "@aomi-labs/client";
 import { ArrowSquareOutIcon, GasPumpIcon, WalletIcon } from "@/icons/ui-icons";
@@ -37,6 +41,7 @@ import { resolveWalletBrandKey } from "@/wallet/wallet-brands";
 import { BrandMark } from "@/account/account-management/controls";
 import {
   AGENT_WALLET,
+  sameAccount,
   walletName,
 } from "@/account/account-management/wallet-model";
 import { ImpactPanel } from "./wallet-impact";
@@ -55,11 +60,11 @@ import {
   type Simulation,
   type SupportedChain,
   visibleSimulationWarnings,
-  sameAccount,
   focusRing,
 } from "./presentation";
 import { Disclosure, Fold } from "@/ui/aomi/fold";
 import { STATES } from "@/ui/aomi/states";
+import { formatDateTime } from "@/lib/format";
 
 /** The panel's one decision: 40 px high, with every button's corner. Labels
  * never wrap: a narrow card shows their short form (`Fit`), and an ellipsis
@@ -120,6 +125,25 @@ export type TransactionReviewData = Pick<Action, "id" | "revision"> & {
 };
 
 type WalletChip = Extract<Display["chips"][number], { kind: "wallet" }>;
+
+/** The button's word for an action on a service. It is always ours, never
+ * the package's. */
+export function actionNoun(action: string): string {
+  switch (action) {
+    case "order":
+    case "transfer":
+    case "update":
+      return action;
+    case "authorize":
+      return "authorization";
+    case "revoke":
+      return "revocation";
+    case "cancel":
+      return "cancellation";
+    default:
+      return "action";
+  }
+}
 
 /** What to do about the status line: a page to open. */
 export type StatusAction = { label: string; href: string };
@@ -198,6 +222,15 @@ export function TransactionReview({
     review.request.type === "execute_evm"
       ? review.request.transactions.flatMap((tx) => tx.expires_at ?? [])
       : [];
+  // A message commit: its decoded rows and its check stand in for the
+  // simulation; nothing runs on chain.
+  const message = isMessageReview(review.request) ? review.request : undefined;
+  const messageDeadline = message?.messageReview?.expires_at;
+  if (messageDeadline != null) deadlines.push(messageDeadline);
+  if (message?.expiresAt) {
+    const timestamp = Date.parse(message.expiresAt);
+    if (Number.isFinite(timestamp)) deadlines.push(timestamp / 1000);
+  }
   const expiresAt =
     deadlines.length && !recoveringExistingAttempt
       ? Math.min(...deadlines)
@@ -220,9 +253,8 @@ export function TransactionReview({
   if (request.type === "user_input") return null;
   const simulation = request.type === "sign" ? undefined : request.simulation;
   const eligibility = reviewEligibility(request);
-  // A message commit: its decoded rows and its check stand in for the
-  // simulation; nothing runs on chain.
-  const message = isMessageReview(request) ? request : undefined;
+  // `null` when the message claims an action the host could not verify.
+  const serviceAction = verifiedMessageAction(message);
   const messageReview: MessageReview | undefined = message
     ? (message.messageReview ?? { kind: "generic", rows: [] })
     : undefined;
@@ -243,6 +275,9 @@ export function TransactionReview({
             : [],
       ),
       ...notices,
+      ...(serviceAction === null && eligibility?.reason
+        ? [eligibility.reason]
+        : []),
       ...(messageReview
         ? messageReview.warning
           ? [messageReview.warning]
@@ -264,11 +299,12 @@ export function TransactionReview({
   const signs =
     request.type === "sign" && request.executionKind !== "transaction";
   const count = request.type === "sign" ? 1 : request.transactions.length;
+  const noun = serviceAction && actionNoun(serviceAction.action);
   // [full, short]: the short form is for a narrow card.
   const action: [string, string] = approveLabel
     ? [approveLabel, approveLabel]
     : signs
-      ? ["Sign message", "Sign"]
+      ? [noun ? `Sign ${noun}` : "Sign message", "Sign"]
       : count > 1
         ? [`Send ${count} transactions`, `Send ${count}`]
         : ["Send transaction", "Send"];
@@ -346,16 +382,19 @@ export function TransactionReview({
             approvals={simulation?.approvals ?? []}
             positions={simulation?.positions}
             details={review.details}
-            message={messageReview}
+            chips={review.chips}
+            message={serviceAction === null ? undefined : messageReview}
+            action={serviceAction ?? undefined}
             supportedChains={supportedChains}
             failed={simulationFailed ?? false}
           />
-          {request.type === "sign" ? (
+          {request.type === "sign" && !serviceAction ? (
             <SigningRequestMetadata request={request} />
           ) : null}
           {wouldFail ? null : (
             <ReviewFacts
               request={request}
+              action={serviceAction}
               signers={[...new Set(signers)].filter(Boolean) as string[]}
               wallets={review.chips?.filter(
                 (chip): chip is WalletChip => chip.kind === "wallet",
@@ -372,17 +411,31 @@ export function TransactionReview({
         {pro && request.type === "execute_evm" ? (
           <CallList transactions={request.transactions} />
         ) : null}
-        {expiresAt !== undefined ? (
-          <QuoteExpiry key={review.id} expiresAt={expiresAt} className="mt-3" />
+        {message && expired ? (
+          <p role="status">Request expired. Ask for a fresh one.</p>
         ) : null}
-        {/* The exact signed payload, always: rows summarize it, they never
-          replace it (a long message's text row is cut short). */}
-        {request.type === "sign" && (
+        {/* The exact signed payload: rows summarize it, they never replace it
+          (a long message's text row is cut short). Essential leaves it out
+          only for an action the host verified, whose terms are above. */}
+        {request.type === "sign" && (pro || !serviceAction) && (
           <div className="type-meta text-aomi-muted mt-3">
             <Disclosure
               className="w-fit"
-              title={message ? "Full message" : "Signing request"}
+              title={
+                noun
+                  ? `${noun.charAt(0).toUpperCase()}${noun.slice(1)} details`
+                  : message
+                    ? "Full message"
+                    : "Signing request"
+              }
             >
+              {serviceAction ? (
+                <ActionDetails
+                  action={serviceAction}
+                  request={request}
+                  expires={expiresAt}
+                />
+              ) : null}
               {message ? (
                 message.payloads.map((payload, index) => {
                   const decoded = messageText(payload);
@@ -557,6 +610,9 @@ export function TransactionReview({
               </AomiButton>
             ))}
         </footer>
+        {!message && expiresAt !== undefined ? (
+          <QuoteExpiry key={review.id} expiresAt={expiresAt} />
+        ) : null}
       </div>
     </section>
   );
@@ -584,6 +640,39 @@ function CallList({
     </section>
   );
 }
+/** The fine print of an action on a service. */
+function ActionDetails({
+  action,
+  request,
+  expires,
+}: {
+  action: MessageActionReview;
+  request: Extract<ActionRequest, { type: "sign" }>;
+  /** Unix seconds. */
+  expires?: number;
+}) {
+  const rows = [
+    ["Service", serviceName(action.location)],
+    ["Account", action.account],
+    ["Owner", action.owner],
+    ["Agent key", action.signer === "delegate" ? request.signer : undefined],
+    ["Request expires", expires && formatDateTime(expires)],
+    ["Submitted by", request.broadcaster],
+  ];
+  return (
+    <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+      {rows.map(([name, value]) =>
+        value ? (
+          <Fragment key={name}>
+            <dt>{name}</dt>
+            <dd className="text-aomi-fg wrap-anywhere">{value}</dd>
+          </Fragment>
+        ) : null,
+      )}
+    </dl>
+  );
+}
+
 function SigningRequestMetadata({
   request,
 }: {
@@ -731,14 +820,22 @@ function Signer({
 
 /** The check line: how much the guards cover, then what the rules say, or the
  * simulation where no rules apply. A message has no simulation: its check is
- * the whole of it. */
+ * the whole of it. Nothing where nothing was checked. */
 function reviewChecks(
   request: ReviewedRequest,
   simulation: Simulation | undefined,
   rules: AomiCommitRules | undefined,
-): Checks {
+  unverified: boolean,
+): Checks | undefined {
+  if (unverified)
+    return {
+      parts: [
+        { full: "Check inconclusive", short: "Inconclusive", tone: "plain" },
+      ],
+      layers: 1,
+    };
   if (!simulation && !request.transactionSafety)
-    return { parts: [{ full: "Details", tone: "muted" }], layers: 0 };
+    return rules && { parts: [rulesPart(rules, "muted")], layers: 0 };
   const { part, layers } = coveragePart(coverageOf(request));
   const parts: Checks["parts"] = [part];
   const passed = !simulation || simulation.status === "passed";
@@ -776,6 +873,7 @@ function reviewChecks(
  */
 function ReviewFacts({
   request,
+  action,
   signers,
   wallets = [],
   recipient,
@@ -784,6 +882,8 @@ function ReviewFacts({
   trouble,
 }: {
   request: ReviewedRequest;
+  /** A verified service action; `null` for one the host could not verify. */
+  action?: MessageActionReview | null;
   signers: string[];
   /** The person's wallets as the trace names them ("Rabby"). */
   wallets?: readonly WalletChip[];
@@ -796,17 +896,20 @@ function ReviewFacts({
   const pro = useDetailLevel() === "pro";
   const [choice, setOpen] = useState<boolean>();
   const open = choice ?? (pro || overLimit(rules));
-  const checks = reviewChecks(request, simulation, rules);
+  const unverified = action === null;
+  const checks = reviewChecks(request, simulation, rules, unverified);
   // The host's network fee in the native coin (`0.0000014 ETH`), and in USD
   // when the coin has a price (`< $0.01`).
   const { networkFee, networkFeeUsd } = simulation ?? {};
   const detailsId = useId();
   const rows = useAomiWalletKit().wallets;
   const one = signers.length === 1 ? signers[0]! : undefined;
-  const brand = one ? signerBrand(one, rows, wallets) : undefined;
+  // A trading key signs for its owner; the details name the key.
+  const wallet = (action?.signer === "delegate" && action.owner) || one;
+  const brand = wallet ? signerBrand(wallet, rows, wallets) : undefined;
   const label =
-    one && brand === AGENT_WALLET
-      ? rows.find((row) => sameAccount(row.address, one))?.label || "Aomi"
+    wallet && brand === AGENT_WALLET
+      ? rows.find((row) => sameAccount(row.address, wallet))?.label || "Aomi"
       : brand;
   return (
     <div className="type-meta flex min-w-0 flex-col">
@@ -815,8 +918,8 @@ function ReviewFacts({
         // address), then the network fee. The fee never shrinks: the address
         // drops characters first, then the name ellipsizes.
         <p className="flex h-7 min-w-0 items-center gap-3 whitespace-nowrap">
-          {one ? (
-            <Signer address={one} brand={brand} label={label} />
+          {wallet ? (
+            <Signer address={wallet} brand={brand} label={label} />
           ) : signers.length ? (
             <>
               <span className={factIcon}>
@@ -843,13 +946,15 @@ function ReviewFacts({
           ) : null}
         </p>
       ) : null}
-      <CheckLine
-        checks={checks}
-        open={open}
-        onToggle={() => setOpen(!open)}
-        controls={detailsId}
-      />
-      <Fold open={open} keep>
+      {checks ? (
+        <CheckLine
+          checks={checks}
+          open={open}
+          onToggle={unverified ? undefined : () => setOpen(!open)}
+          controls={detailsId}
+        />
+      ) : null}
+      <Fold open={open && !unverified} keep>
         <div id={detailsId}>
           {rules ? <RulesDetail rules={rules} /> : null}
           <GuardSteps request={request} recipient={recipient} wallets={rows} />

@@ -18,17 +18,6 @@ import type {
   AomiHttpMethod,
 } from "./types";
 import { normalizeAgentCard } from "./agent-card";
-import type {
-  PortfolioInventory,
-  PortfolioInventoryQuery,
-  PortfolioTokenChoice,
-  PortfolioUpdate,
-  PortfolioPositionResponse,
-  PortfolioQuery,
-  PortfolioResponse,
-  PriceHistoryQuery,
-  PriceHistoryResponse,
-} from "./portfolio";
 import { UserState } from "./user-state";
 import { AgentApiError, AgentTransport } from "./agent/transport";
 import { PipelineTransport } from "./pipeline/transport";
@@ -104,24 +93,6 @@ function normalizeQuery(
 function encodeJsonBody(body: unknown): BodyInit | undefined {
   return body === undefined ? undefined : JSON.stringify(body);
 }
-
-/** The portfolio API reads at most this many wallets per request. */
-const WALLETS_PER_REQUEST = 10;
-
-function walletBatches(wallets: readonly string[]): string[][] {
-  const batches: string[][] = [];
-  for (let i = 0; i < wallets.length; i += WALLETS_PER_REQUEST)
-    batches.push(wallets.slice(i, i + WALLETS_PER_REQUEST));
-  return batches;
-}
-
-/** The joined revision keeps batch order, for `pollPortfolio` to split. */
-const joinPortfolios = (
-  pages: readonly PortfolioResponse[],
-): PortfolioResponse => ({
-  wallets: pages.flatMap((page) => page.wallets),
-  revision: pages.map((page) => page.revision).join(","),
-});
 
 function withSessionHeader(sessionId: string, init?: HeadersInit): HeadersInit {
   const headers = new Headers(init);
@@ -201,6 +172,8 @@ export function wrapFetchWithPublicApiAuthorization(input: {
   buildApi?: URL;
 }): typeof fetch {
   if (!input.oauth && !input.guest) return input.fetch;
+  // Only a guest that has actually started a chat can have lost chat access.
+  let acceptedWidgetGuest: string | undefined;
   return async (requestInput, init) => {
     const request = requestInput instanceof Request ? requestInput : undefined;
     const url = new URL(
@@ -225,8 +198,22 @@ export function wrapFetchWithPublicApiAuthorization(input: {
       input.buildApi ? new URL(absoluteBase(input.baseUrl)).origin : url.origin,
     );
     if (!policy && input.buildApi) throw new AomiError("unknown_build_route");
-    if (!policy) return input.fetch(requestInput, init);
     const baseHeaders = new Headers(init?.headers ?? request?.headers);
+    // A public read is no reason to create a guest, and a guest never replaces
+    // the account session a request already carries. A thread belongs to whoever
+    // chats in it, so its routes keep the guest.
+    if (
+      !policy ||
+      (!input.oauth &&
+        (policy.open ||
+          (baseHeaders.has("authorization") &&
+            !url.pathname.startsWith("/api/thread/"))))
+    )
+      return input.fetch(requestInput, init);
+    const startingChat =
+      policy.method === "POST" && url.pathname === "/v1/agent/chat";
+    let widgetGuest: string | null | undefined;
+    let anonymous = false;
     const attempt = async (forceRefresh: boolean, dpopNonce?: string) => {
       const headers = new Headers(baseHeaders);
       if (input.oauth) {
@@ -234,7 +221,11 @@ export function wrapFetchWithPublicApiAuthorization(input: {
           resource: policy.resource,
           scopes: policy.scopes,
           forceRefresh,
+          // A login that stopped working is an error, not an anonymous read.
+          ...(policy.open && !forceRefresh && { optional: true as const }),
         });
+        anonymous = !token && Boolean(policy.open) && !forceRefresh;
+        if (anonymous) return input.fetch(requestInput, init);
         if (!token)
           throw new AomiError(
             "insufficient_scope",
@@ -268,13 +259,10 @@ export function wrapFetchWithPublicApiAuthorization(input: {
           );
         }
       } else if (input.guest) {
-        if (
-          !forceRefresh &&
-          policy.method === "POST" &&
-          url.pathname === "/v1/agent/chat"
-        )
-          await input.guest.prepare?.();
+        if (!forceRefresh && startingChat) await input.guest.prepare?.();
         const credential = await input.guest({ forceRefresh });
+        if (startingChat && credential?.startsWith("aomi_wst_"))
+          widgetGuest = input.guest.getIdentity?.() ?? null;
         // A renewed guest is a different person to the backend. A chat the
         // old guest started must not continue under the new one; the caller
         // starts a fresh chat instead.
@@ -296,7 +284,9 @@ export function wrapFetchWithPublicApiAuthorization(input: {
       });
     };
     const response = await attempt(false);
+    if (response.ok && widgetGuest) acceptedWidgetGuest = widgetGuest;
     if (response.status !== 401 && response.status !== 403) return response;
+    if (anonymous) return response;
     if (input.guest && response.status === 403) return response;
     // Agent access failures concern the Agent, not this credential. Refreshing
     // would mint a new guest identity (orphaning its threads) for nothing.
@@ -308,9 +298,22 @@ export function wrapFetchWithPublicApiAuthorization(input: {
       typeof failure?.error === "object" && failure.error !== null
         ? (failure.error as { code?: unknown }).code
         : failure?.error;
-    if (AgentApiError.AGENT_ACCESS_CODES.some((code) => code === failureCode)) {
+    // No token opens what only the Portal may do.
+    if (
+      failureCode === "portal_required" ||
+      AgentApiError.AGENT_ACCESS_CODES.some((code) => code === failureCode)
+    ) {
       return response;
     }
+    // Rotating a never-accepted widget session loses the draft and spends
+    // another guest sign-in on the same refusal. Preserve specific gate errors above.
+    if (widgetGuest !== undefined && widgetGuest !== acceptedWidgetGuest)
+      throw new AgentApiError(
+        401,
+        "guest_chat_denied",
+        "Sign in to chat with this agent",
+        false,
+      );
     const dpopNonce = response.headers.get("dpop-nonce") ?? undefined;
     return attempt(!dpopNonce, dpopNonce);
   };
@@ -337,6 +340,7 @@ function publicApiPolicy(
     resource: `${origin}${route.resource}` as AomiOAuthResource,
     scopes: [...route.methods[upper]!.split(" "), ...payment],
     method: upper,
+    open: upper === "GET" && route.open,
   };
 }
 
@@ -621,140 +625,6 @@ export class AomiClient {
   ): Promise<unknown> {
     return this.request("GET", "/api/tokens/search", {
       query: params,
-      signal: options.signal,
-    });
-  }
-
-  /** `GET /v1/portfolio`: each wallet's tokens and positions, stored first. */
-  async getPortfolio(
-    query: PortfolioQuery,
-    options: { signal?: AbortSignal } = {},
-  ): Promise<PortfolioResponse> {
-    const read = (wallets: readonly string[]) =>
-      this.request<PortfolioResponse>("GET", "/v1/portfolio", {
-        query: {
-          wallets: wallets.join(","),
-          ...(query.full ? { full: "1" } : {}),
-          ...(query.stored ? { stored: "1" } : {}),
-          ...(query.confirmed ? { confirmed: "1" } : {}),
-        },
-        signal: options.signal,
-      });
-    const batches = walletBatches(query.wallets);
-    if (query.stored || batches.length === 1)
-      return joinPortfolios(await Promise.all(batches.map(read)));
-
-    // Refresh one batch at a time to bound provider load. A failed batch
-    // still lets the later ones refresh before the read rejects.
-    const failures: unknown[] = [];
-    for (const wallets of batches) {
-      options.signal?.throwIfAborted();
-      await read(wallets).catch((error) => failures.push(error));
-    }
-    if (failures.length) throw failures[0];
-    // Discovery kept going behind the first batches, so answer from storage.
-    return this.getPortfolio({ wallets: query.wallets, stored: true }, options);
-  }
-
-  /** Check stored balances, quotes and scan progress without starting a refresh. */
-  async pollPortfolio(
-    wallets: readonly string[],
-    revision: string,
-    options: { signal?: AbortSignal } = {},
-  ): Promise<PortfolioUpdate> {
-    const revisions = revision.split(",");
-    const batches = walletBatches(wallets);
-    const updates = await Promise.all(
-      batches.map((wallets, i) =>
-        this.request<PortfolioUpdate>("GET", "/v1/portfolio", {
-          query: {
-            wallets: wallets.join(","),
-            stored: "1",
-            revision: revisions[i],
-          },
-          signal: options.signal,
-        }),
-      ),
-    );
-    // A revision of more or fewer batches describes another set of wallets.
-    if (
-      revisions.length === batches.length &&
-      updates.every((update) => "unchanged" in update)
-    )
-      return { unchanged: true, revision };
-    // One changed batch needs the others' wallets to make a whole snapshot.
-    return joinPortfolios(
-      await Promise.all(
-        updates.map((update, i) =>
-          "unchanged" in update
-            ? this.getPortfolio({ wallets: batches[i]!, stored: true }, options)
-            : update,
-        ),
-      ),
-    );
-  }
-
-  /** Search the stored inventory before pagination. */
-  async getPortfolioTokens(
-    query: PortfolioInventoryQuery,
-    options: { signal?: AbortSignal } = {},
-  ): Promise<PortfolioInventory> {
-    // One page runs across the batches: each skips the rows counted before it
-    // and fills what is left.
-    const inventory: PortfolioInventory = { rows: [], total: 0 };
-    for (const wallets of walletBatches(query.wallets)) {
-      const left = Math.min(query.limit, 100) - inventory.rows.length;
-      const page = await this.request<PortfolioInventory>(
-        "GET",
-        "/v1/portfolio/tokens",
-        {
-          query: {
-            ...query,
-            wallets: wallets.join(","),
-            offset: Math.max(0, query.offset - inventory.total),
-            // A full page still needs the later totals. The API takes 1 to 100.
-            limit: Math.max(1, left),
-          },
-          signal: options.signal,
-        },
-      );
-      inventory.rows.push(...page.rows.slice(0, left));
-      inventory.total += page.total;
-    }
-    return inventory;
-  }
-
-  /** Set or clear this account's display choice for one deployment. */
-  async setPortfolioTokenChoice(
-    chain: string,
-    address: string,
-    choice: PortfolioTokenChoice,
-  ): Promise<void> {
-    await this.request("POST", "/v1/portfolio/token-choice", {
-      body: { chain, address, choice },
-    });
-  }
-
-  /** `GET /v1/portfolio/position`: one stored position by key, valued now. */
-  async getPortfolioPosition(
-    key: string,
-    options: { signal?: AbortSignal } = {},
-  ): Promise<PortfolioPositionResponse> {
-    return this.request<PortfolioPositionResponse>(
-      "GET",
-      "/v1/portfolio/position",
-      { query: { key }, signal: options.signal },
-    );
-  }
-
-  /** `GET /v1/prices/history`: one asset's USD price over `span`; 404 when
-   * the asset has no price. */
-  async getPriceHistory(
-    query: PriceHistoryQuery,
-    options: { signal?: AbortSignal } = {},
-  ): Promise<PriceHistoryResponse> {
-    return this.request<PriceHistoryResponse>("GET", "/v1/prices/history", {
-      query: { asset: query.asset, span: query.span },
       signal: options.signal,
     });
   }

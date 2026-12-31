@@ -18,7 +18,7 @@ import {
 
 import { edgeService } from "../identity";
 import { config } from "../kernel/config";
-import { openWidget, preflight, publicRead, withCors, withFrameAncestors } from "../kernel/cors";
+import { openWidget, preflight, publicRead, withCors } from "../kernel/cors";
 import { minted, unreachable } from "../kernel/errors";
 import { apiOrigins } from "../kernel/manager";
 import { rankedPool } from "../kernel/pool";
@@ -32,7 +32,7 @@ import type { PortalContext } from "./context";
 import { projects } from "./projects";
 import { opening } from "./opening";
 import { portalError } from "./errors";
-import { answerStart, markPage, markSession } from "./start";
+import { answerHome, answerStart, markPage, markSession } from "./start";
 import { callScopes, describeToolAuth, isRunCall, mcpBadRequest, passesWithoutToken, readMcpCall, spends, type McpCall } from "./mcp";
 import { admitRun, runRateLimited } from "../kernel/run-limit";
 import {
@@ -100,7 +100,7 @@ export function callerClaims(principal: Exclude<Principal, { kind: "none" }>) {
   } as const;
 }
 
-/** Approving lets Aomi sign with an agent wallet: a first-party session or an OAuth client, never a guest or widget. */
+/** `approve` routes can lead Aomi to sign: a first-party session or an OAuth client, never a guest or widget. */
 function mayApprove(principal: Exclude<Principal, { kind: "none" }>): boolean {
   return principal.kind !== "widget" && !principal.guest;
 }
@@ -110,7 +110,7 @@ const FRESH_LOGIN_SECONDS = 10 * 60;
 
 /** A sign-in within `FRESH_LOGIN_SECONDS`; one with no readable creation time is stale. */
 function signedInRecently(
-  principal: Extract<Principal, { kind: "cookie" }>,
+  principal: Extract<Principal, { kind: "cookie" | "session_bearer" }>,
   now: number,
 ): boolean {
   const created = principal.session.session?.createdAt;
@@ -325,11 +325,13 @@ async function serve(
   const scopes = authorize(principal, need, ctx);
   // One JSON-RPC object per request: a batch would carry tools the edge never judged.
   if (isMcp && call === null) return mcpBadRequest();
-  if (row.approve && principal.kind !== "none" && !mayApprove(principal))
+  if (row.approve && principal.kind !== "none" && !mayApprove(principal)) {
+    if (row.to === "agent") throw new PrincipalError(403, "insufficient_scope", scopes);
     return Response.json(
       { code: "commit_approval_forbidden", status: 403 },
       { status: 403 },
     );
+  }
   const authMs = Date.now() - started;
   const refusal = isRunCall(call) && "accountId" in principal && (await admitRun(ctx.env, request, principal));
   if (refusal) return runRateLimited(refusal, { rpc: call!, signIn: resource && protectedResourceMetadataUrl(resource) });
@@ -489,9 +491,11 @@ export async function handlePortalRequest(request: Request, ctx: PortalContext):
   }
   if (ctx.env.AGENT_MCP_HOST && (pathname === "/v1/mcp" || pathname.startsWith("/v1/mcp/")))
     return new Response(null, { status: 404 });
-  const start = pathname === "/start" ? answerStart(request) : null;
+  const start =
+    pathname === "/start" ? answerStart(request) : pathname === "/" ? answerHome(request) : null;
   if (start) return start;
-  if (pathname === "/api/onboarding") return opening(request, ctx);
+  if (pathname === "/api/onboarding")
+    return opening(request, ctx, (own) => handlePortalRequest(own, ctx));
   if (pathname === "/api/developer/projects") {
     try {
       if (request.headers.has("authorization") || (request.method !== "GET" && request.headers.get("origin") !== new URL(request.url).origin))
@@ -514,10 +518,8 @@ export async function handlePortalRequest(request: Request, ctx: PortalContext):
     return publicIcon(request, ctx.env, ctx.fetchImpl, "portal");
   const rows = ROUTES.filter((row) => row.path.test(pathname));
   if (rows.length) return served(rows, request, ctx);
-  const page = markPage(
+  return markPage(
     request,
     await passThrough(request, ctx.upstreamOrigin, ctx.fetchImpl, "portal", ctx.env.PORTAL_PAGES),
   );
-  // Build embeds the chat page in a project's Chat tab; no other page is framed.
-  return pathname === "/" ? withFrameAncestors(page, config(ctx.env).build.hosts) : page;
 }

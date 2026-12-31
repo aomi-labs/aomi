@@ -5,7 +5,10 @@ export type {
   ScheduledThreadView,
   Workflow,
   WorkflowDraft,
+  WorkflowEntry,
+  WorkflowFile,
   WorkflowInput,
+  WorkflowPermission,
   WorkflowRun,
   WorkflowBinding,
   WorkflowSchedule,
@@ -54,6 +57,7 @@ export type {
   UserInputOption,
   UserInputRequest,
   WalletActionRequest,
+  CommitAdmittedEvent,
   ContextCompactedEvent,
   ContextCompactingEvent,
   Display,
@@ -400,6 +404,10 @@ export {
   packageChainFamily,
   packageChainKey,
   packageChainLabel,
+  chainService,
+  isTestnetService,
+  serviceChain,
+  serviceName,
   tokenChainLabel,
   wildcardFamily,
 } from "./package-chains";
@@ -435,9 +443,29 @@ export type {
   NormalizedSimulatedFee,
 } from "./aa";
 export { summarizeSimulation, SimulationApiError } from "./simulation";
+export type { AomiServiceLocation } from "./service-location";
 export * from "./commits";
 export * from "./mentions";
 export type * from "./portfolio";
+export {
+  AomiPortfolio,
+  portfolioFresh,
+  portfolioSettled,
+} from "./sdk/portfolio";
+export {
+  AomiWorkflowRuns,
+  AomiWorkflows,
+  AomiWorkflowSchedules,
+  runActive,
+  runNeedsDecision,
+} from "./sdk/workflows";
+export { AomiBuilder, AomiPackageDrafts, AomiProjects } from "./sdk/builder";
+export type {
+  AomiProject,
+  AomiProjectKey,
+  CookieFetch,
+  PackageDraft,
+} from "./sdk/builder";
 export * from "./commit-lifecycle";
 
 export { CallVerificationError, ExpectedCalls } from "./expected-calls";
@@ -467,6 +495,7 @@ export type {
 } from "./account/wallets";
 export type {
   AomiAgentWallet,
+  AomiAgentWalletDelegation,
   AomiAgentWalletAddress,
   AomiAgentWalletAgent,
   AomiAgentWalletAsset,

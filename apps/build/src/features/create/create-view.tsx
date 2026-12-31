@@ -1,22 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Aomi, type PackageDraft } from "@aomi-labs/client";
 import { AomiFrame } from "@aomi-labs/widget/frame";
 import {
-  AomiWalletKitProvider,
   useAomiWalletKit,
   requestWalletPickerOpen,
 } from "@aomi-labs/widget/host-composition";
+import { AomiAccount } from "@/components/aomi-account";
 import { useGitHubSession } from "@/components/control-plane/github-session-context";
 import { fetchReleases, publishBundle } from "@/features/packages/client";
 import { usePublisher } from "@/features/packages/hooks";
 import { readHistory, saveHistory } from "./thread-history";
 import { builder, CreateThreadObserver } from "./thread-observer";
-import {
-  deleteDraft,
-  listDrafts,
-  checkedBundle,
-  type PackageDraft,
-} from "./drafts";
 import {
   useConfirmDialog,
   AomiButton,
@@ -24,24 +19,13 @@ import {
   Notice,
 } from "@aomi-labs/widget/controls";
 
+const packageDrafts = new Aomi({ baseUrl: "", guest: false }).builder.drafts;
+
 export function CreateView() {
   return (
-    <AomiWalletKitProvider
-      preset="wallets-only"
-      agent={builder.agent}
-      account={{
-        mode: "aomi-backend",
-        baseUrl: "/",
-        ...(typeof window !== "undefined"
-          ? {
-              authDomain: window.location.host,
-              authUri: window.location.origin,
-            }
-          : {}),
-      }}
-    >
+    <AomiAccount agent={builder.agent}>
       <CreateSession />
-    </AomiWalletKitProvider>
+    </AomiAccount>
   );
 }
 function CreateSession() {
@@ -78,13 +62,14 @@ function CreateWorkspace() {
     queryKey: ["package-drafts", account.githubLogin, owner, "thread", thread],
     enabled: !!thread && signedIn && confirmed,
     retry: false,
-    queryFn: ({ signal }) => listDrafts(thread, signal, owner),
+    queryFn: ({ signal }) =>
+      packageDrafts.list({ thread, signal, account: owner }),
   });
   const accountDrafts = useQuery({
     queryKey: ["package-drafts", account.githubLogin, owner, null],
     enabled: all && signedIn && confirmed,
     retry: false,
-    queryFn: ({ signal }) => listDrafts(undefined, signal, owner),
+    queryFn: ({ signal }) => packageDrafts.list({ signal, account: owner }),
   });
   const drafts = all ? accountDrafts : current;
   // A successful thread-scoped response proves the server bound this
@@ -329,7 +314,7 @@ export function DraftReview({
       return;
     setBusy(true);
     try {
-      await deleteDraft(draft, owner);
+      await packageDrafts.remove(draft, { account: owner });
       onDeleted?.();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Delete failed.");
@@ -346,9 +331,13 @@ export function DraftReview({
     setBusy(true);
     setError("");
     try {
-      const bundle = await checkedBundle(draft, owner);
+      const bundle = await packageDrafts.bundle(draft, { account: owner });
       attempt.signal.throwIfAborted();
-      const current = await listDrafts(draft.thread_id, attempt.signal, owner);
+      const current = await packageDrafts.list({
+        thread: draft.thread_id,
+        signal: attempt.signal,
+        account: owner,
+      });
       if (
         !current.some(
           (d) =>

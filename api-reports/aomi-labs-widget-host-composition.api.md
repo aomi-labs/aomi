@@ -14,10 +14,13 @@ import { AomiAccountProfile } from '@aomi-labs/client';
 import type { AomiAskMode } from '@aomi-labs/client';
 import type { AomiConnectionKind } from '@aomi-labs/client';
 import type { AomiConnectionWalletsUpdate } from '@aomi-labs/client';
+import { AomiPackage } from '@aomi-labs/client';
 import type { AomiPublicPackage } from '@aomi-labs/client';
 import { AomiRuleChange } from '@aomi-labs/client';
 import { AomiWalletRules } from '@aomi-labs/client';
 import type { ButtonHTMLAttributes } from 'react';
+import { CapabilityHint } from '@aomi-labs/client';
+import { CapabilityKind } from '@aomi-labs/client';
 import type { Chain } from 'viem';
 import { ClassProp } from 'class-variance-authority/types';
 import { CommitHandle } from '@aomi-labs/client';
@@ -34,6 +37,7 @@ import { JSX } from 'react/jsx-runtime';
 import { JSXElementConstructor } from 'react';
 import { PaymentTerms } from '@aomi-labs/client';
 import * as PopoverPrimitive from '@radix-ui/react-popover';
+import { PortfolioPosition } from '@aomi-labs/client';
 import { ProviderCredential } from '@aomi-labs/client';
 import * as React_2 from 'react';
 import { ReactElement } from 'react';
@@ -44,6 +48,7 @@ import type { RuntimeAccount } from '@aomi-labs/react';
 import { SponsorshipPaymasterServiceContext } from '@aomi-labs/client';
 import type { SVGProps } from 'react';
 import { SvmCluster } from '@aomi-labs/client';
+import type { TokenResult } from '@aomi-labs/client/trace';
 import * as TooltipPrimitive from '@radix-ui/react-tooltip';
 import type { Transport } from 'viem';
 import { VariantProps } from 'class-variance-authority';
@@ -198,6 +203,7 @@ export function AomiSheet(input: {
     children: ReactNode;
     onClose?: () => void;
     backdrop?: boolean;
+    size?: SheetSize;
     fullMobile?: boolean;
     className?: string;
 }): JSX.Element;
@@ -621,6 +627,13 @@ export function PackageMark(input: {
     className?: string;
 }): JSX.Element;
 
+// @public
+export function PackageNotice(input: {
+    row: AomiPackage | null;
+    onCancel: () => void;
+    onConfirm: (row: AomiPackage) => void;
+}): JSX.Element | null;
+
 // @public (undocumented)
 export function PackagesModal(input: PackagesModalProps): JSX.Element;
 
@@ -666,6 +679,9 @@ export function ProductSwitcher(input: {
 export const RemovedMark: () => JSX.Element;
 
 // @public
+export function requestCapabilityMention(request: CapabilityMentionRequest, frame: object | undefined): void;
+
+// @public
 export const requestSettingsOpen: OpenSettings;
 
 // @public
@@ -704,6 +720,7 @@ export function SearchField(input: {
 
 // @public
 export function SectionHeader(input: {
+    mark?: ReactNode;
     title: string;
     as?: "h2" | "h3";
     id?: string;
@@ -789,10 +806,6 @@ export type SheetPurpose = {
     icon?: ReactNode;
     title?: string;
     text: string;
-    plan?: {
-        label: string;
-        value: string;
-    }[];
 };
 
 // @public (undocumented)
@@ -941,6 +954,14 @@ export const testIds: {
 };
 
 // @public
+export function TokenIcon(input: {
+    iconUrl?: string | null;
+    badgeUrl?: string | null;
+    symbol?: string;
+    className?: string;
+}): JSX.Element;
+
+// @public
 export const UnverifiedAgentMark: () => JSX.Element;
 
 // @public (undocumented)
@@ -1060,6 +1081,7 @@ export function WalletPicker(input?: {
 // @public
 export function WalletPickerProvider(input: {
     children: ReactNode;
+    thread?: string;
 }): JSX.Element;
 
 // @public

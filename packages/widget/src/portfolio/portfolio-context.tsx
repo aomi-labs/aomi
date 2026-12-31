@@ -10,18 +10,22 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type {
-  PortfolioResponse,
-  PortfolioInventoryQuery,
-  PortfolioInventory,
-  PortfolioTokenChoice,
-  PortfolioToken,
-  PriceHistoryResponse,
-  PriceHistorySpan,
+import {
+  chainService,
+  type Event,
+  type PortfolioDetails,
+  type PortfolioResponse,
+  type PortfolioInventoryQuery,
+  type PortfolioInventory,
+  type PortfolioTokenChoice,
+  type PortfolioToken,
+  type PriceHistoryResponse,
+  type PriceHistorySpan,
 } from "@aomi-labs/client";
 import { useAomiDisplayCache, useOptionalAomiRuntime } from "@aomi-labs/react";
 import { useFrameNavigation } from "@/frame/navigation";
 import { validIdentifier } from "@/thread/explorer-links";
+import { traceIcon } from "@/thread/trace-icons";
 import { useWidgetStorage } from "@/lib/widget-storage";
 import { useAomi } from "@/account/transport";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
@@ -35,7 +39,10 @@ import {
   usePackagePickerItems,
   walletPickerItems,
 } from "@/composer/capability-composer/catalog";
-import { requestCapabilityMention } from "@/composer/capability-composer/model";
+import {
+  requestCapabilityMention,
+  type PickerItem,
+} from "@/composer/capability-composer/model";
 import {
   heldTokenItem,
   positionPickerItem,
@@ -47,6 +54,7 @@ import {
 import {
   portfolioView,
   positionGroups,
+  walletGroup,
   type PortfolioView,
   type PositionRow,
   type TokenGroup,
@@ -59,8 +67,6 @@ export type PortfolioContextValue = {
   wallets: PortfolioWalletInfo[];
   data: PortfolioResponse | null;
   status: PortfolioStatus;
-  /** A newer read is on its way while the last one shows. */
-  refreshing: boolean;
   /** A fresh read is still landing (its request, or its later stages). */
   updating: boolean;
   /** The last refresh failed; what was read before still shows. */
@@ -96,7 +102,35 @@ export type PortfolioContextValue = {
     asset: string,
     span: PriceHistorySpan,
   ) => Promise<PriceHistoryResponse>;
+  /** The slower facts of one position, by its key. */
+  details: (key: string, span: PriceHistorySpan) => Promise<PortfolioDetails>;
 };
+
+/** Shares in-flight reads, limits how many are kept and rereads stale ones. */
+function sharedReads<T>(
+  fetch: (id: string, span: PriceHistorySpan) => Promise<T>,
+) {
+  const reads = new Map<string, { read: Promise<T>; until: number }>();
+  return (id: string, span: PriceHistorySpan) => {
+    const key = id + "|" + span;
+    const cached = reads.get(key);
+    if (cached && cached.until > Date.now()) return cached.read;
+    reads.delete(key);
+    if (reads.size >= 32) reads.delete(reads.keys().next().value!);
+    const read = fetch(id, span);
+    const entry = { read, until: Infinity };
+    reads.set(key, entry);
+    read.then(
+      () => {
+        entry.until = Date.now() + 5 * 60_000;
+      },
+      () => {
+        if (reads.get(key) === entry) reads.delete(key);
+      },
+    );
+    return read;
+  };
+}
 
 const PortfolioContext = createContext<PortfolioContextValue | null>(null);
 
@@ -138,6 +172,39 @@ const isAddressList = (value: unknown): value is string[] =>
  * The Portfolio page's state for one frame: the last read of every wallet and the "Ask Aomi" hand-off into a new chat. The composer
  * reads the same positions for "$".
  */
+// Both live events and replayed messages can carry the same receipt.
+// A status transition matters. Re-reading that status does not.
+function receiptKey(event?: Event) {
+  if (!event) return;
+  let result: unknown;
+  if (event.type === "tool_complete") result = event.result;
+  else if (event.type === "message" && event.tool_result) {
+    try {
+      result = JSON.parse(event.tool_result[1]);
+    } catch {
+      return;
+    }
+  }
+  if (result && typeof result === "object" && "receipt" in result)
+    result = result.receipt;
+  if (
+    !result ||
+    typeof result !== "object" ||
+    !("portfolio_changed" in result) ||
+    result.portfolio_changed !== true ||
+    !("request_id" in result) ||
+    !("status" in result)
+  )
+    return;
+  if (
+    typeof result.request_id !== "string" ||
+    typeof result.status !== "string" ||
+    ["rejected", "not_dispatched"].includes(result.status)
+  )
+    return;
+  return result.request_id + ":" + result.status;
+}
+
 export function PortfolioProvider({ children }: { children: ReactNode }) {
   const account = useAomiDisplayCache()?.scope.account;
   const widget = useWidgetStorage();
@@ -186,10 +253,21 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   );
   const { page, navigate } = useFrameNavigation();
   const open = page.name === "portfolio";
+  // Settlements and explicit receipt lookups report the same invalidation.
+  // Never infer effects from the tool's name.
+  const [openedAt] = useState(() => Math.floor(Date.now() / 1000));
+  const serviceReceipt = useMemo(() => {
+    const events = runtime?.events ?? [];
+    for (let i = events.length - 1; i >= 0; i--) {
+      const event = events[i];
+      if (event.occurred_at < openedAt) continue;
+      const key = receiptKey(event);
+      if (key) return key;
+    }
+  }, [runtime?.events, openedAt]);
   const {
     data,
     status,
-    refreshing,
     updating,
     refreshFailed,
     canRefresh,
@@ -199,11 +277,12 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     chooseToken,
     forget,
   } = usePortfolioReads({
-    client: aomi.raw,
+    portfolio: aomi.portfolio,
     scope,
     addresses,
     open,
     commits: runtime?.commits,
+    serviceReceipt,
   });
   const opened = useRef(onOpen);
   opened.current = onOpen;
@@ -240,11 +319,33 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     ) => {
       if (!runtime) return;
       const rows = Array.isArray(selection) ? selection : selection.rows;
-      const tags = Array.isArray(selection)
-        ? positionGroups(selection).map((market) =>
-            positionPickerItem(market, packageNames),
-          )
-        : [heldTokenItem(selection)];
+      const tags: PickerItem[] = [];
+      if (Array.isArray(selection)) {
+        for (const market of positionGroups(selection))
+          tags.push(positionPickerItem(market, packageNames));
+      } else {
+        const held = walletGroup(selection);
+        if (held) tags.push(heldTokenItem(held));
+        // What an exchange holds is asked for through its package.
+        for (const { chain } of selection.chains) {
+          const place = chainService(chain);
+          if (!place || tags.some((tag) => tag.id === place.package)) continue;
+          tags.push({
+            key: "package:" + place.package,
+            kind: "package",
+            id: place.package,
+            label: place.name,
+            searchText: place.name,
+            Icon: traceIcon("chain:" + chain),
+          });
+        }
+        if (!held && !text) {
+          const symbol = /^[A-Za-z0-9._-]{1,24}$/.test(selection.symbol)
+            ? selection.symbol + " "
+            : "";
+          text = `Check my ${symbol}balance on`;
+        }
+      }
       const tag = tags[0];
       if (!tag) return;
       // A group can have only one eligible holding. Only an explicit wallet
@@ -290,35 +391,21 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
 
   const inventory = useCallback(
     (query: PortfolioInventoryQuery, signal: AbortSignal) =>
-      aomi.raw.getPortfolioTokens(query, { signal }),
+      aomi.portfolio.tokens(query, { signal }),
     [aomi],
   );
-  // Share in-flight reads. Limit retained charts and refresh stale prices.
-  const history = useMemo(() => {
-    const charts = new Map<
-      string,
-      { read: Promise<PriceHistoryResponse>; until: number }
-    >();
-    return (asset: string, span: PriceHistorySpan) => {
-      const key = asset + "|" + span;
-      const cached = charts.get(key);
-      if (cached && cached.until > Date.now()) return cached.read;
-      charts.delete(key);
-      if (charts.size >= 32) charts.delete(charts.keys().next().value!);
-      const read = aomi.raw.getPriceHistory({ asset, span });
-      const entry = { read, until: Infinity };
-      charts.set(key, entry);
-      read.then(
-        () => {
-          entry.until = Date.now() + 5 * 60_000;
-        },
-        () => {
-          if (charts.get(key) === entry) charts.delete(key);
-        },
-      );
-      return read;
-    };
-  }, [aomi]);
+  const history = useMemo(
+    () =>
+      sharedReads((asset, span) =>
+        aomi.portfolio.priceHistory({ asset, span }),
+      ),
+    [aomi],
+  );
+  const details = useMemo(
+    () =>
+      sharedReads((key, span) => aomi.portfolio.positionDetails({ key, span })),
+    [aomi],
+  );
 
   const saveWatches = useCallback(
     (next: string[]) => {
@@ -362,7 +449,6 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       wallets,
       data,
       status: restoring ? "loading" : status,
-      refreshing,
       updating,
       refreshFailed,
       load,
@@ -377,10 +463,12 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       chooseToken: storage ? chooseToken : null,
       ask,
       history,
+      details,
     }),
     [
       ask,
       history,
+      details,
       canRefresh,
       all,
       data,
@@ -389,7 +477,6 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       positions,
       refresh,
       refreshFailed,
-      refreshing,
       updating,
       restoring,
       status,

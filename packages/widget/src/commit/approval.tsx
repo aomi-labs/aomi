@@ -11,9 +11,11 @@ import {
   AomiApiError,
   CommitApprovalForbiddenError,
   CommitExpiredError,
+  commitRefusal,
   CommitStaleError,
   isMessageCommit,
   signingTrouble,
+  verifiedMessageAction,
   type AomiAgentWallet,
   type CommitHandle,
   type CommitReview,
@@ -25,7 +27,10 @@ import { approveOwnChange } from "@/account/rules/rule-change-card";
 import { rulesErrorCode, rulesFailure } from "@/account/rules/rules-format";
 import { useShellAomi } from "@/account/transport";
 import { useAomiWalletKit } from "@/wallet/context";
-import { TransactionReview } from "@/sidebar/activity/transaction-review";
+import {
+  actionNoun,
+  TransactionReview,
+} from "@/sidebar/activity/transaction-review";
 import { TroubleRow, type Trouble } from "@/sidebar/activity/check-line";
 import { ClockIcon, KeyIcon, WarningCircleIcon } from "@/icons/ui-icons";
 import { useApprovalAuthority } from "./approval-authority";
@@ -51,16 +56,10 @@ export function accountChangeNotices(commit: CommitView): string[] {
 export function approveLabel(commit: CommitView): string | undefined {
   // Over a rule: approving lets this one through and changes no rule.
   if (commit.rules?.asks.length) return "Approve once";
+  const action = verifiedMessageAction(commit.review?.request);
+  if (action) return `Approve ${actionNoun(action.action)}`;
   return isMessageCommit(commit) ? "Approve message" : undefined;
 }
-
-/** Why an approval was refused, in the words of what fixes it. */
-const REFUSALS: Record<string, string> = {
-  commit_wallet_paused: "This wallet is paused. Nothing was signed.",
-  commit_wallet_archived: "This wallet is archived. Nothing was signed.",
-  commit_wallet_no_access:
-    "This connection can't use this wallet. Nothing was signed.",
-};
 
 function approvalError(error: unknown): string {
   if (error instanceof CommitStaleError)
@@ -68,7 +67,9 @@ function approvalError(error: unknown): string {
   if (error instanceof CommitExpiredError)
     return "Expired · nothing was signed";
   if (error instanceof AomiApiError)
-    return REFUSALS[error.code] ?? "Couldn't approve right now. Try again.";
+    return (
+      commitRefusal(error.code) ?? "Couldn't approve right now. Try again."
+    );
   return error instanceof Error ? error.message : "The request failed";
 }
 
@@ -185,6 +186,7 @@ export function ParkedReview({ commit }: { commit: CommitView }) {
           revision: commit.review?.revision ?? commit.version,
           request,
           details: commit.display?.details,
+          chips: commit.display?.chips,
         }}
         supportedChains={supportedChains}
         approving={busy}
@@ -272,6 +274,7 @@ export function StoppedReview({
           revision: commit.review?.revision ?? commit.version,
           request,
           details: commit.display?.details,
+          chips: commit.display?.chips,
         }}
         supportedChains={supportedChains}
         // It ended: neither its quote nor its check decides anything now.
@@ -407,6 +410,7 @@ export function CommitApprovePanel({
           revision: view.review?.revision ?? view.version,
           request: review,
           details: view.display?.details,
+          chips: view.display?.chips,
         }}
         supportedChains={supportedChains}
         approving={busy || signing}

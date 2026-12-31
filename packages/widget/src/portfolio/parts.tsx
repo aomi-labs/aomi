@@ -1,6 +1,6 @@
 "use client";
 
-import { formatChange, formatAmount, formatSmallUsd } from "@/lib/format";
+import { formatChange, formatAmount } from "@/lib/format";
 import { MarkStack } from "@/icons/mark-stack";
 import type { KeyboardEvent, ReactNode } from "react";
 import {
@@ -33,17 +33,23 @@ import {
 import { traceIcon } from "@/thread/trace-icons";
 import { BrandMark } from "@/account/account-management/controls";
 import { aomiButton } from "@/ui/aomi/button";
+import { LoadingLine } from "@/ui/aomi/loading-pane";
 import { positionMark } from "@/composer/capability-composer/positions";
 import {
   changeTone,
+  detailAmount,
   kindLabel,
   activeLeg,
   legLabel,
   legSymbol,
-  perpMarket,
-  positionState,
+  listedLegs,
+  onTestnet,
+  perpLeverage,
+  perpPnl,
+  perpSize,
+  groupState,
   positionTitle,
-  positionTotals,
+  signedUsd,
   type PositionBreakdown,
   type PositionGroup,
   type PositionRow,
@@ -120,10 +126,10 @@ export function PositionMarkIcon({
   row: PositionRow;
   className?: string;
 }) {
+  const { perp, icon } = row.position;
+  if (perp)
+    return <TokenMark icon={icon} symbol={perp.market} className={className} />;
   const Mark = positionMark(row.position);
-  const market = perpMarket(row.position);
-  if (market && row.position.perp)
-    return <LegMark leg={market.leg} className={className} />;
   return <Mark aria-hidden className={className} />;
 }
 
@@ -131,16 +137,18 @@ export function PositionHeading({
   position,
   names,
 }: Pick<PositionRow, "position"> & { names: ReadonlyMap<string, string> }) {
-  const market = perpMarket(position);
-  if (!market || !position.perp) return positionTitle(position, names);
-  const long = market.leg.role === "long";
+  const { perp } = position;
+  if (!perp) return positionTitle(position, names);
+  const long = perp.side === "long";
+  const leverage = perpLeverage(perp);
   const Arrow = long ? ArrowUpIcon : ArrowDownIcon;
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      {market.symbol}
+      {perp.market ?? positionTitle(position, names)}
       <span
         className={cn(
-          "type-label inline-flex shrink-0 items-center gap-1 rounded-full py-0.5 pr-2 pl-1.5 font-medium",
+          // A popup sets its title in serif; the badge is the same everywhere.
+          "type-label inline-flex shrink-0 items-center gap-1 rounded-full py-0.5 pr-2 pl-1.5 font-sans font-medium tracking-normal",
           long
             ? "bg-aomi-success-tint text-aomi-success"
             : "bg-aomi-danger-tint text-aomi-danger",
@@ -148,7 +156,7 @@ export function PositionHeading({
       >
         <Arrow aria-hidden className="size-3.5" />
         {long ? "Long" : "Short"}
-        {market.leverage != null && <span>{market.leverage}×</span>}
+        {leverage !== null && <span>{leverage}×</span>}
       </span>
     </span>
   );
@@ -161,7 +169,9 @@ export function PerpPnl({
   quote: PortfolioPerp;
   detailed?: boolean;
 }) {
-  const pnl = quote.equity_usd - quote.collateral_usd;
+  const { collateral_usd: collateral } = quote;
+  const pnl = perpPnl(quote);
+  if (pnl === null) return null;
   return (
     <span
       className={cn(
@@ -170,11 +180,10 @@ export function PerpPnl({
       )}
     >
       <span className={detailed ? "type-section-page" : undefined}>
-        {pnl >= 0.005 && "+"}
-        {formatUsd(pnl)}
+        {signedUsd(pnl)}
       </span>
-      {detailed && quote.collateral_usd > 0 && (
-        <span>({formatChange((100 * pnl) / quote.collateral_usd)})</span>
+      {detailed && collateral !== null && collateral > 0 && (
+        <span>({formatChange((100 * pnl) / collateral)})</span>
       )}
       {!detailed && <span>P&amp;L</span>}
     </span>
@@ -182,7 +191,7 @@ export function PerpPnl({
 }
 
 export function ChainLabel({ chain }: { chain: string }) {
-  const Mark = traceIcon(`chain:${chain}`);
+  const Mark = traceIcon("chain:" + chain);
   return (
     <span className="inline-flex min-w-0 items-center gap-1">
       <Mark aria-hidden className="size-3 shrink-0" />
@@ -228,9 +237,19 @@ export function WalletLabel({
 }
 
 export const chainMark = (chain: string) => {
-  const Mark = traceIcon(`chain:${chain}`);
+  const Mark = traceIcon("chain:" + chain);
   return <Mark aria-hidden className="size-3" />;
 };
+
+/** The networks as logos alone, named to a screen reader. */
+export function ChainMarks({ chains }: { chains: readonly string[] }) {
+  const names = chains.map(tokenChainLabel).join(", ");
+  return (
+    <span role="img" aria-label={names} className="inline-flex">
+      <MarkStack marks={chains.map(chainMark)} limit={5} />
+    </span>
+  );
+}
 
 export function GroupChains({ group }: { group: TokenGroup }) {
   const [only] = group.chains;
@@ -393,8 +412,19 @@ export function AskButton({
   );
 }
 
-const tileClass =
-  "border-aomi-border bg-aomi-raised hover:border-aomi-muted-soft focus-visible:ring-aomi-ring rounded-card min-w-0 cursor-pointer border text-left outline-none transition-colors focus-visible:ring-2";
+const tileBox = "border-aomi-border bg-aomi-raised rounded-card min-w-0 border";
+const tileClass = cn(
+  tileBox,
+  "hover:border-aomi-muted-soft focus-visible:ring-aomi-ring cursor-pointer text-left outline-none transition-colors focus-visible:ring-2",
+);
+const positionTileLayout =
+  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 px-3 py-3.5 @[40rem]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(8rem,auto)] @[40rem]:gap-x-5 @[40rem]:px-5 @[40rem]:py-4 @[52rem]:pr-12";
+const positionBalancesLayout =
+  "border-aomi-border-soft type-meta col-span-2 flex min-w-0 flex-col gap-1.5 border-t pt-3 @[40rem]:col-span-1 @[40rem]:col-start-2 @[40rem]:row-start-1 @[40rem]:border-0 @[40rem]:pt-0";
+const tokenTileLayout =
+  "flex flex-col gap-1.5 px-3 py-2.5 @[34rem]:gap-3 @[34rem]:px-4 @[34rem]:py-3";
+const tokenTileFoot =
+  "border-aomi-border-soft text-aomi-muted type-meta flex min-w-0 items-center justify-between gap-2 @[34rem]:border-t @[34rem]:pt-2.5";
 
 const summaryIcons = {
   "in pools": WavesIcon,
@@ -443,61 +473,28 @@ export function PortfolioSummary({ totals }: { totals: PositionBreakdown }) {
   );
 }
 
-export function PositionSummary({ rows }: { rows: PositionRow[] }) {
-  const totals = positionTotals(rows);
-  const items = [
-    ["supplied", TrayArrowDownIcon],
-    ["borrowed", TrayArrowUpIcon],
-    ["claimable", HandCoinsIcon],
-  ] as const;
-  const visible = items.filter(([role]) => totals[role] !== 0);
-  if (!visible.length) return null;
-  return (
-    <div className="type-meta flex flex-wrap items-center gap-x-4 gap-y-1">
-      {visible.map(([role, Icon]) => {
-        const usd = totals[role];
-        return (
-          <span
-            key={role}
-            className={cn(
-              "inline-flex items-center gap-1 whitespace-nowrap",
-              visible.length === 3 &&
-                "max-sm:grid max-sm:grid-cols-[auto_1fr] max-sm:gap-y-0.5",
-            )}
-          >
-            <Icon aria-hidden className="text-aomi-muted size-3.5 shrink-0" />
-            <span className="text-aomi-fg col-span-2 row-start-1 tabular-nums">
-              {usd === null ? "Not priced" : formatSmallUsd(usd)}
-            </span>
-            <span className="text-aomi-muted">{role}</span>
-          </span>
-        );
-      })}
-    </div>
-  );
-}
-
 function PositionBalances({ group }: { group: PositionGroup }) {
   const { position } = group.wallets[0];
-  const market = perpMarket(position);
-  if (market && position.perp) {
+  const { perp } = position;
+  if (perp) {
     return (
       <div className="border-aomi-border-soft type-meta col-span-2 flex min-w-0 items-center justify-between gap-1 border-t pt-3 tabular-nums @[40rem]:col-span-1 @[40rem]:col-start-2 @[40rem]:row-start-1 @[40rem]:flex-col @[40rem]:items-start @[40rem]:border-0 @[40rem]:pt-0">
         <span className="type-row truncate">
-          {market.leg.amount == null
-            ? "Size unavailable"
-            : `${formatAmount(market.leg.amount)} ${market.symbol}`}
+          {perpSize(perp) ?? "Size unavailable"}
         </span>
-        <span className="text-aomi-muted">
-          {formatUsd(position.perp.size_usd)} size
-        </span>
+        {perp.size_usd !== null && (
+          <span className="text-aomi-muted">
+            {formatUsd(perp.size_usd)} size
+          </span>
+        )}
       </div>
     );
   }
-  const active = group.legs.filter(activeLeg);
+  const active = listedLegs(group.legs.filter(activeLeg));
   const fees = active.filter((leg) => leg.role === "fees");
   const legs = active.filter((leg) => leg.role !== "fees");
-  if (position.kind === "lending") legs.sort((a, b) => b.sign - a.sign);
+  if (position.kind === "lending")
+    legs.sort((a, b) => b.sign - a.sign || (b.usd ?? 0) - (a.usd ?? 0));
   // A supply list can be long. Keep a liability in the preview when present.
   const limit = fees.length ? 2 : 3;
   const shown = legs.slice(0, limit);
@@ -505,7 +502,7 @@ function PositionBalances({ group }: { group: PositionGroup }) {
   if (debt && !shown.includes(debt)) shown[limit - 1] = debt;
   if (!active.length) return null;
   return (
-    <ul className="border-aomi-border-soft type-meta col-span-2 flex min-w-0 flex-col gap-1.5 border-t pt-3 @[40rem]:col-span-1 @[40rem]:col-start-2 @[40rem]:row-start-1 @[40rem]:border-0 @[40rem]:pt-0">
+    <ul className={positionBalancesLayout}>
       {shown.concat(fees).map((leg, index) => {
         const Icon =
           leg.sign < 0
@@ -547,13 +544,20 @@ function PositionBalances({ group }: { group: PositionGroup }) {
 export function PositionDescription({
   position,
   names,
-}: Pick<PositionRow, "position"> & { names: ReadonlyMap<string, string> }) {
+  brief = false,
+}: Pick<PositionRow, "position"> & {
+  names: ReadonlyMap<string, string>;
+  /** In a list, a title that says the protocol says it for this line too. */
+  brief?: boolean;
+}) {
   const protocol = packageName(position.package, names);
+  // An exchange is both the protocol and the chain, so name it once.
+  const said =
+    tokenChainLabel(position.chain).startsWith(protocol) ||
+    (brief && positionTitle(position, names).startsWith(protocol));
   return (
     <span className="flex flex-wrap items-center gap-x-1 gap-y-0.5">
-      {!positionTitle(position, names).startsWith(protocol) && (
-        <span>{protocol} ·</span>
-      )}
+      {!said && <span>{protocol} ·</span>}
       <ChainLabel chain={position.chain} />
       {position.kind !== "perp" && (
         <span className="inline-flex items-center gap-1">
@@ -582,17 +586,17 @@ export function PositionTile({
   const { position } = row;
   const title = positionTitle(position, names);
   const state =
-    group.wallets.length > 1 ||
-    (position.usd !== null &&
-      ((position.kind === "lending" && position.health?.debt === false) ||
-        (position.kind === "claim" && position.legs.length === 1)))
+    position.usd !== null &&
+    ((position.kind === "lending" && position.health?.debt === false) ||
+      (position.kind === "claim" && position.legs.length === 1))
       ? null
-      : positionState(position);
+      : groupState(group);
   return (
     <div
       className={cn(
         tileClass,
-        "focus-within:ring-aomi-ring relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 px-3 py-3.5 focus-within:ring-2 @[40rem]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(8rem,auto)] @[40rem]:gap-x-5 @[40rem]:px-5 @[40rem]:py-4 @[52rem]:pr-12",
+        positionTileLayout,
+        "focus-within:ring-aomi-ring relative focus-within:ring-2",
       )}
     >
       <div className="flex min-w-0 items-center gap-2 @[24rem]:gap-2.5">
@@ -602,7 +606,7 @@ export function PositionTile({
             <PositionHeading position={position} names={names} />
           </span>
           <div className="text-aomi-muted type-meta">
-            <PositionDescription position={position} names={names} />
+            <PositionDescription position={position} names={names} brief />
           </div>
           {manyWallets && (
             <div className="text-aomi-muted type-meta flex min-w-0">
@@ -615,7 +619,12 @@ export function PositionTile({
         {position.perp && (
           <span className="text-aomi-muted type-label">Equity</span>
         )}
-        <span className="type-section tabular-nums">
+        <span
+          className={cn(
+            "type-section tabular-nums",
+            onTestnet(group) && "text-aomi-muted",
+          )}
+        >
           {group.usd === null ? "Not priced" : formatUsd(group.usd)}
         </span>
         {position.perp ? (
@@ -661,10 +670,7 @@ export function TokenTile({
       type="button"
       aria-label={"Open " + group.symbol}
       onClick={onOpen}
-      className={cn(
-        tileClass,
-        "flex flex-col gap-1.5 px-3 py-2.5 @[34rem]:gap-3 @[34rem]:px-4 @[34rem]:py-3",
-      )}
+      className={cn(tileClass, tokenTileLayout)}
     >
       <div className="flex min-w-0 items-center gap-3">
         <TokenMark
@@ -679,7 +685,12 @@ export function TokenTile({
           </div>
         </div>
         <div className="flex shrink-0 flex-col items-end">
-          <span className="type-row tabular-nums">
+          <span
+            className={cn(
+              "type-row tabular-nums",
+              onTestnet(group) && "text-aomi-muted",
+            )}
+          >
             {group.usd === null ? "Not priced" : formatUsd(group.usd)}
           </span>
           <span className="type-meta">
@@ -689,11 +700,66 @@ export function TokenTile({
           </span>
         </div>
       </div>
-      <div className="border-aomi-border-soft text-aomi-muted type-meta flex min-w-0 items-center justify-between gap-2 @[34rem]:border-t @[34rem]:pt-2.5">
+      <div className={tokenTileFoot}>
         <GroupChains group={group} />
         {manyWallets ? <GroupWallets group={group} /> : null}
       </div>
     </button>
+  );
+}
+
+/** A grey line as tall as the text it stands in for. */
+function TextLine({ row, className }: { row?: boolean; className?: string }) {
+  return (
+    <span className={cn("block", row ? "type-row" : "type-meta")}>
+      <LoadingLine className={cn("max-w-full", className)} />
+    </span>
+  );
+}
+
+const loadingMark =
+  "bg-aomi-surface-2 size-7 shrink-0 animate-pulse rounded-full";
+
+/** A `TokenTile` before its data. */
+export function TokenTileSkeleton() {
+  return (
+    <div aria-hidden className={cn(tileBox, tokenTileLayout)}>
+      <div className="flex min-w-0 items-center gap-3">
+        <span className={loadingMark} />
+        <div className="min-w-0 flex-1">
+          <TextLine row className="w-12" />
+          <TextLine className="w-20" />
+        </div>
+        <div className="flex shrink-0 flex-col items-end">
+          <TextLine row className="w-14" />
+          <TextLine className="w-10" />
+        </div>
+      </div>
+      <div className={tokenTileFoot}>
+        <TextLine className="w-16" />
+      </div>
+    </div>
+  );
+}
+
+/** A `PositionTile` before its data. */
+export function PositionTileSkeleton() {
+  return (
+    <div aria-hidden className={cn(tileBox, positionTileLayout)}>
+      <div className="flex min-w-0 items-center gap-2 @[24rem]:gap-2.5">
+        <span className={loadingMark} />
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <TextLine row className="w-32" />
+          <TextLine className="w-24" />
+        </div>
+      </div>
+      <div className="col-end-[-1] row-start-1 flex justify-end">
+        <TextLine row className="w-16" />
+      </div>
+      <div className={positionBalancesLayout}>
+        <TextLine className="w-40" />
+      </div>
+    </div>
   );
 }
 

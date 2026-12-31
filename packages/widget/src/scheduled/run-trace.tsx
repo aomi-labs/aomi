@@ -40,10 +40,10 @@ export function RunTrace({ run, live }: { run?: WorkflowRun; live: boolean }) {
       (run?.steps ?? []).map((step, i) => ({
         kind: "tool_call",
         childSeq: step.index ?? i,
-        toolName: step.tool,
-        toolCallId: step.tool_call_id,
-        sourceCallId: step.source_call_id,
-        display: step.display,
+        toolName: step.tool ?? "",
+        toolCallId: step.tool_call_id ?? undefined,
+        sourceCallId: step.source_call_id ?? undefined,
+        display: step.display ?? undefined,
         args: undefined,
         resultPreview: step.detail ?? "",
         running: step.status === "running",
@@ -75,7 +75,7 @@ export function RunTrace({ run, live }: { run?: WorkflowRun; live: boolean }) {
       >
         {live ? (
           <>
-            <LivingMark state="work" step={steps.length} />
+            <LivingMark state="work" />
             <span role="status" className="aui-working-shimmer font-medium">
               Working
             </span>

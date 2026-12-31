@@ -146,6 +146,8 @@ export type Agent = {
     display_name: string;
     status: AgentStatus;
     ready: boolean;
+    /** Sites that may embed it, beside the live config's `allowed_origins`. */
+    sites?: string[];
   };
   /** `digest` is null for a config migrated in without a file. */
   live: (Source & { number: number; digest: string | null; manifest: AgentConfig; packages?: AomiAgentPackageResolution[] }) | null;
@@ -190,6 +192,20 @@ export type Package = {
   slots: SecretSlot[];
   /** Its tool calls wherever it runs; null when the manager sent none. */
   calls: PackageCalls | null;
+};
+
+/** A contract of the live release that is a token, as its publisher sees it. */
+export type PackageToken = {
+  label: string;
+  /** By chain word. */
+  addresses: Record<string, string>;
+  /** Null for a token of Aomi's own list, which names it. */
+  symbol: string | null;
+  name: string | null;
+  /** Its SVG as a data URL. */
+  icon: string | null;
+  /** The label of the token it is a claim on. */
+  underlying: string | null;
 };
 
 /**
@@ -326,6 +342,31 @@ export const RELEASE_ENDPOINTS = {
       listing: raw.listing,
       listed: raw.listed,
     }),
+  }),
+
+  /** Archiving stops chats and keeps the name and its releases. */
+  setArchived: (input: {
+    kind: ReleaseKind;
+    name: string;
+    archived: boolean;
+  }): ManagerRequest<{ archived: boolean }> => ({
+    op: "set_archived",
+    method: "PUT",
+    path: `/api/${input.kind}s/${named(input.name)}/archive`,
+    body: { archived: input.archived },
+    read: (raw) => ({ archived: raw.active === false || raw.status === "inactive" }),
+  }),
+
+  /** The sites that may embed an agent, beside those its aomi.yaml names. */
+  setSites: (input: {
+    name: string;
+    sites: string[];
+  }): ManagerRequest<{ sites: string[] }> => ({
+    op: "set_agent_sites",
+    method: "PUT",
+    path: `/api/agents/${named(input.name)}/sites`,
+    body: { sites: input.sites },
+    read: (raw) => ({ sites: raw.sites ?? [] }),
   }),
 
   /** Set a builder slot's value. The value is never read back. */

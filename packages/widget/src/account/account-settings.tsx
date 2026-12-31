@@ -28,7 +28,7 @@ export function AccountSettings({ onClose }: { onClose?: () => void } = {}) {
   const overview = useAccountOverview();
   const signedIn = Boolean(adapter.accountUser && !adapter.accountGuest);
   const agentQuery = useDisplayQuery({
-    ...agentWalletsQuery(aomi),
+    ...agentWalletsQuery(aomi, true),
     enabled: signedIn,
   });
   const pendingRef = useRef(false);
@@ -206,11 +206,7 @@ export function AccountSettings({ onClose }: { onClose?: () => void } = {}) {
         }
         agentWallets={
           signedIn ? (
-            <AgentWalletsSection
-              rows={adapter.wallets}
-              pending={pending}
-              onActivate={pickWallet}
-            />
+            <AgentWalletsSection rows={adapter.wallets} pending={pending} />
           ) : undefined
         }
         onSignOut={() => {

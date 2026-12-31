@@ -23,34 +23,6 @@ function run(...events: Parameters<typeof sheetReducer>[1][]): SheetState {
 }
 
 describe("wallet sheet steps", () => {
-  it("goes from choose straight to connect for a one-chain wallet", () => {
-    expect(
-      run(
-        { type: "open", mode: "sign-in" },
-        { type: "pick", wallet: "rabby", brand: "Rabby", families: ["evm"] },
-      ),
-    ).toEqual({ step: "connecting", mode: "sign-in", brand: "Rabby" });
-  });
-
-  it("asks for the chain first for a two-chain wallet", () => {
-    expect(
-      run(
-        { type: "open", mode: "add" },
-        {
-          type: "pick",
-          wallet: "phantom",
-          brand: "Phantom",
-          families: ["evm", "svm"],
-        },
-      ),
-    ).toEqual({
-      step: "chain",
-      mode: "add",
-      wallet: "phantom",
-      brand: "Phantom",
-    });
-  });
-
   it("signs right after connect, and a dismissed prompt falls back to Verify", () => {
     const signing = run(
       { type: "open", mode: "sign-in" },

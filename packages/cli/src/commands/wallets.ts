@@ -1,7 +1,17 @@
-import type { AomiAccountWallet } from "@aomi-labs/client";
+import {
+  serviceName,
+  shortAddress,
+  type Aomi,
+  type AomiAccountWallet,
+  type AomiAgentWallet,
+  type AomiWalletFamily,
+} from "@aomi-labs/client";
 import { privateKeyToAccount } from "viem/accounts";
 import {
+  CliError,
+  confirm,
   connect,
+  explained,
   json,
   out,
   table,
@@ -9,6 +19,7 @@ import {
   type ConnectFlags,
 } from "../context";
 import { loadState, updateState } from "../state";
+import { plain } from "../trace";
 
 type Flags = ConnectFlags & { json?: boolean };
 const solana = async () =>
@@ -23,18 +34,53 @@ export function signsWith(wallet: AomiAccountWallet): string {
     const app = wallet.browser_app ?? wallet.provider ?? wallet.label;
     return `you sign in ${app.charAt(0).toUpperCase()}${app.slice(1)}`;
   }
-  if (wallet.ask_mode === "instant") return "signs at once";
-  return wallet.ask_mode === "ask_client"
-    ? "you approve here"
-    : "you approve on Aomi";
+  return MODES[wallet.ask_mode ?? "ask_aomi"];
 }
 
-/** `aomi wallets`: the account's wallets, agent wallets first. */
+const MODES = {
+  instant: "signs at once",
+  ask_client: "you approve here",
+  ask_aomi: "you approve on Aomi",
+};
+
+/** A key that trades for an owner's account on an exchange. */
+function tradingKey(
+  wallet: AomiAgentWallet,
+  own: { connection?: string; pause_all?: boolean },
+): string[] {
+  const { delegation: key, connections, paused, id } = wallet;
+  if (!key) return [];
+  const mode = connections.find(
+    (entry) => entry.key === own.connection,
+  )?.ask_mode;
+  const until = new Date(key.expires_at_ms).toISOString().slice(0, 10);
+  return [
+    id,
+    serviceName(key),
+    "trading key",
+    key.owner,
+    paused || own.pause_all
+      ? "paused"
+      : key.status === "active" && key.expires_at_ms <= Date.now()
+        ? "expired"
+        : key.status === "active"
+          ? `${MODES[mode ?? "ask_aomi"]} until ${until}`
+          : key.status,
+  ];
+}
+
+/** `aomi wallets`: the account's wallets, agent wallets first, then trading keys. */
 export async function list(flags: Flags): Promise<void> {
   const aomi = await connect(flags);
-  const wallets: AomiAccountWallet[] = await aomi.account.wallets.list();
-  if (flags.json) return wallets.forEach((item) => json(item));
-  if (!wallets.length) return out("No wallets yet");
+  const [wallets, agent] = await Promise.all([
+    aomi.account.wallets.list(),
+    aomi.auth.mode === "guest"
+      ? { pause_all: false, wallets: [] }
+      : aomi.account.wallets.agentWallets({ includeDelegations: true }),
+  ]);
+  const keys = agent.wallets.filter((wallet) => wallet.delegation);
+  if (flags.json) return [...wallets, ...keys].forEach((item) => json(item));
+  if (!wallets.length && !keys.length) return out("No wallets yet");
   table([
     ["ID", "NAME", "FAMILY", "ADDRESS", "SIGNS"],
     ...wallets.map((wallet) => [
@@ -44,6 +90,7 @@ export async function list(flags: Flags): Promise<void> {
       wallet.address,
       signsWith(wallet),
     ]),
+    ...keys.map((wallet) => tradingKey(wallet, agent)),
   ]).forEach((line) => out(line));
 }
 
@@ -61,6 +108,84 @@ export async function balance(flags: Flags, id: string): Promise<void> {
         `${network.name}  ${asset.amount} ${asset.symbol}${asset.usd ? `  $${asset.usd}` : ""}`,
       );
   }
+}
+
+const REFUSALS = {
+  invalid_name: "A wallet's name has 1 to 60 characters",
+  agent_wallet_unavailable: "Aomi can't make agent wallets right now",
+  agent_wallet_provider_error: "The key provider didn't answer; try again",
+  agent_wallet_busy:
+    "A trade from this wallet is still open; settle or reject it first: aomi tx",
+  delegation_wallet_scope:
+    "This wallet acts for another service; manage it in Settings on Aomi",
+};
+
+function printAgentWallet(flags: Flags, verb: string, wallet: AomiAgentWallet) {
+  if (flags.json) return json(wallet);
+  out(`${verb} ${wallet.name}`);
+  for (const key of wallet.addresses)
+    out(`${key.wallet_id}  ${key.family}  ${key.address}`);
+}
+
+/** The agent wallet behind one of its `w_` ids, with every key it has. */
+async function agentWallet(aomi: Aomi, id: string): Promise<AomiAgentWallet> {
+  const { wallets } = await explained(
+    aomi.account.wallets.agentWallets(),
+    REFUSALS,
+  );
+  const found = wallets.find(
+    (wallet) =>
+      wallet.id === id || wallet.addresses.some((key) => key.wallet_id === id),
+  );
+  if (!found) throw new CliError(`No agent wallet ${id}; see aomi wallets`);
+  return found;
+}
+
+export async function create(
+  flags: Flags & { family?: AomiWalletFamily },
+  name: string,
+): Promise<void> {
+  const aomi = await connect(flags);
+  const made = await explained(
+    aomi.account.wallets.createAgentWallet({
+      name,
+      families: flags.family && [flags.family],
+    }),
+    REFUSALS,
+  );
+  printAgentWallet(flags, "Created", made);
+}
+
+export async function rename(
+  flags: Flags,
+  id: string,
+  name: string,
+): Promise<void> {
+  const aomi = await connect(flags);
+  const wallet = await agentWallet(aomi, id);
+  const renamed = await explained(
+    aomi.account.wallets.updateAgentWallet(wallet.id, { name }),
+    REFUSALS,
+  );
+  printAgentWallet(flags, "Renamed to", renamed);
+}
+
+/** Hide an agent wallet from chats. Only the Portal can bring it back. */
+export async function archive(
+  flags: Flags & { yes?: boolean },
+  id: string,
+): Promise<void> {
+  const aomi = await connect(flags);
+  const wallet = await agentWallet(aomi, id);
+  const keys = wallet.addresses.map((key) => shortAddress(key.address));
+  const question = `Archive ${wallet.name} (${keys.join(", ")})? Its funds stay in it, and only Settings on Aomi can restore it.`;
+  if (!flags.yes && !(await confirm(plain(question))))
+    throw new CliError("Not archived");
+  const archived = await explained(
+    aomi.account.wallets.updateAgentWallet(wallet.id, { archived: true }),
+    REFUSALS,
+  );
+  printAgentWallet(flags, "Archived", archived);
 }
 
 /** Make `id` the wallet the current thread trades with. */

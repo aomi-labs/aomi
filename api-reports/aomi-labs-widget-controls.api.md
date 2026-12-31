@@ -230,6 +230,7 @@ export type MenuOption = {
     detail?: ReactNode;
     leading?: ReactNode;
     trailing?: ReactNode;
+    end?: ReactNode;
     action?: ReactNode;
     keywords?: string;
     branches?: readonly MenuOption[];

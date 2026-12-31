@@ -126,7 +126,9 @@ describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
       ].post,
     ];
     for (const operation of operations) {
-      expect(operation.security).toEqual([{ aomiOAuth: ["aomi:act"] }]);
+      // Reading a commit needs read; moving one needs execute.
+      const scope = "requestBody" in operation ? "aomi:execute" : "aomi:read";
+      expect(operation.security).toEqual([{ aomiOAuth: [scope] }]);
       expect(operation.parameters).toContainEqual(
         expect.objectContaining({
           name: "x-thread-id",
@@ -161,9 +163,13 @@ describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
       oneOf: expect.arrayContaining([
         { $ref: "#/components/schemas/MessageEvent" },
         { $ref: "#/components/schemas/TurnStateChangedEvent" },
+        { $ref: "#/components/schemas/CommitAdmittedEvent" },
         { $ref: "#/components/schemas/Action" },
       ]),
     });
+    expect(schemas.ConcreteEvent.discriminator.mapping.commit_admitted).toBe(
+      "#/components/schemas/CommitAdmittedEvent",
+    );
     expect(schemas.ConcreteEvent.discriminator.mapping.action).toBe(
       "#/components/schemas/Action",
     );
@@ -190,7 +196,12 @@ describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
         ? variant.properties.type.const
         : variant.allOf[1].properties.type.const,
     );
-    expect(requestTypes).toEqual(["execute_evm", "execute_svm", "sign", "user_input"]);
+    expect(requestTypes).toEqual([
+      "execute_evm",
+      "execute_svm",
+      "sign",
+      "user_input",
+    ]);
     expect(schemas.AssembledEvmTransaction.required).toEqual([
       "chain_id",
       "from",

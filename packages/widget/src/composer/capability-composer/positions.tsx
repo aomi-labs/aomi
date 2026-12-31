@@ -23,7 +23,7 @@ import {
   type TokenGroup,
 } from "@/portfolio/model";
 import type { CapabilityMention, PickerGroup, PickerItem } from "./model";
-import { tokenPickerItem } from "./tokens";
+import { registryTokenMark, tokenPickerItem } from "./tokens";
 import { formatAmount } from "@/lib/format";
 
 /**
@@ -58,7 +58,10 @@ export function positionPickerItem(
     positionMembers: wallets.map((row) => row.position.key),
     description: [
       kindLabel(position.kind),
-      ...(position.kind === "lending" ? [] : [pkg]),
+      // An exchange is its own chain, so the chain already names it.
+      ...(position.kind === "lending" || position.chain.startsWith("service:")
+        ? []
+        : [pkg]),
       tokenChainLabel(position.chain),
       usd === null ? "–" : formatUsd(usd),
       ...(wallets.length > 1 ? [plural(wallets.length, "wallet")] : []),
@@ -164,6 +167,8 @@ export function dollarPickerGroups({
 export function positionItemFromHint(
   hint: Pick<CapabilityHint, "id" | "label" | "package">,
 ): PickerItem {
+  // An exchange trade is its asset: `service:…/<account>/0:long:ETH/<owner>`.
+  const traded = /^service:[^/]+\/[^/]+\/[^/]*:([^/:]+)\//.exec(hint.id)?.[1];
   return {
     key: `position:${hint.id}`,
     kind: "position",
@@ -171,6 +176,10 @@ export function positionItemFromHint(
     label: hint.label || "Position",
     package: hint.package,
     searchText: hint.label ?? "",
-    Icon: hint.package ? traceIcon(`package:${hint.package}`) : StackIcon,
+    Icon: traded
+      ? registryTokenMark(traded)
+      : hint.package
+        ? traceIcon(`package:${hint.package}`)
+        : StackIcon,
   };
 }

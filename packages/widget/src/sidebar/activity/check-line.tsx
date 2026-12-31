@@ -61,15 +61,17 @@ export function CheckLine({
 }: {
   checks: Checks;
   open: boolean;
-  onToggle: () => void;
+  /** Left out when there are no details to open. */
+  onToggle?: () => void;
   controls: string;
 }) {
   const name = parts.map(({ full }) => full).join(" · ");
   return (
     <button
       type="button"
-      aria-expanded={open}
-      aria-controls={controls}
+      disabled={!onToggle}
+      aria-expanded={onToggle && open}
+      aria-controls={onToggle && controls}
       aria-label={name}
       title={name}
       onClick={onToggle}
@@ -97,10 +99,12 @@ export function CheckLine({
           ))}
         </span>
       </span>
-      <FoldCaret
-        open={open}
-        className="group-hover/facts:text-aomi-fg ml-auto size-3"
-      />
+      {onToggle ? (
+        <FoldCaret
+          open={open}
+          className="group-hover/facts:text-aomi-fg ml-auto size-3"
+        />
+      ) : null}
     </button>
   );
 }

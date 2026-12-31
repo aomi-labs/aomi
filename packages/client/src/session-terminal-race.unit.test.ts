@@ -863,10 +863,10 @@ describe("ClientSession merges Start, history and live delivery", () => {
   };
   const admitted: Event = {
     ...meta(3),
-    type: "message",
-    sender: "agent",
-    message_key: "question",
-    content: "Which amount?",
+    type: "commit_admitted",
+    operation_id: "one",
+    commit_id: "one",
+    wait: "approval",
   };
   const waiting = [
     user,
@@ -874,8 +874,98 @@ describe("ClientSession merges Start, history and live delivery", () => {
     admitted,
     state(4, "awaiting_action"),
   ];
+  const callback = "broadcast-terminal:one";
+  const nestedWaiting: Event[] = [
+    ...waiting,
+    state(5, "complete"),
+    state(6, "processing", callback),
+    {
+      ...admitted,
+      ...meta(7, callback),
+      commit_id: "two",
+      operation_id: "two",
+      wait: "signature",
+    },
+    state(8, "awaiting_action", callback),
+  ];
   const durable = (events: Event[], extra: Partial<EventPage> = {}) =>
     page(events, { stream_epoch: "first", ...extra });
+
+  it("binds an accepted Start after a faster history page without duplicating its user or rolling back Stop", async () => {
+    const { session, start, client } = setup();
+    const response = deferred<EventPage>();
+    start.mockReturnValueOnce(response.promise);
+    const sent = session.sendAsync("Explain");
+    await Promise.resolve();
+    expect(session.getSnapshot().pendingUserMessage).toBe("Explain");
+    vi.spyOn(client.agent, "poll").mockResolvedValueOnce(durable(waiting));
+    await session.sync();
+    expect(session.getSnapshot().pendingUserMessage).toBeUndefined();
+    const seen: string[] = [];
+    session.subscribe(() => seen.push(session.getSnapshot().turnState ?? ""));
+    response.resolve(
+      durable([user, state(2, "processing")], { started_turn_id: "turn-1" }),
+    );
+    await sent;
+    expect(seen).not.toContain("processing");
+    expect(session.getSnapshot()).toMatchObject({
+      turnId: "turn-1",
+      turnState: "awaiting_action",
+      isStreaming: true,
+      isStartUncertain: false,
+      cursor: "cursor-4",
+      messages: [user],
+      events: waiting,
+    });
+    expect(session.getSnapshot().pendingUserMessage).toBeUndefined();
+    expect(start).toHaveBeenCalledOnce();
+    session.close();
+  });
+
+  it.each(["pending", "uncertain"])(
+    "keeps Stop on a verified callback after a %s Start",
+    async (ack) => {
+      const { session, start, client, interrupt } = setup();
+      const poll = vi
+        .spyOn(client.agent, "poll")
+        .mockResolvedValueOnce(durable(nestedWaiting));
+      if (ack === "pending") {
+        const response = deferred<EventPage>();
+        start.mockReturnValueOnce(response.promise);
+        const sent = session.sendAsync("Explain");
+        await Promise.resolve();
+        await session.sync();
+        response.resolve(durable([user], { started_turn_id: "turn-1" }));
+        await sent;
+        expect(session.getSnapshot()).toMatchObject({
+          turnId: callback,
+          turnState: "awaiting_action",
+        });
+        expect(start).toHaveBeenCalledOnce();
+      } else {
+        start
+          .mockRejectedValueOnce(new TypeError("Lost Start"))
+          .mockResolvedValueOnce(durable([], { started_turn_id: "turn-1" }));
+        await expect(session.sendAsync("Explain")).rejects.toThrow(
+          "Lost Start",
+        );
+      }
+      interrupt.mockResolvedValueOnce(
+        durable([state(9, "interrupted", callback)], {
+          terminal_turn: { turn_id: callback, state: "interrupted" },
+        }),
+      );
+      await session.interrupt();
+      expect(poll).toHaveBeenCalledOnce();
+      expect(interrupt).toHaveBeenCalledExactlyOnceWith(sessionId, callback);
+      expect(
+        new Set(start.mock.calls.map(([, options]) => options?.idempotencyKey))
+          .size,
+      ).toBe(1);
+      expect(session.getSnapshot().isStartUncertain).toBe(false);
+      session.close();
+    },
+  );
 
   it("does not give a different turn ownership of a same-text optimistic message", async () => {
     const { session, start, client } = setup();
@@ -995,6 +1085,54 @@ describe("ClientSession merges Start, history and live delivery", () => {
     );
     await newRead;
     expect(session.getSnapshot().turnState).toBe("complete");
+    session.close();
+  });
+
+  it("does not reopen an exhausted wallet delivery when its view is missing on reload", async () => {
+    const { session, client } = setup();
+    vi.spyOn(client.agent, "poll").mockResolvedValueOnce(
+      durable([...waiting, state(5, "failed")]),
+    );
+    await session.fetchCurrentState();
+    expect(session.getSnapshot()).toMatchObject({
+      turnId: "turn-1",
+      turnState: "failed",
+      isStreaming: false,
+    });
+    session.close();
+  });
+
+  it("follows a restored prompt through a nested signature without a provider answer between them", async () => {
+    vi.useFakeTimers();
+    const { session, client, start, streams, interrupt } = setup();
+    vi.spyOn(client.agent, "poll").mockResolvedValueOnce(durable(waiting));
+    await session.fetchCurrentState();
+    await vi.advanceTimersByTimeAsync(0);
+    streams[0]!("page", durable([state(5, "complete")]));
+    streams[0]!("page", durable(nestedWaiting.slice(5)));
+    // A replay, a trailing answer for the parent or an unrelated terminal
+    // notification must not supersede the active callback's second prompt.
+    streams[0]!(
+      "page",
+      durable([...nestedWaiting, answer(9), state(10, "complete", "other")]),
+    );
+    expect(session.getSnapshot()).toMatchObject({
+      turnId: callback,
+      turnState: "awaiting_action",
+      isStreaming: true,
+    });
+    interrupt.mockResolvedValueOnce(
+      durable([state(11, "interrupted", callback)], {
+        terminal_turn: { turn_id: callback, state: "interrupted" },
+      }),
+    );
+    await session.interrupt();
+    expect(interrupt).toHaveBeenCalledExactlyOnceWith(sessionId, callback);
+    expect(session.getSnapshot()).toMatchObject({
+      stoppedTurnId: callback,
+      isStreaming: false,
+    });
+    expect(start).not.toHaveBeenCalled();
     session.close();
   });
 

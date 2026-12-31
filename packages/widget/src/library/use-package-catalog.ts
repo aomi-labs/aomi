@@ -5,6 +5,7 @@ import {
   useAomiRuntime,
   useAuthEndpoints,
   useDisplayQuery,
+  type DisplayCache,
   type DisplayQuery,
 } from "@aomi-labs/react";
 import {
@@ -25,7 +26,34 @@ export function packageCatalogQuery(
   return {
     resource: "account-packages",
     parameters: ["library", accountUserId ?? "guest", threadId ?? ""],
-    fetcher: (signal) => aomi.account.packages.list({ threadId, signal }),
+    fetcher: async (signal) =>
+      inThread(
+        await aomi.account.packages.list({ threadId, signal }),
+        threadId,
+      ),
+  };
+}
+
+/**
+ * An unlisted package's icon is served only to someone whose Library shows
+ * the package. A chat's agent can show one no other chat does, so its rows'
+ * icon addresses name the chat.
+ */
+function inThread(
+  catalog: AomiPackageCatalog,
+  threadId?: string,
+): AomiPackageCatalog {
+  if (!threadId) return catalog;
+  return {
+    ...catalog,
+    packages: catalog.packages.map((row) =>
+      row.icon_url?.startsWith("/api/account/")
+        ? {
+            ...row,
+            icon_url: `${row.icon_url}?thread_id=${encodeURIComponent(threadId)}`,
+          }
+        : row,
+    ),
   };
 }
 
@@ -40,6 +68,18 @@ export function publicPackageQuery(
         .getPublicCatalog("packages", { signal })
         .then(parsePackageCatalog),
   };
+}
+
+/** The rows this account read last, in any chat. */
+function lastCatalog(cache: DisplayCache, accountUserId: string) {
+  return cache.client
+    .getQueryCache()
+    .findAll({
+      queryKey: cache.key("account-packages", ["library", accountUserId]),
+      predicate: (query) => query.state.data !== undefined,
+    })
+    .sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt)[0]?.state
+    .data as AomiPackageCatalog | undefined;
 }
 
 /**
@@ -58,8 +98,15 @@ export function usePackageCatalog(accountUserId?: string, threadId?: string) {
     enabled: !signedIn,
   });
   const query = signedIn ? account : guest;
+  // Most chats share one agent, so another chat's rows stand in while this
+  // chat's own load. The server checks every change against this chat.
+  const catalog =
+    account.data ??
+    (signedIn && cache && !account.error
+      ? lastCatalog(cache, accountUserId)
+      : undefined);
   const rows: readonly AomiPublicPackage[] | null = signedIn
-    ? (account.data?.packages ?? null)
+    ? (catalog?.packages ?? null)
     : (guest.data ?? null);
   const failure: LoadFailure | null = query.error
     ? signedIn
@@ -68,7 +115,7 @@ export function usePackageCatalog(accountUserId?: string, threadId?: string) {
     : null;
   return {
     rows,
-    agent: account.data?.agent.display_name ?? "Your agent",
+    agent: catalog?.agent.display_name ?? "Your agent",
     failure,
     // A choice or a key is the account's: every chat's rows are old after one,
     // and "@" reads them.

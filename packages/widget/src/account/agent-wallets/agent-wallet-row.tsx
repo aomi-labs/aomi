@@ -2,74 +2,25 @@
 
 import type { ReactNode } from "react";
 import {
-  ArchiveIcon,
-  BoxArrowUpIcon,
-  PauseIcon,
-  PencilSimpleIcon,
-  PlayIcon,
-  SlidersHorizontalIcon,
+  CalendarBlankIcon,
+  ClockIcon,
+  WarningCircleIcon,
 } from "@/icons/ui-icons";
-import type { AomiAgentWallet } from "@aomi-labs/client";
+import { ago } from "@/lib/format";
+import { walletCapabilities } from "./agent-wallet-model";
+import { serviceName, type AomiAgentWallet } from "@aomi-labs/client";
 import { useRenameDialog } from "@/ui/aomi/rename-dialog";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
-import type { MenuItem } from "@/account/account-management/controls";
 import { WalletLine } from "@/account/account-management/wallet-rows";
 import { AGENT_WALLET } from "@/account/account-management/wallet-model";
 import { PausedMeta } from "@/account/account-management/labels";
 
-/** What a wallet's ⋯ menu and Manage sheet can do. */
+/** What a wallet's Manage sheet can do. */
 export type AgentWalletActions = {
-  onManage: (wallet: AomiAgentWallet) => void;
   onRename: (wallet: AomiAgentWallet, name: string) => Promise<boolean>;
   onPause: (wallet: AomiAgentWallet, paused: boolean) => void;
   onArchive: (wallet: AomiAgentWallet, archived: boolean) => void;
 };
-
-/** The ⋯ items every agent wallet row shares: Manage, Rename, Pause, Archive. */
-function agentWalletItems(
-  wallet: AomiAgentWallet,
-  actions: AgentWalletActions,
-  rename: () => void,
-): MenuItem[] {
-  const archived = wallet.archived_at !== null;
-  const items: MenuItem[] = [
-    {
-      label: "Manage",
-      icon: SlidersHorizontalIcon,
-      onSelect: () => actions.onManage(wallet),
-    },
-  ];
-  if (!archived)
-    items.push(
-      { label: "Rename", icon: PencilSimpleIcon, onSelect: rename },
-      wallet.paused
-        ? {
-            label: "Resume",
-            icon: PlayIcon,
-            onSelect: () => actions.onPause(wallet, false),
-          }
-        : {
-            label: "Pause",
-            icon: PauseIcon,
-            onSelect: () => actions.onPause(wallet, true),
-          },
-    );
-  items.push(
-    archived
-      ? {
-          label: "Restore",
-          icon: BoxArrowUpIcon,
-          onSelect: () => actions.onArchive(wallet, false),
-        }
-      : {
-          label: "Archive",
-          icon: ArchiveIcon,
-          danger: true,
-          onSelect: () => actions.onArchive(wallet, true),
-        },
-  );
-  return items;
-}
 
 /** Opens the Rename dialog for an agent wallet. */
 export function useRenameWallet(onRename: AgentWalletActions["onRename"]): {
@@ -90,42 +41,68 @@ export function useRenameWallet(onRename: AgentWalletActions["onRename"]): {
   };
 }
 
-/** One agent wallet: its EVM and SVM addresses, Paused, and its ⋯ menu. */
+/** One agent wallet, or an exchange's trading key, on one line. */
 export function AgentWalletRow({
   wallet,
   rows,
+  owner,
   pausedAll,
   pending,
-  onActivate,
-  ...actions
-}: AgentWalletActions & {
+  onManage,
+}: {
   wallet: AomiAgentWallet;
-  /** The kit's rows for its addresses; they carry Active and the pick. */
+  /** The kit's rows for its addresses; they carry which one is in use. */
   rows: WalletRow[];
+  /** A trading key's wallet, by its name in the account. */
+  owner?: string;
   pausedAll: boolean;
   pending: string | null;
-  onActivate?: (rows: WalletRow[]) => void;
+  onManage: () => void;
 }) {
-  const { renameWallet, dialog } = useRenameWallet(actions.onRename);
   const paused = wallet.paused || pausedAll;
+  const { delegation, last_used_at: used } = wallet;
+  const { attention } = walletCapabilities(wallet);
   return (
-    <div
-      data-agent-wallet={wallet.id}
-      data-paused={paused || undefined}
-      className="border-aomi-border border-t [[data-band]+&]:border-t-0 [[data-band]+*>&]:border-t-0"
-    >
+    <div data-agent-wallet={wallet.id} data-paused={paused || undefined}>
       <WalletLine
         rows={rows}
-        name={wallet.name}
-        brand={AGENT_WALLET}
-        state={paused ? <PausedMeta /> : null}
-        dim={paused}
-        items={agentWalletItems(wallet, actions, () => renameWallet(wallet))}
+        name={delegation ? serviceName(delegation) : wallet.name}
+        brand={delegation ?? AGENT_WALLET}
+        note={
+          delegation
+            ? `Trades for ${owner}`
+            : wallet.agent && `Made in ${wallet.agent.label}`
+        }
+        minorNote={!delegation}
+        status={
+          attention ? (
+            { Icon: WarningCircleIcon, label: attention }
+          ) : paused ? (
+            <PausedMeta />
+          ) : (
+            {
+              Icon: ClockIcon,
+              label: used === null ? "Not used yet" : `Used ${ago(used)}`,
+            }
+          )
+        }
+        detail={
+          delegation && !attention ? (
+            <span className="type-meta text-aomi-muted flex w-[212px] shrink-0 items-center gap-1.5 @max-lg:hidden">
+              <CalendarBlankIcon aria-hidden className="-ml-1 size-3.5" />
+              Until{" "}
+              {new Date(delegation.expires_at_ms).toLocaleDateString(
+                undefined,
+                { dateStyle: "medium" },
+              )}
+            </span>
+          ) : undefined
+        }
+        dim={paused || Boolean(attention)}
         busy={pending === `agent:${wallet.id}`}
         pending={pending}
-        onActivate={wallet.archived_at === null ? onActivate : undefined}
+        onOpen={onManage}
       />
-      {dialog}
     </div>
   );
 }

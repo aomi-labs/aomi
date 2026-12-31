@@ -2,13 +2,17 @@
 
 import { useContext } from "react";
 import { CaretRightIcon } from "@/icons/ui-icons";
-import type { AomiAccountConnection, AomiAskMode } from "@aomi-labs/client";
+import type {
+  AomiAccountConnection,
+  AomiAgentWallet,
+  AomiAskMode,
+} from "@aomi-labs/client";
 import { useDisplayQuery } from "@aomi-labs/react";
 import { ListGroup, ListRow } from "@/ui/aomi/list-group";
 import { SectionHeader } from "@/ui/aomi/section-header";
 import { Notice } from "@/ui/aomi/notice";
 import { useShellAomi } from "@/account/transport";
-import { agentWalletsQuery, connectionsQuery } from "@/account/account-queries";
+import { connectionsQuery } from "@/account/account-queries";
 import {
   requestSettingsOpen,
   SettingsNavContext,
@@ -24,7 +28,6 @@ import {
   usePage,
 } from "./wallet-view";
 
-// Portal is filtered out here, so KIND_LABEL's "This website" never shows.
 const connectionLine = (connection: AomiAccountConnection) => {
   if (connection.kind !== "telegram")
     return connection.detail ?? KIND_LABEL[connection.kind];
@@ -44,34 +47,32 @@ export function ConnectionAskModes({
   onClose,
 }: {
   /** The agent wallet whose ask modes this sets; omitted, the ask modes are fixed. */
-  agentWallet?: { id: string; name: string };
+  agentWallet?: AomiAgentWallet;
   disabled?: boolean;
   /** Close the sheet before "Connections" moves the page. */
   onClose: () => void;
 }) {
   const aomi = useShellAomi();
   const connections = useDisplayQuery(connectionsQuery(aomi));
-  const agents = useDisplayQuery(agentWalletsQuery(aomi));
   const goTo = useContext(SettingsNavContext);
   const { write, saving, error, dialog } = useAccessWrite();
-  const rows = (connections.data?.connections ?? []).filter(
-    (connection) => connection.kind !== "portal",
-  );
+  const all = connections.data?.connections ?? [];
+  // The connected ones only. The wallet's own `connections` also keep the
+  // settings of clients that are gone, by raw key, so they only give the modes.
+  // A sign-in wallet leaves out Aomi: it signs there like everywhere else.
+  const rows = agentWallet
+    ? all
+    : all.filter((connection) => connection.kind !== "portal");
   const { page, setPage, shown } = usePage(rows, PAGE_SIZE);
-  const judged = agents.data?.wallets.find(
-    (wallet) => wallet.id === agentWallet?.id,
-  )?.connections;
-  // A save in flight shows what it will hold; else the server's ask mode.
-  const askModeOf = (connection: AomiAccountConnection): AomiAskMode =>
-    saving[connection.key]?.find((entry) => entry.id === agentWallet?.id)
-      ?.ask_mode ??
-    judged?.find((entry) => entry.key === connection.key)?.ask_mode ??
+  const askModeOf = (key: string): AomiAskMode =>
+    saving[key]?.find((entry) => entry.id === agentWallet?.id)?.ask_mode ??
+    agentWallet?.connections.find((entry) => entry.key === key)?.ask_mode ??
     "ask_aomi";
   return (
     <section className="flex flex-col gap-2">
       <SectionHeader
         title="Who can use it"
-        count={rows.length}
+        count={connections.data ? rows.length : undefined}
         action={
           <>
             <Pager
@@ -95,20 +96,19 @@ export function ConnectionAskModes({
         }
       />
       {error ? <Notice>{error}</Notice> : null}
+      {connections.isError && !connections.data && (
+        <Notice>Couldn’t load connection settings.</Notice>
+      )}
       {shown.length ? (
         <ListGroup>
           {shown.map((connection) => {
+            const { key, kind } = connection;
             const title = connectionTitle(connection);
             return (
               <ListRow
-                key={connection.key}
-                data-connection-ask-mode={connection.key}
-                leading={
-                  <ConnectionMark
-                    kind={connection.kind}
-                    name={connection.name}
-                  />
-                }
+                key={key}
+                data-connection-ask-mode={key}
+                leading={<ConnectionMark kind={kind} name={title} />}
                 title={title}
                 description={connectionLine(connection)}
                 trailing={
@@ -116,9 +116,14 @@ export function ConnectionAskModes({
                     <AskModeSelect
                       wallet={agentWallet.name}
                       client={title}
-                      askMode={askModeOf(connection)}
-                      askOnly={connection.ask_only}
-                      disabled={disabled || Boolean(saving[connection.key])}
+                      askMode={askModeOf(key)}
+                      portal={kind === "portal"}
+                      askOnly={
+                        agentWallet.delegation?.ask_only || connection.ask_only
+                      }
+                      disabled={
+                        disabled || connections.isError || Boolean(saving[key])
+                      }
                       onChange={(askMode) =>
                         void write(connection, agentWallet, askMode, title)
                       }
@@ -131,7 +136,7 @@ export function ConnectionAskModes({
             );
           })}
         </ListGroup>
-      ) : (
+      ) : agentWallet || !connections.data ? null : (
         <p className="type-meta text-aomi-muted">
           Only you, here in Aomi. Agents, bots and your terminal show up here
           once they connect.

@@ -6,14 +6,12 @@ import { GoogleLogoIcon } from "@/icons/ui-icons";
 import { AomiButton } from "@/ui/aomi/button";
 import { ListGroup } from "@/ui/aomi/list-group";
 import { SectionHeader } from "@/ui/aomi/section-header";
+import { testIds } from "@/test-ids";
 import { useAomiWalletKit } from "@/wallet/context";
 import { WalletSignInOptionsContext } from "@/wallet/picker/picker-context";
 import { useApprovalAuthority } from "@/commit/approval-authority";
-import {
-  buildWalletChoices,
-  familiesText,
-  type WalletChoice,
-} from "./wallet-options";
+import { FamilyMark } from "@/icons/family-mark";
+import { buildWalletChoices } from "./wallet-options";
 import type { SheetMode } from "./sheet-machine";
 import type { SheetFlow } from "./use-sheet-flow";
 import type { SheetPurpose } from "./wallet-picker-context";
@@ -21,7 +19,12 @@ import { AomiMark } from "@/ui/aomi-mark";
 import { Notice } from "@/ui/aomi/notice";
 import { BrandMark, ChoiceRow } from "./sheet-parts";
 
-/** One list: an agent wallet, social sign-in, then installed wallets and the rest. */
+const FAMILIES = [
+  { family: "evm", title: "EVM networks" },
+  { family: "svm", title: "Solana" },
+] as const;
+
+/** An agent wallet and social sign-in, then each family's wallets, installed first. */
 export function ChooseStep({
   mode,
   error,
@@ -81,16 +84,27 @@ export function ChooseStep({
   // Adding to a signed-in account can also create a wallet Aomi hosts, from
   // the portal only: an embed on a partner site can't create one.
   const agent = mode === "add" && !kit.accountGuest && approvalAuthority;
-  const walletRow = (choice: WalletChoice) => (
-    <ChoiceRow
-      key={choice.id}
-      leading={<BrandMark brand={choice.id} iconUrl={choice.iconUrl} />}
-      title={choice.label}
-      description={choice.description}
-      detail={familiesText(choice.families)}
-      onClick={() => flow.pick(choice)}
-    />
-  );
+  // Phantom has both families, so it is in both lists: the heading says which.
+  const wallets = FAMILIES.map(({ family, title }) => {
+    const rows = choices.filter((choice) => choice.options[family]);
+    return rows.length ? (
+      <section key={family} aria-label={title} className="flex flex-col gap-2">
+        <SectionHeader mark={<FamilyMark family={family} />} title={title} />
+        <ListGroup>
+          {rows.map((choice) => (
+            <ChoiceRow
+              key={choice.id}
+              testId={`${testIds.signInChoice}-${family}-${choice.id}`}
+              leading={<BrandMark brand={choice.id} iconUrl={choice.iconUrl} />}
+              title={choice.label}
+              description={choice.description}
+              onClick={() => flow.pick(choice, family)}
+            />
+          ))}
+        </ListGroup>
+      </section>
+    ) : null;
+  });
 
   return (
     <>
@@ -106,22 +120,7 @@ export function ChooseStep({
         onClose={flow.close}
       />
       <div className={sheetBody}>
-        {purpose?.plan?.length ? (
-          <section
-            data-sheet-purpose
-            className="border-aomi-border rounded-card border px-4 py-3"
-          >
-            <h3 className="type-section">{purpose.text}</h3>
-            <dl className="type-row my-2 grid gap-1 font-normal">
-              {purpose.plan.map(({ label, value }) => (
-                <div key={label} className="flex justify-between gap-4">
-                  <dt className="text-aomi-muted">{label}</dt>
-                  <dd className="m-0 font-medium tabular-nums">{value}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-        ) : purpose && !purpose.title ? (
+        {purpose && !purpose.title ? (
           <p
             data-sheet-purpose
             className="rounded-control bg-aomi-surface-2 type-meta text-aomi-muted flex items-center gap-2 px-2.5 py-1.5 [&_svg]:size-4 [&_svg]:shrink-0"
@@ -145,23 +144,18 @@ export function ChooseStep({
             {google.label}
           </AomiButton>
         )}
+        {wallet && alternatives.length ? (
+          <section className="flex flex-col gap-2">
+            <SectionHeader title="Other ways to sign in" />
+            <ListGroup>{alternatives.map(choiceRow)}</ListGroup>
+          </section>
+        ) : null}
         {wallet ? (
-          <>
-            {alternatives.length ? (
-              <section className="flex flex-col gap-2">
-                <SectionHeader title="Other ways to sign in" />
-                <ListGroup>{alternatives.map(choiceRow)}</ListGroup>
-              </section>
-            ) : null}
-            <section className="flex flex-col gap-2">
-              <SectionHeader title="Wallets" detail="Optional" />
-              <ListGroup>
-                {choiceRow(wallet)}
-                {choices.map(walletRow)}
-              </ListGroup>
-            </section>
-          </>
-        ) : agent || alternatives.length || choices.length ? (
+          <section className="flex flex-col gap-2">
+            <SectionHeader title="Wallets" detail="Optional" />
+            <ListGroup>{choiceRow(wallet)}</ListGroup>
+          </section>
+        ) : agent || alternatives.length ? (
           <ListGroup>
             {agent ? (
               <ChoiceRow
@@ -175,14 +169,23 @@ export function ChooseStep({
                 }
                 title="New agent wallet"
                 description="No extension needed"
-                detail="EVM/SVM"
+                detail={
+                  <span
+                    role="img"
+                    aria-label="Solana and EVM networks"
+                    className="flex items-center gap-2"
+                  >
+                    <FamilyMark family="svm" />
+                    <FamilyMark family="evm" />
+                  </span>
+                }
                 onClick={flow.newAgentWallet}
               />
             ) : null}
             {alternatives.map(choiceRow)}
-            {choices.map(walletRow)}
           </ListGroup>
         ) : null}
+        {wallets}
       </div>
     </>
   );

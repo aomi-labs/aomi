@@ -120,6 +120,7 @@ it.each([
 
 it.each([
   ["/?thread=a&agent=x", "/chat/a?agent=x"],
+  ["/?agent=alice%2Fhelper&lock_agent=1", "/agent/alice/helper"],
   ["/?page=portfolio", "/portfolio"],
   ["/?page=portfolio&thread=a", "/chat/a"],
 ])("sends the old link %s to %s", async (from, to) => {
@@ -168,6 +169,16 @@ it("names a new chat in the URL when it is saved, without a history step", async
   expect(window.history.length).toBe(steps);
   expect(runtime.create).not.toHaveBeenCalled();
   expect(runtime.select).not.toHaveBeenCalled();
+});
+
+it("keeps a chat started on an agent's page there", async () => {
+  await start("/agent/alice/helper");
+  expect(url()).toBe("/agent/alice/helper");
+  save("new");
+  await view.rerender();
+  await waitFor(() => expect(url()).toBe("/agent/alice/helper/new"));
+  expect(runtime.create).not.toHaveBeenCalled();
+  expect(runtime.notify).not.toHaveBeenCalled();
 });
 
 it("does not leave a page when the chat under it is saved", async () => {

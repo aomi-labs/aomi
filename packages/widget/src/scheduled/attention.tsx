@@ -7,7 +7,7 @@ import { SectionHeader } from "@/ui/aomi/section-header";
 import { STATES } from "@/ui/aomi/states";
 import { State } from "./ledger";
 import { Mark } from "./mark";
-import { runState } from "./model";
+import { runState, runTitle } from "./model";
 import { ReviewCaption } from "./receipt";
 import { When } from "./when";
 
@@ -54,7 +54,11 @@ export function Attention({
             <Mark workflow={workflow(run.workflow_id)} kind={run.kind} />
             <span className="min-w-0 flex-1">
               <span className="type-row text-aomi-fg block truncate">
-                {run.name}
+                {runTitle(
+                  run.name,
+                  run.workflow_run,
+                  workflow(run.workflow_id),
+                )}
               </span>
               <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5">
                 <When at={run.started_at} />

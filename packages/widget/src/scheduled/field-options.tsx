@@ -43,7 +43,7 @@ export function replaceInput(
     if (f.total?.input === name) return { ...f, total: ref };
     if (f.max?.balanceOf.input === name)
       return { ...f, max: { balanceOf: ref } };
-    if (typeof f.asset === "object" && f.asset.input === name)
+    if (typeof f.asset === "object" && f.asset?.input === name)
       return { ...f, asset: ref };
     return f;
   });
@@ -60,7 +60,7 @@ function AmountOptions({ field, fields, change }: Props) {
         look="field"
         label="Amount unit"
         value={
-          typeof field.asset === "object"
+          field.asset && typeof field.asset === "object"
             ? "field:" + field.asset.input
             : fixed
               ? "fixed"

@@ -8,7 +8,7 @@ wrapper then deletes the sandbox with a token that can delete only that
 sandbox. A hard sandbox lifetime bounds everything else.
 
 A seed is a stopped, persistent sandbox holding main's warm caches. A run of
-the seed workflow on main refreshes a fork of the previous seed; when its job
+the seed workflow on main always starts from the base image; when its job
 succeeds that sandbox is sanitized, stopped and sealed as the newest seed.
 
 This process holds no state outside one run attempt. It exits once no
@@ -17,6 +17,7 @@ non-Daytona job is left that could still queue a Daytona job.
 from __future__ import annotations
 
 import argparse
+import hashlib
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -28,24 +29,21 @@ import threading
 import time
 
 # A fork keeps its seed's size, so there is one size. Daytona counts cores of
-# two vCPUs. Runners with one label are interchangeable across runs, so seed
-# runners, and every runner of a public repository, join an organization
-# runner group that only trusted workflows on main can use (--runner-group).
+# two vCPUs. Job runners share one label and are interchangeable across runs;
+# a seed runner's label names its run. Seed runners, and every runner of a
+# public repository, join an organization runner group that only trusted
+# workflows on main can use (--runner-group).
 LABEL = "daytona-16vcpu-ubuntu-2404"
-SEED_LABEL = f"{LABEL}-seed"
 CORES = 8
 MEMORY_GIB = 32
-# Sealed seeds kept; older ones are deleted once a new one is sealed.
+# Sealed seeds kept; every seed run deletes the older ones.
 SEED_KEEP = 2
 # Daytona caps a lifetime at a day, and a start re-arms it: a sealed seed's
 # lifetime stops it, which it already is. Jobs ignore a seed older than
-# SEED_MAX_AGE_SECONDS and boot the base image cold; the next seal deletes it.
+# SEED_MAX_AGE_SECONDS and boot the base image cold.
 SEED_LIFETIME_SECONDS = 86400
 SEED_MAX_AGE_SECONDS = 7 * 86400
-# A seed refresh forks the previous seed until this many refreshes have piled
-# up old dependency versions and BuildKit layers, or its disk is this full;
-# then it starts cold from the base image.
-SEED_GENERATIONS = 7
+# A seed this full is not sealed: a PR job's fork needs the rest of the disk.
 SEED_DISK_PERCENT = 70
 SEED_WORKFLOW = ".github/workflows/ci-daytona-seed.yml"
 MAIN_EVENTS = {"push", "schedule", "workflow_dispatch"}
@@ -64,17 +62,22 @@ POLL_SECONDS = 10
 # Exit only after the run has looked finished for this long: GitHub creates a
 # dependent job a moment after its needs complete.
 SETTLE_SECONDS = 30
-# A sandbox whose runner GitHub has not listed by then failed to start.
+# Bound a launch, including Daytona's asynchronous create/start queue.
 BOOT_SECONDS = 600
-# A fork starts in about five seconds; now and then Daytona leaves one stopped,
-# and a fresh fork starts at once.
-START_SECONDS = 45
+# GitHub can take a moment to list a JIT registration after a long boot.
+REGISTER_GRACE_SECONDS = 60
+# A transport failure can mean the server accepted the request. Reconcile only
+# with the identical submission and key, never a new sandbox in its place.
+SUBMISSION_ATTEMPTS = 3
 # GitHub marks a runner busy a moment before the jobs API shows its job
 # started. A busy runner whose job is not visible yet covers a queued job for
 # this long; after that it is taken to run another run's job.
 ASSIGN_SECONDS = 60
 # Failed attempts with queued work trigger the separate recovery job.
 MAX_LAUNCH_FAILURES = 5
+# Daytona answers these while a fork it accepted is still settling. The SDK
+# retries only SANDBOX_TRANSITION_IN_PROGRESS, so these two are retried here.
+SETTLING_CONFLICTS = ("sandbox is pending, not startable", "a fork of this sandbox is already in progress")
 DAYTONA_API = "https://api.daytona.com"
 GITHUB_API = "https://api.github.com"
 
@@ -101,8 +104,8 @@ exit "$status"
 # systemd-resolved the sandbox does not run. A seed's fork already has the
 # builder, with main's BuildKit state. Garbage collection is off so that the
 # seed keeps every image's Cargo cache mounts: by default BuildKit keeps about
-# a tenth of the disk. A seed's growth is bounded by SEED_GENERATIONS and
-# SEED_DISK_PERCENT instead, and job sandboxes are discarded.
+# a tenth of the disk. No sandbox accumulates state across runs: every seed
+# starts from the base image, and job sandboxes are discarded.
 DOCKER_PREFLIGHT = """set -eu
 install -d -o ci-runner -g ci-runner /home/runner
 chgrp docker /var/run/docker.sock
@@ -145,6 +148,13 @@ df --output=pcent / | tail -1 | tr -dc 0-9
 
 def log(event: str, **details) -> None:
     print(json.dumps({"event": event, "t": round(time.time(), 1), **details}), flush=True)
+
+
+def submission_key(name: str, kind: str, parent: str = "") -> str:
+    # Stable across identical retries (including a successor provisioner).
+    # A distinct parent gets a distinct key only after a definite rejection.
+    raw = json.dumps([name, kind, parent], separators=(",", ":")).encode()
+    return "aomi-ci-" + hashlib.sha256(raw).hexdigest()
 
 
 class GitHub:
@@ -192,10 +202,15 @@ class Runner:
     name: str
     sandbox: object = None
     runner_id: int | None = None
-    generation: int = 0  # of the seed this sandbox would become
     seen: bool = False  # GitHub has listed the registration at least once
     busy_since: float | None = None
     created: float = field(default_factory=time.monotonic)
+    launching: bool = True  # launch owns cleanup until it returns
+    retiring: bool = False
+    ready_at: float | None = None
+    uncertain: bool = False
+    fork_parent: str | None = None
+    recovered: list = field(default_factory=list)
 
 
 def admit(run: dict, repository: str, main: str) -> str | None:
@@ -212,22 +227,14 @@ def admit(run: dict, repository: str, main: str) -> str | None:
     return "jobs" if event == "pull_request" or run["head_branch"] == main else None
 
 
+def run_label(mode: str, run_id: int) -> str:
+    """The runner label of a run's Daytona jobs."""
+    return f"{LABEL}-seed-{run_id}" if mode == "seed" else LABEL
+
+
 def queued(jobs: list[dict], label: str) -> int:
     """Queued jobs whose only label is label."""
     return sum(1 for job in jobs if job.get("labels") == [label] and job["status"] == "queued")
-
-
-def seed_parent(seeds: list, mode: str):
-    """The sealed seed a new sandbox forks, or None to boot the base image.
-
-    seeds: the repository's sealed seeds of the base image, newest first."""
-    if not seeds:
-        return None
-    newest = seeds[0]
-    if mode == "seed" and (int(newest.labels["generation"]) + 1 >= SEED_GENERATIONS
-                           or int(newest.labels["disk"]) >= SEED_DISK_PERCENT):
-        return None
-    return newest
 
 
 def settled(run: dict, jobs: list[dict], label: str) -> bool:
@@ -245,7 +252,7 @@ class Provisioner:
         self.args = args
         self.repository = repository
         self.mode = mode
-        self.label = SEED_LABEL if mode == "seed" else LABEL
+        self.label = run_label(mode, args.run_id)
         # With a group, runners join that organization group; without one they
         # register on the repository (private repositories' job runners only).
         group = args.runner_group
@@ -256,6 +263,10 @@ class Provisioner:
         self.seq = 0
         self.pool = ThreadPoolExecutor(max_workers=8)
         self.failures = 0
+        self.stop_launches = threading.Event()
+        self.admission_lock = threading.Lock()
+        self.unresolved: dict[str, Runner] = {}
+        self.deadline: float | None = None
         # Daytona runs one fork of a sandbox at a time.
         self.fork_lock = threading.Lock()
 
@@ -268,30 +279,120 @@ class Provisioner:
             found = [s for s in found if s.state == "stopped" and int(s.labels["sealed"]) > fresh]
         return sorted(found, key=lambda s: int(s.labels["sealed"]), reverse=True)
 
-    def fork(self, runner: Runner):
-        """Fork the newest seed, or return None when there is none to fork.
+    def stop(self) -> None:
+        # Admission and JIT issuance are ordered against cancellation.
+        with self.admission_lock:
+            self.stop_launches.set()
 
-        The seed is looked up per fork: a seal may have pruned the one an
-        earlier fork used. The fork rests stopped."""
-        from daytona.v2.errors import ConflictError, NotFoundError
+    def remaining(self, runner: Runner) -> float:
+        now = time.monotonic()
+        left = BOOT_SECONDS - (now - runner.created)
+        if self.deadline is not None:
+            left = min(left, self.deadline - now)
+        if self.stop_launches.is_set() or left <= 0:
+            raise TimeoutError("runner launch stopped or expired")
+        return left
+
+    def submit(self, runner: Runner, operation):
+        """Retry an uncertain submission only with the same bound operation.
+
+        The caller supplies immutable arguments and a stable key. A definite
+        rejection after an uncertain response cannot establish absence.
+        """
+        from daytona.v2.errors import (ClientTimeoutError, ConnectionError, InternalServerError,
+                                       NotFoundError, RequestTimeoutError, ServiceUnavailableError)
+
+        for attempt in range(SUBMISSION_ATTEMPTS):
+            self.remaining(runner)
+            prior_uncertainty = runner.uncertain
+            runner.uncertain = True
+            try:
+                sandbox = operation()
+            except (ClientTimeoutError, ConnectionError, InternalServerError,
+                    RequestTimeoutError, ServiceUnavailableError):
+                if attempt == SUBMISSION_ATTEMPTS - 1:
+                    raise
+                self.stop_launches.wait(min(2 ** attempt, self.remaining(runner)))
+            except Exception as error:
+                status = getattr(error, "status_code", None)
+                # Clear uncertainty only for a definite rejection, never an
+                # unrecognized/SDK response-decoding failure or prior loss.
+                if (not getattr(error, "sandbox_id", None)
+                        and (isinstance(error, NotFoundError)
+                             or (isinstance(status, int) and 400 <= status < 500
+                                 and status not in (408, 409, 429)
+                                 and getattr(error, "source", None) != "SDK"))):
+                    runner.uncertain = prior_uncertainty
+                raise
+            else:
+                # Store the accepted handle before any wait or state check.
+                runner.sandbox = sandbox
+                runner.uncertain = False
+                return sandbox
+
+    def settling(self, runner: Runner, operation):
+        """Repeat operation while Daytona refuses it only because a fork is still settling."""
+        from daytona.v2.errors import ConflictError
+
+        while True:
+            try:
+                return operation()
+            except ConflictError as error:
+                if not any(text in str(error) for text in SETTLING_CONFLICTS):
+                    raise
+                try:
+                    left = self.remaining(runner)
+                except TimeoutError:
+                    raise error from None
+                log("conflict_retry", runner=runner.name, error=str(error)[:120])
+                self.stop_launches.wait(min(2, left))
+
+    def wait_ready(self, runner: Runner, sandbox, state: str, timeout: float) -> None:
+        from daytona.v2.errors import RequestTimeoutError
+
+        deadline = time.monotonic() + timeout
+        while True:
+            left = min(self.remaining(runner), deadline - time.monotonic())
+            if left <= 0:
+                raise TimeoutError(f"sandbox did not reach {state}")
+            try:
+                sandbox.wait(until=state, timeout=min(30, left))
+                return
+            except RequestTimeoutError:
+                # The accepted handle is retained; only observation is retried.
+                continue
+
+    def fork(self, runner: Runner):
+        """Fork the newest seed for a job, or return None to boot the base image."""
+        if self.mode == "seed":
+            # Cargo keeps replaced dependencies' artifacts: seeds forked from seeds only grow.
+            return None
+        from daytona.v2.errors import NotFoundError
 
         deadline = time.monotonic() + 120
         with self.fork_lock:
             while True:
-                parent = seed_parent(self.seeds(self.args.image), self.mode)
+                self.remaining(runner)
+                parent = next(iter(self.seeds(self.args.image)), None)
                 if parent is None:
                     return None
+                runner.fork_parent = parent.id
                 try:
-                    sandbox = parent.fork(name=runner.name, memory=False, wait_seconds=120)
+                    # The same parent and key on every repeat: one fork at most.
+                    sandbox = self.settling(runner, lambda: self.submit(runner, lambda: parent.fork(
+                        name=runner.name, memory=False, wait_seconds=0,
+                        idempotency_key=submission_key(runner.name, "fork", parent.id),
+                    )))
                     break
-                except (ConflictError, NotFoundError) as error:
-                    # Another provisioner is forking the same seed, or a seal
-                    # just pruned it.
-                    if time.monotonic() > deadline:
+                except NotFoundError as error:
+                    # Only a definite missing parent permits reselection. The
+                    # SDK already retries transition conflicts; a remaining
+                    # conflict or ambiguous response does not permit a new source.
+                    if runner.uncertain or time.monotonic() > deadline:
                         raise
                     log("fork_retry", runner=runner.name, seed=parent.id, error=type(error).__name__)
-                    time.sleep(2)
-        runner.generation = int(parent.labels["generation"]) + 1
+                    self.stop_launches.wait(min(2, self.remaining(runner)))
+            self.wait_ready(runner, sandbox, "stopped", 120)
         if sandbox.state != "stopped":
             raise RuntimeError(f"fork rests {sandbox.state}")
         log("sandbox_forked", runner=runner.name, sandbox=sandbox.id, seed=parent.id)
@@ -299,28 +400,46 @@ class Provisioner:
 
     def active_sandboxes(self) -> int:
         result = self.daytona.search(labels={"aomi-ci": "runner"},
-                                     states=["creating", "starting", "started"], limit=1)
-        return result.total
+                                     states=["queued", "creating", "starting", "started"], limit=MAX_SANDBOXES)
+        if result.total >= MAX_SANDBOXES:
+            return result.total
+        visible = {sandbox.id for sandbox in result.items}
+        # Count our in-flight reservations not yet visible to Daytona search.
+        # The global cap remains best-effort across separate provisioners.
+        return result.total + sum(
+            1 for runner in list(self.runners.values()) if runner.sandbox is None or runner.sandbox.id not in visible
+        )
 
     def reserve(self) -> None:
         """Count a new runner as booting now and boot it in the background."""
-        while True:
-            self.seq += 1
-            name = f"{self.prefix}{self.seq}"
-            if name not in self.existing:
-                break
-        self.existing.add(name)
-        runner = Runner(name)
-        self.runners[name] = runner
-        self.pool.submit(self.launch, runner)
+        if self.stop_launches.is_set():
+            return
+        if self.seq == 0:
+            # A previous provisioner may have left an unregistered sandbox.
+            self.existing.update(s.name for s in self.daytona.search(name_prefix=self.prefix, limit=100).items)
+        with self.admission_lock:
+            if self.stop_launches.is_set():
+                return
+            while True:
+                self.seq += 1
+                name = f"{self.prefix}{self.seq}"
+                if name not in self.existing:
+                    break
+            self.existing.add(name)
+            runner = Runner(name)
+            self.runners[name] = runner
+            self.pool.submit(self.launch, runner)
+
+    def runner_labels(self) -> dict[str, str]:
+        return {"aomi-ci": "runner", "repo": self.repository.split("/")[1], "run": str(self.args.run_id),
+                "attempt": str(self.args.attempt), "mode": self.mode}
 
     def launch(self, runner: Runner) -> None:
         from daytona.v2 import Resources
-        from daytona.v2.errors import ConflictError
+        from daytona.v2.errors import RequestTimeoutError
 
         name = runner.name
-        labels = {"aomi-ci": "runner", "repo": self.repository.split("/")[1], "run": str(self.args.run_id),
-                  "attempt": str(self.args.attempt), "mode": self.mode}
+        labels = self.runner_labels()
         lifecycle = {"timeout_seconds": LIFETIME_SECONDS, "on_timeout": "delete"}
         try:
             runner.sandbox = sandbox = self.fork(runner)
@@ -331,43 +450,59 @@ class Provisioner:
                 # left unlabelled.
                 sandbox.set_labels(labels)
                 sandbox.update_lifecycle_policy(**lifecycle)
-                for attempt in range(15):
+                def start():
+                    left = self.remaining(runner)
+                    # Server queue expiration precedes the total launch budget.
+                    # A short initial SDK wait lets cancellation reach cleanup;
+                    # if the accepted start is still progressing, only observe it.
+                    if left <= 31:
+                        raise TimeoutError("not enough time for sandbox start")
                     try:
-                        sandbox.start(timeout=START_SECONDS)
-                        break
-                    except ConflictError:
-                        if attempt == 14:
-                            raise
-                        time.sleep(2)
+                        sandbox.start(timeout=min(30, left), queue_timeout_seconds=int(left - 30))
+                    except RequestTimeoutError:
+                        self.wait_ready(runner, sandbox, "started", left)
+
+                self.settling(runner, start)
             else:
                 # A captured base image sets the disk size.
-                runner.sandbox = sandbox = self.daytona.create(
+                runner.fork_parent = None
+                sandbox = self.submit(runner, lambda: self.daytona.create(
                     self.args.image, name=name, cpu_arch="amd64", region="earth", labels=labels,
-                    lifecycle_policy=lifecycle,
-                    resources=Resources(cpu=CORES, cpu_max=CORES, memory=MEMORY_GIB, memory_max=MEMORY_GIB),
+                    lifecycle_policy=lifecycle, idempotency_key=submission_key(name, "create"),
+                    resources=Resources(cpu=CORES, cpu_max=CORES,
+                                        memory_mib=MEMORY_GIB * 1024, memory_max_mib=MEMORY_GIB * 1024),
                     # Only a persistent sandbox can be forked: a seed must be one.
                     persistent=self.mode == "seed", wait_seconds=0, create_timeout_seconds=BOOT_SECONDS,
-                )
+                ))
                 log("sandbox_created", runner=name, sandbox=sandbox.id, image=self.args.image)
-                sandbox.wait(until="started", timeout=BOOT_SECONDS)
-            sandbox.docker.wait_until_ready(timeout=120)
+                self.wait_ready(runner, sandbox, "started", BOOT_SECONDS)
+            if sandbox.state != "started":
+                raise RuntimeError(f"sandbox rests {sandbox.state}")
+            sandbox.docker.wait_until_ready(timeout=min(120, self.remaining(runner)))
+            self.remaining(runner)
             preflight = sandbox.process.run(DOCKER_PREFLIGHT, user="root", timeout=30, execution_timeout=20)
             if preflight.exit_code:
                 raise RuntimeError(f"nested Docker unavailable: {preflight.stderr.strip()[:200]}")
             # A seed sandbox outlives its job until it is sealed.
+            self.remaining(runner)
             token = "" if self.mode == "seed" else self.delete_token(sandbox.id)
-            jit = self.github.call("POST", f"{self.scope}actions/runners/generate-jitconfig", {
-                "name": name, "runner_group_id": self.group, "labels": [self.label], "work_folder": "_work",
-            })
-            runner.runner_id = jit["runner"]["id"]
+            with self.admission_lock:
+                self.remaining(runner)
+                jit = self.github.call("POST", f"{self.scope}actions/runners/generate-jitconfig", {
+                    "name": name, "runner_group_id": self.group, "labels": [self.label], "work_folder": "_work",
+                })
+                runner.runner_id = jit["runner"]["id"]
+            self.remaining(runner)
             agent = sandbox.process.start(
                 argv=["/usr/sbin/runuser", "-u", "ci-runner", "--", "/bin/bash", "-c", RUNNER_START,
                       "runner", DAYTONA_API, sandbox.id],
                 stdin="open", user="root", cwd="/opt/actions-runner", keep_logs="on_exit_ttl",
                 execution_timeout=LIFETIME_SECONDS,
             )
+            self.remaining(runner)
             agent.write_stdin(f"{jit['encoded_jit_config']}\n{token}\n")
             agent.close_stdin()
+            runner.ready_at = time.monotonic()
             del jit, token
             self.failures = 0
             log("runner_started", runner=name, runner_id=runner.runner_id,
@@ -377,6 +512,8 @@ class Provisioner:
             log("launch_failed", runner=name, failures=self.failures,
                 error=f"{type(error).__name__}: {str(error)[:300]}")
             self.retire(runner)
+        finally:
+            runner.launching = False
 
     def delete_token(self, sandbox_id: str) -> str:
         import httpx
@@ -389,26 +526,67 @@ class Provisioner:
         response.raise_for_status()
         return response.json()["access_token"]
 
+    def uncertain_sandboxes(self, runner: Runner) -> list:
+        """Reconcile a lost response by exact name and ownership, never prefix alone."""
+        expected = self.runner_labels()
+        for attempt in range(SUBMISSION_ATTEMPTS):
+            found = [s for s in self.daytona.search(name_prefix=runner.name, limit=100).items
+                     if s.name == runner.name]
+            if found:
+                for sandbox in found:
+                    labels = sandbox.labels or {}
+                    owned = all(labels.get(k) == v for k, v in expected.items())
+                    # An accepted fork may not yet have been labelled.
+                    owned_fork = (runner.fork_parent is not None and sandbox.forked_from == runner.fork_parent
+                                  and all(k not in labels or labels[k] == v for k, v in expected.items()))
+                    if not owned and not owned_fork:
+                        raise RuntimeError("uncertain sandbox ownership not confirmed")
+                return found
+            if attempt < SUBMISSION_ATTEMPTS - 1:
+                time.sleep(2 ** attempt)
+        raise RuntimeError("uncertain sandbox is not visible yet")
+
     def retire(self, runner: Runner) -> None:
         """Remove an unused runner registration and its sandbox."""
+        runner.retiring = True
         if runner.runner_id is not None:
             try:
                 self.github.call("DELETE", f"{self.scope}actions/runners/{runner.runner_id}", missing_ok=True)
-            except RuntimeError as error:
+            except Exception as error:
                 # 422: GitHub assigned it a job after all; its wrapper cleans up.
                 if "HTTP 422" in str(error):
+                    runner.retiring = False
                     return
-                raise
+                self.unresolved[runner.name] = runner
+                self.stop()
+                self.runners.pop(runner.name, None)
+                log("runner_delete_unresolved", runner=runner.name, error=type(error).__name__)
+                return
+        from daytona.v2.errors import NotFoundError
         try:
-            # A fork or create that raised may still have landed under its name.
-            sandboxes = [runner.sandbox] if runner.sandbox else self.daytona.find_by_name(runner.name)
+            if runner.sandbox is not None:
+                sandboxes = [runner.sandbox]
+            else:
+                if runner.uncertain and not runner.recovered:
+                    runner.recovered = self.uncertain_sandboxes(runner)
+                sandboxes = runner.recovered
             for sandbox in sandboxes:
-                sandbox.delete(timeout=60)
+                try:
+                    sandbox.delete(timeout=60)
+                except NotFoundError:
+                    pass
         except Exception as error:
-            if "NotFound" not in type(error).__name__:
-                log("sandbox_delete_failed", runner=runner.name, error=type(error).__name__)
+            # No evidence of deletion: do not reserve a fresh sandbox for
+            # this demand. finish() tries again, and the hard sandbox lifetime
+            # / existing orphan sweep cover a process crash.
+            self.unresolved[runner.name] = runner
+            self.stop()
+            log("sandbox_delete_unresolved", runner=runner.name, error=type(error).__name__)
+        else:
+            runner.recovered.clear()
+            self.unresolved.pop(runner.name, None)
+            log("runner_retired", runner=runner.name)
         self.runners.pop(runner.name, None)
-        log("runner_retired", runner=runner.name)
 
     def seal(self, runner: Runner) -> bool:
         """Make a successful seed's sandbox the newest seed; False if it is unfit."""
@@ -419,26 +597,21 @@ class Provisioner:
                 log("seed_rejected", runner=runner.name, error=cleanup.stderr.strip()[:200])
                 return False
             disk = int(cleanup.stdout.strip().splitlines()[-1])
+            if disk >= SEED_DISK_PERCENT:
+                log("seed_rejected", runner=runner.name, disk_percent=disk, limit=SEED_DISK_PERCENT)
+                return False
             started = time.monotonic()
             sandbox.update_lifecycle_policy(timeout_seconds=SEED_LIFETIME_SECONDS, on_timeout="stop")
             sandbox.stop(timeout=600)
             # The seed label comes last: jobs fork only stopped, labelled seeds.
             sandbox.set_labels({"aomi-ci": "seed", "repo": self.repository.split("/")[1], "base": self.args.image,
-                                "sealed": str(int(time.time())), "generation": str(runner.generation),
-                                "disk": str(disk), "run": str(self.args.run_id), "attempt": str(self.args.attempt)})
+                                "sealed": str(int(time.time())), "disk": str(disk),
+                                "run": str(self.args.run_id), "attempt": str(self.args.attempt)})
         except Exception as error:
             log("seed_rejected", runner=runner.name, error=f"{type(error).__name__}: {str(error)[:300]}")
             return False
-        log("seed_sealed", runner=runner.name, sandbox=sandbox.id, generation=runner.generation, disk_percent=disk,
+        log("seed_sealed", runner=runner.name, sandbox=sandbox.id, disk_percent=disk,
             seal_s=round(time.monotonic() - started, 1))
-        # A search may not list the seed just labelled yet. A fork outlives
-        # its deleted seed, and a fork in progress retries on the next seed.
-        older = [seed for seed in self.seeds(self.args.image) if seed.id != sandbox.id]
-        keep = {sandbox.id} | {seed.id for seed in older[:SEED_KEEP - 1]}
-        for old in self.seeds(base=None):
-            if old.id not in keep:
-                old.delete(timeout=60)
-                log("seed_deleted", sandbox=old.id, run=old.labels.get("run"))
         return True
 
     def serve(self) -> int:
@@ -446,11 +619,15 @@ class Provisioner:
         self.existing = set(self.github.runners(self.scope, self.prefix))
         # The App installation token lasts an hour.
         deadline = time.monotonic() + 55 * 60
+        self.deadline = deadline
         settled_since = None
-        sealed = set()
+        unseeded = self.mode == "seed"  # until this run seals a seed; it fails otherwise
         while True:
             run = self.github.call("GET", f"repos/{self.repository}/actions/runs/{self.args.run_id}")
             if run["run_attempt"] != self.args.attempt:
+                return 0
+            # A completed seed run still needs its successful sandbox sealed.
+            if run["status"] == "completed" and self.mode != "seed":
                 return 0
             jobs = self.github.call("GET", f"repos/{self.repository}/actions/runs/{self.args.run_id}"
                                     f"/attempts/{self.args.attempt}/jobs?per_page=100")["jobs"]
@@ -458,8 +635,23 @@ class Provisioner:
             assigned = {job.get("runner_name") for job in jobs}
             available = 0
             for runner in list(self.runners.values()):
+                # Only launch owns this sandbox until its call returns.
+                if runner.name not in self.runners:
+                    continue
+                if runner.launching or runner.retiring:
+                    available += 1
+                    continue
                 remote = registered.get(runner.name)
+                overdue = time.monotonic() > max(runner.created + BOOT_SECONDS,
+                                                  (runner.ready_at or runner.created) + REGISTER_GRACE_SECONDS)
                 if remote is not None:
+                    if (remote["status"] == "offline" and not remote["busy"] and overdue
+                            and runner.name not in assigned):
+                        log("runner_never_online", runner=runner.name)
+                        runner.retiring = True
+                        available += 1
+                        self.pool.submit(self.retire, runner)
+                        continue
                     runner.seen = True
                     if remote["busy"]:
                         runner.busy_since = runner.busy_since or time.monotonic()
@@ -471,8 +663,10 @@ class Provisioner:
                     # and its wrapper deletes the sandbox.
                     if self.mode != "seed":
                         self.runners.pop(runner.name)
-                elif time.monotonic() - runner.created > BOOT_SECONDS:
+                elif overdue:
                     log("runner_never_registered", runner=runner.name)
+                    runner.retiring = True
+                    available += 1
                     self.pool.submit(self.retire, runner)
                 else:
                     available += 1
@@ -481,49 +675,49 @@ class Provisioner:
                 # only when that job was this run's seed and succeeded.
                 for job in jobs:
                     runner = self.runners.get(job.get("runner_name") or "")
-                    if job["status"] == "completed" and runner and runner.name not in sealed:
-                        sealed.add(runner.name)
+                    if (job["status"] == "completed" and runner and not runner.launching
+                            and not runner.retiring):
                         if job["conclusion"] == "success" and self.seal(runner):
+                            unseeded = False
                             self.runners.pop(runner.name)
                         else:
                             self.retire(runner)
-                for runner in list(self.runners.values()):
-                    if (runner.seen and runner.name not in registered and runner.name not in sealed
-                            and runner.name not in assigned):
-                        # It ran some other run's job; nothing to seal.
-                        sealed.add(runner.name)
-                        self.retire(runner)
             demand = queued(jobs, self.label)
-            exhausted = self.failures >= MAX_LAUNCH_FAILURES
+            exhausted = self.stop_launches.is_set() or self.failures >= MAX_LAUNCH_FAILURES
             if time.monotonic() >= deadline or (exhausted and not self.runners):
                 log("launches_stopped", failures=self.failures, queued=demand)
-                return int(demand > 0 and run["status"] != "completed")
+                return int(unseeded or (demand > 0 and run["status"] != "completed"))
             for _ in range(demand - available):
-                if self.failures >= MAX_LAUNCH_FAILURES:
+                if (run["status"] == "completed" or self.stop_launches.is_set()
+                        or self.failures >= MAX_LAUNCH_FAILURES):
                     break
                 if self.active_sandboxes() >= MAX_SANDBOXES:
                     log("capacity_reached", limit=MAX_SANDBOXES)
                     break
                 self.reserve()
-            if settled(run, jobs, self.label) and not (self.mode == "seed" and set(self.runners) - sealed):
+            # A seed's sandbox still has to be sealed when its job ends.
+            if settled(run, jobs, self.label) and (self.mode != "seed" or run["status"] == "completed"):
                 settled_since = settled_since or time.monotonic()
                 if time.monotonic() - settled_since >= SETTLE_SECONDS:
                     break
             else:
                 settled_since = None
             time.sleep(POLL_SECONDS)
-        return 0
+        return int(unseeded)
 
     def finish(self) -> None:
         """Retire runners nobody took, then forget runners and sandboxes of finished runs."""
+        self.stop()
         self.pool.shutdown(wait=True)
         registered = self.github.runners(self.scope, self.prefix)
         for runner in list(self.runners.values()):
             remote = registered.get(runner.name)
-            if remote is None and runner.runner_id is not None:
-                continue
+            if self.mode != "seed" and remote is None and runner.runner_id is not None:
+                continue  # its wrapper deletes the sandbox
             if remote is None or not remote["busy"]:
                 self.retire(runner)
+        for runner in list(self.unresolved.values()):
+            self.retire(runner)
         for name, remote in self.github.runners(self.scope, "dt-").items():
             match = re.fullmatch(r"dt-(\d+)-(\d+)-\d+", name)
             if not match or remote["busy"] or remote["status"] != "offline":
@@ -538,12 +732,20 @@ class Provisioner:
         # Best effort: the next provisioner sweeps again.
         cutoff = datetime.now(timezone.utc) - timedelta(seconds=LIFETIME_SECONDS + 600)
         try:
-            for sandbox in self.daytona.search(name_prefix="dt-", created_end_at=cutoff, limit=100).items:
-                if (sandbox.labels or {}).get("aomi-ci") != "seed":
-                    sandbox.delete(timeout=60)
-                    log("orphan_sandbox_deleted", sandbox=sandbox.id, name=sandbox.name)
+            stale = [s for s in self.daytona.search(name_prefix="dt-", created_end_at=cutoff, limit=100).items
+                     if (s.labels or {}).get("aomi-ci") != "seed"]
+            if self.mode == "seed":
+                # A fork outlives its deleted seed, and a fork in progress retries on the next one.
+                stale += self.seeds(base=None)[SEED_KEEP:]
         except Exception as error:
-            log("orphan_sweep_failed", error=type(error).__name__)
+            log("sweep_failed", error=type(error).__name__)
+            return
+        for sandbox in stale:
+            try:
+                sandbox.delete(timeout=60)
+                log("stale_sandbox_deleted", sandbox=sandbox.id, name=sandbox.name)
+            except Exception as error:
+                log("sweep_failed", sandbox=sandbox.id, error=type(error).__name__)
 
 
 def main() -> int:

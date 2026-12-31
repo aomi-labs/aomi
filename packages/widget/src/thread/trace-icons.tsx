@@ -1,11 +1,12 @@
 import { createContext, useContext, type FC, type SVGProps } from "react";
+import { chainService } from "@aomi-labs/client";
 import {
-  AppWindowIcon,
   ArchiveIcon,
   ArrowDownLeftIcon,
   ArrowsLeftRightIcon,
   ArrowUpRightIcon,
   BankIcon,
+  BellIcon,
   BracketsCurlyIcon,
   ChartLineUpIcon,
   CheckCircleIcon,
@@ -27,6 +28,7 @@ import {
   PercentIcon,
   PlugsIcon,
   ProhibitIcon,
+  PulseIcon,
   PuzzlePieceIcon,
   QuestionIcon,
   ReceiptIcon,
@@ -46,10 +48,10 @@ import {
   XCircleIcon,
 } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
-import { getAgentIcon } from "@/icons/agent-map";
+import { agentIcon } from "@/icons/agent-map";
 import { getChainIcon } from "@/icons/chain-map";
 import { SolanaIcon } from "@/icons/chain-icons";
-import { PackageMark } from "@/icons/package-mark";
+import { PackageMark, markUrl } from "@/icons/package-mark";
 import { TokenIcon } from "@/icons/token-icon";
 import { getSkillIcon } from "@/icons/skills/skill-icons";
 import { AGENT_WALLET } from "@/account/account-management/wallet-model";
@@ -110,6 +112,9 @@ const GLYPHS: Record<string, TraceIconComponent> = {
   protocol: BankIcon,
   vault: VaultIcon,
   yield: PercentIcon,
+  // With the generic ones above, what a workflow can carry as its icon.
+  bell: BellIcon,
+  pulse: PulseIcon,
 };
 
 const marks = new Map<string, TraceIconComponent>();
@@ -123,18 +128,6 @@ function cached(key: string, make: () => TraceIconComponent) {
     marks.set(key, Mark);
   }
   return Mark;
-}
-
-/** The icon route of a `token:` or `package:` key; none for `token:generic`
- * or any other key. */
-function markUrl(key?: string): string | undefined {
-  const split = key?.indexOf(":") ?? -1;
-  if (!key || split < 0) return undefined;
-  const id = encodeURIComponent(key.slice(split + 1));
-  const kind = key.slice(0, split);
-  if (kind === "token" && id !== "generic") return `/api/tokens/${id}/icon`;
-  if (kind === "package") return `/api/packages/${id}/icon`;
-  return undefined;
 }
 
 // Read at render time. A cached component can appear under different accounts.
@@ -195,9 +188,12 @@ const packageIcon = (id: string) =>
     };
   });
 
-/** `eip155:8453` → Base's mark; a known Solana cluster → Solana's; anything
+/** `eip155:8453` → Base's mark; a known Solana cluster → Solana's; a package's
+ * own service → the package's; anything
  * else, `solana:unknown` included, → the generic chain mark. */
 const chainIcon = (caip2: string): TraceIconComponent => {
+  const service = chainService(caip2);
+  if (service) return packageIcon(service.package);
   const [namespace, reference] = caip2.split(":");
   if (namespace === "solana" && reference !== "unknown") return SolanaIcon;
   return (
@@ -241,7 +237,7 @@ export function traceIcon(
     case "package":
       return packages?.find((item) => item.id === id)?.Icon ?? packageIcon(id);
     case "agent":
-      return getAgentIcon(id) ?? AppWindowIcon;
+      return agentIcon(id);
     case "skill":
       return getSkillIcon(id) ?? PuzzlePieceIcon;
     default:

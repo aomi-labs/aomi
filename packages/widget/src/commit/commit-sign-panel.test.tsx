@@ -15,9 +15,11 @@ import {
   type CommitRefView,
   type WorkflowRun,
 } from "@aomi-labs/client";
+import { actionReview } from "@/test/message-action";
+import { setDetailLevel } from "@/ui/aomi/detail-level";
 import { reviewState, RunReview } from "@/scheduled/run-review";
-import { confirmedEffects } from "@/scheduled/settlement";
 import { CommitSignPanel } from "./commit-sign-panel";
+import { confirmedMovements } from "./settlement";
 
 const signer = "0x1111111111111111111111111111111111111111";
 const ref = "cmt_panel";
@@ -181,6 +183,7 @@ beforeEach(() => {
   signTransaction.mockClear();
 });
 afterEach(() => {
+  setDetailLevel("essential");
   vi.unstubAllGlobals();
   handle?.close();
   handle = undefined;
@@ -188,6 +191,35 @@ afterEach(() => {
 });
 
 describe("CommitSignPanel", () => {
+  it("uses the same checked service, signer, owner and effects on the sign page", async () => {
+    const owner = "0xabcdef0123456789abcdef0123456789abcdef01";
+    kit.wallets = [
+      { key: "w_3", family: "evm", address: owner, brand: "MetaMask" },
+    ];
+    const initial = parked();
+    initial.review!.request = actionReview({ owner });
+    const { handle } = await open(initial);
+    render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
+    expect(
+      await screen.findByRole("button", { name: "Approve order" }),
+    ).toBeEnabled();
+    expect(screen.getByText("Open ETH long")).toBeVisible();
+    expect(screen.getByTitle("Example Testnet")).toBeVisible();
+    expect(screen.getAllByTestId("action-effect")).toHaveLength(2);
+    const line = screen.getByLabelText(`Signing wallet ${owner}`).closest("p")!;
+    expect(line).toHaveTextContent(/MetaMask0xabcd…ef01/i);
+    expect(line.querySelector("[data-wallet-brand]")).toHaveAttribute(
+      "data-wallet-brand",
+      "metamask",
+    );
+    act(() => setDetailLevel("pro"));
+    fireEvent.click(screen.getByRole("button", { name: "Order details" }));
+    expect(screen.getByText("Agent key").nextSibling).toHaveTextContent(signer);
+    expect(line).not.toHaveTextContent("Aomi");
+    expect(screen.queryByRole("button", { name: "Connect wallet" })).toBeNull();
+    expect(screen.queryByTitle("Ethereum")).toBeNull();
+  });
+
   it.each(["needs_signature", "confirmed"] as const)(
     "uses the staged Solana action title in an existing %s review",
     async (state) => {
@@ -455,6 +487,54 @@ describe("CommitSignPanel", () => {
     expect(screen.getByText(/Ask again to prepare it fresh/)).toBeTruthy();
   });
 
+  it("says a reverted transaction moved nothing but cost its fee", async () => {
+    const { handle } = await open(
+      view({
+        state: "failed",
+        action: null,
+        failure_code: "commit_chain_reverted",
+        transaction_id: `0x${"ef".repeat(32)}`,
+        network_fee: { amount: "0.0000013", payer: "wallet" },
+      }),
+    );
+    render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
+    expect(
+      screen.getByRole("heading", { name: "Transaction failed" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/No tokens moved\. You only paid the network fee\./),
+    ).toBeTruthy();
+    expect(screen.getByText("Network fee")).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: /Open in the explorer/ }),
+    ).toBeTruthy();
+  });
+
+  it("claims nothing about tokens or fees after an unexplained failure", async () => {
+    const { handle } = await open(
+      view({
+        state: "failed",
+        action: null,
+        failure_code: "commit_unknown",
+        transaction_id: `0x${"ef".repeat(32)}`,
+      }),
+    );
+    render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
+    expect(
+      screen.getByRole("heading", { name: "Transaction failed" }),
+    ).toBeTruthy();
+    expect(screen.queryByText(/No tokens moved|network fee/i)).toBeNull();
+  });
+
+  it("says nothing was signed when a request nobody opened expires", async () => {
+    const { handle } = await open(
+      view({ state: "expired", failure_code: "commit_expired", action: null }),
+    );
+    render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
+    expect(screen.getByRole("heading", { name: "Expired" })).toBeTruthy();
+    expect(screen.getByText(/Nothing was signed/)).toBeTruthy();
+  });
+
   it("asks for exactly the commit's signer before signing", async () => {
     kit.identity.address = "0x9999999999999999999999999999999999999999";
     const { handle } = await open(view());
@@ -681,6 +761,45 @@ describe("CommitSignPanel · sequential batch", () => {
     expect(screen.queryByRole("button", { name: SEND })).toBeNull();
   });
 
+  it("can approve a scheduled swap whose call carries its sealed quote", async () => {
+    const [approve, swap] = batchReview.request.transactions;
+    const member = (index: number) =>
+      parked({
+        commit_id: index ? second : ref,
+        batch: batch(index),
+        review: {
+          ...batchReview,
+          request: {
+            ...batchReview.request,
+            transactions: [
+              approve,
+              { ...swap, guard_evidence: { httpRecord: { status: 200 } } },
+            ],
+          },
+        } as unknown as CommitRefView["review"],
+      });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof globalThis.fetch>(async (input) => {
+        const path = String(input);
+        if (path.includes(ref)) return Response.json(member(0));
+        if (path.includes(second)) return Response.json(member(1));
+        return Response.json({ connections: [] });
+      }),
+    );
+    const run: WorkflowRun = {
+      ...receipt,
+      source: "schedule",
+      thread_id: "cli-thread",
+      parent_thread_id: null,
+      status: "awaiting_approval",
+    };
+    render(<RunReview run={run} close={vi.fn()} />);
+    expect(await screen.findByRole("button", { name: SEND })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Reject/ })).toBeTruthy();
+    expect(screen.queryByText(/no review to show/)).toBeNull();
+  });
+
   it("keeps one Send through a receipt update while the wallet is open", async () => {
     const views = new Map([
       [ref, leg(0)],
@@ -727,6 +846,54 @@ describe("CommitSignPanel · sequential batch", () => {
     expect(signTransaction).toHaveBeenCalledTimes(2);
   });
 
+  it("reviews a single verified delegated action and refuses unrelated messages", async () => {
+    const initial = parked({ chain_ref: "offchain" });
+    initial.review!.request = actionReview();
+    const row = {
+      ...receipt.transactions![0]!,
+      chain: "offchain",
+      batch: ref,
+      state: initial.state,
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json(initial)),
+    );
+    render(
+      <RunReview run={{ ...receipt, transactions: [row] }} close={vi.fn()} />,
+    );
+    expect(
+      await screen.findByRole("button", { name: "Approve order" }),
+    ).toBeEnabled();
+    expect(screen.getByText("Open ETH long")).toBeVisible();
+    expect(screen.queryByText(/eip155|offchain/i)).toBeNull();
+    expect(signTransaction).not.toHaveBeenCalled();
+
+    const verified = await open(initial);
+    for (const chain of ["", "1"]) {
+      expect(
+        reviewState(verified.handle, "cli-thread", [{ ...row, chain }]),
+      ).toBe("invalid");
+    }
+    verified.handle.close();
+
+    for (const request of [
+      actionReview({ signer: "owner" }),
+      { ...actionReview(), messageReview: undefined },
+      { ...actionReview(), transactionSafety: undefined },
+      {
+        ...actionReview(),
+        signer: "0x9999999999999999999999999999999999999999",
+      },
+    ]) {
+      const bad = parked({ chain_ref: "offchain" });
+      bad.review!.request = request;
+      const { handle } = await open(bad);
+      expect(reviewState(handle, "cli-thread", [row])).toBe("invalid");
+      handle.close();
+    }
+  });
+
   it("refuses a stale, incomplete, rearranged or unrelated workflow batch", async () => {
     const { handle } = await openBatch("confirmed");
     const rows = receipt.transactions!;
@@ -745,10 +912,9 @@ describe("CommitSignPanel · sequential batch", () => {
       expect(matches([{ ...rows[0]!, ...edit }, rows[1]!])).toBe(false);
   });
 
-  it("counts a shared confirmed receipt once and ignores simulated or failed changes", () => {
+  it("counts a shared confirmed receipt once and ignores failed changes", () => {
     const effects = {
       balance_changes: [{ asset: "native", direction: "in", amount: "0.005" }],
-      gas: { native_cost: "0.000000000000000001" },
     };
     const one = { ...done(0, "confirmed"), effects };
     const again = {
@@ -756,18 +922,15 @@ describe("CommitSignPanel · sequential batch", () => {
       transaction_id: one.transaction_id,
       effects,
     };
-    expect(confirmedEffects([one, again])).toMatchObject({
-      fee: "0.000000000000000001",
-      changes: [{ amount: "0.005" }],
-    });
+    expect(confirmedMovements([one, again])).toMatchObject([
+      { amount: "0.005" },
+    ]);
     expect(
-      confirmedEffects([one, { ...again, transaction_id: "new" }]).fee,
-    ).toBe("0.000000000000000002");
-    expect(confirmedEffects([one, done(1, "confirmed")]).fee).toBeUndefined();
-    expect(confirmedEffects([{ ...one, state: "failed" }, leg(1)])).toEqual({
-      changes: [],
-      fee: undefined,
-    });
+      confirmedMovements([one, { ...again, transaction_id: "new" }]),
+    ).toHaveLength(2);
+    expect(confirmedMovements([{ ...one, state: "failed" }, leg(1)])).toEqual(
+      [],
+    );
   });
 
   it("sends every leg from one click, then reports the batch", async () => {
@@ -850,9 +1013,13 @@ describe("CommitSignPanel · sequential batch", () => {
 
     fireEvent.click(screen.getByRole("button", { name: SEND }));
     expect(
-      await screen.findByRole("heading", { name: /fail/i }, { timeout: 3000 }),
+      await screen.findByRole(
+        "heading",
+        { name: "1 of 2 transactions confirmed" },
+        { timeout: 3000 },
+      ),
     ).toBeTruthy();
-    expect(screen.queryByText(/confirmed/i)).toBeNull();
+    expect(screen.queryByText(/No tokens moved/)).toBeNull();
   });
 });
 

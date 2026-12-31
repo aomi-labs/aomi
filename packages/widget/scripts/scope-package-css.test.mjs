@@ -77,3 +77,14 @@ it("keeps divide and space child rules above the scoped reset", () => {
   expect(result).not.toContain(":where(& >");
   expect(result).not.toContain(".aomi-widget &");
 });
+
+it("keeps a utility above a base rule that comes after it in the source", () => {
+  const css = postcss.parse(
+    `@layer theme, base, components, utilities; @layer utilities {.outline-none {outline-style:none}} @layer base {:where([contenteditable="true"]):focus-visible {outline:1px solid red}}`,
+  );
+  scopePackageCss(css);
+  const result = css.toString();
+  expect(result.indexOf(":focus-visible")).toBeLessThan(
+    result.indexOf(".outline-none"),
+  );
+});

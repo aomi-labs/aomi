@@ -38,8 +38,8 @@ Edit and rerun name durable message keys. Stop waits for authoritative,
 turn-scoped acknowledgment. Provisional text never advances the durable cursor.
 
 Thread discovery uses `/v1/agent/sessions`. Rename and archive are patches to an
-account-owned thread. Every send reads its current transaction safety policy;
-a cached display of that policy cannot authorize an action. Wallet approval and
+account-owned thread. Every agent wallet send is checked against that wallet's
+current rules; a cached display of them cannot authorize an action. Wallet approval and
 commit completion remain explicit, replay-resistant operations.
 
 Display caches may hold catalogs, profile and credit metadata. They never hold

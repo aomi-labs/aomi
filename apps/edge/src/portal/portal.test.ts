@@ -25,7 +25,8 @@ import { portalContext } from "./context";
 const account = vi.hoisted(() => ({
   lookups: 0,
   accountOverride: null as string | null,
-  sessionFails: false,
+  /** How many of the next session lookups fail. */
+  failedLookups: 0,
   /** How long ago every session signed in; `null` leaves the creation time out. */
   sessionAgeMs: 0 as number | null,
 }));
@@ -35,7 +36,10 @@ vi.mock("../auth/server", async (importOriginal) => ({
     api: {
       getSession: async ({ headers }: { headers: Headers }) => {
         account.lookups += 1;
-        if (account.sessionFails) throw new Error("database unavailable");
+        if (account.failedLookups > 0) {
+          account.failedLookups -= 1;
+          throw new Error("database unavailable");
+        }
         const authorization = headers.get("authorization");
         const name = authorization
           ? authorization.slice("Bearer ".length)
@@ -323,7 +327,7 @@ beforeEach(() => {
   mcpReply = null;
   account.lookups = 0;
   account.accountOverride = null;
-  account.sessionFails = false;
+  account.failedLookups = 0;
   account.sessionAgeMs = 0;
   resetJwksCache();
   resetEdgeServices();
@@ -1514,24 +1518,16 @@ describe("portal surface: backend /api allowlist, payment and public routes", ()
     expect(seen).toHaveLength(0);
   });
 
-  it("lets Build frame the chat page and nothing else", async () => {
-    const pages = (headers?: HeadersInit) => ({
+  it("lets no other site frame a page", async () => {
+    const env = {
       BUILD_HOSTS: "build-staging.aomi.dev",
-      PORTAL_PAGES: { fetch: async () => new Response("page", { headers }) },
-    });
-    const chat = await portal("/?app=demo&lock_app=1", { env: pages() });
-    expect(chat.headers.get("content-security-policy")).toBe("frame-ancestors 'self' https://build-staging.aomi.dev");
-    expect(chat.headers.get("x-frame-options")).toBeNull();
-
-    const settings = await portal("/settings", { env: pages() });
-    expect(settings.headers.get("content-security-policy")).toBeNull();
-    expect(settings.headers.get("x-frame-options")).toBe("DENY");
-
-    const own = await portal("/", { env: pages({ "content-security-policy": "frame-ancestors 'none'" }) });
-    expect(own.headers.get("content-security-policy")).toBe("frame-ancestors 'none'");
-
-    const noBuild = await portal("/", { env: { ...pages(), BUILD_HOSTS: undefined } });
-    expect(noBuild.headers.get("x-frame-options")).toBe("DENY");
+      PORTAL_PAGES: { fetch: async () => new Response("page") },
+    };
+    for (const path of ["/", "/agent/alice/helper", "/settings"]) {
+      const page = await portal(path, { env });
+      expect(page.headers.get("content-security-policy")).toBeNull();
+      expect(page.headers.get("x-frame-options")).toBe("DENY");
+    }
   });
 
   it("streams a page request body to the binding and preserves redirects", async () => {
@@ -1686,6 +1682,29 @@ describe("portal surface: backend /api allowlist, payment and public routes", ()
     expect((await portal("/api/tokens/usdc/icon", { method: "POST" })).status).toBe(405);
   });
 
+  it("keeps a public icon in the data center's cache and serves it from there", async () => {
+    const kept = new Map<string, Response>();
+    vi.stubGlobal("caches", {
+      default: {
+        match: async (key: string) => kept.get(key)?.clone(),
+        put: async (key: string, icon: Response) => void kept.set(key, icon),
+      },
+    });
+    try {
+      const first = await portal("/api/tokens/usdc/icon");
+      const again = await portal("/api/tokens/usdc/icon?v=2", { headers: { origin: "https://partner.example" } });
+      expect(seen).toHaveLength(1);
+      expect(await again.arrayBuffer()).toEqual(await first.arrayBuffer());
+      expect(again.headers.get("access-control-allow-origin")).toBe("*");
+      expect(again.headers.get("set-cookie")).toBeNull();
+      // Only a 200 the backend calls public is kept.
+      await portal("/api/tokens/missing/icon");
+      expect([...kept.keys()].filter((key) => key.includes("missing"))).toEqual([]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("lets an embedding page load a public icon as a CSS mask, without credentials", async () => {
     for (const path of ["/api/tokens/usdc/icon", "/api/packages/acme%2Ffeed/icon"]) {
       const icon = await portal(path, { headers: { origin: "https://partner.example" } });
@@ -1748,13 +1767,31 @@ describe("portal surface: backend /api allowlist, payment and public routes", ()
   });
 
   it("fails closed as a server fault when the session store is down", async () => {
-    account.sessionFails = true;
+    account.failedLookups = Infinity;
     const response = await portal("/v1/agent/sessions", {
       headers: { cookie: "session=user" },
       origin: PORTAL,
     });
     expect(response.status).toBe(500);
     expect(seen).toHaveLength(0);
+  });
+
+  it("forwards a signature once when one session lookup fails", async () => {
+    account.failedLookups = 1;
+    const body = JSON.stringify({ kind: "signed", payloads: ["0xsigned"] });
+    const response = await portal(
+      "/api/commits/4073290d-69b2-4118-88a4-7907033f4831/manual",
+      {
+        method: "POST",
+        headers: { cookie: "session=user", "content-type": "application/json" },
+        body,
+        origin: PORTAL,
+      },
+    );
+    expect(response.status).toBe(200);
+    expect(account.lookups).toBe(2);
+    expect(seen).toHaveLength(1);
+    expect(seen[0].body).toBe(body);
   });
 });
 
@@ -1875,7 +1912,7 @@ describe("portal surface: the backend bearer says who is calling", () => {
 
 describe("portal surface: wallets, agent wallets and connection ask modes", () => {
   const READS = ["/v1/account/wallets", "/v1/account/agent-wallets", "/v1/account/agent-wallets/g-1/balances"];
-  const WRITES = [
+  const PORTAL_ONLY = [
     ["POST", "/v1/account/agent-wallets/g-1/withdraw"],
     ["PUT", "/v1/account/pause-all"],
     ["PUT", "/v1/account/connection-settings/portal"],
@@ -1915,7 +1952,7 @@ describe("portal surface: wallets, agent wallets and connection ask modes", () =
     },
   );
 
-  it.each(WRITES)(
+  it.each(PORTAL_ONLY)(
     "lets only a signed-in portal session %s %s",
     async (method, path) => {
       const ok = await call("portal user", method, path);
@@ -1938,7 +1975,7 @@ describe("portal surface: wallets, agent wallets and connection ask modes", () =
           { error: "portal_session_required" },
         ]);
       }
-      // An OAuth grant never reaches a portal-only write.
+      // An OAuth grant never reaches a Portal-only route.
       expect((await call("OAuth user", method, path)).status).toBe(401);
       expect(seen).toHaveLength(1);
     },
@@ -2567,6 +2604,139 @@ describe("dedicated agent MCP host", () => {
   });
 });
 
+describe("Pipeline REST scopes", () => {
+  const commit = "/v1/pipeline/evm/commits/00000000-0000-0000-0000-000000000001";
+  const send = async (method: string, path: string, scope: string) =>
+    portal(path, {
+      method,
+      headers: {
+        authorization: `Bearer ${await oauthToken({ sub: "user", scope, aud: `${PORTAL}/v1/pipeline` })}`,
+        "content-type": "application/json",
+      },
+      ...(method === "POST" ? { body: "{}" } : {}),
+    });
+
+  it.each([
+    "/v1/pipeline/evm/build",
+    "/v1/pipeline/evm/stage",
+    "/v1/pipeline/evm/simulate",
+    "/v1/pipeline/evm/commit",
+    "/v1/pipeline/svm/build",
+    "/v1/pipeline/svm/stage",
+    "/v1/pipeline/svm/simulate",
+    "/v1/pipeline/svm/commit",
+    "/v1/pipeline/operations/evm_stage_tx",
+    "/v1/pipeline/packages/aomi%2Ferc20/operations/transfer",
+    `${commit}/manual`,
+    `${commit}/wallet-attempts`,
+  ])("mints aomi:execute for POST %s and refuses less", async (path) => {
+    for (const scope of ["offline_access", "aomi:read", "aomi:act"]) {
+      const refused = await send("POST", path, scope);
+      expect(refused.status, scope).toBe(403);
+      expect(refused.headers.get("www-authenticate")).toContain('error="insufficient_scope"');
+    }
+    expect(seen).toHaveLength(0);
+    expect((await send("POST", path, "aomi:execute")).status).toBe(200);
+    expect((await upstreamBearer(seen[0])).payload.scope).toBe("aomi:execute");
+  });
+
+  it("forwards a paid retry for a grant holding execute and payments:submit", async () => {
+    const retry = async (scope: string) =>
+      portal("/v1/pipeline/evm/build", {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${await oauthToken({ sub: "user", scope, aud: `${PORTAL}/v1/pipeline` })}`,
+          "content-type": "application/json",
+          "payment-signature": "sig",
+        },
+        body: "{}",
+      });
+    for (const scope of ["aomi:execute", "aomi:act payments:submit"])
+      expect((await retry(scope)).status, scope).toBe(403);
+    expect(seen).toHaveLength(0);
+    expect((await retry("aomi:execute payments:submit")).status).toBe(200);
+    expect(seen[0].headers["payment-signature"]).toBe("sig");
+    expect((await upstreamBearer(seen[0])).payload.scope).toBe("aomi:execute payments:submit");
+  });
+
+  const sessions = {
+    "portal user": { headers: { cookie: "session=user" }, origin: PORTAL },
+    "CLI session": { headers: { authorization: "Bearer user" } },
+    "portal guest": { headers: { cookie: "session=guest" }, origin: PORTAL },
+    "guest bearer": { headers: { authorization: "Bearer guest" } },
+    "widget guest": { headers: { authorization: "Bearer aomi_wst_guest" }, origin: PARTNER },
+    "widget user": { headers: { authorization: "Bearer aomi_wst_user" }, origin: PARTNER },
+  };
+  const sendAs = (name: keyof typeof sessions, method: string, path: string, extra: Record<string, string> = {}) => {
+    const { headers, ...rest } = sessions[name];
+    return portal(path, {
+      ...rest,
+      method,
+      headers: { ...headers, "content-type": "application/json", ...extra },
+      ...(method === "POST" ? { body: "{}" } : {}),
+    });
+  };
+  const steps = ["build", "stage", "simulate", "commit"].map((step) => `/v1/pipeline/evm/${step}`);
+  const posts = [...steps, "/v1/pipeline/operations/evm_stage_tx", `${commit}/manual`];
+
+  it.each(["portal user", "CLI session"] as const)("mints aomi:execute for a signed-in %s", async (name) => {
+    for (const path of posts) {
+      expect((await sendAs(name, "POST", path)).status, path).toBe(200);
+      expect((await upstreamBearer(seen.at(-1)!)).payload).toMatchObject({
+        scope: "aomi:execute",
+        principal_class: "user",
+      });
+    }
+    expect((await sendAs(name, "POST", posts[0], { "payment-signature": "sig" })).status).toBe(200);
+    expect((await upstreamBearer(seen.at(-1)!)).payload.scope).toBe("aomi:execute payments:submit");
+  });
+
+  it.each(["portal guest", "guest bearer", "widget guest", "widget user"] as const)(
+    "refuses every POST from a %s and still serves its reads",
+    async (name) => {
+      for (const path of posts) {
+        const refused = await sendAs(name, "POST", path);
+        expect(refused.status, path).toBe(403);
+        expect(await refused.json()).toMatchObject({ error: { code: "insufficient_scope" } });
+      }
+      expect(seen).toHaveLength(0);
+      for (const path of ["/v1/pipeline", "/v1/pipeline/operations", commit]) {
+        expect((await sendAs(name, "GET", path)).status, path).toBe(200);
+        expect((await upstreamBearer(seen.at(-1)!)).payload.scope).toBe("aomi:read");
+      }
+    },
+  );
+
+  it("refuses a guest OAuth grant, even one naming execute", async () => {
+    for (const scope of ["aomi:act", "aomi:execute"]) {
+      const token = await oauthToken({ sub: "guest", guest: true, scope, aud: `${PORTAL}/v1/pipeline` });
+      const refused = await portal(posts[0], {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+        body: "{}",
+      });
+      expect(refused.status, scope).toBe(403);
+    }
+    expect(seen).toHaveLength(0);
+  });
+
+  it("answers 401 to an anonymous call, paid or not, and to a project key", async () => {
+    for (const headers of [
+      {},
+      { "payment-signature": "sig" },
+      { authorization: `Bearer aomi_pk_${"1".repeat(64)}` },
+    ] as Record<string, string>[])
+      expect((await portal(posts[0], { method: "POST", headers, body: "{}" })).status).toBe(401);
+    expect(seen).toHaveLength(0);
+  });
+
+  it("reads a commit with aomi:read", async () => {
+    expect((await send("GET", commit, "offline_access")).status).toBe(403);
+    expect((await send("GET", commit, "aomi:read")).status).toBe(200);
+    expect((await upstreamBearer(seen[0])).payload.scope).toBe("aomi:read");
+  });
+});
+
 describe("Build REST OAuth", () => {
   const build = "/v1/builds/bld_" + "1".repeat(32);
   const budget = { microusd: 5000000, period: "day" };
@@ -2583,7 +2753,7 @@ describe("Build REST OAuth", () => {
   }
 
   it.each([
-    ["/v1/run", "aomi:read"],
+    ["/v1/run", "aomi:read aomi:execute"],
     [build, "aomi:read"],
     [build + "/retrieve", "aomi:act"],
     [build + "/commit", "aomi:execute"],
@@ -2594,7 +2764,11 @@ describe("Build REST OAuth", () => {
     expect(payload).toMatchObject({ sub: "acct-user", auth_source: "oauth", scope, client_id: "client-1", resource: PORTAL + "/v1/pipeline" });
     expect(payload.grant_id).toBeUndefined();
     expect(seen[0].headers.cookie).toBeUndefined();
-    expect(seen[0].headers["x-aomi-grant-budget-microusd"]).toBe(scope === "aomi:read" ? undefined : "5000000");
+    expect(seen[0].headers["x-aomi-grant-budget-microusd"]).toBe(scope.startsWith("aomi:read") ? undefined : "5000000");
+  });
+  it.each(["aomi:read", "aomi:act"])("forwards a run from a grant holding %s with aomi:read only", async (scope) => {
+    expect((await send("/v1/run", scope)).status).toBe(200);
+    expect((await upstreamBearer(seen[0])).payload.scope).toBe("aomi:read");
   });
   it("rejects cross-audience, guest, insufficient and unbudgeted grants before forwarding", async () => {
     expect((await send(build, "aomi:read", { audience: "/v1/mcp" })).status).toBe(401);
@@ -2625,7 +2799,7 @@ describe("server project keys",()=>{
  });
 });
 
-describe("Build Create account transport", () => {
+describe("Build account transport", () => {
   const buildOrigin = "https://build.example";
   const buildEnv = { ...env, BUILD_HOSTS: "build.example", BUILD_UPSTREAM_ORIGIN: UPSTREAM, BETTER_AUTH_URL: PORTAL + "/api/auth" };
   const call = (path: string, token?: string, method = "GET", origin = buildOrigin, body = "{}") => handleRequest(new Request(buildOrigin + path, {
@@ -2671,11 +2845,10 @@ describe("Build Create account transport", () => {
   });
 
   it("serves chat through the existing agent transport with canonical OAuth resources", async () => {
-    const post = (agent?: string) => call("/v1/agent/chat", "user", "POST", buildOrigin, JSON.stringify({agent, message:"Create"}));
-    expect((await post()).status).toBe(403);
-    expect((await post("aomi/main")).status).toBe(403);
+    const post = (agent: string, origin = buildOrigin) => call("/v1/agent/chat", "user", "POST", origin, JSON.stringify({agent, message:"Create"}));
+    expect((await post("alice/helper", "https://untrusted.example")).status).toBe(403);
     expect(seen).toHaveLength(0);
-    expect((await post("aomi/builder")).status).toBe(200);
+    expect((await post("alice/helper")).status).toBe(200);
     expect(seen[0].url).toBe(AGENT + "/v1/agent/chat");
     const { payload } = await jwtVerify(seen[0].headers.authorization.slice(7), edgePublicKey, { audience: "aomi-api-server" });
     expect(payload.sub).toBe("acct-user");
@@ -2689,35 +2862,25 @@ describe("Build Create account transport", () => {
     expect(seen).toHaveLength(0);
   });
 
-  it.each(["sessions/t1", "chat/t1", "chat/t1/stream"])("checks the builder before reading %s", async (path) => {
-    const request = (method: string) => new Request(buildOrigin + "/v1/agent/" + path, {
-      method, headers: { origin: buildOrigin, authorization: "Bearer user" },
-    });
-    const check = BACKEND + "/api/account/package-drafts?thread_id=t1";
-    for (const method of ["GET", "HEAD"]) {
-      const denied = await handleRequest(request(method), buildEnv, async (req) =>
-        req.url === check ? new Response(null, { status: 404 }) : world(req));
-      expect(denied.status).toBe(404);
-      expect(seen).toHaveLength(0);
-    }
-    expect((await handleRequest(request("GET"), buildEnv, world)).status).toBe(200);
-    expect(seen.map((r) => r.url)).toEqual([check, AGENT + "/v1/agent/" + path]);
+  it.each([
+    ["/v1/agent/chat/t1/stream", AGENT],
+    ["/v1/agent/sessions/t1", AGENT],
+    ["/api/account/packages?thread_id=t1", BACKEND],
+    ["/api/account/packages/7/icon", BACKEND],
+    ["/api/commits/0a1b", BACKEND],
+    ["/v1/portfolio", BACKEND],
+  ])("serves a chat's %s as the signed-in account", async (path, service) => {
+    expect((await call(path, "user")).status).toBe(200);
+    expect(seen.map((r) => r.url)).toEqual([service + path]);
   });
 
-  it.each(["steer", "interrupt", "actions/a1/result"])("checks the stored builder before %s", async (action) => {
-    const url = buildOrigin + "/v1/agent/chat/t1/" + action;
-    const request = () => new Request(url, {
-      method: "POST", headers: { origin: buildOrigin, authorization: "Bearer user" }, body: "{}",
-    });
-    const denied = await handleRequest(request(), buildEnv, async (req) =>
-      req.url === BACKEND + "/api/account/package-drafts?thread_id=t1"
-        ? new Response(null, {status: 404}) : world(req));
-    expect(denied.status).toBe(404);
-    expect(seen).toHaveLength(0);
-    expect((await handleRequest(request(), buildEnv, world)).status).toBe(200);
-    expect(seen.map((r) => r.url)).toEqual([
-      BACKEND + "/api/account/package-drafts?thread_id=t1", AGENT + "/v1/agent/chat/t1/" + action,
-    ]);
+  it("only reads the account itself and leaves its settings to Chat", async () => {
+    expect((await call("/v1/account", "user", "DELETE")).status).toBe(405);
+    expect((await call("/v1/account/agent-wallets", "user", "POST")).status).toBe(405);
+    for (const path of ["/v1/account/keys", "/v1/account/pause-all", "/v1/account/merge", "/api/account/workflows"])
+      expect((await (await call(path, "user")).json()).tag).toBe("vercel");
+    // None of them reached the backend.
+    expect(seen.every(({ url }) => url.startsWith("https://portal-vercel.example/"))).toBe(true);
   });
 
   it("uses account auth for session lookup while leaving other account/control-plane paths alone", async () => {

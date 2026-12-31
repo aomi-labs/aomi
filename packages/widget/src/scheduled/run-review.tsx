@@ -1,9 +1,11 @@
 "use client";
 import { Notice } from "@/ui/aomi/notice";
-import { useEffect, useReducer, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import {
   isMessageCommit,
   normalizeSolanaCluster,
+  UserState,
+  verifiedMessageAction,
   type CommitHandle,
   type WorkflowRun,
 } from "@aomi-labs/client";
@@ -11,11 +13,13 @@ import { useShellAomi } from "@/account/transport";
 import { CommitSignPanel } from "@/commit/commit-sign-panel";
 import { AomiButton } from "@/ui/aomi/button";
 import { ReviewLoading } from "./run-details";
-import { Settlement } from "./settlement";
+import { noTokensMoved, Settlement } from "@/commit/settlement";
+import { Statement } from "./dialog";
+import { runResult, sentence } from "./model";
 
 type Requests = NonNullable<WorkflowRun["transactions"]>;
-const network = (family: "evm" | "svm", ref: string) =>
-  family === "evm" ? "eip155:" + ref : normalizeSolanaCluster(ref);
+const signingScope = (family: "evm" | "svm", ref: string) =>
+  family === "evm" ? ref : normalizeSolanaCluster(ref);
 
 /** A chat commit belongs to the parent thread. The receipt pins the complete,
  * ordered membership so an unrelated request can never replace a missing leg. */
@@ -31,6 +35,22 @@ export function reviewState(
     order.length === requests.length &&
     members.every((view, i) => {
       const row = requests[i]!;
+      const scope = signingScope(row.family, row.chain);
+      if (isMessageCommit(view)) {
+        const request = view.review?.request;
+        if (
+          members.length !== 1 ||
+          view.signing_mode !== "auto" ||
+          request?.type !== "sign" ||
+          verifiedMessageAction(request)?.signer !== "delegate" ||
+          request.chainFamily !== view.chain_family ||
+          !UserState.sameAddress(
+            { chain: request.chainFamily, address: request.signer },
+            { chain: view.chain_family, address: view.signer },
+          )
+        )
+          return false;
+      }
       return (
         row.ref === order[i] &&
         row.ref === view.commit_id &&
@@ -38,10 +58,8 @@ export function reviewState(
         view.thread_id === thread &&
         row.signer === view.signer &&
         row.family === view.chain_family &&
-        !!network(row.family, row.chain) &&
-        network(row.family, row.chain) ===
-          network(view.chain_family, view.chain_ref) &&
-        !isMessageCommit(view)
+        !!scope &&
+        scope === signingScope(view.chain_family, view.chain_ref)
       );
     });
   if (!valid) return "invalid";
@@ -56,12 +74,14 @@ function Batch({
   close,
   multiple,
   at,
+  onSettled,
 }: {
   requests: Requests;
   thread: string;
   close: () => void;
   multiple: boolean;
   at: number;
+  onSettled: (moved: boolean) => void;
 }) {
   const { commits } = useShellAomi();
   const first = requests[0]!;
@@ -106,19 +126,23 @@ function Batch({
     const timer = setTimeout(() => setDelayed(true), 8000);
     return () => clearTimeout(timer);
   }, [syncing, handle]);
+  const settled = !!handle?.settlement.done;
+  const moved =
+    settled && state === "ready" ? !noTokensMoved(handle.batch) : undefined;
+  const report = useRef(onSettled);
+  report.current = onSettled;
+  useEffect(() => {
+    if (moved !== undefined) report.current(moved);
+  }, [moved]);
   if (error || state === "invalid") {
-    return (
-      <Notice onRetry={retry}>Couldn’t verify this transaction request.</Notice>
-    );
+    return <Notice onRetry={retry}>Couldn’t verify this request.</Notice>;
   }
   if (!handle) return <ReviewLoading />;
-  const settled = handle.settlement.done;
-  const chain = network(first.family, first.chain)!;
   const panel = (
     <div
       inert={syncing}
       aria-busy={syncing}
-      className="[&_[data-card-title]]:type-row"
+      className="[&_[data-card-title]]:type-row [&_[data-testid=activity-history-row]]:min-h-10"
     >
       <CommitSignPanel
         embedded
@@ -128,6 +152,13 @@ function Batch({
       />
     </div>
   );
+  // The shared review and history row carry the service and its receipt.
+  // A signing domain is not a settlement network or an explorer link.
+  const chain = isMessageCommit(handle.view)
+    ? undefined
+    : first.family === "evm"
+      ? "eip155:" + first.chain
+      : normalizeSolanaCluster(first.chain);
   return (
     <div className="flex min-w-0 flex-col gap-4">
       {syncing && delayed && (
@@ -141,13 +172,8 @@ function Batch({
         </div>
       )}
       {settled && panel}
-      {(multiple || settled) && (
-        <Settlement
-          batch={handle.batch}
-          chain={chain}
-          signer={first.signer}
-          at={at}
-        />
+      {chain && (multiple || settled) && (
+        <Settlement batch={handle.batch} chain={chain} at={at} />
       )}
       {!settled && panel}
     </div>
@@ -168,15 +194,33 @@ export function RunReview({
     batches.set(tx.batch, list);
   }
   const thread = run.source === "chat" ? run.parent_thread_id : run.thread_id;
+  // Only the settled commits themselves say whether anything moved.
+  const [moved, setMoved] = useState<Record<string, boolean>>({});
   if (!thread || run.test || run.permission === "read") return null;
-  return [...batches].map(([key, requests]) => (
-    <Batch
-      key={`${thread}:${key}:${requests[0]!.ref}`}
-      requests={requests}
-      thread={thread}
-      close={close}
-      multiple={batches.size > 1}
-      at={run.last_active_at}
-    />
-  ));
+  return (
+    <>
+      {(run.status === "partial" || run.status === "failed") && (
+        <Statement>
+          {sentence(runResult(run) ?? "Transaction failed")}
+          {[...batches.keys()].every((key) => moved[key] === false) &&
+            " No tokens moved."}
+        </Statement>
+      )}
+      {[...batches].map(([key, requests]) => (
+        <Batch
+          key={`${thread}:${key}:${requests[0]!.ref}`}
+          requests={requests}
+          thread={thread}
+          close={close}
+          multiple={batches.size > 1}
+          at={run.last_active_at}
+          onSettled={(value) =>
+            setMoved((all) =>
+              all[key] === value ? all : { ...all, [key]: value },
+            )
+          }
+        />
+      ))}
+    </>
+  );
 }

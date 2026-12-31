@@ -1,3 +1,4 @@
+import { serviceLocation, type AomiServiceLocation } from "../service-location";
 import type { AgentWalletId } from "../sdk/ids";
 /**
  * Agent wallets the user manages: a name plus one hosted key per family,
@@ -38,6 +39,8 @@ export type AomiAgentWalletAddress = {
   family: AomiWalletFamily;
   address: string;
   wallet_id: string;
+  /** @deprecated Never set: `address` is where to send funds. */
+  operating_address?: string;
 };
 
 /** A connection with an ask mode set on the wallet. */
@@ -47,7 +50,20 @@ export type AomiAgentWalletConnection = {
   ask_mode: AomiAskMode;
 };
 
+/** A key acting for an owner elsewhere. It is never a deposit address. */
+export type AomiAgentWalletDelegation = AomiServiceLocation & {
+  owner: string;
+  key_address: string;
+  status: "pending" | "restricted" | "active" | "disabled" | "revoked";
+  expires_at_ms: number;
+  ask_only: boolean;
+  account?: string;
+  note?: string;
+  recovery_url?: string;
+};
+
 export type AomiAgentWallet = {
+  delegation?: AomiAgentWalletDelegation;
   /** The agent wallet id (a UUID). */
   id: AgentWalletId;
   name: string;
@@ -65,11 +81,13 @@ export type AomiAgentWallet = {
 };
 
 /**
- * Every agent wallet, archived ones included, most recently used first.
+ * Agent wallets, archived ones included, most recently used first.
  * `pause_all` is the account-wide pause (`PUT /v1/account/pause-all`).
  */
 export type AomiAgentWallets = {
   pause_all: boolean;
+  /** This client's own `key` in each wallet's `connections`. */
+  connection?: string;
   wallets: AomiAgentWallet[];
 };
 
@@ -91,6 +109,8 @@ export type AomiAgentWalletUpdate = {
   name?: string;
   paused?: boolean;
   archived?: boolean;
+  /** Stop local use of this key. Revoking access at the service is separate. */
+  disconnect?: true;
 };
 
 export type AomiAgentWalletAsset = {
@@ -142,20 +162,91 @@ export const agentWalletPaths = {
 
 const { invalid, family, list, text } = responseReader("agent wallet");
 
-export function parseAgentWallets(value: unknown): AomiAgentWallets {
+export function parseAgentWallets(
+  value: unknown,
+  includeDelegations = false,
+): AomiAgentWallets {
   const record = asRecord(value);
   if (!record) throw invalid("agent wallets must be an object");
   return {
     pause_all: record.pause_all === true,
-    wallets: list(record.wallets, "wallets").map(parseAgentWallet),
+    ...(typeof record.connection === "string" && {
+      connection: record.connection,
+    }),
+    wallets: list(record.wallets, "wallets").flatMap(
+      (wallet) => readWallet(wallet, includeDelegations) ?? [],
+    ),
+  };
+}
+
+function recoveryUrl(value: unknown) {
+  if (typeof value !== "string") return;
+  try {
+    const url = new URL(value);
+    if (url.protocol === "https:" && !url.username && !url.password)
+      return url.href;
+  } catch {
+    // An invalid link must not prevent the owner from disconnecting locally.
+  }
+}
+
+function parseDelegation(
+  value: unknown,
+): AomiAgentWalletDelegation | undefined {
+  const entry = asRecord(value);
+  const location = serviceLocation(entry);
+  if (
+    !entry ||
+    !location ||
+    (entry.status !== "pending" &&
+      entry.status !== "restricted" &&
+      entry.status !== "active" &&
+      entry.status !== "disabled" &&
+      entry.status !== "revoked") ||
+    typeof entry.expires_at_ms !== "number" ||
+    !Number.isSafeInteger(entry.expires_at_ms) ||
+    typeof entry.owner !== "string" ||
+    !entry.owner.trim() ||
+    typeof entry.key_address !== "string" ||
+    !entry.key_address.trim()
+  )
+    return;
+  const account = stringValue(entry.account);
+  const note = stringValue(entry.note);
+  const recovery = recoveryUrl(entry.recovery_url);
+  return {
+    ...location,
+    owner: entry.owner,
+    key_address: entry.key_address,
+    status: entry.status,
+    expires_at_ms: entry.expires_at_ms,
+    ask_only: entry.ask_only !== false,
+    ...(account && { account }),
+    ...(note && { note }),
+    ...(recovery && { recovery_url: recovery }),
   };
 }
 
 export function parseAgentWallet(value: unknown): AomiAgentWallet {
+  const wallet = readWallet(value, true);
+  if (!wallet) throw invalid("unsupported wallet delegation");
+  return wallet;
+}
+
+function readWallet(
+  value: unknown,
+  includeDelegations: boolean,
+): AomiAgentWallet | null {
   const record = asRecord(value);
   if (!record) throw invalid("wallet must be an object");
   const agent = asRecord(record.agent);
+  const delegation = includeDelegations
+    ? parseDelegation(record.delegation)
+    : undefined;
+  // A key in an unknown state must never become a funded wallet.
+  if (record.delegation != null && !delegation) return null;
   return {
+    ...(delegation && { delegation }),
     id: text(record.id, "wallet.id"),
     name: text(record.name, "wallet.name"),
     paused: record.paused === true,
@@ -170,14 +261,16 @@ export function parseAgentWallet(value: unknown): AomiAgentWallet {
         : null,
     last_used_at: numberOrNull(record.last_used_at),
     created_at: numberOrNull(record.created_at) ?? 0,
-    addresses: list(record.addresses, "addresses").map((entry) => {
-      const address = asRecord(entry);
-      return {
-        family: family(address?.family),
-        address: text(address?.address, "address.address"),
-        wallet_id: text(address?.wallet_id, "address.wallet_id"),
-      };
-    }),
+    addresses: delegation
+      ? []
+      : list(record.addresses, "addresses").map((entry) => {
+          const address = asRecord(entry);
+          return {
+            family: family(address?.family),
+            address: text(address?.address, "address.address"),
+            wallet_id: text(address?.wallet_id, "address.wallet_id"),
+          };
+        }),
     connections: list(record.connections, "connections").map((entry) => {
       const connection = asRecord(entry);
       const key = text(connection?.key, "connection.key");

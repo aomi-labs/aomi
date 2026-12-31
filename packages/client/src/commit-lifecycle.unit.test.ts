@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { CommitView } from "./commits";
+import type { CommitView, MessageCommitReview } from "./commits";
 import {
   projectCommitLifecycle,
   reviewEligibility,
+  serviceAnswer,
   signingTrouble,
+  verifiedMessageAction,
 } from "./commit-lifecycle";
 
 const ready: CommitView = {
@@ -82,6 +84,102 @@ describe("what keeps an approved commit from going out", () => {
         }),
       ).label,
     ).toBe("The wallet can’t pay the network fee · nothing was sent");
+  });
+});
+
+it("reads only this commit's own answer from a service", () => {
+  const answer = (receipt?: object) =>
+    serviceAnswer({
+      ...ready,
+      state: "confirmed",
+      service_receipt: receipt && { request_id: "commit-1", ...receipt },
+    } as CommitView);
+  const filled = {
+    outcome: "applied",
+    presentation: { label: "Filled", detail: "x".repeat(81) },
+  };
+  expect(answer()).toEqual({ state: "pending" });
+  expect(answer({ ...filled, request_id: "other" }).state).toBe("pending");
+  expect(answer({ status: "not_dispatched" }).state).toBe("not_sent");
+  expect(answer({ outcome: "unknown" }).state).toBe("unknown");
+  expect(answer(filled)).toEqual({ state: "applied", label: "Filled" });
+  const partial = {
+    label: "Partly filled, rest cancelled",
+    quantity: { amount: "0.4", symbol: "ETH" },
+    detail: "$1,450.10 average",
+  };
+  expect(answer({ outcome: "applied", presentation: partial }).detail).toBe(
+    "0.4 ETH · $1,450.10 average",
+  );
+});
+
+describe("service action review", () => {
+  const change = {
+    kind: "balance",
+    asset: "eth",
+    symbol: "ETH",
+    amount: "-0.012345678901234567",
+    label: "Transfer",
+    estimated: false,
+  };
+  const action = {
+    kind: "action",
+    title: "Send ETH",
+    terms: "To account 007",
+    location: {
+      package: "example/service",
+      name: "Example",
+      network: "sandbox",
+    },
+    signer: "delegate",
+    owner: "account-holder",
+    action: "transfer",
+    effects: [change],
+  };
+  function request(
+    rows: unknown[],
+    checks: unknown[] = [{ guardId: "managed_action", state: "complete" }],
+  ) {
+    return {
+      type: "sign",
+      executionKind: "evm_message",
+      chainFamily: "evm",
+      signer: "agent-key",
+      messageReview: { kind: "generic", rows },
+      transactionSafety: {
+        assessment: { coverage: "supported", limitations: [], checks },
+        authority: { eligibility: "eligible" },
+        decision: { eligibility: "eligible" },
+      },
+    } as MessageCommitReview;
+  }
+  it("uses the checked action without rounding its amounts or inferring the asset", () => {
+    const review = request([action]);
+    expect(verifiedMessageAction(review)).toEqual(action);
+    expect(reviewEligibility(review)?.state).toBe("eligible");
+  });
+  it("blocks malformed, mixed, and unverified actions but leaves ordinary messages alone", () => {
+    const text = { kind: "text", text: "Send ETH" };
+    for (const review of [
+      request([action], []),
+      request([null]),
+      request([{ ...action, signer: "owner" }]),
+      request([action], [{ guardId: "managed_action", state: "failed" }]),
+      request([text]),
+      request([text, action]),
+      request([{ ...action, signer: "unknown" }]),
+      request([{ ...action, location: {} }]),
+      request([{ ...action, action: 42 }]),
+      request([{ ...action, effects: [], terms: "" }]),
+      request([{ ...action, effects: [{ ...change, kind: "future" }] }]),
+      request([{ ...action, effects: [{ ...change, amount: "1e6" }] }]),
+    ]) {
+      expect(verifiedMessageAction(review)).toBeNull();
+      expect(reviewEligibility(review)?.state).toBe("blocked");
+    }
+    const regular = request([text], []);
+    expect(verifiedMessageAction(regular)).toBeUndefined();
+    expect(reviewEligibility(regular)?.state).toBe("eligible");
   });
 });
 
@@ -332,5 +430,51 @@ describe("commit lifecycle projection", () => {
         typeof reviewEligibility
       >[0]),
     ).toBeUndefined();
+  });
+});
+
+describe("a message refused before signing", () => {
+  const CHANGED =
+    "Your account, its permission or the market changed · nothing was signed";
+  const failed = (failure_code: string | null, signature?: string) =>
+    ({
+      ...ready,
+      state: "failed",
+      failure_code,
+      signature,
+      action: {
+        kind: "sign",
+        review_digest: "digest",
+        payload: { kind: "evm_message" },
+      },
+    }) as unknown as CommitView;
+
+  it.each([
+    ["commit_managed_authority_stale", undefined, CHANGED],
+    ["commit_managed_action_changed", undefined, CHANGED],
+    ["commit_authority_revoked", undefined, CHANGED],
+    [
+      "commit_wallet_paused",
+      undefined,
+      "This wallet is paused. Nothing was signed.",
+    ],
+    [
+      "commit_wallet_no_access",
+      undefined,
+      "This connection can't use this wallet. Nothing was signed.",
+    ],
+    [
+      "commit_managed_authority_stale",
+      "0xsig",
+      "Signature failed: commit_managed_authority_stale",
+    ],
+    ["commit_wallet_paused", "0xsig", "Signature failed: commit_wallet_paused"],
+    ["some_new_code", undefined, "Signature failed: some_new_code"],
+    [null, undefined, "Signature failed"],
+  ])("%s (signature %s) reads %j", (code, signature, label) => {
+    expect(projectCommitLifecycle(failed(code, signature))).toEqual({
+      phase: "failed",
+      label,
+    });
   });
 });

@@ -7,13 +7,13 @@ import {
 } from "@/icons/ui-icons";
 import {
   AGENT_WALLET,
+  sameAccount,
   walletName,
 } from "@/account/account-management/wallet-model";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
 import { FactRow, type CheckPart } from "./check-line";
 import {
   formatFeeSummary,
-  sameAccount,
   type ReviewedRequest,
   type Simulation,
 } from "./presentation";

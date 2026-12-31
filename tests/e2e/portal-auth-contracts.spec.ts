@@ -31,6 +31,13 @@ const isOnTop = (dialog: Locator) =>
 
 test.beforeEach(async () => resetContractState());
 test.beforeEach(async ({}, testInfo) => testInfo.setTimeout(90_000));
+// Ideas are researched in a chat of Edge's own guest. Here it would be the first
+// chat the upstream records, ahead of the account under test.
+test.beforeEach(({ context }) =>
+  context.route("**/api/onboarding*", (route) =>
+    route.fulfill({ status: 503 }),
+  ),
+);
 
 for (const family of ["evm", "svm"] as const) {
   test(`${family.toUpperCase()} signs in through production Portal and preserves its canonical session`, async ({

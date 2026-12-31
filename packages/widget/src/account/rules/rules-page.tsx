@@ -360,7 +360,7 @@ function usePositions(
     setPositions([]);
     if (!addresses) return;
     let live = true;
-    aomi.raw.getPortfolio({ wallets: addresses.split(","), stored: true }).then(
+    aomi.portfolio.get({ wallets: addresses.split(","), stored: true }).then(
       (read) => live && setPositions(walletPositions(read.wallets)),
       () => undefined,
     );

@@ -1,29 +1,39 @@
 import { describe, expect, it } from "vitest";
-import type { PortfolioResponse } from "@aomi-labs/client";
+import {
+  tokenChainLabel,
+  type PortfolioLeg,
+  type PortfolioResponse,
+  type PortfolioToken,
+} from "@aomi-labs/client";
 import { holdings as response } from "@/test/holdings";
 import {
   chainValues,
-  chainProgress,
+  readProblems,
+  readProgress,
   chainReading,
   addPosition,
-  coverageSummary,
-  coverageDetails,
+  dayChange,
+  liquidationPrice,
+  signedUsd,
+  yearlyInterest,
   FIRST_SHOWN,
   inventoryCounts,
   keepKnown,
   pickerPositions,
   portfolioView,
   positionGroups,
-  positionTotals,
+  perpLeverage,
+  perpSize,
+  groupDeployments,
+  pickerTokens,
+  walletGroup,
   positionState,
   positionTitle,
   positionValue,
   positionVerbs,
-  readingText,
   responseWallets,
   shownSplit,
   tokenGroups,
-  tokensChecking,
   verbPhrase,
   walletTotals,
   type PositionBreakdown,
@@ -169,15 +179,36 @@ describe("positions", () => {
 
   it("offers the kind's buttons with their requests written", () => {
     const aave = byTitle("Aave").position;
-    expect(positionVerbs(aave)).toEqual(["Withdraw", "Repay"]);
+    expect(positionVerbs(aave)).toEqual([
+      "Deposit",
+      "Withdraw",
+      "Borrow",
+      "Repay",
+    ]);
+    expect(verbPhrase("Deposit", aave)).toBe("Deposit WETH into");
+    expect(verbPhrase("Borrow", aave)).toBe("Borrow USDC on");
+    const reward = { ...aave.legs[0]!, role: "reward" };
+    expect(positionVerbs({ ...aave, legs: [aave.legs[0]!, reward] })).toEqual([
+      "Deposit",
+      "Withdraw",
+      "Borrow",
+      "Claim rewards",
+    ]);
     expect(verbPhrase("Withdraw", aave)).toBe("Withdraw WETH from");
     expect(verbPhrase("Repay", aave)).toBe("Repay USDC on");
     const range = byTitle("WETH / USDT #1419047").position;
-    expect(positionVerbs(range)).toEqual(["Withdraw", "Claim fees"]);
+    expect(positionVerbs(range)).toEqual(["Deposit", "Withdraw", "Claim fees"]);
     expect(verbPhrase("Withdraw", range)).toBe("Withdraw from");
     expect(positionVerbs(byTitle("stETH to claim").position)).toEqual([
       "Claim",
     ]);
+    // A distributor's rewards are claimed the same way.
+    const merkl = {
+      ...byTitle("stETH to claim").position,
+      legs: [{ ...reward, symbol: "VVV" }],
+    };
+    expect(positionVerbs(merkl)).toEqual(["Claim"]);
+    expect(verbPhrase("Claim", merkl)).toBe("Claim VVV from");
   });
 
   it("lists the four largest under a bare $, else those that match", () => {
@@ -209,96 +240,56 @@ describe("positions", () => {
 });
 
 describe("freshness and coverage", () => {
-  it("groups eight wallets by chain and separates missing readers from failed discovery", () => {
-    const base = view.chains[0]!;
-    const rows = Array.from({ length: 8 }, (_, i) => ({
-      ...base,
-      chain: "eip155:1",
-      wallet: { ...base.wallet, id: String(i) },
-      coverage: "partial" as const,
-      stage: "done" as const,
-      packages: [],
-      balances_only: true,
-    }));
-    const failed = rows.map((row) => ({
-      ...row,
-      chain: "eip155:5042",
-      balances_only: false,
+  const base = view.chains[0]!;
+  const row = (
+    chain: string,
+    coverage: typeof base.coverage,
+    more: Partial<typeof base> = {},
+  ) => ({ ...base, chain, coverage, stage: undefined, packages: [], ...more });
+
+  it("counts a network once, however many wallets still read it", () => {
+    const rows = [
+      row("eip155:1", "full"),
+      row("eip155:10", "full"),
+      row("eip155:137", "unread"),
+    ];
+    expect(readProgress(rows)).toEqual({ read: 2, total: 3 });
+    expect(readProgress([...rows, row("eip155:1", "unread")])).toEqual({
+      read: 1,
+      total: 3,
+    });
+  });
+
+  it("reports only what a finished read could not get, worst first per network", () => {
+    const morpho = {
+      package: "aomi/morpho",
+      name: "Morpho",
       coverage: "failed" as const,
-      note: "head: HTTP 403 Forbidden; head: HTTP 403 Forbidden; inventory incomplete, retry on next visit",
-    }));
-    expect(coverageSummary([...rows, ...failed]).text).toBe(
-      "Arc failed · Balances only on Ethereum",
-    );
-    expect(coverageDetails([...rows, ...failed])).toMatchObject([
-      {
-        id: "eip155:1",
-        label: "Balances only",
-        affected: 8,
-        total: 8,
-        notes: ["Not supported here"],
-      },
-      {
-        id: "eip155:5042",
-        label: "Failed",
-        affected: 8,
-        total: 8,
-        notes: ["Balances unavailable"],
-      },
-    ]);
-    const mixed = rows.map((row, i) =>
-      i ? { ...row, coverage: "full" as const, balances_only: false } : row,
-    );
-    expect(coverageDetails(mixed)[0]).toMatchObject({ affected: 1, total: 8 });
+      note: "RPC timeout",
+    };
     expect(
-      coverageDetails([...rows, { ...rows[0]!, balances_only: false }])[0]
-        ?.label,
-    ).toBe("Partial");
-  });
-
-  it("says which chain was read in part", () => {
-    expect(coverageSummary(view.chains)).toEqual({
-      text: "Ethereum partly read",
-      tone: "warning",
-      chains: ["eip155:1"],
-    });
-  });
-
-  it("counts chains while they are read, and names one failed chain only", () => {
-    const base = view.chains[0]!;
-    const at = (chain: string, coverage: typeof base.coverage) => ({
-      ...base,
-      chain,
-      coverage,
-      stage: undefined,
-      packages: [],
-    });
-    const ids = [1, 10, 137, 143, 4663, 5042002, 8453, 42161].map(
-      (id) => `eip155:${id}`,
-    );
-    const reading = ids.map((id, i) =>
-      at(id, i >= 2 && i <= 4 ? "unread" : "full"),
-    );
-    const progress = chainProgress(reading);
-    expect(progress.reading).toEqual([
-      "eip155:137",
-      "eip155:143",
-      "eip155:4663",
+      readProblems([
+        // All these can ever be: nothing to report.
+        row("eip155:1", "full"),
+        row("eip155:10", "partial", { balances_only: true }),
+        row("eip155:9745", "partial", { unindexed: true }),
+        // Still running.
+        row("eip155:56", "partial", { stage: "rest" }),
+        row("eip155:137", "partial"),
+        row("eip155:8453", "full", { packages: [morpho] }),
+        row("eip155:5042", "partial"),
+        row("eip155:5042", "failed", { updated_at: 500 }),
+        row("eip155:5042", "failed", { updated_at: 400 }),
+      ]),
+    ).toEqual([
+      { chain: "eip155:137", since: null, text: "Some tokens may be missing" },
+      {
+        chain: "eip155:8453",
+        since: null,
+        text: "Couldn’t read Morpho",
+      },
+      { chain: "eip155:5042", since: 400, text: "Couldn’t be read" },
     ]);
-    expect(readingText(progress)).toBe("5 of 8 chains read");
-    expect(readingText(chainProgress(ids.map((id) => at(id, "unread"))))).toBe(
-      "Reading 8 chains",
-    );
-    // The same chain read for two wallets counts once; one still reading
-    // keeps it reading.
-    expect(
-      readingText(chainProgress([...reading, at("eip155:1", "unread")])),
-    ).toBe("4 of 8 chains read");
-    const done = ids.map((id, i) => at(id, i === 2 ? "failed" : "full"));
-    expect(readingText(chainProgress(done))).toBeNull();
-    expect(coverageSummary(done).text).toBe("Polygon failed");
-    const twoFailed = ids.map((id, i) => at(id, i < 2 ? "failed" : "full"));
-    expect(coverageSummary(twoFailed).text).toBe("2 networks failed");
   });
 
   it("shifts the fixture so its newest read is as old as asked", () => {
@@ -336,6 +327,89 @@ describe("API fields: name, health factor, claim requests, package coverage", ()
     expect(state()).toBeUndefined();
   });
 
+  it.each(["mainnet", "testnet"])(
+    "lists an exchange on %s as one more chain and counts only real money",
+    (network) => {
+      const chain = `service:example:service:${network}`;
+      const wallet = response.wallets[0]!;
+      const usdc = {
+        ...wallet.tokens.valued[0]!,
+        chain,
+        address: "0",
+        group: "usdc",
+        symbol: "USDC",
+        amount: 80,
+        usd: 80,
+      };
+      const trade = {
+        ...lending,
+        chain,
+        contract: undefined,
+        package: "example/service",
+        key: `${chain}/7/eth/${wallet.wallet}`,
+        kind: "perp",
+        name: null,
+        legs: [{ ...lending.legs[0]!, role: "short", sign: 0, usd: null }],
+        usd: 25,
+        known_usd: 25,
+        perp: {
+          market: "ETH",
+          side: "short" as const,
+          size: 2.5,
+          size_usd: 100,
+          collateral_usd: 20,
+          equity_usd: 25,
+          unrealized_pnl_usd: 5,
+          entry_usd: 119,
+          mark_usd: 120,
+          liquidation_usd: null,
+        },
+      };
+      const data: PortfolioResponse = {
+        wallets: [
+          {
+            ...wallet,
+            tokens: {
+              ...wallet.tokens,
+              valued: [...wallet.tokens.valued, usdc],
+            },
+            packages: [
+              ...wallet.packages,
+              {
+                package: "example/service",
+                name: "Service",
+                positions: [trade],
+              },
+            ],
+          },
+        ],
+      };
+      expect(perpSize(trade.perp)).toBe("2.5 ETH");
+      expect(perpLeverage(trade.perp)).toBe(5);
+      expect(positionTitle(trade)).toBe("ETH short");
+      const before = portfolioView({ wallets: [wallet] }, FIXTURE_WALLETS, all);
+      const counted = network === "mainnet" ? 105 : 0;
+      const total = portfolioView(data, FIXTURE_WALLETS, all);
+      expect(total.testnet).toBe(network === "testnet");
+      expect(total.net).toBeCloseTo(before.net + counted);
+      expect(total.assets).toBeCloseTo(before.assets + counted);
+      expect(total.unpriced).toBe(before.unpriced);
+      expect(total.breakdown.has("in perps")).toBe(network === "mainnet");
+      // Test money never joins the real balance of the same token.
+      expect(
+        total.tokens.filter((group) => group.symbol === "USDC"),
+      ).toHaveLength(network === "mainnet" ? 1 : 2);
+      expect(chainValues(data, FIXTURE_WALLETS, "all")).toContainEqual({
+        chain,
+        usd: 105,
+      });
+      const only = portfolioView(data, FIXTURE_WALLETS, { ...all, chain });
+      expect(only.tokens).toHaveLength(1);
+      expect(only.positions).toHaveLength(1);
+      expect(only.net).toBe(counted);
+    },
+  );
+
   it.each([12.5, 0, -0.5])(
     "counts only the trade's equity of %s even with no price for the underlying",
     (usd) => {
@@ -356,6 +430,9 @@ describe("API fields: name, health factor, claim requests, package coverage", ()
           },
         ],
         perp: {
+          market: "BTC",
+          side: "short" as const,
+          size: 2,
           size_usd: 100,
           collateral_usd: 20,
           equity_usd: usd,
@@ -372,6 +449,31 @@ describe("API fields: name, health factor, claim requests, package coverage", ()
       expect([...totals]).toEqual([["in perps", { usd, partial: false }]]);
     },
   );
+
+  it("reads a perp with only a collateral leg, claiming nothing unknown", () => {
+    const trade = {
+      ...lending,
+      kind: "perp",
+      name: "XAU/USD short",
+      usd: null,
+      known_usd: 20,
+      legs: [{ ...lending.legs[0], role: "collateral", usd: 20 }],
+      perp: {
+        market: "XAU/USD",
+        side: "short" as const,
+        size: 0.05,
+        size_usd: null,
+        collateral_usd: 20,
+        entry_usd: null,
+        mark_usd: null,
+        liquidation_usd: null,
+      },
+    };
+    expect(positionTitle(trade)).toBe("XAU/USD short");
+    expect(perpSize(trade.perp)).toBe("0.05 XAU");
+    expect(perpSize({ ...trade.perp, size: null })).toBeNull();
+    expect(perpLeverage(trade.perp)).toBeNull();
+  });
 
   it("titles by the API's name, never with the chain", () => {
     expect(positionTitle({ ...lending, name: "Aave V3 Pool" })).toBe(
@@ -399,26 +501,6 @@ describe("API fields: name, health factor, claim requests, package coverage", ()
       "warning",
       "danger",
     ]);
-  });
-
-  it("names a failed package in the coverage line", () => {
-    const chain = view.chains[0]!;
-    const summary = coverageSummary([
-      {
-        ...chain,
-        coverage: "full",
-        packages: [
-          {
-            package: "aomi/morpho",
-            name: "Morpho",
-            coverage: "failed",
-            note: "RPC timeout",
-          },
-        ],
-      },
-    ]);
-    expect(summary.text).toBe("Morpho on Ethereum failed");
-    expect(summary.tone).toBe("danger");
   });
 });
 
@@ -514,11 +596,11 @@ describe("positions across wallets", () => {
     const [market] = positionGroups([aave, second]);
     expect(market!.wallets).toEqual([aave, second]);
     expect(market!.usd).toBe(11961.7);
-    expect(positionTotals(market!.wallets)).toEqual({
-      supplied: 15661.54,
-      borrowed: 3699.84,
-      claimable: 0,
-    });
+    expect(market!.legs.map((leg) => leg.usd)).toEqual([
+      15661.54,
+      3699.84,
+      null,
+    ]);
     expect(market!.legs[0]!.raw).toBe("10770020764522356736");
     expect(aave.position.legs[0]!.raw).toBe("5385010382261178368");
     for (const change of [
@@ -558,10 +640,21 @@ describe("positions across wallets", () => {
     const [market] = positionGroups(rows);
     expect(market!.usd).toBeNull();
     expect(market!.legs.find((leg) => leg.role === "borrowed")!.usd).toBeNull();
-    expect(positionTotals(rows).borrowed).toBeNull();
-    expect(formatUsd(positionTotals(view.positions).claimable!)).toBe(
-      "$1,453.11",
-    );
+  });
+
+  it("weighs the rates of one market's wallets, and drops an unknown one", () => {
+    const rated = (row: typeof aave, usd: number, rate?: number) => ({
+      ...row,
+      position: {
+        ...row.position,
+        legs: [{ ...row.position.legs[0]!, usd, rate }],
+      },
+    });
+    const rate = (a?: number, b?: number) =>
+      positionGroups([rated(aave, 300, a), rated(second, 100, b)])[0]!.legs[0]!
+        .rate;
+    expect(rate(0.01, 0.05)).toBeCloseTo(0.02);
+    expect(rate(0.01)).toBeUndefined();
   });
 });
 
@@ -627,6 +720,29 @@ describe("tokens across chains and wallets", () => {
     },
     wallet,
     address: wallet.addresses[0]!,
+  });
+
+  it("holds an exchange's USDC as USDC on one more chain", () => {
+    const usdc = { group: "usdc", symbol: "USDC", name: "USD Coin" };
+    const wallet = row({ ...usdc, amount: 5, usd: 5 });
+    const venue = row({
+      ...usdc,
+      chain: "service:aomi:hyperliquid:mainnet",
+      address: "0",
+      amount: 20,
+      usd: 20,
+    });
+    const [group, ...rest] = tokenGroups([wallet, venue]);
+    expect(rest).toEqual([]);
+    expect(group).toMatchObject({ group: "usdc", amount: 25, usd: 25 });
+    expect(group!.chains.map(({ chain }) => tokenChainLabel(chain))).toEqual([
+      "Hyperliquid",
+      "Ethereum",
+    ]);
+    // A swap or send can only use what the wallet itself holds.
+    expect(walletGroup(group!)).toMatchObject({ amount: 5, usd: 5 });
+    expect(pickerTokens([group!], "usdc")).toMatchObject([{ amount: 5 }]);
+    expect(pickerTokens(tokenGroups([venue]), "usdc")).toEqual([]);
   });
 
   it("applies dust and not priced to the joined total", () => {
@@ -760,18 +876,16 @@ describe("stages landing", () => {
       ...chain,
       coverage: "partial" as const,
       stage,
-      checking: stage === "rest" ? 4 : undefined,
     });
     expect(chainReading(at("known"))).toBe(true);
     expect(chainReading(at("first_page"))).toBe(true);
     expect(chainReading(at("rest"))).toBe(false);
     expect(chainReading(at("done"))).toBe(false);
-    expect(tokensChecking([at("rest"), at("rest"), at("done")])).toBe(8);
   });
 });
 
 describe("selected observations", () => {
-  it("keeps the oldest selected position and quote independent of recent scans and other wallets", () => {
+  it("keeps the oldest selected position independent of recent scans and other wallets", () => {
     const position = byTitle("Aave").position;
     const token = view.tokens[0]!.rows[0]!.token;
     const wallet = response.wallets[0]!;
@@ -832,7 +946,6 @@ describe("selected observations", () => {
     );
     expect(selected.updatedAt).toBe(250);
     expect(selected.balancesAt).toBe(400);
-    expect(selected.quotedAt).toBe(100);
     expect(inventoryCounts(selected.chains)).toEqual({
       hidden: 3,
       unverified: 7,
@@ -845,5 +958,98 @@ describe("selected observations", () => {
     const wallet = walletOf(solana.toLowerCase(), FIXTURE_WALLETS);
     expect(wallet).not.toBe(FIXTURE_WALLETS[2]);
     expect(walletOf(solana, FIXTURE_WALLETS)).toBe(FIXTURE_WALLETS[2]);
+  });
+});
+
+describe("what the popups work out", () => {
+  const { position } = byTitle("Aave");
+  const [weth, usdc] = position.legs as [PortfolioLeg, PortfolioLeg];
+  const priced = (leg: PortfolioLeg, usd: number) => ({
+    ...leg,
+    price: {
+      usd,
+      source: "defillama",
+      basis: "market",
+      observed_at: 1,
+      change_24h: null,
+    },
+  });
+
+  it("turns a day's percentage into dollars", () => {
+    expect(dayChange(1767.18, -3.41)).toBeCloseTo(-62.39, 2);
+    expect(dayChange(110, 10)).toBeCloseTo(10);
+    expect(dayChange(1, -100)).toBeNull();
+  });
+
+  it("signs dollars, but not a zero", () => {
+    expect(signedUsd(2)).toBe("+$2.00");
+    expect(signedUsd(-0.46)).toBe("−$0.46");
+    expect(signedUsd(-0.001)).toBe("$0.00");
+  });
+
+  it("liquidates a loan only where one price decides it", () => {
+    const at = (change: Partial<typeof position>) =>
+      liquidationPrice({ ...position, ...change })?.at ?? null;
+    expect(at({})).toBeCloseTo(1454.18 / 1.62, 1);
+    expect(at({ legs: [weth, { ...usdc, role: "held" }] })).toBeNull();
+    // A stablecoin supplied, a volatile debt, a second asset, an unknown price.
+    expect(at({ legs: [priced(weth, 1.02), usdc] })).toBeNull();
+    expect(at({ legs: [weth, priced(usdc, 0.96)] })).toBeNull();
+    expect(at({ legs: [weth, weth, usdc] })).toBeNull();
+    expect(
+      at({ legs: [weth, { ...usdc, usd: null, price: null }] }),
+    ).toBeNull();
+    for (const factor of [null, 0.98])
+      expect(at({ health: { ...position.health!, factor } })).toBeNull();
+  });
+
+  it("adds a year's interest only when every asset states its rate", () => {
+    const legs = [
+      { ...weth, rate: 0.0128403 },
+      { ...usdc, rate: 0.045375 },
+    ];
+    expect(yearlyInterest([...legs, position.legs[2]!])).toBeCloseTo(16.61, 1);
+    expect(yearlyInterest([legs[0]!, usdc])).toBeNull();
+    expect(yearlyInterest([])).toBeNull();
+  });
+
+  it("carries the exchange's free USDC to its trades", () => {
+    const chain = "service:aomi:hyperliquid:mainnet";
+    const [first] = response.wallets;
+    const usdcToken = first!.tokens.valued.find((t) => t.symbol === "USDC")!;
+    const trade = {
+      ...position,
+      chain,
+      kind: "perp",
+      perp: {
+        market: "ETH",
+        side: "long" as const,
+        size: 1,
+        size_usd: 100,
+        collateral_usd: 20,
+        entry_usd: null,
+        mark_usd: null,
+        liquidation_usd: null,
+      },
+    };
+    const read = (tokens: PortfolioToken[]) =>
+      portfolioView(
+        {
+          wallets: [
+            {
+              ...first!,
+              tokens: { ...first!.tokens, valued: tokens },
+              packages: [
+                { package: "p", name: null, positions: [trade, position] },
+              ],
+            },
+          ],
+        },
+        FIXTURE_WALLETS,
+        { wallet: "all", chain: "all" },
+      ).positions.map((row) => row.free);
+    const free = { ...usdcToken, chain };
+    expect(read([usdcToken, free]).filter(Boolean)).toEqual([free]);
+    expect(read([usdcToken]).filter(Boolean)).toEqual([]);
   });
 });

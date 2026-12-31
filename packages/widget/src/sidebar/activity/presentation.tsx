@@ -23,10 +23,6 @@ export function commitSent(view: CommitView): boolean {
   );
 }
 
-/** One account by its chain's rules: an EVM address in any case. */
-export const sameAccount = (a: string, b: string) =>
-  a.startsWith("0x") ? a.toLowerCase() === b.toLowerCase() : a === b;
-
 /** A request a review shows: all but a question to the user. */
 export type ReviewedRequest = Exclude<ActionRequest, { type: "user_input" }>;
 
@@ -331,6 +327,8 @@ export function reviewErrorTitle(error: unknown): string {
       Object.keys(REFUSED_SIGNED).find((key) => message.includes(key)),
     );
   if (refusal) return refusal;
+  if (/^HTTP 5\d\d\b/.test(message))
+    return "Something went wrong on our side. Check the status before trying again.";
   const refused =
     /Transaction simulation failed: (?:Error processing Instruction \d+: )?([^.\n]+)/.exec(
       message,

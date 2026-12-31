@@ -43,6 +43,9 @@ export type AomiWidgetFeatures = {
 export type AomiWidgetProps = {
     children?: ReactNode;
     agent?: string;
+    welcomeTitle?: string;
+    placeholder?: string;
+    suggestions?: readonly string[];
     baseUrl?: string;
     theme?: AomiWidgetTheme;
     width?: CSSProperties["width"];

@@ -1,6 +1,6 @@
 "use client";
 
-import { type FC, useEffect, useMemo, useRef } from "react";
+import { type FC, useEffect, useMemo, useReducer, useRef } from "react";
 import type { ToolCallMessagePart } from "@assistant-ui/react";
 import { useChatViewFlag, type TaskRunState } from "@aomi-labs/react";
 import {
@@ -31,7 +31,12 @@ import {
 import { type activityItems, stepView, traceArgs } from "./trace-display";
 import { Arrive, Grow, StepWindow } from "./trace-motion";
 import { Fold } from "@/ui/aomi/fold";
-import { toDetailString, ToolStepRow } from "./working-trace-rows";
+import { useOnboarding } from "@/frame/onboarding";
+import {
+  toDetailString,
+  ToolStepRow,
+  useStepDetail,
+} from "./working-trace-rows";
 
 export type DisplayToolPart = ToolCallMessagePart &
   Pick<TraceToolPart, "display" | "running" | "codeCallId" | "codeTopic">;
@@ -259,10 +264,35 @@ export const RowView: FC<{
   );
 };
 
+/** How long the closed line keeps a step before it names another. */
+const LINE_HOLD_MS = 1000;
+
+/** The line to show. Calls that land together would run through it faster than
+ * anyone reads, so a line that is `held` stays for a second and then goes to
+ * the newest. A change to the step it already names always shows. */
+function useHeldLine<T extends { lineId: string }>(line: T, held: boolean): T {
+  const last = useRef({ line, at: Date.now() });
+  const [, wake] = useReducer((n: number) => n + 1, 0);
+  const wait =
+    held && line.lineId !== last.current.line.lineId
+      ? last.current.at + LINE_HOLD_MS - Date.now()
+      : 0;
+  useEffect(() => {
+    if (wait > 0) {
+      const timer = setTimeout(wake, wait);
+      return () => clearTimeout(timer);
+    }
+    if (line.lineId !== last.current.line.lineId) last.current.at = Date.now();
+    last.current.line = line;
+  });
+  return wait > 0 ? last.current.line : line;
+}
+
 /** One burst of tool calls, one step or many: a header that opens into its
  * steps. Closed, it shows the newest row that came to something on one line
  * (icon, title, the pills that fit), each new step rolling in, and how many
- * steps there are. */
+ * steps there are. It changes step at most once a second; the open list never
+ * waits. */
 export const TraceBurst: FC<{
   viewKey: string;
   items: readonly BurstItem[];
@@ -323,23 +353,42 @@ export const TraceBurst: FC<{
       ? first.tool.codeTopic
       : view.title;
   const chips = open ? [] : withoutRepeats(view.chips, said);
+  const failed = view.outcome === "failed";
+  // A guest never reads a step twice: a single one opens straight to what it
+  // found, and one that has nothing more to say does not open.
+  const guest = Boolean(useOnboarding());
+  const alone = rows.length === 1 && (guest || !live);
+  const only = useStepDetail(rowView(latest));
+  const empty =
+    guest &&
+    alone &&
+    latest.kind === "step" &&
+    !only.view.chips.length &&
+    !only.view.display?.details?.length;
+  const line = useHeldLine(
+    {
+      lineId: key,
+      heading,
+      icon: view.icon,
+      failed,
+      chips,
+      count: steps.length,
+      running: live && (!open || (guest && alone)) && !view.done,
+    },
+    live && !open && !failed,
+  );
   return (
     <Arrive animate={animate} className="aui-trace-burst -ml-[1.5px]">
       <TraceLine
-        lineId={key}
-        heading={heading}
-        icon={view.icon}
-        failed={view.outcome === "failed"}
-        chips={chips}
-        count={steps.length}
-        running={live && !open && !view.done}
-        open={open}
+        {...line}
+        open={open && !empty}
+        expandable={!empty}
         animate={animate}
         onToggle={() => {
           setOpen((value) => !value);
         }}
       />
-      <Fold keep open={open}>
+      <Fold keep open={open && !empty}>
         <div className="pt-1.5 pb-1">
           <StepWindow
             open={open}
@@ -363,7 +412,7 @@ export const TraceBurst: FC<{
                   row={row}
                   active={live && index === rows.length - 1}
                   live={live}
-                  alone={!live && rows.length === 1}
+                  alone={alone}
                 />
               </Grow>
             ))}

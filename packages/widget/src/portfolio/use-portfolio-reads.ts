@@ -4,50 +4,23 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
 } from "react";
-import type {
-  AomiClient,
-  CommitView,
-  PortfolioResponse,
-  PortfolioToken,
-  PortfolioTokenChoice,
+import {
+  portfolioFresh,
+  portfolioSettled,
+  type AomiPortfolio,
+  type CommitView,
+  type PortfolioResponse,
+  type PortfolioToken,
+  type PortfolioTokenChoice,
 } from "@aomi-labs/client";
 import { addressKey } from "@aomi-labs/client/trace";
-import { FRESH_ENOUGH_MS, hasHoldings, keepKnown } from "./model";
-import { apiLoader } from "./source";
+import { hasHoldings, keepKnown } from "./model";
 
 /** A manual refresh at most this often (the backend re-reads every chain). */
 const REFRESH_EVERY_MS = 30_000;
-
-/** While a fresh read lands in stages, what is stored is re-read this often. */
-export const STAGE_POLL_MS = 1_500;
-
-/** Whether any chain of `response` still has a fresh read running. */
-const staging = (response: PortfolioResponse | null) =>
-  !!response?.wallets.some((wallet) =>
-    wallet.chains.some((chain) => chain.stage && chain.stage !== "done"),
-  );
-
-/** Whether every chain of every wallet was read in full within
- * `FRESH_ENOUGH_MS`. */
-const freshEnough = (response: PortfolioResponse | null) =>
-  !!response?.wallets.length &&
-  response.wallets.every(
-    (wallet) =>
-      (!wallet.observation ||
-        (["fresh", "confirmed_zero"].includes(wallet.observation.state) &&
-          wallet.observation.fresh_until != null &&
-          Math.floor(Date.now() / 1000) <= wallet.observation.fresh_until)) &&
-      wallet.chains.every(
-        (chain) =>
-          (chain.coverage === "full" ||
-            (chain.coverage === "partial" && chain.balances_only)) &&
-          Date.now() - chain.updated_at * 1000 < FRESH_ENOUGH_MS,
-      ),
-  );
 
 export type PortfolioStatus = "idle" | "loading" | "ready" | "failed";
 
@@ -57,38 +30,39 @@ type ReadSession = {
   key: string | null;
   confirmed: boolean;
   request?: AbortController;
-  poll?: AbortController;
+  /** A token choice newer than the snapshot a running refresh has asked for. */
+  chosen?: boolean;
 };
 
 export function usePortfolioReads({
-  client,
+  portfolio,
   scope,
   addresses,
   commits,
+  serviceReceipt,
   open,
 }: {
-  client: AomiClient;
+  portfolio: AomiPortfolio;
   /** The account the reads belong to. Another one drops them all. */
   scope: string;
   addresses: string[];
   commits?: readonly CommitView[];
+  serviceReceipt?: string;
   open: boolean;
 }) {
-  const loader = useMemo(() => apiLoader(client), [client]);
   const key = addresses.join(",");
   const active = useRef<ReadSession>({ key: null, confirmed: false });
   const [data, setData] = useState<PortfolioResponse | null>(null);
   const [status, setStatus] = useState<PortfolioStatus>("idle");
   // A previous wallet set must not unlock the current page.
   const [answeredKey, setAnsweredKey] = useState<string | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
+  const [updating, setUpdating] = useState(false);
   const [refreshFailed, setRefreshFailed] = useState(false);
   const [lastRead, setLastRead] = useState(0);
   const [now, setNow] = useState(() => Date.now());
 
   const reset = useCallback((key: string | null, confirmed: boolean) => {
     active.current.request?.abort();
-    active.current.poll?.abort();
     active.current = { key, confirmed };
   }, []);
   const [owner, setOwner] = useState(scope);
@@ -97,7 +71,7 @@ export function usePortfolioReads({
     setData(null);
     setStatus("idle");
     setAnsweredKey(null);
-    setRefreshing(false);
+    setUpdating(false);
     setRefreshFailed(false);
     setLastRead(0);
   }
@@ -107,98 +81,104 @@ export function usePortfolioReads({
   const publish = useCallback(
     (next: PortfolioResponse, settled = false) => {
       setData((last) => (last ? keepKnown(last, next) : next));
-      // A stored read or poll can beat a slow multi-wallet refresh.
       if (settled || hasHoldings(next)) setAnsweredKey(key);
       setStatus("ready");
     },
     [key],
   );
 
+  /** Reads every chain again and follows the stages until all are done, also
+   * after the page closes. */
+  const follow = useCallback(async () => {
+    const session = active.current;
+    session.request?.abort();
+    const request = (session.request = new AbortController());
+    const { signal } = request;
+    const { confirmed } = session;
+    session.confirmed = false;
+    setUpdating(true);
+    setLastRead(Date.now());
+    try {
+      const options = { signal, confirmed };
+      for await (let next of portfolio.refresh(addresses, options)) {
+        if (session.chosen) {
+          session.chosen = false;
+          next = await portfolio.get(
+            { wallets: addresses, stored: true },
+            { signal },
+          );
+        }
+        if (signal.aborted) return;
+        publish(next, true);
+        setRefreshFailed(false);
+        setLastRead(Date.now());
+      }
+    } catch {
+      if (signal.aborted) return;
+      setStatus((current) => (current === "ready" ? current : "failed"));
+      session.confirmed = confirmed;
+      setAnsweredKey(key);
+      setRefreshFailed(true);
+    }
+    if (signal.aborted) return;
+    session.request = undefined;
+    setUpdating(false);
+    setLastRead(Date.now());
+  }, [addresses, key, portfolio, publish]);
+
+  /** Shows what is stored, or what changed since `revision`, then reads again
+   * unless that is recent. */
   const read = useCallback(
-    async (mode: "stored" | "fresh", revision?: string) => {
+    async (revision?: string) => {
       const session = active.current;
       session.request?.abort();
-      if (!addresses.length) {
-        session.request = undefined;
-        setData({ wallets: [] });
-        setAnsweredKey(key);
-        setStatus("ready");
-        return null;
-      }
-
-      const request = new AbortController();
-      session.request = request;
+      const request = (session.request = new AbortController());
       const { signal } = request;
-      const fresh = mode === "fresh";
-      const confirmed = fresh && session.confirmed;
-      if (fresh) {
-        setRefreshing(true);
-        session.confirmed = false;
-      }
+      // An unchanged or failed recheck keeps what shows.
+      let enough = !!revision;
       try {
-        const next = await loader(addresses, {
-          stored: !fresh,
-          confirmed,
-          revision,
-          signal,
-        });
-        if (signal.aborted || "unchanged" in next) return null;
-        // A stored poll that started before this answer cannot supersede it.
-        if (fresh) session.poll?.abort();
-        publish(next, fresh || (!session.confirmed && freshEnough(next)));
-        setRefreshFailed(false);
-        return next;
-      } catch (error) {
-        if (
-          signal.aborted ||
-          (error instanceof DOMException && error.name === "AbortError")
-        )
-          return null;
+        const next = revision
+          ? await portfolio.poll(addresses, revision, { signal })
+          : await portfolio.get(
+              { wallets: addresses, stored: true },
+              { signal },
+            );
+        if (signal.aborted) return;
+        if (!("unchanged" in next)) {
+          const recent = portfolioFresh(next);
+          publish(next, !session.confirmed && recent);
+          setRefreshFailed(false);
+          enough = portfolioSettled(next) && (enough || recent);
+        }
+      } catch {
+        if (signal.aborted) return;
         setStatus((current) => (current === "ready" ? current : "failed"));
-        if (confirmed) session.confirmed = true;
-        if (fresh) {
-          setAnsweredKey(key);
-          setRefreshFailed(true);
-        }
-        return null;
-      } finally {
-        if (session.request === request) session.request = undefined;
-        if (fresh && !signal.aborted) {
-          setRefreshing(false);
-          setLastRead(Date.now());
-        }
       }
+      session.request = undefined;
+      if (!enough || session.confirmed) void follow();
     },
-    [addresses, key, loader, publish],
+    [addresses, follow, portfolio, publish],
   );
 
   const load = useCallback(() => {
     const session = active.current;
     if (session.key !== key) {
       reset(key, session.confirmed);
-      const initial = active.current;
-      setRefreshing(false);
+      setUpdating(false);
       setRefreshFailed(false);
       setLastRead(0);
       setStatus((current) => (current === "ready" ? current : "loading"));
-      // Show stored data immediately. Only a recent full read avoids a refresh.
-      void read("stored").then((stored) => {
-        if (
-          initial === active.current &&
-          (initial.confirmed || !freshEnough(stored))
-        )
-          void read("fresh");
-      });
+      void read();
       return;
     }
     if (
       session.confirmed ||
       (!session.request &&
-        Date.now() - lastRead >= FRESH_ENOUGH_MS &&
-        !freshEnough(data))
+        Date.now() - lastRead >= REFRESH_EVERY_MS &&
+        !(data && portfolioFresh(data)))
     )
-      void read("fresh");
-  }, [data, key, lastRead, read, reset]);
+      void follow();
+  }, [data, follow, key, lastRead, read, reset]);
 
   useEffect(() => {
     const session = active.current;
@@ -206,22 +186,36 @@ export function usePortfolioReads({
     if (open) load();
     else {
       reset(null, session.confirmed);
-      setRefreshing(false);
+      setUpdating(false);
     }
   }, [key, load, open, reset]);
 
   // A new confirmation bypasses the age limit now or on the next picker read.
   const commitStates = useRef(new Map<string, string>());
+  const seenReceipts = useRef(new Set([serviceReceipt]));
   useEffect(() => {
-    let confirmed = false;
+    let confirmed =
+      !!serviceReceipt && !seenReceipts.current.has(serviceReceipt);
+    if (confirmed) seenReceipts.current.add(serviceReceipt);
     for (const commit of commits ?? []) {
       const before = commitStates.current.get(commit.commit_id);
+      const receipt = commit.service_receipt;
+      if (
+        receipt?.portfolio_changed === true &&
+        receipt.request_id === commit.commit_id &&
+        typeof receipt.status === "string"
+      ) {
+        const key = commit.commit_id + ":" + receipt.status;
+        if (before && !seenReceipts.current.has(key)) confirmed = true;
+        seenReceipts.current.add(key);
+      }
       const settled =
         commit.state === "confirmed" &&
         commit.continuation?.state === "completed";
       const state = settled ? "settled" : commit.state;
       if (
         before &&
+        !receipt &&
         commit.state === "confirmed" &&
         before !== state &&
         before !== "settled"
@@ -231,94 +225,60 @@ export function usePortfolioReads({
     }
     if (!confirmed) return;
     reset(active.current.key, true);
-    if (open) void read("fresh");
-    else setRefreshing(false);
-  }, [commits, open, read, reset]);
-
-  const updating = refreshing || staging(data);
-  const revision = data?.revision;
-  useEffect(() => {
-    if (!open || !updating || !addresses.length) return;
-    let stopped = false;
-    let timer = setTimeout(poll, STAGE_POLL_MS);
-    async function poll() {
-      const session = active.current;
-      const request = new AbortController();
-      session.poll = request;
-      const { signal } = request;
-      try {
-        const next = await loader(addresses, {
-          stored: true,
-          revision,
-          signal,
-        });
-        if (!signal.aborted && !("unchanged" in next)) publish(next);
-      } catch {
-        // A failed poll keeps the last snapshot. Try again after the interval.
-      } finally {
-        if (session.poll === request) session.poll = undefined;
-        if (!stopped) timer = setTimeout(poll, STAGE_POLL_MS);
-      }
-    }
-    return () => {
-      stopped = true;
-      clearTimeout(timer);
-      active.current.poll?.abort();
-    };
-  }, [addresses, loader, open, publish, revision, updating]);
+    if (open) void follow();
+    else setUpdating(false);
+  }, [commits, serviceReceipt, open, follow, reset]);
 
   // The cooldown never blocks a retry after a failed first read.
-  const canRefresh =
-    !refreshing && (!data || now - lastRead >= REFRESH_EVERY_MS);
+  const canRefresh = data ? now - lastRead >= REFRESH_EVERY_MS : !updating;
   useEffect(() => {
-    if (canRefresh || refreshing) return;
+    if (canRefresh) return;
     const timer = setTimeout(
       () => setNow(Date.now()),
       Math.max(0, lastRead + REFRESH_EVERY_MS - Date.now()),
     );
     return () => clearTimeout(timer);
-  }, [canRefresh, lastRead, refreshing]);
+  }, [canRefresh, lastRead]);
 
   const refresh = useCallback(() => {
-    if (refreshing || (data && Date.now() - lastRead < REFRESH_EVERY_MS))
-      return false;
-    setNow(Date.now());
-    void read("fresh");
-    return true;
-  }, [data, lastRead, read, refreshing]);
+    if (canRefresh) void follow();
+    return canRefresh;
+  }, [canRefresh, follow]);
 
+  const revision = data?.revision;
   const onOpen = useCallback(() => {
     load();
     // A different device may have changed a choice since the last visit.
-    if (!active.current.request && revision) void read("stored", revision);
+    if (!active.current.request && revision) void read(revision);
   }, [load, read, revision]);
 
   const chooseToken = useCallback(
     async (token: PortfolioToken, choice: PortfolioTokenChoice) => {
       const session = active.current;
-      await client.setPortfolioTokenChoice(token.chain, token.address, choice);
+      await portfolio.chooseToken(token.chain, token.address, choice);
       if (session !== active.current) return;
+      session.chosen = !!session.request;
       // Refresh counts without cancelling a fresh read or losing Undo on error.
       try {
-        const snapshot = await client.getPortfolio({
+        const snapshot = await portfolio.get({
           wallets: addresses,
           stored: true,
         });
         if (session !== active.current) return;
-        session.poll?.abort();
         publish(snapshot);
         setRefreshFailed(false);
       } catch {
         if (session === active.current) setRefreshFailed(true);
       }
     },
-    [addresses, client, publish],
+    [addresses, portfolio, publish],
   );
 
   const forget = useCallback((address: string) => {
     setData(
       (last) =>
         last && {
+          ...last,
           wallets: last.wallets.filter(
             (wallet) => addressKey(wallet.wallet) !== addressKey(address),
           ),
@@ -330,7 +290,6 @@ export function usePortfolioReads({
     data,
     status:
       status !== "idle" && answeredKey !== key ? ("loading" as const) : status,
-    refreshing,
     updating,
     refreshFailed,
     canRefresh,

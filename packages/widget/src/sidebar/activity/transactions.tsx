@@ -24,6 +24,7 @@ import {
   shortAddress,
   normalizeSolanaCluster,
   projectCommitLifecycle,
+  serviceName,
   signingTrouble,
   type CommitPresentation,
   type CommitView,
@@ -35,7 +36,8 @@ import { explorerIcon, recognizeOnchainLink } from "@/thread/onchain-link";
 import { explorerUrl } from "@/thread/explorer-links";
 import { useTraceAttribution } from "@/thread/trace-attribution";
 import { traceIcon } from "@/thread/trace-icons";
-import { faceOf, type ActivityTransaction } from "./model";
+import { ServiceMark } from "@/icons/service-mark";
+import { faceOf, receiptStatus, type ActivityTransaction } from "./model";
 import { PhaseBar } from "./phase-bar";
 import { commitSent, focusRing } from "./presentation";
 import { tokenChainLabel } from "@/lib/format";
@@ -253,6 +255,9 @@ export function isToSign(tx: ActivityTransaction, current: boolean): boolean {
 
 /** The network a transaction runs on, when it names one. */
 function networkOf(tx: ActivityTransaction) {
+  const { location } = tx;
+  // An exchange action runs there, not on a chain.
+  if (location) return { name: serviceName(location), location };
   if (tx.family === "svm")
     return {
       name: tokenChainLabel(`solana:${tx.cluster ?? "mainnet"}`),
@@ -269,13 +274,24 @@ function networkOf(tx: ActivityTransaction) {
 
 type Network = NonNullable<ReturnType<typeof networkOf>>;
 
-function NetworkPill({ name, Icon }: Network) {
+function NetworkMark({ network }: { network: Network }) {
+  return network.location ? (
+    <ServiceMark location={network.location} className="size-3 shrink-0" />
+  ) : (
+    createElement(network.Icon, { className: "size-3 shrink-0" })
+  );
+}
+
+/** Where it runs. An exchange's mark already names it, so a test network says
+ * only which, and a title that names the exchange is not repeated. */
+function NetworkPill({ network, title }: { network: Network; title: string }) {
+  const { name, location } = network;
+  const rest = location && name.slice(location.name.length).trim();
+  const text = rest || (location && title.includes(location.name) ? "" : name);
   return (
-    <StatusPill className="max-w-[128px] rounded-full font-normal">
-      {createElement(Icon, { className: "size-3 shrink-0" })}
-      <span className="truncate" title={name}>
-        {name}
-      </span>
+    <StatusPill className="max-w-[128px] rounded-full font-normal" title={name}>
+      <NetworkMark network={network} />
+      {text && <span className="truncate">{text}</span>}
     </StatusPill>
   );
 }
@@ -435,7 +451,7 @@ export function TransactionCard({
         >
           {title}
         </span>
-        {network ? <NetworkPill {...network} /> : null}
+        {network ? <NetworkPill network={network} title={title} /> : null}
       </div>
       <PhaseBar
         label={`Transaction preparation: ${tx.stage}; signing: ${rejected ? "rejected" : signed ? "signed" : "not signed"}${queued ? `. ${queued}` : ""}`}
@@ -451,45 +467,59 @@ export function TransactionCard({
 
 /**
  * A finished (or never sent) transaction in History: one line with its chain
- * mark and a status word. A sent one links to the explorer.
+ * mark and a status word. One that reached the chain links to the explorer.
  */
 export function HistoryRow({
   transaction: tx,
+  network: named = true,
 }: {
   transaction: ActivityTransaction;
+  /** Off where the network is named beside it. */
+  network?: boolean;
 }) {
   const { title, label, Icon, mark } = useCardFace(tx);
-  const network = networkOf(tx);
+  const network = named ? networkOf(tx) : undefined;
   const { signed, rejected, failed } = transactionProgress(tx);
   const confirmed = tx.commit?.state === "confirmed";
   const bridge = confirmed && !failed && !rejected ? tx.bridge : undefined;
   // An expired commit whose wallet request went out can still land: Commit
   // Service reconciles a late hash. "Expired" would invite a second payment.
   const unresolved = Boolean(tx.commit?.wallet_attempt);
-  const status: StateLabel = rejected
-    ? STATES.rejected
-    : failed
-      ? STATES.failed
-      : confirmed
-        ? bridge
-          ? { ...STATES.confirmed, label: "Source confirmed" }
-          : STATES.confirmed
-        : signed
-          ? STATES.confirming
-          : unresolved
-            ? STATES.unknown
-            : STATES.expired;
+  const status: StateLabel & { detail?: string } =
+    receiptStatus(tx) ??
+    (rejected
+      ? STATES.rejected
+      : failed
+        ? STATES.failed
+        : confirmed
+          ? tx.kind === "message"
+            ? { ...STATES.confirmed, label: "Signed" }
+            : bridge
+              ? { ...STATES.confirmed, label: "Source confirmed" }
+              : STATES.confirmed
+          : signed
+            ? STATES.confirming
+            : unresolved
+              ? STATES.unknown
+              : STATES.expired);
   const hash = tx.commit
     ? projectCommitLifecycle(tx.commit).transactionId
     : undefined;
-  const chain =
-    tx.family === "svm" ? normalizeSolanaCluster(tx.cluster) : tx.chainId;
+  const chain = tx.location
+    ? undefined
+    : tx.family === "svm"
+      ? normalizeSolanaCluster(tx.cluster)
+      : tx.chainId;
+  const reverted = tx.commit?.failure_code === "commit_chain_reverted";
   const href =
-    (confirmed || signed) && !rejected && !failed && hash && chain != null
+    (reverted || ((confirmed || signed) && !rejected && !failed)) &&
+    hash &&
+    chain != null
       ? explorerUrl(chain, "tx", hash)
       : null;
   const word = (
     <span
+      title={status.detail}
       className={cn(
         "type-meta inline-flex items-center gap-1 whitespace-nowrap transition-colors motion-reduce:transition-none",
         toneText[status.tone ?? "neutral"],
@@ -519,13 +549,11 @@ export function HistoryRow({
       </span>
       {/* Chain and status read as one unit at the end of the line. */}
       <span className="flex shrink-0 items-center gap-1.5">
-        {network
-          ? createElement(network.Icon, {
-              className: "size-3 shrink-0",
-              "aria-label": network.name,
-              role: "img",
-            })
-          : null}
+        {network ? (
+          <span role="img" aria-label={network.name} className="flex">
+            <NetworkMark network={network} />
+          </span>
+        ) : null}
         {word}
       </span>
     </>

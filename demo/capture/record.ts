@@ -135,7 +135,7 @@ class MarkerLog {
  * Types a prompt the way a person would, turning each `@name` into a real
  * capability mention: type the token, wait for the picker to open on it, and
  * pick its first match with Tab. A mention typed as plain text never reaches
- * the backend as a preferred skill, so a take that shows "@memecoin" must
+ * the backend as a preferred skill, so a take that shows "@pump" must
  * select it. When no picker opens, the token stays as typed text.
  */
 async function typePrompt(
@@ -154,7 +154,7 @@ async function typePrompt(
     const want = mentions[token] ?? token;
     const options = page.locator('[role="listbox"] [role="option"]');
     // Pick the option by its label, never by position or the first fuzzy hit:
-    // "@stocks" otherwise picks Swap and "@robinhood" the Robinhood chain.
+    // "@robinhood" otherwise picks the Robinhood chain.
     const escaped = want.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const option = options.filter({
       has: page.locator("span.block").filter({

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, type FC } from "react";
-import { AppWindowIcon, GlobeHemisphereWestIcon } from "@/icons/ui-icons";
+import { GlobeHemisphereWestIcon } from "@/icons/ui-icons";
 import {
   PACKAGE_EVM_CHAINS,
   isTestnetChain,
@@ -29,7 +29,7 @@ import {
 } from "@/account/account-management/wallet-model";
 import { resolveAgentIdentity } from "@aomi-labs/client";
 import { evmNetworkDescription } from "@/controls/network-metadata";
-import { getAgentIcon } from "@/icons/agent-map";
+import { agentIcon } from "@/icons/agent-map";
 import { PackageMark } from "@/icons/package-mark";
 import { getChainIcon } from "@/icons/chain-map";
 import { packageIconUrl } from "@/icons/preview-package-icons";
@@ -110,6 +110,7 @@ export function packagePickerItems(
   const byId = new Map(rows.map((row) => [row.id, row]));
   return packageMentions(rows).map(({ id, label, description, searchText }) => {
     const row = byId.get(id)!;
+    const iconUrl = packageIconUrl(row);
     return {
       key: `package:${id}`,
       kind: "package",
@@ -118,7 +119,8 @@ export function packagePickerItems(
       description,
       fullDescription: row.description,
       searchText,
-      Icon: packageIcon(packageIconUrl(row)),
+      Icon: packageIcon(iconUrl),
+      iconUrl,
     };
   });
 }
@@ -256,7 +258,7 @@ export function useCapabilityCatalog(): PickerItem[] {
             disabled,
             agentName: agent.agent,
             searchText: `${agent.agent} ${agent.display_name ?? ""} ${info.displayName} ${chainSearch}`,
-            Icon: getAgentIcon(info.brandId) ?? AppWindowIcon,
+            Icon: agentIcon(agent.agent, info.brandId),
           };
         })
       : [];

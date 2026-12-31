@@ -23,5 +23,5 @@ export default defineConfig<JourneyOptions>({
         .filter((server) => !server.command.includes("examples/embed-vite"))
         .map((server) => ({ ...server, cwd: process.cwd() }))
     : journeys.webServer,
-  reporter: [["list"], ["./proof.ts", {}]],
+  reporter: [["list"], ["./proof.ts"]],
 });

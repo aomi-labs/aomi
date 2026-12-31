@@ -3,16 +3,25 @@
 import { Notice } from "@/ui/aomi/notice";
 import { cn } from "@/lib/cn";
 import { lazy, Suspense, useState } from "react";
-import type { AomiAgentWallet } from "@aomi-labs/client";
+import { shortAddress, type AomiAgentWallet } from "@aomi-labs/client";
 import { useDisplayQuery } from "@aomi-labs/react";
 import { AomiButton } from "@/ui/aomi/button";
 import { ConfirmDialog } from "@/ui/aomi/confirm-dialog";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
 import { useShellAomi } from "@/account/transport";
 import { agentWalletsQuery } from "@/account/account-queries";
-import { Divider } from "@/account/account-management/controls";
+import { WalletBand } from "@/account/account-management/wallet-rows";
+import {
+  rowTitle,
+  sameAccount,
+} from "@/account/account-management/wallet-model";
 import { AgentWalletRow, type AgentWalletActions } from "./agent-wallet-row";
-import { holdsFunds, shownWallets, walletRows } from "./agent-wallet-model";
+import {
+  holdsFunds,
+  shownWallets,
+  walletCapabilities,
+  walletRows,
+} from "./agent-wallet-model";
 import { useRefreshWallets } from "./use-refresh-wallets";
 import { plural } from "@/lib/format";
 import { Fold, FoldCaret } from "@/ui/aomi/fold";
@@ -40,6 +49,16 @@ const ERRORS: Record<string, string> = {
   portal_session_required: "Sign in on Aomi to change agent wallets.",
 };
 
+/** The wallet a trading key trades for, by its name in the account. */
+function ownerName(
+  { delegation }: AomiAgentWallet,
+  rows: readonly WalletRow[],
+) {
+  if (!delegation) return undefined;
+  const row = rows.find((one) => sameAccount(one.address, delegation.owner));
+  return row ? rowTitle(row).title : shortAddress(delegation.owner);
+}
+
 /**
  * Settings › Account › Agent wallets: the band at the bottom of Wallets &
  * access. The three most recently used wallets (the active one always in),
@@ -49,16 +68,14 @@ const ERRORS: Record<string, string> = {
 export function AgentWalletsSection({
   rows,
   pending: kitPending,
-  onActivate,
 }: {
   /** The wallet kit's rows; agent rows carry Active and the pick. */
   rows: readonly WalletRow[];
   /** A wallet-kit step in flight (activating a row). */
   pending: string | null;
-  onActivate?: (rows: WalletRow[]) => void;
 }) {
   const aomi = useShellAomi();
-  const query = useDisplayQuery(agentWalletsQuery(aomi));
+  const query = useDisplayQuery(agentWalletsQuery(aomi, true));
   const refresh = useRefreshWallets();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -80,7 +97,7 @@ export function AgentWalletsSection({
       const code = (cause as { code?: string }).code ?? "";
       setError(
         code === "agent_wallet_busy"
-          ? "A trade from this wallet is still in flight. Archive it once that settles."
+          ? "This wallet has an action in progress. Try again once it settles."
           : (ERRORS[code] ?? "Couldn’t save that. Try again."),
       );
       return false;
@@ -98,7 +115,7 @@ export function AgentWalletsSection({
   const resumeAll = () =>
     void run("agent:all", () => aomi.account.wallets.pauseAll(false));
   const archive = async (wallet: AomiAgentWallet) => {
-    if (pending) return;
+    if (pending || !walletCapabilities(wallet).archive) return;
     setBusy(`agent:${wallet.id}`);
     const balances = await Promise.all(
       wallet.addresses.map(({ family }) =>
@@ -112,24 +129,27 @@ export function AgentWalletsSection({
   };
 
   const actions: AgentWalletActions = {
-    onManage: (wallet) => setSheet({ kind: "manage", wallet }),
     onRename: (wallet, name) => update(wallet, { name }),
     onPause: (wallet, paused) => void update(wallet, { paused }),
     onArchive: (wallet, archived) =>
       void (archived ? archive(wallet) : update(wallet, { archived: false })),
   };
 
+  if (!data && !query.isError) return null;
   if (!data)
     return (
-      <div data-agent-wallets>
-        <Divider title="Agent wallets" detail="Hosted by Aomi" />
-        <p className="type-control text-aomi-muted px-4 py-3">
+      <div data-agent-wallets className="border-aomi-border border-t">
+        <WalletBand title="Agent wallets" />
+        <p className="type-control text-aomi-muted px-4 pt-1.5 pb-3">
           Couldn’t load your agent wallets.
         </p>
       </div>
     );
 
-  const live = data.wallets.filter((wallet) => wallet.archived_at === null);
+  // An exchange's trading key can't be the active wallet, so it comes last.
+  const live = data.wallets
+    .filter((wallet) => wallet.archived_at === null)
+    .sort((a, b) => Number(!!a.delegation) - Number(!!b.delegation));
   // An archived wallet without a key can never be restored, so it is not shown.
   const archived = data.wallets.filter(
     (wallet) => wallet.archived_at !== null && wallet.addresses.length > 0,
@@ -143,26 +163,26 @@ export function AgentWalletsSection({
       key={wallet.id}
       wallet={wallet}
       rows={walletRows(wallet, rows)}
+      owner={ownerName(wallet, rows)}
       pausedAll={data.pause_all}
       pending={pending}
-      onActivate={onActivate}
-      {...actions}
+      onManage={() => {
+        setError(null);
+        setSheet({ kind: "manage", wallet });
+      }}
     />
   );
-  const current = sheet
-    ? (data.wallets.find((wallet) => wallet.id === sheet.wallet.id) ??
-      sheet.wallet)
-    : undefined;
+  const current = data.wallets.find((wallet) => wallet.id === sheet?.wallet.id);
 
   return (
-    <div data-agent-wallets data-paused={data.pause_all || undefined}>
-      <Divider
+    <div
+      data-agent-wallets
+      data-paused={data.pause_all || undefined}
+      className="border-aomi-border border-t"
+    >
+      <WalletBand
         title="Agent wallets"
-        detail={
-          data.pause_all
-            ? "All paused, nothing signs"
-            : "Aomi signs, inside your policies"
-        }
+        detail={data.pause_all ? "All paused, nothing signs" : undefined}
         action={
           // An account paused as a whole can still resume.
           data.pause_all ? (
@@ -178,9 +198,13 @@ export function AgentWalletsSection({
           ) : undefined
         }
       />
-      {error ? <Notice className="m-3">{error}</Notice> : null}
-      <LiveRows>{shown.map(row)}</LiveRows>
-      <Fold open={allOpen && more.length > 0}>{more.map(row)}</Fold>
+      {error && sheet?.kind !== "manage" ? (
+        <Notice className="m-3">{error}</Notice>
+      ) : null}
+      <div className="pb-1.5">
+        <LiveRows>{shown.map(row)}</LiveRows>
+        <Fold open={allOpen && more.length > 0}>{more.map(row)}</Fold>
+      </div>
       {more.length ? (
         <button
           type="button"
@@ -193,7 +217,9 @@ export function AgentWalletsSection({
         </button>
       ) : null}
       {!live.length ? (
-        <p className="type-control text-aomi-muted px-4 py-3">None yet</p>
+        <p className="type-control text-aomi-muted px-4 pt-1.5 pb-3">
+          None yet
+        </p>
       ) : null}
       {archived.length ? (
         <>
@@ -201,9 +227,9 @@ export function AgentWalletsSection({
             type="button"
             aria-expanded={archivedOpen}
             onClick={() => setArchivedOpen((open) => !open)}
-            className="border-aomi-border bg-aomi-surface hover:bg-aomi-hover focus-visible:ring-aomi-ring flex w-full items-baseline gap-2 border-t px-4 py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset"
+            className="border-aomi-border hover:bg-aomi-hover focus-visible:ring-aomi-ring flex min-h-11 w-full items-center gap-2 border-t px-4 py-1.5 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset"
           >
-            <span className="type-meta text-aomi-fg font-medium">Archived</span>
+            <span className="type-meta text-aomi-fg shrink-0">Archived</span>
             <span className="type-meta text-aomi-muted truncate">
               {plural(archived.length, "wallet")} · hidden from chats and
               connections
@@ -218,6 +244,8 @@ export function AgentWalletsSection({
         {sheet?.kind === "manage" && current ? (
           <AgentWalletManage
             wallet={current}
+            rows={rows}
+            error={error}
             pausedAll={data.pause_all}
             pending={pending !== null}
             onClose={() => setSheet(null)}
@@ -225,9 +253,12 @@ export function AgentWalletsSection({
             onRename={actions.onRename}
             onPause={(paused) => actions.onPause(current, paused)}
             onArchive={(archive) => actions.onArchive(current, archive)}
+            onDisconnect={() => void update(current, { disconnect: true })}
           />
         ) : null}
-        {sheet?.kind === "withdraw" && current ? (
+        {sheet?.kind === "withdraw" &&
+        current &&
+        walletCapabilities(current).funds ? (
           <AgentWalletWithdraw
             wallet={current}
             rows={rows}

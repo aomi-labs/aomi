@@ -1,4 +1,4 @@
-import { tokenChainLabel } from "@aomi-labs/client";
+import { chainService, tokenChainLabel } from "@aomi-labs/client";
 import { useState, type ReactNode } from "react";
 import { BrandMark } from "@/account/account-management/controls";
 import {
@@ -12,6 +12,7 @@ import { MenuCaret, MenuList, MenuRow, menuTriggerClass } from "@/ui/aomi/menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
 import {
   activeLeg,
+  onTestnet,
   positionTitle,
   positionGroups,
   deploymentKey,
@@ -53,7 +54,8 @@ export function holdingOptions(
   const deployments = new Map<string, string>();
   const tokenId = (chain: string, asset: string) => {
     const key = chain + "/" + asset;
-    return deployments.get(key) ?? key;
+    // An exchange names a listed asset by the group itself.
+    return deployments.get(key) ?? (token.has(asset) ? asset : key);
   };
   for (const group of view?.tokens ?? []) {
     for (const row of group.rows)
@@ -63,7 +65,9 @@ export function holdingOptions(
       mark: (
         <TokenMark icon={group.icon} symbol={group.symbol} className="size-4" />
       ),
-      detail: group.name ?? undefined,
+      detail: onTestnet(group)
+        ? tokenChainLabel(group.rows[0]!.token.chain)
+        : (group.name ?? undefined),
     });
   }
   for (const row of view?.positions ?? []) {
@@ -83,9 +87,10 @@ export function holdingOptions(
           mark: (
             <TokenMark icon={leg.icon} symbol={leg.symbol} className="size-4" />
           ),
-          detail: leg.symbol
-            ? tokenChainLabel(p.chain) + " · " + shortAddress(leg.asset)
-            : tokenChainLabel(p.chain),
+          detail:
+            leg.symbol && !chainService(p.chain)
+              ? tokenChainLabel(p.chain) + " · " + shortAddress(leg.asset)
+              : tokenChainLabel(p.chain),
         });
     }
   }

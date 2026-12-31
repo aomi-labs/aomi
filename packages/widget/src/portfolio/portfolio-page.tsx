@@ -7,7 +7,11 @@ import { SectionTabs } from "@/ui/aomi/section-tabs";
 
 import { MarkStack } from "@/icons/mark-stack";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { tokenChainLabel, shortAddress } from "@aomi-labs/client";
+import {
+  isTestnetService,
+  tokenChainLabel,
+  shortAddress,
+} from "@aomi-labs/client";
 import { useScrollEdges } from "@/lib/use-scroll-edges";
 import { cn } from "@/lib/cn";
 import {
@@ -34,8 +38,7 @@ import { useOptionalAomiRuntime } from "@aomi-labs/react";
 import { useFrameNavigation } from "@/frame/navigation";
 import { AomiButton } from "@/ui/aomi/button";
 import { EmptyState } from "@/ui/aomi/empty-state";
-import { LoadingLine, loadingIn, SkeletonRow } from "@/ui/aomi/loading-pane";
-import { ListGroup } from "@/ui/aomi/list-group";
+import { LoadingLine, loadingIn } from "@/ui/aomi/loading-pane";
 import {
   Menu,
   MenuDivider,
@@ -56,22 +59,22 @@ import {
 } from "./holdings-filter";
 import { usePortfolio } from "./portfolio-context";
 import {
-  chainProgress,
   chainValues,
-  coverageSummary,
-  coverageDetails,
   FIRST_SHOWN,
   hasHoldings,
   kindLabel,
   legSymbol,
   inventoryCounts,
-  perpMarket,
+  onTestnet,
+  realFirst,
+  perpSize,
   portfolioView,
-  positionState,
+  groupState,
   positionTitle,
-  readingText,
+  readProblems,
+  readProgress,
   chainReading,
-  tokensChecking,
+  chainSettled,
   responseWallets,
   shownSplit,
   walletTotals,
@@ -102,10 +105,12 @@ import {
   PerpPnl,
   KindIcon,
   PositionTile,
+  PositionTileSkeleton,
   PortfolioSummary,
   ShowMoreButton,
   TokenMark,
   TokenTile,
+  TokenTileSkeleton,
 } from "./parts";
 import { HiddenTokensSheet, type HiddenTab } from "./hidden-tokens-sheet";
 import { MarketSheet } from "./position-sheet";
@@ -148,60 +153,6 @@ export function PortfolioPage() {
   return <PortfolioContents />;
 }
 
-/**
- * One line per problem, naming its wallets. A stored response can age even if
- * the next poll is unchanged.
- */
-function useObservationWarnings(view: PortfolioView | null) {
-  const [, tick] = useState(0);
-  const now = Math.floor(Date.now() / 1000);
-  let next = Infinity;
-  const problems = new Map<string, Map<string, string>>();
-  const observations = view?.observations ?? [];
-  for (const { wallet, address, observation } of observations) {
-    const { state, fresh_until } = observation;
-    if (
-      (state === "fresh" || state === "confirmed_zero") &&
-      fresh_until != null &&
-      fresh_until >= now
-    ) {
-      next = Math.min(next, fresh_until + 1);
-      continue;
-    }
-    const problem =
-      state === "unsupported"
-        ? "Holdings unavailable"
-        : state === "partial"
-          ? "Partial data"
-          : "Stale data";
-    const { id, name } = wallet;
-    const shared = observations.some(
-      (other) => other.wallet.id !== id && other.wallet.name === name,
-    );
-    const names = problems.get(problem) ?? new Map<string, string>();
-    problems.set(
-      problem,
-      names.set(
-        id,
-        name && !shared
-          ? name
-          : `${name ?? ""} ${shortAddress(address)}`.trim(),
-      ),
-    );
-  }
-  useEffect(() => {
-    if (!Number.isFinite(next)) return;
-    const timer = setTimeout(
-      () => tick((n) => n + 1),
-      Math.max(0, next * 1000 - Date.now()),
-    );
-    return () => clearTimeout(timer);
-  }, [next]);
-  return [...problems].map(
-    ([problem, names]) => problem + " for " + [...names.values()].join(", "),
-  );
-}
-
 function PortfolioContents() {
   const portfolio = usePortfolio();
   const { data, status, packageNames, all } = portfolio;
@@ -225,7 +176,6 @@ function PortfolioContents() {
         : all,
     [data, portfolio.wallets, wallet, chain, all],
   );
-  const warnings = useObservationWarnings(view);
   const chains = useMemo(() => {
     const values = portfolio.data
       ? chainValues(portfolio.data, portfolio.wallets, filter.wallet)
@@ -300,7 +250,9 @@ function PortfolioContents() {
   const tokens = section === "Positions" ? [] : matchingTokens;
   const positions = section === "Tokens" ? [] : matchingMarkets;
   const subtotal = (items: Holding[], total: number | null) => {
-    const usd = narrowed ? shownSplit(items, 0, holdingUsd).usd : total;
+    // Test balances alone sum to nothing: the word beside each says why.
+    if (items.every(onTestnet)) return null;
+    const usd = narrowed ? shownSplit(items, 0, countedUsd).usd : total;
     return usd === null ? "Not priced" : formatUsd(usd);
   };
   const listKey = JSON.stringify(filter);
@@ -312,7 +264,6 @@ function PortfolioContents() {
     >
       <div className={PAGE_LAYOUT}>
         <PageHeader
-          warnings={warnings}
           view={view}
           hidden={counts}
           wallets={shownWallets}
@@ -372,11 +323,7 @@ function PortfolioContents() {
             }
           />
         ) : !view ? null : !view.tokens.length && !view.positions.length ? (
-          <EmptyPortfolio
-            incomplete={warnings.length > 0}
-            wallets={scopedWallets}
-            view={view}
-          />
+          <EmptyPortfolio wallets={scopedWallets} view={view} />
         ) : !tokens.length && !positions.length ? (
           <p className="text-aomi-muted type-meta text-center">
             {section === "All"
@@ -418,7 +365,7 @@ function PortfolioContents() {
                   key={listKey}
                   items={matchingTokens}
                   first={FIRST_SHOWN.cards.tokens}
-                  usd={(group) => group.usd}
+                  usd={countedUsd}
                   mark={holdingMark}
                 >
                   {(groups, expanded) => (
@@ -462,7 +409,7 @@ function PortfolioContents() {
                   key={listKey}
                   items={matchingMarkets}
                   first={FIRST_SHOWN.cards.positions}
-                  usd={holdingUsd}
+                  usd={countedUsd}
                   mark={holdingMark}
                 >
                   {(rows, expanded) => (
@@ -509,6 +456,7 @@ function PortfolioContents() {
           key={openedGroup.group}
           group={openedGroup}
           balancesAt={view?.updatedAt ?? null}
+          total={portfolio.all?.net ?? null}
           history={portfolio.history}
           onClose={() => setOpenedToken(null)}
           onAsk={(group, text, walletId) => {
@@ -522,6 +470,7 @@ function PortfolioContents() {
           key={openedMarket.group}
           group={openedMarket}
           names={packageNames}
+          details={portfolio.details}
           onClose={() => setOpened(null)}
           onAsk={(rows, text, walletId) => {
             setOpened(null);
@@ -645,7 +594,6 @@ const isEmpty = (view: PortfolioView) =>
 const stillReading = (view: PortfolioView) => view.chains.some(chainReading);
 
 function PageHeader({
-  warnings,
   view,
   hidden,
   chains,
@@ -656,7 +604,6 @@ function PageHeader({
   onOpenHidden,
 }: {
   view: PortfolioView | null;
-  warnings: string[];
   hidden: InventoryCounts | null;
   chains: ChainValue[];
   wallets: PortfolioWalletInfo[];
@@ -672,9 +619,7 @@ function PageHeader({
     !!(view && !portfolio.refreshFailed && stillReading(view));
   const incomplete =
     view &&
-    (warnings.length > 0 ||
-      view.unpriced > 0 ||
-      view.chains.some((chain) => chain.coverage !== "full"));
+    (view.unsupported || view.unpriced > 0 || !view.chains.every(chainSettled));
   const unknown =
     view &&
     !view.hasPricedToken &&
@@ -686,13 +631,8 @@ function PageHeader({
       <div className="flex min-w-0 flex-col gap-1 md:flex-1">
         <div className="text-aomi-muted type-meta flex items-center gap-1">
           <span>{incomplete ? "Known net worth" : "Net worth"}</span>
-          {view && hidden ? (
-            <BalanceDetails
-              view={view}
-              warnings={warnings}
-              hidden={hidden}
-              onOpen={onOpenHidden}
-            />
+          {view?.chains.length && hidden ? (
+            <BalanceDetails view={view} hidden={hidden} onOpen={onOpenHidden} />
           ) : null}
         </div>
         <div className="flex min-w-0 items-center gap-2">
@@ -728,12 +668,17 @@ function PageHeader({
           </AomiButton>
         </div>
         {view && <PortfolioSummary totals={view.breakdown} />}
+        {view?.testnet && (
+          <p className="type-meta text-aomi-muted">
+            Testnet balances don’t count towards net worth.
+          </p>
+        )}
         {view && view.unpricedDebt > 0 ? (
           <p className="type-meta text-aomi-danger">
             {plural(view.unpricedDebt, "position")} with unpriced debt
           </p>
         ) : null}
-        {portfolio.refreshFailed && view ? (
+        {portfolio.refreshFailed && !portfolio.updating && view ? (
           <p className="type-meta text-aomi-danger">
             Refresh failed, showing the last read
           </p>
@@ -764,7 +709,7 @@ function PageHeader({
               ) : (
                 <span className="flex min-w-0 items-center gap-1.5">
                   <MarkStack
-                    marks={chains.map((chain) => chainMark(chain.chain))}
+                    marks={chains.map(({ chain }) => chainMark(chain))}
                   />
                   <span className="truncate max-sm:sr-only">All networks</span>
                 </span>
@@ -776,7 +721,11 @@ function PageHeader({
                 label: "All networks",
                 leading: <StackIcon aria-hidden className="size-4 shrink-0" />,
                 trailing: chainUsd(
-                  chains.reduce((sum, chain) => sum + chain.usd, 0),
+                  chains.reduce(
+                    (sum, { chain, usd }) =>
+                      isTestnetService(chain) ? sum : sum + usd,
+                    0,
+                  ),
                 ),
               },
               ...chains.map(({ chain, usd }) => {
@@ -801,12 +750,10 @@ const chainUsd = (usd: number) => formatUsd(usd, usd >= 100);
 
 function BalanceDetails({
   view,
-  warnings,
   hidden,
   onOpen,
 }: {
   view: PortfolioView;
-  warnings: string[];
   hidden: InventoryCounts;
   onOpen: (tab: HiddenTab) => void;
 }) {
@@ -865,15 +812,7 @@ function BalanceDetails({
         }}
         className="max-h-[min(70dvh,var(--radix-popover-content-available-height))] w-80 max-w-[calc(100vw-1rem)] overflow-y-auto p-1.5"
       >
-        <div className="px-2.5 py-2">
-          <div className="type-row mb-1">Balance details</div>
-          <FreshnessLine view={view} />
-          {warnings.map((text) => (
-            <p key={text} className="type-meta text-aomi-warning-ink mt-1">
-              {text}
-            </p>
-          ))}
-        </div>
+        <ReadStatus view={view} />
         {rows.length > 0 && (
           <>
             <MenuDivider />
@@ -917,101 +856,79 @@ function BalanceDetails({
   );
 }
 
-function FreshnessLine({ view }: { view: PortfolioView }) {
-  const { updating, refreshFailed } = usePortfolio();
-  const { balancesAt, quotedAt, chains } = view;
-  const coverage = coverageSummary(chains);
-  const progress = chainProgress(chains);
-  const reading = refreshFailed ? null : readingText(progress);
-  const checking = tokensChecking(chains);
+/** When the balances were read, how far a running read is, and what the last
+ * one could not read. */
+function ReadStatus({ view }: { view: PortfolioView }) {
+  const { updating, canRefresh, refresh } = usePortfolio();
+  const { balancesAt, chains } = view;
+  const { read, total } = readProgress(chains);
+  const reading = updating && read < total;
+  const problems = updating ? [] : readProblems(chains);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(timer);
   }, []);
-  const marks = reading ? progress.reading : coverage.chains;
-  const status = reading ?? coverage.text;
-  const checks =
-    !refreshFailed && checking > 0 ? (
-      <div data-testid="portfolio-checking" className="mt-1 tabular-nums">
-        Checking {plural(checking, "more token")}…
-      </div>
-    ) : null;
-  const times = [
-    balancesAt && "Balances " + ago(balancesAt, now),
-    quotedAt && "Oldest price " + ago(quotedAt, now),
-  ].filter(Boolean);
+  const [first] = problems;
+  const names = problems.map(({ chain }) => tokenChainLabel(chain)).join(", ");
+  const Mark =
+    problems.length === 1 ? traceIcon("chain:" + first!.chain) : StackIcon;
   return (
-    <div className="type-meta text-aomi-muted">
-      {times.length > 0 && (
-        <div className="type-label font-normal">{times.join(" · ")}</div>
-      )}
-      {status ? (
-        <div className="mt-1">
-          <Disclosure
-            className="aomi-menu-row -mx-2.5 min-h-9 w-auto self-stretch px-2.5"
-            title={
-              <>
-                {marks.length > 0 && <MarkStack marks={marks.map(chainMark)} />}
-                <span
-                  data-testid="portfolio-freshness"
-                  className={cn("flex-1", !reading && toneText[coverage.tone])}
-                >
-                  {status}
-                </span>
-              </>
-            }
+    <>
+      <div className="px-2.5 py-2">
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="type-row">Balance details</span>
+          <span
+            data-testid="portfolio-freshness"
+            className="type-meta text-aomi-muted tabular-nums"
           >
-            {checks}
-            <CoverageDetails selected={chains} />
-          </Disclosure>
-        </div>
-      ) : (
-        checks
-      )}
-      {!status && !checks && updating && (
-        <div data-testid="portfolio-freshness" className="mt-1">
-          Updating…
-        </div>
-      )}
-    </div>
-  );
-}
-
-function CoverageDetails({ selected }: { selected: PortfolioView["chains"] }) {
-  const chains = coverageDetails(selected);
-  return (
-    <ul className="border-aomi-border-soft mt-1 border-t pt-1">
-      {chains.map(({ id, label, affected, total, notes, danger }) => (
-        <li key={id} className="flex flex-col gap-1 py-1">
-          <span className="flex items-center justify-between gap-2">
-            <span className="type-meta text-aomi-fg flex min-w-0 items-center gap-1.5 font-medium">
-              <ChainLabel chain={id} />
-              {affected < total && (
-                <span className="text-aomi-muted font-normal">
-                  · {affected} of {total} wallets
-                </span>
-              )}
-            </span>
-            <span
-              className={cn(
-                "type-label shrink-0 font-normal",
-                danger
-                  ? "text-aomi-danger"
-                  : label !== "Reading" && "text-aomi-warning-ink",
-              )}
-            >
-              {label}
-            </span>
+            {reading
+              ? `${read} of ${plural(total, "network")}`
+              : updating
+                ? "Updating"
+                : balancesAt && ago(balancesAt, now)}
           </span>
-          {notes.length > 0 && (
-            <span className="text-aomi-muted type-label font-normal break-words">
-              {notes.join(" · ")}
-            </span>
-          )}
-        </li>
-      ))}
-    </ul>
+        </div>
+        {reading && (
+          <div
+            role="progressbar"
+            aria-label="Networks read"
+            aria-valuenow={read}
+            aria-valuemax={total}
+            className="bg-aomi-surface-2 mt-2.5 h-[3px] overflow-hidden rounded-full"
+          >
+            <div
+              className="bg-aomi-fg duration-slow h-full rounded-full transition-[width] motion-reduce:transition-none"
+              style={{ width: `${(100 * read) / total}%` }}
+            />
+          </div>
+        )}
+      </div>
+      {first && (
+        <div
+          data-testid="portfolio-read-problem"
+          title={problems.length > 1 ? names : undefined}
+          className="flex min-h-9 items-center gap-2.5 px-2.5 py-1.5"
+        >
+          <MenuRowBody
+            label={
+              problems.length === 1 ? names : `${problems.length} networks`
+            }
+            detail={
+              problems.length > 1
+                ? names
+                : first.since
+                  ? "From " + ago(first.since, now)
+                  : first.text
+            }
+            leading={<Mark aria-hidden />}
+          />
+          <AomiButton size="sm" disabled={!canRefresh} onClick={refresh}>
+            Retry
+          </AomiButton>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -1189,6 +1106,8 @@ function ViewBar({
 
 type Holding = PositionGroup | TokenGroup;
 const holdingUsd = (item: Holding) => item.usd;
+/** What a holding adds to a sum. */
+const countedUsd = (item: Holding) => (onTestnet(item) ? null : item.usd);
 const holdingMark = (item: Holding) =>
   "legs" in item
     ? {
@@ -1227,6 +1146,8 @@ function Ledger({
   const items = [...tokens, ...positions].sort((a, b) => {
     const x = holdingUsd(a),
       y = holdingUsd(b);
+    const real = realFirst(a, b);
+    if (real) return real;
     if (x === null || y === null)
       return Number(x === null) - Number(y === null);
     return ascending ? x - y : y - x;
@@ -1267,23 +1188,21 @@ function Ledger({
       <ShowAll
         items={items}
         first={FIRST_SHOWN.ledger}
-        usd={holdingUsd}
+        usd={countedUsd}
         mark={holdingMark}
       >
         {(shown) =>
           shown.map((item) => {
             const isPosition = "legs" in item;
             const position = isPosition ? item.wallets[0].position : null;
-            const market = position?.perp && perpMarket(position);
+            const perp = position?.perp;
+            const size = perp && perpSize(perp);
             const chains = isPosition
               ? [item.wallets[0].position.chain]
               : item.chains.map(({ chain }) => chain);
-            const state =
-              position && item.wallets.length === 1
-                ? positionState(position)
-                : null;
-            const status = position?.perp ? (
-              <PerpPnl quote={position.perp} />
+            const state = isPosition ? groupState(item) : null;
+            const status = perp ? (
+              <PerpPnl quote={perp} />
             ) : isPosition ? (
               state && (
                 <span className={toneText[state.tone]}>{state.text}</span>
@@ -1328,14 +1247,17 @@ function Ledger({
                         )}
                       </span>
                     </span>
-                    {market && position?.perp ? (
+                    {perp ? (
                       <span className="flex flex-wrap gap-x-1 tabular-nums">
-                        {market.leg.amount != null && (
+                        {size && (
                           <span>
-                            {formatAmount(market.leg.amount)} {market.symbol} ·
+                            {size}
+                            {perp.size_usd !== null && " ·"}
                           </span>
                         )}
-                        <span>{formatUsd(position.perp.size_usd)} size</span>
+                        {perp.size_usd !== null && (
+                          <span>{formatUsd(perp.size_usd)} size</span>
+                        )}
                       </span>
                     ) : isPosition ? (
                       <span className="inline-flex items-center gap-1">
@@ -1367,7 +1289,14 @@ function Ledger({
                 </span>
                 <span className="flex items-center justify-end gap-2">
                   <span className="flex flex-col items-end gap-0.5 tabular-nums">
-                    <span className="text-aomi-fg type-row">{value}</span>
+                    <span
+                      className={cn(
+                        "type-row",
+                        !onTestnet(item) && "text-aomi-fg",
+                      )}
+                    >
+                      {value}
+                    </span>
                     <span className="max-w-32 text-right @[36rem]:hidden">
                       {status}
                     </span>
@@ -1383,55 +1312,81 @@ function Ledger({
   );
 }
 
+/** The page before its first read: every line and tile where the real one
+ * lands, so nothing jumps when they arrive. */
 function LoadingSections() {
   return (
     <div
       data-testid="portfolio-page"
-      className={cn("min-h-0 flex-1 overflow-y-auto", loadingIn)}
+      className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto", loadingIn)}
       role="status"
       aria-label="Reading your wallets"
       aria-busy="true"
     >
       <div className={PAGE_LAYOUT}>
-        <div className="flex flex-col gap-4 @[34rem]:flex-row @[34rem]:items-center @[34rem]:justify-between">
-          <div className="flex flex-col gap-2">
-            <LoadingLine className="w-20" />
-            <LoadingLine className="h-9 w-36" />
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div className="flex flex-col gap-1">
+            <span className="type-meta">
+              <LoadingLine className="w-16" />
+            </span>
+            <LoadingLine className="my-1.5 h-8 w-40" />
+            <span className="type-meta">
+              <LoadingLine className="w-56 max-w-full" />
+            </span>
           </div>
-          <div className="flex max-w-full min-w-0 gap-2">
-            <LoadingLine className="h-9 w-36 rounded-full" />
-            <LoadingLine className="h-9 w-36 rounded-full" />
+          <div className="flex gap-2">
+            <LoadingLine className="rounded-pill h-8 w-32" />
+            <LoadingLine className="rounded-pill h-8 w-32" />
           </div>
         </div>
-        <LoadingLine className="my-3 w-56" />
-        <div className="flex flex-col gap-3">
-          <LoadingLine className="my-1 h-4 w-20" />
+        <PageBar
+          tabs={
+            <div className="flex h-11 items-center gap-5">
+              <LoadingLine className="w-8" />
+              <LoadingLine className="w-14" />
+              <LoadingLine className="w-16" />
+            </div>
+          }
+        >
+          <PageTools view={<LoadingLine className="rounded-pill h-8 w-28" />} />
+        </PageBar>
+        <LoadingSection>
           <div className={TOKEN_GRID}>
             {Array.from({ length: FIRST_SHOWN.cards.tokens }, (_, index) => (
-              <LoadingLine key={index} className="h-24 w-full rounded-2xl" />
+              <TokenTileSkeleton key={index} />
             ))}
           </div>
-        </div>
-        <LoadingLine className="mt-1 h-4 w-24" />
-        <ListGroup>
-          <SkeletonRow />
-          <SkeletonRow />
-          <SkeletonRow />
-        </ListGroup>
+        </LoadingSection>
+        <LoadingSection>
+          {Array.from({ length: FIRST_SHOWN.cards.positions }, (_, index) => (
+            <PositionTileSkeleton key={index} />
+          ))}
+        </LoadingSection>
       </div>
       <FadeNext />
     </div>
   );
 }
 
+/** A `SectionHeader` before its data, over its tiles. */
+function LoadingSection({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex min-h-7 items-center justify-between gap-3">
+        <LoadingLine className="h-4 w-20" />
+        <LoadingLine className="w-14" />
+      </div>
+      {children}
+    </div>
+  );
+}
+
 function EmptyPortfolio({
-  incomplete,
   wallets,
   view,
 }: {
   wallets: PortfolioWalletInfo[];
   view: PortfolioView;
-  incomplete: boolean;
 }) {
   const runtime = useOptionalAomiRuntime();
   const { navigate } = useFrameNavigation();
@@ -1441,9 +1396,9 @@ function EmptyPortfolio({
     return <EmptyState icon={<EyeSlashIcon />} title="No listed holdings" />;
   }
   if (
-    incomplete ||
+    view.unsupported ||
     portfolio.refreshFailed ||
-    view.chains.some((chain) => chain.coverage !== "full")
+    !view.chains.every(chainSettled)
   ) {
     return (
       <EmptyState

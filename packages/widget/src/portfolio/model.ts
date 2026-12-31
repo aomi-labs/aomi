@@ -11,6 +11,7 @@ import {
   type PortfolioChain,
   type PortfolioKind,
   type PortfolioLeg,
+  type PortfolioPerp,
   type PortfolioPosition,
   type PortfolioPrice,
   type PortfolioRange,
@@ -18,6 +19,8 @@ import {
   type PortfolioToken,
   type PortfolioTokenChoice,
   type PortfolioWallet,
+  chainService,
+  isTestnetService,
   tokenChainLabel,
 } from "@aomi-labs/client";
 import { formatAmount, shortAddress } from "@/lib/format";
@@ -28,8 +31,10 @@ import { formatAmount, shortAddress } from "@/lib/format";
  * the page's wallet and chain pickers, totalled the way the API totals.
  */
 
+type PortfolioRead = Pick<PortfolioResponse, "wallets">;
+
 /** A balance or position can be shown before every chain has answered. */
-export function hasHoldings(data: PortfolioResponse): boolean {
+export function hasHoldings(data: PortfolioRead): boolean {
   return data.wallets.some(
     (wallet) =>
       wallet.tokens.valued.length > 0 ||
@@ -43,18 +48,37 @@ export type KindMeta = {
   verbs: readonly Verb[];
 };
 
-export type Verb = "Withdraw" | "Repay" | "Claim" | "Claim fees" | "Exit";
+export type Verb =
+  | "Deposit"
+  | "Withdraw"
+  | "Borrow"
+  | "Repay"
+  | "Increase"
+  | "Reduce"
+  | "Claim"
+  | "Claim fees"
+  | "Claim rewards"
+  | "Exit";
 
 /** The nine kinds: a label and the kind's own buttons. */
 export const KINDS: Record<PortfolioKind, KindMeta> = {
-  receipt: { label: "Receipt", verbs: ["Withdraw"] },
-  vault: { label: "Vault", verbs: ["Withdraw"] },
-  "pool-share": { label: "Pool", verbs: ["Withdraw"] },
-  concentrated: { label: "Range", verbs: ["Withdraw", "Claim fees"] },
-  lending: { label: "Lending", verbs: ["Withdraw", "Repay"] },
-  staked: { label: "Staked", verbs: ["Withdraw"] },
+  receipt: { label: "Receipt", verbs: ["Deposit", "Withdraw"] },
+  vault: { label: "Vault", verbs: ["Deposit", "Withdraw", "Claim rewards"] },
+  "pool-share": {
+    label: "Pool",
+    verbs: ["Deposit", "Withdraw", "Claim rewards"],
+  },
+  concentrated: {
+    label: "Range",
+    verbs: ["Deposit", "Withdraw", "Claim fees", "Claim rewards"],
+  },
+  lending: {
+    label: "Lending",
+    verbs: ["Deposit", "Withdraw", "Borrow", "Repay", "Claim rewards"],
+  },
+  staked: { label: "Staked", verbs: ["Deposit", "Withdraw", "Claim rewards"] },
   claim: { label: "Claim", verbs: ["Claim"] },
-  perp: { label: "Perp", verbs: ["Exit"] },
+  perp: { label: "Perp", verbs: ["Increase", "Reduce", "Exit"] },
   contingent: { label: "Contingent", verbs: ["Claim"] },
 };
 
@@ -73,14 +97,17 @@ export function detailAmount(value: number): string {
   });
 }
 
-/** Freshness window for stored portfolio reads and position scenarios. */
-export const FRESH_ENOUGH_MS = 60_000;
-
 export const changeTone = (percent: number): Tone =>
   Math.abs(percent) < 0.005 ? "neutral" : percent > 0 ? "success" : "danger";
 
+/** The tone of an amount that counts however small it is. */
+export const amountTone = (usd: number): Tone =>
+  usd === 0 ? "neutral" : usd > 0 ? "success" : "danger";
+
 /** A position with the wallet that holds it. */
 export type PositionRow = {
+  /** A trade on an exchange: the wallet's USDC there, outside any trade. */
+  free?: PortfolioToken;
   chainRead?: PortfolioChain;
   position: PortfolioPosition;
   wallet: PortfolioWalletInfo;
@@ -112,14 +139,6 @@ export function oldest(
 export const legSymbol = (leg: PortfolioLeg) =>
   leg.symbol || shortAddress(leg.asset);
 
-// Perps track the market, even when the venue uses a bridged token as its index.
-// Match the mint, never rewrite a wallet balance or an unrelated token's ticker.
-const perpMarkets = new Map([
-  ["So11111111111111111111111111111111111111112", "SOL"],
-  ["7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs", "ETH"],
-  ["3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh", "BTC"],
-]);
-
 export function positionSource(source: string) {
   return source === "api"
     ? "Protocol API"
@@ -128,23 +147,34 @@ export function positionSource(source: string) {
       : "Unknown source";
 }
 
-export function perpMarket(position: PortfolioPosition) {
-  if (position.kind !== "perp") return null;
-  const leg = position.legs.find(
-    (l) => l.role === "long" || l.role === "short",
-  );
-  if (!leg) return null;
-  const quote = position.perp;
-  const leverage =
-    quote && quote.collateral_usd > 0
-      ? Number((quote.size_usd / quote.collateral_usd).toFixed(2))
-      : null;
-  return {
-    leg,
-    symbol: perpMarkets.get(leg.asset) ?? legSymbol(leg),
-    leverage,
-  };
+/** "0.5 XAU": a perp's size, in the base asset of its market. */
+export const perpSize = ({ market, size }: PortfolioPerp) =>
+  market && size !== null
+    ? `${detailAmount(size)} ${market.split("/")[0]}`
+    : null;
+
+export const perpLeverage = ({ size_usd, collateral_usd }: PortfolioPerp) =>
+  size_usd !== null && collateral_usd !== null && collateral_usd > 0
+    ? Number((size_usd / collateral_usd).toFixed(2))
+    : null;
+
+/** Unrealized profit or loss, as the venue states it or from the equity. */
+export const perpPnl = (perp: PortfolioPerp) =>
+  perp.unrealized_pnl_usd ??
+  (perp.equity_usd != null && perp.collateral_usd !== null
+    ? perp.equity_usd - perp.collateral_usd
+    : null);
+
+/** `+$2.00`, `−$0.46`: signed, and neutral at zero. */
+export function signedUsd(usd: number, show = formatUsd) {
+  const text = show(Math.abs(usd));
+  return /[1-9]/.test(text) ? (usd < 0 ? "−" : "+") + text : text;
 }
+
+/** What a balance gained or lost over a day in which its price moved by
+ * `percent`. */
+export const dayChange = (usd: number, percent: number) =>
+  percent > -100 ? usd - usd / (1 + percent / 100) : null;
 
 export const activeLeg = (leg: PortfolioLeg) =>
   leg.raw !== "0" &&
@@ -153,6 +183,92 @@ export const activeLeg = (leg: PortfolioLeg) =>
 /** The legs counted in a position's value, fees included. */
 export const valueLegs = (position: PortfolioPosition) =>
   position.legs.filter((leg) => leg.sign !== 0);
+
+/** Sums the legs' value; null when one has no price. */
+export const legsUsd = (legs: readonly PortfolioLeg[]) =>
+  legs.reduce<number | null>((sum, leg) => addAmount(sum, leg.usd), 0);
+
+/** Under a cent: in the total, not worth a row. */
+export const isCrumb = ({ usd }: PortfolioLeg) =>
+  usd !== null && Math.abs(usd) < DUST_USD;
+
+/** The assets worth a row, unless crumbs are all there is. */
+export function listedLegs(legs: readonly PortfolioLeg[]) {
+  const held = legs.filter((leg) => leg.raw !== "0");
+  const worth = held.filter((leg) => !isCrumb(leg));
+  return worth.length ? worth : held;
+}
+
+/** What a leg earns, or costs when it is a debt, in a year. */
+export const legInterest = ({ usd, rate }: PortfolioLeg) =>
+  usd === null || rate == null ? null : usd * rate;
+
+/** A lending position's interest over a year, debt subtracted. Null unless
+ * every asset states its rate and price. */
+export function yearlyInterest(legs: readonly PortfolioLeg[]) {
+  const counted = legs.filter(
+    (leg) => leg.sign !== 0 && leg.raw !== "0" && !isCrumb(leg),
+  );
+  if (!counted.length) return null;
+  return counted.reduce<number | null>((sum, leg) => {
+    const interest = legInterest(leg);
+    return addAmount(sum, interest === null ? null : interest * leg.sign);
+  }, 0);
+}
+
+const legPrice = ({ price, usd, amount }: PortfolioLeg) =>
+  price?.usd ?? (usd !== null && amount ? usd / amount : null);
+
+/** Priced within 3% of a dollar. */
+export const isStable = (price: number | null) =>
+  price !== null && Math.abs(price - 1) <= 0.03;
+
+/** The price at which a loan is liquidated, when only one price can move it:
+ * one supplied asset that is no stablecoin, and only stablecoins owed. */
+export function liquidationPrice({ kind, legs, health }: PortfolioPosition) {
+  const held = legs.filter((leg) => leg.raw !== "0" && !isCrumb(leg));
+  const supplied = held.filter((leg) =>
+    ["supplied", "collateral"].includes(leg.role),
+  );
+  const debts = held.filter((leg) => leg.role === "borrowed");
+  const factor = health?.factor;
+  const price = supplied.length === 1 ? legPrice(supplied[0]!) : null;
+  if (
+    kind !== "lending" ||
+    !factor ||
+    factor <= 1 ||
+    price === null ||
+    isStable(price) ||
+    !debts.length ||
+    !debts.every((leg) => isStable(legPrice(leg)))
+  )
+    return null;
+  return { leg: supplied[0]!, price, at: price / factor };
+}
+
+/** A pool's price bounds in the second token per first, and what the
+ * position turns into beyond each. Null when the pool does not say enough. */
+export function rangePrices(
+  { lower, upper, current, bin_step_bps: step }: PortfolioRange,
+  legs: readonly PortfolioLeg[],
+) {
+  // Pool order includes the side with zero balance.
+  const [base, quote] = legs.filter((leg) => leg.role === "underlying");
+  if (base?.decimals == null || quote?.decimals == null) return null;
+  const [baseUnit, quoteUnit] = [10 ** base.decimals, 10 ** quote.decimals];
+  const price = (index: number) =>
+    ((1 + (step ?? 1) / 10_000) ** index * baseUnit) / quoteUnit;
+  const [low, high] = [price(lower), price(upper)];
+  if (!(low > 0 && high >= low && Number.isFinite(high))) return null;
+  const now = current == null ? NaN : price(current);
+  return {
+    base,
+    quote,
+    low,
+    high,
+    spot: now > 0 && Number.isFinite(now) ? now : null,
+  };
+}
 
 /** What the wallet holds to have the position ("aEthWETH", "NFT #1419047"). */
 export function heldAs(position: PortfolioPosition): string | null {
@@ -178,9 +294,8 @@ export function positionTitle(
   position: PortfolioPosition,
   names?: ReadonlyMap<string, string>,
 ): string {
-  const market = perpMarket(position);
-  if (market && (position.perp || !position.name))
-    return `${market.symbol} ${market.leg.role}`;
+  if (position.perp?.market)
+    return `${position.perp.market} ${position.perp.side}`;
   if (position.name) return position.name;
   const assets = distinctSymbols(
     position.legs.filter((leg) =>
@@ -311,22 +426,11 @@ export function positionState(
   }
   if (position.kind === "concentrated" && position.range)
     return rangeState(position.range);
-  if (position.kind === "perp" && position.perp) {
-    const { size_usd, collateral_usd } = position.perp;
-    if (collateral_usd > 0)
-      return {
-        text: `${(size_usd / collateral_usd).toFixed(2)}× leverage`,
-        tone: "neutral",
-      };
-  }
+  const leverage = position.perp && perpLeverage(position.perp);
+  if (leverage != null)
+    return { text: `${leverage.toFixed(2)}× leverage`, tone: "neutral" };
   if (position.kind === "claim") {
-    const ready = position.legs.filter(
-      (leg) => (leg.state ?? (leg.role === "claimable" && "ready")) === "ready",
-    );
-    const waiting = position.legs.filter(
-      (leg) =>
-        (leg.state ?? (leg.role === "underlying" && "waiting")) === "waiting",
-    );
+    const { ready, waiting } = claimLegs(position.legs);
     if (ready.length > 0 && waiting.length > 0)
       return {
         text: `${ready.length} of ${ready.length + waiting.length} ready`,
@@ -338,13 +442,39 @@ export function positionState(
   return null;
 }
 
+/** The state shown beside a group's value: none across wallets, and none that
+ * only repeats a value of "Not priced". */
+export function groupState(
+  group: PositionGroup,
+): ReturnType<typeof positionState> {
+  if (group.wallets.length > 1) return null;
+  const { position } = group.wallets[0];
+  if (
+    group.usd === null &&
+    position.usd === null &&
+    !missingDebtPrice(position)
+  )
+    return null;
+  return positionState(position);
+}
+
+/** A claim's legs that can be claimed now, and those still waiting. */
+export function claimLegs(legs: readonly PortfolioLeg[]) {
+  const held = legs.filter((leg) => leg.raw !== "0");
+  const ready = held.filter((leg) =>
+    leg.state ? leg.state === "ready" : isClaimable(leg),
+  );
+  const waiting = held.filter(
+    (leg) =>
+      (leg.state ?? (leg.role === "underlying" && "waiting")) === "waiting",
+  );
+  return { ready, waiting };
+}
+
 const missingDebtPrice = (position: PortfolioPosition) =>
   position.legs.some(
     (leg) => leg.sign < 0 && leg.raw !== "0" && leg.usd === null,
   );
-
-export const positionAmount = (position: PortfolioPosition) =>
-  position.usd === null ? "–" : formatUsd(position.usd);
 
 /** A leg that can be claimed now: a reward, fees, or a claim marked ready
  * (a claimable leg without a state is ready, as `positionState` reads it). */
@@ -394,17 +524,14 @@ export function addPosition(
       assets: Math.max(equity, 0),
       debt: Math.max(-equity, 0),
       dust: false,
-      quotedAt: position.updated_at,
     };
   }
   // Exclude deposit receipts from the total to avoid counting the same assets twice.
   let assets = 0,
     debt = 0;
   let dust = position.usd !== null;
-  let quotedAt: number | null = null;
   for (const leg of position.legs) {
     if (!leg.sign) continue;
-    quotedAt = oldest([quotedAt, leg.price?.observed_at]);
     if (leg.usd !== null) {
       if (Math.abs(leg.usd) >= DUST_USD) dust = false;
       if (leg.sign < 0) debt += leg.usd;
@@ -417,7 +544,7 @@ export function addPosition(
     else total.usd += leg.usd;
     totals.set(label, total);
   }
-  return { assets, debt, dust, quotedAt };
+  return { assets, debt, dust };
 }
 
 /** The value a position shows: its net, or the priced part when a leg has
@@ -425,20 +552,26 @@ export function addPosition(
 export const positionValue = (position: PortfolioPosition) =>
   position.usd ?? position.known_usd;
 
-/** The kind's buttons for this position: Repay only with debt, Claim fees
- * only with fees, Claim only when something is ready. */
-export function positionVerbs(position: PortfolioPosition): Verb[] {
-  const verbs = knownKind(position.kind) ? KINDS[position.kind].verbs : [];
+/** What a button needs to find in the position before it is offered. */
+const NEEDS: Partial<Record<Verb, string>> = {
+  Repay: "borrowed",
+  "Claim fees": "fees",
+  "Claim rewards": "reward",
+};
+
+/** The kind's buttons for this position: Repay only with debt, and a claim
+ * only when there is something to claim. */
+export function positionVerbs({ kind, legs }: PortfolioPosition): Verb[] {
+  const verbs = knownKind(kind) ? KINDS[kind].verbs : [];
   return verbs.filter((verb) => {
-    if (verb === "Repay")
-      return position.legs.some(
-        (leg) => leg.role === "borrowed" && leg.raw !== "0",
+    if (verb === "Claim" && kind === "claim")
+      return legs.some(
+        (leg) =>
+          (leg.role === "claimable" || leg.role === "reward") &&
+          leg.raw !== "0",
       );
-    if (verb === "Claim fees")
-      return position.legs.some((leg) => leg.role === "fees");
-    if (verb === "Claim" && position.kind === "claim")
-      return position.legs.some((leg) => leg.role === "claimable");
-    return true;
+    const role = NEEDS[verb];
+    return !role || legs.some((leg) => leg.role === role && leg.raw !== "0");
   });
 }
 
@@ -462,6 +595,14 @@ export function verbPhrase(
           : only(["supplied", "collateral", "underlying", "staked"]);
       return leg ? `Withdraw ${legSymbol(leg)} from` : "Withdraw from";
     }
+    case "Deposit": {
+      const leg = only(["supplied", "collateral", "underlying", "staked"]);
+      return leg ? `Deposit ${legSymbol(leg)} into` : "Deposit into";
+    }
+    case "Borrow": {
+      const leg = only(["borrowed"]);
+      return leg ? `Borrow ${legSymbol(leg)} on` : "Borrow on";
+    }
     case "Repay": {
       const leg = only(["borrowed"]);
       return leg ? `Repay ${legSymbol(leg)} on` : "Repay on";
@@ -471,16 +612,19 @@ export function verbPhrase(
       return leg ? `Claim ${legSymbol(leg)} from` : "Claim from";
     }
     case "Claim fees":
-      return "Claim fees from";
+    case "Claim rewards":
+      return `${verb} from`;
+    case "Increase":
+    case "Reduce":
     case "Exit":
-      return "Exit";
+      return verb;
   }
 }
 
 export type PortfolioFilter = {
   /** A wallet id, or "all". */
   wallet: string;
-  /** A CAIP-2 chain, or "all". */
+  /** A chain as the API names it, or "all". */
   chain: string;
 };
 
@@ -494,6 +638,7 @@ export type Holding = {
 };
 
 export type ChainHolding = Holding & { chain: string };
+
 export type WalletHolding = Holding & {
   wallet: PortfolioWalletInfo;
   /** The wallet's address holding the most of it. */
@@ -525,8 +670,14 @@ export type TokenGroup = {
   dust: number;
 };
 
-/** The group a token joins; a read without one joins nothing. */
-const groupOf = (token: PortfolioToken) => token.group || deploymentKey(token);
+/** The group a token joins; a read without one joins nothing, and a test
+ * balance never joins real money. */
+const groupOf = (token: PortfolioToken) =>
+  !token.group
+    ? deploymentKey(token)
+    : isTestnetService(token.chain)
+      ? `${token.chain}/${token.group}`
+      : token.group;
 
 const addAmount = (a: number | null, b: number | null) =>
   a === null || b === null ? null : a + b;
@@ -575,9 +726,12 @@ function marketLegs(wallets: PositionGroup["wallets"]) {
       const prev = legs.get(key);
       if (!prev) legs.set(key, { ...leg });
       else {
+        const [a, b] = [legInterest(prev), legInterest(leg)];
+        const usd = addAmount(prev.usd, leg.usd);
+        prev.rate = a !== null && b !== null && usd ? (a + b) / usd : undefined;
         prev.raw = (BigInt(prev.raw) + BigInt(leg.raw)).toString();
         prev.amount = addAmount(prev.amount, leg.amount);
-        prev.usd = addAmount(prev.usd, leg.usd);
+        prev.usd = usd;
       }
     }
   }
@@ -601,6 +755,12 @@ function pricedFirst(a: Pick<Holding, "usd">, b: Pick<Holding, "usd">) {
     : b.usd - a.usd;
 }
 
+/** Real money before test balances. */
+export const realFirst = (
+  a: TokenGroup | PositionGroup,
+  b: TokenGroup | PositionGroup,
+) => Number(onTestnet(a)) - Number(onTestnet(b));
+
 export function positionGroups(rows: readonly PositionRow[]): PositionGroup[] {
   return groupRows(rows, marketKey)
     .map(([group, wallets]) => ({
@@ -612,26 +772,7 @@ export function positionGroups(rows: readonly PositionRow[]): PositionGroup[] {
       ),
       legs: marketLegs(wallets),
     }))
-    .sort(pricedFirst);
-}
-
-export function positionTotals(rows: PositionRow[]) {
-  let supplied: number | null = 0,
-    borrowed: number | null = 0,
-    claimable: number | null = 0;
-  for (const { position } of rows) {
-    for (const leg of position.legs) {
-      if (leg.raw === "0") continue;
-      if (
-        leg.role === "supplied" ||
-        (position.kind === "lending" && leg.role === "collateral")
-      )
-        supplied = addAmount(supplied, leg.usd);
-      else if (leg.role === "borrowed") borrowed = addAmount(borrowed, leg.usd);
-      else if (isClaimable(leg)) claimable = addAmount(claimable, leg.usd);
-    }
-  }
-  return { supplied, borrowed, claimable };
+    .sort((a, b) => realFirst(a, b) || pricedFirst(a, b));
 }
 
 function holdings<T extends Holding>(
@@ -659,46 +800,57 @@ function holdings<T extends Holding>(
 /** Valued balances joined into one group per asset, largest first, an
  * unpriced group last. */
 export function tokenGroups(rows: readonly TokenRow[]): TokenGroup[] {
-  const groups = groupRows(rows, (row) => groupOf(row.token)).map(
-    ([group, sorted]): TokenGroup => {
-      sorted.sort((a, b) => (b.token.usd ?? 0) - (a.token.usd ?? 0));
-      const listed = sorted.filter(
-        ({ token }) => token.usd === null || token.usd >= DUST_USD,
-      );
-      const shown = listed.length ? listed : sorted;
-      const first = (pick: (token: PortfolioToken) => string | null) =>
-        sorted.map(({ token }) => pick(token)).find(Boolean) ?? null;
-      const priced = sorted.every(({ token }) => token.usd !== null);
-      return {
-        group,
-        symbol: first((token) => token.symbol) ?? "?",
-        name: first((token) => token.name),
-        icon: first((token) => token.icon),
-        amount: sorted.reduce<number | null>(
-          (sum, { token }) => addAmount(sum, token.amount),
-          0,
-        ),
-        usd: priced
-          ? sorted.reduce((sum, { token }) => sum + (token.usd ?? 0), 0)
-          : null,
-        price: sorted.find(({ token }) => token.price)?.token.price ?? null,
-        rows: sorted,
-        chains: holdings<ChainHolding>(
-          shown,
-          ({ token }) => token.chain,
-          ({ token }) => ({ chain: token.chain }),
-        ),
-        wallets: holdings<WalletHolding>(
-          shown,
-          ({ wallet }) => wallet.id,
-          ({ wallet, address }) => ({ wallet, address }),
-        ),
-        dust: sorted.length - shown.length,
-      };
-    },
-  );
-  return groups.sort(pricedFirst);
+  const by = groupRows(rows, ({ token }) => groupOf(token));
+  const groups = by.map(([group, sorted]): TokenGroup => {
+    sorted.sort((a, b) => (b.token.usd ?? 0) - (a.token.usd ?? 0));
+    const listed = sorted.filter(
+      ({ token }) => token.usd === null || token.usd >= DUST_USD,
+    );
+    const shown = listed.length ? listed : sorted;
+    const first = (pick: (token: PortfolioToken) => string | null) =>
+      sorted.map(({ token }) => pick(token)).find(Boolean) ?? null;
+    const priced = sorted.every(({ token }) => token.usd !== null);
+    return {
+      group,
+      symbol: first((token) => token.symbol) ?? "?",
+      name: first((token) => token.name),
+      icon: first((token) => token.icon),
+      amount: sorted.reduce<number | null>(
+        (sum, { token }) => addAmount(sum, token.amount),
+        0,
+      ),
+      usd: priced
+        ? sorted.reduce((sum, { token }) => sum + (token.usd ?? 0), 0)
+        : null,
+      price: sorted.find(({ token }) => token.price)?.token.price ?? null,
+      rows: sorted,
+      chains: holdings<ChainHolding>(
+        shown,
+        ({ token }) => token.chain,
+        ({ token }) => ({ chain: token.chain }),
+      ),
+      wallets: holdings<WalletHolding>(
+        shown,
+        ({ wallet }) => wallet.id,
+        ({ wallet, address }) => ({ wallet, address }),
+      ),
+      dust: sorted.length - shown.length,
+    };
+  });
+  return groups.sort((a, b) => realFirst(a, b) || pricedFirst(a, b));
 }
+
+/** A group without what an exchange holds, which only its package can move. */
+export function walletGroup(group: TokenGroup): TokenGroup | undefined {
+  const rows = group.rows.filter(({ token }) => !chainService(token.chain));
+  return rows.length === group.rows.length ? group : tokenGroups(rows)[0];
+}
+
+/** Whether a holding is on a test network: shown, and in no total. */
+export const onTestnet = (item: TokenGroup | PositionGroup) =>
+  isTestnetService(
+    "legs" in item ? item.wallets[0].position.chain : item.rows[0]!.token.chain,
+  );
 
 /** A group's deployments as the composer tags a token: `<chain>/<address>`. */
 export const groupDeployments = (group: TokenGroup) => [
@@ -706,11 +858,8 @@ export const groupDeployments = (group: TokenGroup) => [
 ];
 
 export type PortfolioView = {
-  observations: {
-    address: string;
-    wallet: PortfolioWalletInfo;
-    observation: NonNullable<PortfolioWallet["observation"]>;
-  }[];
+  /** A wallet Aomi reads no network for: what it holds is unknown. */
+  unsupported: boolean;
   /** Valued tokens, one group per asset. */
   tokens: TokenGroup[];
   positions: PositionRow[];
@@ -719,13 +868,14 @@ export type PortfolioView = {
   debt: number;
   /** The API's totals: valued tokens plus fully priced positions. */
   net: number;
+  /** Something listed sits on a test network and is in none of the sums. */
+  testnet: boolean;
   hasPricedToken: boolean;
   hasPricedPosition: boolean;
   tokensTotal: number;
   positionsTotal: number;
   unpriced: number;
   unpricedDebt: number;
-  quotedAt: number | null;
   /** Token groups and positions worth under a cent: counted, not listed. */
   dust: number;
   /** The dust itself, for the Hidden tokens sheet. */
@@ -742,24 +892,24 @@ export type PortfolioView = {
 const byValue = (a: number, b: number) => b - a;
 
 export function portfolioView(
-  response: PortfolioResponse,
+  response: PortfolioRead,
   wallets: readonly PortfolioWalletInfo[],
   filter: PortfolioFilter,
 ): PortfolioView {
   const view: PortfolioView = {
-    observations: [],
+    unsupported: false,
     tokens: [],
     positions: [],
     assets: 0,
     debt: 0,
     net: 0,
+    testnet: false,
     hasPricedToken: false,
     hasPricedPosition: false,
     tokensTotal: 0,
     positionsTotal: 0,
     unpriced: 0,
     unpricedDebt: 0,
-    quotedAt: null,
     dust: 0,
     dustTokens: [],
     dustPositions: [],
@@ -775,15 +925,13 @@ export function portfolioView(
     const wallet = walletOf(read.wallet, wallets);
     if (filter.wallet !== "all" && wallet.id !== filter.wallet) continue;
     const row = { wallet, address: read.wallet };
-    if (read.observation)
-      view.observations.push({ ...row, observation: read.observation });
+    if (read.observation?.state === "unsupported") view.unsupported = true;
     const readBalances = new Set<string>();
     for (const chain of read.chains) {
       if (!inChain(chain.chain)) continue;
       if (
         chain.updated_at > 0 &&
-        (chain.coverage === "full" ||
-          (chain.coverage === "partial" && chain.balances_only))
+        (chain.coverage === "full" || chainSettled(chain))
       ) {
         readBalances.add(chain.chain);
         view.balancesAt = oldest([view.balancesAt, chain.updated_at]);
@@ -796,27 +944,44 @@ export function portfolioView(
       if (readBalances.has(token.chain))
         view.balancesAt = oldest([view.balancesAt, token.updated_at]);
       view.updatedAt = oldest([view.updatedAt, token.updated_at]);
-      view.quotedAt = oldest([view.quotedAt, token.price?.observed_at]);
+      valued.push({ token, ...row });
+      if (isTestnetService(token.chain)) {
+        view.testnet = true;
+        continue;
+      }
       if (token.usd !== null) {
         view.hasPricedToken = true;
         view.tokensTotal += token.usd;
       }
-      valued.push({ token, ...row });
     }
     for (const group of read.packages)
       for (const position of group.positions) {
         if (!inChain(position.chain)) continue;
         view.updatedAt = oldest([view.updatedAt, position.updated_at]);
-        const summary = addPosition(view.breakdown, position);
-        view.quotedAt = oldest([view.quotedAt, summary.quotedAt]);
+        const testnet = isTestnetService(position.chain);
+        const summary = addPosition(
+          testnet ? new Map() : view.breakdown,
+          position,
+        );
         const list = summary.dust ? view.dustPositions : view.positions;
         list.push({
           position,
+          free:
+            position.perp && chainService(position.chain)
+              ? read.tokens.valued.find(
+                  ({ chain, symbol }) =>
+                    chain === position.chain && symbol === "USDC",
+                )
+              : undefined,
           ...row,
           chainRead: read.chains.find(
             (chain) => chain.chain === position.chain,
           ),
         });
+        if (testnet) {
+          view.testnet = true;
+          continue;
+        }
         if (position.usd === null) {
           view.unpriced += 1;
           if (missingDebtPrice(position)) view.unpricedDebt += 1;
@@ -830,7 +995,7 @@ export function portfolioView(
   }
   // Dust and "not priced" count per asset, after the join.
   for (const group of tokenGroups(valued)) {
-    if (group.usd === null) view.unpriced += 1;
+    if (group.usd === null && !onTestnet(group)) view.unpriced += 1;
     if (group.usd !== null && group.usd < DUST_USD) view.dustTokens.push(group);
     else view.tokens.push(group);
   }
@@ -891,7 +1056,7 @@ export type ChainValue = { chain: string; usd: number };
 /** The chain filter's rows: each chain holding value in the wallet filter
  * (priced tokens and positions, a cent or more), largest first. */
 export function chainValues(
-  response: PortfolioResponse,
+  response: PortfolioRead,
   wallets: readonly PortfolioWalletInfo[],
   wallet: string,
 ): ChainValue[] {
@@ -925,7 +1090,7 @@ export function chainValues(
 
 /** Each wallet's value for the switcher, as the API totals it. */
 export function walletTotals(
-  response: PortfolioResponse,
+  response: PortfolioRead,
   wallets: readonly PortfolioWalletInfo[],
 ): Map<string, number> {
   const totals = new Map<string, number>();
@@ -949,7 +1114,7 @@ export function walletTotals(
 /** The wallets a response covers, in the account's order, then any address
  * read that no wallet lists. */
 export function responseWallets(
-  response: PortfolioResponse,
+  response: PortfolioRead,
   wallets: readonly PortfolioWalletInfo[],
 ): PortfolioWalletInfo[] {
   const seen = new Map<string, PortfolioWalletInfo>();
@@ -979,12 +1144,11 @@ function onChains(wallet: PortfolioWallet, chains: ReadonlySet<string>) {
         suspected_spam: on(wallet.tokens.suspected_spam, keep),
       },
       packages,
-      // As the API totals: valued tokens plus fully priced positions.
-      usd:
-        valued.reduce((sum, token) => sum + (token.usd ?? 0), 0) +
-        packages
-          .flatMap((pkg) => pkg.positions)
-          .reduce((sum, position) => sum + (position.usd ?? 0), 0),
+      // As the API totals: valued tokens plus fully priced positions, off
+      // test networks.
+      usd: [...valued, ...packages.flatMap((pkg) => pkg.positions)]
+        .filter((row) => !isTestnetService(row.chain))
+        .reduce((sum, row) => sum + (row.usd ?? 0), 0),
     };
   };
   return { on: part(true), off: part(false) };
@@ -998,7 +1162,7 @@ function onChains(wallet: PortfolioWallet, chains: ReadonlySet<string>) {
  * header still counts it as reading. Nothing known blanks while it is read.
  */
 export function keepKnown(
-  last: PortfolioResponse,
+  last: PortfolioRead,
   next: PortfolioResponse,
 ): PortfolioResponse {
   const before = new Map(
@@ -1058,26 +1222,6 @@ export function keepKnown(
   };
 }
 
-/** The packages whose reader failed on a chain ("Morpho"), by name. */
-export function failedPackages(chain: PortfolioChain): string[] {
-  return (chain.packages ?? [])
-    .filter((pkg) => pkg.coverage === "failed")
-    .map((pkg) => pkg.name ?? packageName(pkg.package));
-}
-
-/** Where the read stands per chain, each chain once in API order: a chain
- * any wallet still reads is reading; else one any wallet failed is failed;
- * else one read in part is partial. */
-export type ChainProgress = {
-  chains: string[];
-  reading: string[];
-  failed: string[];
-  partial: string[];
-  balancesOnly: string[];
-  /** Chains read in full or in part. */
-  read: number;
-};
-
 /** Whether a chain is still being read: never read, or its fresh read's
  * first two stages (known balances, the first page) have not landed. The
  * background stage does not count: its rows are already shown. */
@@ -1086,170 +1230,53 @@ export const chainReading = (chain: PortfolioChain) =>
   chain.stage === "known" ||
   chain.stage === "first_page";
 
-export function chainProgress(
-  chains: readonly PortfolioChain[],
-): ChainProgress {
-  const seen = new Map<string, Set<PortfolioChain["coverage"] | "balances">>();
-  const reads = new Set<string>();
-  for (const chain of chains) {
-    seen.set(
-      chain.chain,
-      (seen.get(chain.chain) ?? new Set()).add(
-        chain.coverage === "partial" && chain.balances_only
-          ? "balances"
-          : chain.coverage,
-      ),
-    );
-    if (chainReading(chain)) reads.add(chain.chain);
-  }
-  const ids = [...seen.keys()];
-  const reading = ids.filter((id) => reads.has(id));
-  const settled = [...seen].filter(([id]) => !reads.has(id));
-  const failed = settled.flatMap(([id, coverage]) =>
-    coverage.has("failed") || coverage.has("unread") ? [id] : [],
+/** How many chains are read, each once however many wallets share it. */
+export function readProgress(chains: readonly PortfolioChain[]) {
+  const all = new Set(chains.map(({ chain }) => chain));
+  const reading = new Set(
+    chains.filter(chainReading).map(({ chain }) => chain),
   );
-  const partial = settled.flatMap(([id, coverage]) =>
-    !failed.includes(id) && coverage.has("partial") ? [id] : [],
-  );
-  const balancesOnly = settled.flatMap(([id, coverage]) =>
-    !failed.includes(id) && !partial.includes(id) && coverage.has("balances")
-      ? [id]
-      : [],
-  );
-  return {
-    balancesOnly,
-    chains: ids,
-    reading,
-    failed,
-    partial,
-    read: ids.length - reading.length - failed.length,
-  };
+  return { read: all.size - reading.size, total: all.size };
 }
 
-/** Group the same observations as the summary, keeping each distinct
- * provider or protocol problem once even when many wallets share it. */
-export function coverageDetails(chains: readonly ChainCoverage[]) {
-  const progress = chainProgress(chains);
-  return progress.chains.flatMap((id) => {
-    const rows = chains.filter((row) => row.chain === id);
-    const notes = new Set<string>();
-    const affected = new Set<string>();
-    const wallets = new Set<string>();
-    let packageFailure = false;
-    for (const row of rows) {
-      wallets.add(row.wallet.id);
-      if (chainReading(row) || row.coverage !== "full")
-        affected.add(row.wallet.id);
-      for (const pkg of row.packages ?? []) {
-        if (pkg.coverage !== "failed") continue;
-        affected.add(row.wallet.id);
-        packageFailure = true;
-        notes.add(
-          `${pkg.name ?? packageName(pkg.package)} · Position read failed`,
-        );
-      }
-      // Reader notes may contain raw RPC payloads or decoder errors.
-      if (row.coverage === "failed") notes.add("Balances unavailable");
-      else if (row.coverage === "unread") notes.add("Balances not read");
-      else if (row.balances_only) notes.add("Not supported here");
-      else if (row.coverage === "partial")
-        notes.add("Some holdings may be missing");
-    }
-    if (!affected.size) return [];
-    const label = progress.reading.includes(id)
-      ? "Reading"
-      : progress.failed.includes(id)
-        ? "Failed"
-        : progress.partial.includes(id)
-          ? "Partial"
-          : progress.balancesOnly.includes(id)
-            ? "Balances only"
-            : "Position read failed";
-    return [
-      {
-        id,
-        label,
-        danger: label === "Failed" || packageFailure,
-        affected: affected.size,
-        total: wallets.size,
-        notes: [...notes],
-      },
-    ];
-  });
-}
+/** Whether a finished read got everything it can get on this chain. */
+export const chainSettled = (chain: PortfolioChain) =>
+  (chain.coverage === "full" ||
+    (chain.coverage === "partial" &&
+      Boolean(chain.balances_only || chain.unindexed))) &&
+  !chain.packages?.some((pkg) => pkg.coverage === "failed");
 
-/** Held tokens still waiting for a check in a background stage. */
-export const tokensChecking = (chains: readonly PortfolioChain[]) =>
-  chains.reduce(
-    (sum, chain) => sum + (chain.stage === "rest" ? (chain.checking ?? 0) : 0),
-    0,
-  );
-
-/** "5 of 8 chains read" while chains are read ("Reading 8 chains" before
- * the first one is done); null once none is left. */
-export function readingText(progress: ChainProgress): string | null {
-  if (progress.reading.length === 0) return null;
-  const all = plural(progress.chains.length, "chain");
-  return progress.read === 0 && progress.failed.length === 0
-    ? `Reading ${all}`
-    : `${progress.read} of ${all} read`;
-}
-
-/** One chain by name, more as a count: chains are never joined. */
-const chainsPhrase = (ids: readonly string[], what: string) =>
-  ids.length === 1
-    ? `${tokenChainLabel(ids[0]!)} ${what}`
-    : `${ids.length} networks ${what}`;
-
-export type CoverageSummary = {
-  /** "Ethereum partly read", "3 networks failed", "Morpho on Base failed",
-   * or null when every chain and package read was full. */
-  text: string | null;
-  tone: Tone;
-  /** The chains the text is about, for their marks. */
-  chains: string[];
+export type ReadProblem = {
+  chain: string;
+  text: string;
+  /** When what is shown was read; null when nothing was. */
+  since: number | null;
 };
 
-/** The coverage line after the freshness: what was not read in full. */
-export function coverageSummary(
-  chains: readonly ChainCoverage[],
-): CoverageSummary {
-  const { failed, partial, balancesOnly } = chainProgress(chains);
-  const packages = [
-    ...new Set(
-      chains.flatMap((chain) =>
-        failedPackages(chain).map(
-          (name) => `${name} on ${tokenChainLabel(chain.chain)}`,
-        ),
-      ),
-    ),
-  ];
-  const parts = [
-    ...(failed.length ? [chainsPhrase(failed, "failed")] : []),
-    ...(partial.length ? [chainsPhrase(partial, "partly read")] : []),
-    ...(balancesOnly.length
-      ? [
-          balancesOnly.length === 1
-            ? `Balances only on ${tokenChainLabel(balancesOnly[0]!)}`
-            : `Balances only on ${balancesOnly.length} networks`,
-        ]
-      : []),
-    ...(packages.length === 1
-      ? [`${packages[0]} failed`]
-      : packages.length > 1
-        ? [`${packages.length} packages failed`]
-        : []),
-  ];
-  return {
-    text: parts.length ? parts.join(" · ") : null,
-    tone:
-      failed.length || packages.length
-        ? "danger"
-        : partial.length || balancesOnly.length
-          ? "warning"
-          : "neutral",
-    chains: [...failed, ...partial, ...balancesOnly],
-  };
+/** The chains a finished read could not read in full, each once with its
+ * worst problem. Reader notes may hold raw RPC errors, so none is shown. */
+export function readProblems(chains: readonly PortfolioChain[]): ReadProblem[] {
+  const found = new Map<string, ReadProblem & { rank: number }>();
+  for (const row of chains) {
+    if (chainSettled(row) || (row.stage && row.stage !== "done")) continue;
+    const failed = row.coverage === "failed" || row.coverage === "unread";
+    const pkg = row.packages?.find((pkg) => pkg.coverage === "failed");
+    const next = {
+      chain: row.chain,
+      since: failed && row.updated_at > 0 ? row.updated_at : null,
+      text: failed
+        ? "Couldn’t be read"
+        : pkg
+          ? `Couldn’t read ${pkg.name ?? packageName(pkg.package)}`
+          : "Some tokens may be missing",
+      rank: failed ? 2 : pkg ? 1 : 0,
+    };
+    const last = found.get(row.chain);
+    if (!last || next.rank > last.rank) found.set(row.chain, next);
+    else if (next.rank === last.rank && last.since)
+      last.since = next.since && Math.min(last.since, next.since);
+  }
+  return [...found.values()].map(({ rank: _, ...problem }) => problem);
 }
 
 /** The positions the "$" picker offers: with nothing typed the four largest;
@@ -1287,6 +1314,7 @@ export function pickerTokens(
 ): TokenGroup[] {
   const needle = query.trim().toLowerCase();
   const held = groups
+    .flatMap((group) => walletGroup(group) ?? [])
     .filter((group) => group.usd !== null && group.usd >= DUST_USD)
     .sort((a, b) => byValue(a.usd!, b.usd!));
   if (!needle) return held.slice(0, 4);

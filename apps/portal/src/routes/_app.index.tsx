@@ -9,6 +9,15 @@ export const Route = createFileRoute("/_app/")({
         reloadDocument: true,
       });
     // Links from before pages had their own paths.
+    const agent = params.get("lock_agent") === "1" && params.get("agent");
+    if (agent && /^[^/]+\/[^/]+$/.test(agent)) {
+      params.delete("agent");
+      params.delete("lock_agent");
+      throw redirect({
+        href: `/agent/${agent}` + (params.size ? `?${params}` : ""),
+        replace: true,
+      });
+    }
     const thread = params.get("thread")?.trim();
     const portfolio = params.get("page") === "portfolio";
     if (!thread && !portfolio) return;

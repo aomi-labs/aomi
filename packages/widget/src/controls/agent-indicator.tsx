@@ -1,38 +1,62 @@
 "use client";
 
-import { createElement } from "react";
-import { AppWindowIcon } from "@/icons/ui-icons";
 import { useAuthEndpoints } from "@aomi-labs/react";
 import type { AgentTagRequest } from "@/composer/capability-composer/model";
-import { resolveAgentIdentity } from "@aomi-labs/client";
+import { resolveAgentIdentity, type AgentInfo } from "@aomi-labs/client";
 import { getAgentIcon } from "@/icons/agent-map";
+import { IdentityMark } from "@/icons/identity-mark";
+import { cn } from "@/lib/cn";
 import { testIds } from "@/test-ids";
 
-/** Informational agent context beside the composer's model control. */
-export function AgentIndicator({ agent }: { agent?: AgentTagRequest }) {
+/** What a chat calls its agent: the hosted card's name, else its id's. */
+export function useAgentIdentity(agent?: string | null): AgentInfo | null {
   const { state } = useAuthEndpoints();
   if (!agent) return null;
   // Hosted identity takes precedence over a name shared by several publishers.
-  const descriptor = state.agentCards.find(
-    (candidate) => candidate.agent === agent.agent,
+  return resolveAgentIdentity(
+    state.agentCards.find((candidate) => candidate.agent === agent) ?? agent,
   );
-  const configuredAgent = descriptor ?? agent.agent;
-  if (!configuredAgent) return null;
-  const identity = resolveAgentIdentity(configuredAgent);
-  const Icon = getAgentIcon(identity.brandId) ?? AppWindowIcon;
+}
 
+/** The agent's own logo when Aomi draws one, else the round mark of its id. */
+export function AgentLogo({
+  identity,
+  size = 16,
+  className,
+}: {
+  identity: AgentInfo;
+  size?: 16 | 48;
+  className?: string;
+}) {
+  const Icon = getAgentIcon(identity.brandId);
+  return Icon ? (
+    <Icon
+      aria-hidden
+      className={cn("shrink-0", size === 48 ? "size-12" : "size-4", className)}
+    />
+  ) : (
+    <IdentityMark
+      id={identity.id}
+      kind="agent"
+      size={size}
+      className={className}
+    />
+  );
+}
+
+/** Who this chat talks to, beside the composer's model control. */
+export function AgentIndicator({ agent }: { agent?: AgentTagRequest }) {
+  const identity = useAgentIdentity(agent?.agent);
+  if (!identity) return null;
   return (
     <span
       data-testid={testIds.composerSelectedAgent}
       aria-label={`Selected agent: ${identity.displayName}`}
-      title={identity.displayName}
-      className="text-aomi-muted inline-flex h-8 shrink-0 items-center gap-px rounded-full px-2.5 type-label md:gap-1.5"
+      title={identity.id}
+      className="text-aomi-fg type-control inline-flex h-8 min-w-0 shrink-0 items-center gap-1.5 px-2"
     >
-      {createElement(Icon, {
-        "aria-hidden": true,
-        className: "size-3 shrink-0 opacity-60",
-      })}
-      <span>{identity.displayName}</span>
+      <AgentLogo identity={identity} />
+      <span className="max-w-40 truncate">{identity.displayName}</span>
     </span>
   );
 }

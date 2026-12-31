@@ -252,6 +252,26 @@ export const memberChips: (member: StepView, group: StepView) => ({
     kind: "amount";
     label: string;
 } | {
+    icon: string;
+    package: string;
+    network: string;
+    owner: string;
+    account?: string;
+    kind: "account";
+    label: string;
+} | {
+    icon: string;
+    symbol: string;
+    asset?: string;
+    package: string;
+    network: string;
+    owner?: string;
+    usage?: string;
+    position?: string;
+    kind: "asset";
+    label: string;
+    account?: string;
+} | {
     chain?: string;
     amount: string;
     symbol?: string;
@@ -354,6 +374,9 @@ export type PieChart = {
 export function placeMoves<S extends {
     view: StepView;
 }>(steps: readonly S[]): S[];
+
+// @public
+export function plainReplyLabels(text: string, facts?: ReplyFacts): string;
 
 // @public
 export const plural: (count: number, word: string, words?: string) => string;
@@ -468,6 +491,9 @@ export function readFlow(body: string, resolve: FlowResolve): ReadFlow;
 
 // @public
 export const readOutputDetail: (parts: readonly TraceToolPart[]) => string | undefined;
+
+// @public (undocumented)
+export type ReplyFacts = ReadonlyMap<string, ReplyFact | undefined>;
 
 // @public (undocumented)
 export function replyFrame(text: string, from: number, budget: number): string;

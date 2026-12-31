@@ -45,6 +45,13 @@ export default function PrivacyPage() {
             <li>Usage data and analytics (API calls, feature usage)</li>
             <li>Device and browser information</li>
             <li>IP addresses and geolocation data</li>
+            <li>
+              If you accept analytics on our website: the country you connect
+              from, as Cloudflare derives it, on those analytics events. We do
+              not include your IP address, region, city or precise location in
+              these event properties, and we instruct our analytics provider to
+              disable its own location lookup
+            </li>
             <li>Log data and error reports</li>
           </ul>
 

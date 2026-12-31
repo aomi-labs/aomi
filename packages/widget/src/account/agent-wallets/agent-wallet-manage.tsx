@@ -1,34 +1,56 @@
 "use client";
 
 import { SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArchiveIcon,
   ArrowUpRightIcon,
   BoxArrowUpIcon,
+  CheckIcon,
+  CopyIcon,
+  LinkBreakIcon,
   PauseIcon,
   PencilSimpleIcon,
   QrCodeIcon,
   ArrowSquareOutIcon,
 } from "@/icons/ui-icons";
-import { shortAddress, type AomiAgentWallet } from "@aomi-labs/client";
+import {
+  serviceName,
+  shortAddress,
+  type AomiAgentWallet,
+  type AomiAgentWalletDelegation,
+} from "@aomi-labs/client";
 import { SheetStack } from "@/ui/aomi/sheet-stack";
-import { aomiButton } from "@/ui/aomi/button";
+import { AomiButton, aomiButton } from "@/ui/aomi/button";
 import { ListGroup, ListRow } from "@/ui/aomi/list-group";
-import { SectionHeader } from "@/ui/aomi/section-header";
+import { TapTooltip } from "@/ui/aomi/section-header";
 import { Segmented } from "@/ui/aomi/segmented";
-import { Chip, StatusPill } from "@/ui/aomi/status-pill";
+import { StatusPill } from "@/ui/aomi/status-pill";
 import { Switch } from "@/ui/aomi/switch";
 import { ActionRow } from "@/ui/aomi/action-row";
+import { useConfirmDialog } from "@/ui/aomi/confirm-dialog";
+import { Notice } from "@/ui/aomi/notice";
+import type { WalletRow } from "@/wallet/composer/wallet-state";
 import type { WalletFamily } from "@/wallet/types";
 import { BrandMark } from "@/account/account-management/controls";
-import { AGENT_WALLET } from "@/account/account-management/wallet-model";
+import { SolanaIcon } from "@/icons/chain-icons";
+import { getChainIcon } from "@/icons/chain-map";
+import {
+  AGENT_WALLET,
+  rowTitle,
+  sameAccount,
+  walletName,
+} from "@/account/account-management/wallet-model";
+import { Mono } from "@/account/account-management/labels";
 import { ConnectionAskModes } from "@/account/connections/connection-ask-modes";
 import { RulesRow } from "@/account/rules/rules-row";
 import { explorerUrl } from "@/thread/explorer-links";
 import { AddressQr } from "./address-qr";
-import { FamilyLabel } from "./family-label";
-import { EVM_NETWORKS, familyName } from "./agent-wallet-model";
+import {
+  EVM_NETWORKS,
+  familyName,
+  walletCapabilities,
+} from "./agent-wallet-model";
 import { useRenameWallet, type AgentWalletActions } from "./agent-wallet-row";
 import { ago } from "@/lib/format";
 import { CopyButton } from "@/ui/aomi/copy-button";
@@ -36,10 +58,13 @@ import { CopyButton } from "@/ui/aomi/copy-button";
 /**
  * Account › agent wallet › Manage: Receive and Send, every connection with its
  * ask mode, then Rules, Rename and Pause, and Archive alone at the bottom.
- * Changes save at once.
+ * Changes save at once. An exchange's trading key holds no funds: its owner,
+ * who can use it, Pause and Disconnect.
  */
 export function AgentWalletManage({
   wallet,
+  rows,
+  error,
   pausedAll,
   pending,
   onClose,
@@ -47,8 +72,11 @@ export function AgentWalletManage({
   onRename,
   onPause,
   onArchive,
+  onDisconnect,
 }: {
   wallet: AomiAgentWallet;
+  rows: readonly WalletRow[];
+  error: string | null;
   pausedAll: boolean;
   /** A wallet write is in flight. */
   pending: boolean;
@@ -57,14 +85,31 @@ export function AgentWalletManage({
   onRename: AgentWalletActions["onRename"];
   onPause: (paused: boolean) => void;
   onArchive: (archive: boolean) => void;
+  onDisconnect: () => void;
 }) {
   const { renameWallet, dialog: renameDialog } = useRenameWallet(onRename);
   const [receive, setReceive] = useState<WalletFamily | null>(null);
+  const { confirm, dialog } = useConfirmDialog();
+  const { delegation } = wallet;
+  const can = walletCapabilities(wallet);
   const archived = wallet.archived_at !== null;
+  const disconnect = async () => {
+    if (!delegation || !can.disconnect || pending) return;
+    if (
+      await confirm({
+        title: `Disconnect ${delegation.name}?`,
+        description: `Aomi stops signing. The key keeps its access until you revoke it on ${delegation.name}. Your positions and orders stay as they are.`,
+        children: <ManageAccess delegation={delegation} />,
+        confirmLabel: "Disconnect",
+        tone: "danger",
+      })
+    )
+      onDisconnect();
+  };
   const paused = wallet.paused || pausedAll;
-  const { addresses } = wallet;
+  const addresses = can.funds ? wallet.addresses : [];
 
-  if (receive)
+  if (receive && can.funds)
     return (
       <SheetStack depth={1} onClose={onClose}>
         <ReceiveStep
@@ -82,14 +127,15 @@ export function AgentWalletManage({
       <SheetHeader
         mark={
           <BrandMark
-            brand={AGENT_WALLET}
-            dot={paused ? "off" : "on"}
-            dim={paused}
+            brand={delegation ?? AGENT_WALLET}
+            size={20}
+            dim={paused || Boolean(can.attention)}
           />
         }
-        title={wallet.name}
+        title={delegation ? serviceName(delegation) : wallet.name}
         description={[
-          "Agent wallet",
+          delegation ? "Trading key" : "Agent wallet",
+          can.attention,
           wallet.agent ? `made in ${wallet.agent.label}` : null,
           archived
             ? "archived"
@@ -102,83 +148,174 @@ export function AgentWalletManage({
         onClose={onClose}
       />
       <div className={sheetBody}>
-        <ListGroup>
-          {addresses.length ? (
-            <ActionRow
-              icon={QrCodeIcon}
-              label="Receive"
-              description={<AddressLine addresses={addresses} />}
-              step
-              onClick={() => setReceive(addresses[0].family)}
-            />
-          ) : null}
-          <ActionRow
-            icon={ArrowUpRightIcon}
-            label="Send"
-            step
-            onClick={onSend}
-          />
-        </ListGroup>
-
-        <ConnectionAskModes
-          agentWallet={archived ? undefined : wallet}
-          disabled={paused}
-          onClose={onClose}
-        />
-        {archived ? null : (
+        {error && <Notice>{error}</Notice>}
+        {delegation && <DelegationOwner delegation={delegation} rows={rows} />}
+        {can.funds && (
           <ListGroup>
-            <RulesRow walletId={wallet.id} onClose={onClose} />
+            {addresses.length ? (
+              <ActionRow
+                icon={QrCodeIcon}
+                label="Receive"
+                description={<AddressLine addresses={addresses} />}
+                step
+                onClick={() => setReceive(addresses[0].family)}
+              />
+            ) : null}
             <ActionRow
-              icon={PencilSimpleIcon}
-              label="Rename"
+              icon={ArrowUpRightIcon}
+              label="Send"
               step
-              onClick={() => renameWallet(wallet)}
-            />
-            <ListRow
-              leading={
-                <span className="flex size-8 shrink-0 items-center justify-center">
-                  <PauseIcon className="size-4" />
-                </span>
-              }
-              title={<span className="font-normal">Pause</span>}
-              description={
-                paused
-                  ? pausedAll && !wallet.paused
-                    ? "Every agent wallet is paused"
-                    : "Paused. Nothing signs."
-                  : undefined
-              }
-              trailing={
-                <Switch
-                  aria-label={`Pause ${wallet.name}`}
-                  checked={wallet.paused}
-                  disabled={pending}
-                  onCheckedChange={onPause}
-                />
-              }
+              onClick={onSend}
             />
           </ListGroup>
         )}
 
-        <ListGroup>
-          {archived ? (
+        {can.permissions && (
+          <ConnectionAskModes
+            agentWallet={archived ? undefined : wallet}
+            disabled={paused || pending}
+            onClose={onClose}
+          />
+        )}
+        {(can.pause || can.disconnect) && (
+          <ListGroup>
+            {can.rules && <RulesRow walletId={wallet.id} onClose={onClose} />}
+            {can.rename && (
+              <ActionRow
+                icon={PencilSimpleIcon}
+                label="Rename"
+                step
+                onClick={() => renameWallet(wallet)}
+              />
+            )}
+            {can.pause && (
+              <ListRow
+                leading={
+                  <span className="flex size-8 shrink-0 items-center justify-center">
+                    <PauseIcon className="size-4" />
+                  </span>
+                }
+                title={<span className="font-normal">Pause</span>}
+                description={
+                  paused
+                    ? pausedAll && !wallet.paused
+                      ? "Every agent wallet is paused"
+                      : "Paused. Nothing signs."
+                    : undefined
+                }
+                trailing={
+                  <Switch
+                    aria-label={`Pause ${wallet.name}`}
+                    checked={wallet.paused}
+                    disabled={pending}
+                    onCheckedChange={onPause}
+                  />
+                }
+              />
+            )}
+          </ListGroup>
+        )}
+
+        {can.disconnect && (
+          <ListGroup>
             <ActionRow
-              icon={BoxArrowUpIcon}
-              label="Restore"
-              onClick={() => onArchive(false)}
-            />
-          ) : (
-            <ActionRow
-              icon={ArchiveIcon}
-              label="Archive"
+              icon={LinkBreakIcon}
+              label="Disconnect"
+              disabled={pending}
               danger
-              onClick={() => onArchive(true)}
+              onClick={() => void disconnect()}
             />
-          )}
-        </ListGroup>
+          </ListGroup>
+        )}
+        {can.archive && (
+          <ListGroup>
+            {archived ? (
+              <ActionRow
+                icon={BoxArrowUpIcon}
+                label="Restore"
+                onClick={() => onArchive(false)}
+              />
+            ) : (
+              <ActionRow
+                icon={ArchiveIcon}
+                label="Archive"
+                danger
+                onClick={() => onArchive(true)}
+              />
+            )}
+          </ListGroup>
+        )}
       </div>
+      {dialog}
       {renameDialog}
     </SheetStack>
+  );
+}
+
+/** The wallet whose funds the key trades, and what is left to do about it. */
+function DelegationOwner({
+  delegation,
+  rows,
+}: {
+  delegation: AomiAgentWalletDelegation;
+  rows: readonly WalletRow[];
+}) {
+  const { name, owner, expires_at_ms, status } = delegation;
+  const row = rows.find((entry) => sameAccount(entry.address, owner));
+  const brand = row ? walletName(row) : "Wallet";
+  const expired = expires_at_ms <= Date.now();
+  const help =
+    status === "disabled"
+      ? `Aomi no longer signs. Revoke the key on ${name} to remove its access.`
+      : status === "pending" || status === "restricted"
+        ? `Ask Aomi to finish connecting ${name}, or revoke the key there.`
+        : undefined;
+  return (
+    <>
+      <ListGroup>
+        <ListRow
+          leading={<BrandMark brand={brand} size={20} />}
+          title={`Trades for ${row ? rowTitle(row).title : "your wallet"}`}
+          description={
+            <>
+              <Mono>{shortAddress(owner)}</Mono>
+              {` · ${expired ? "expired" : "until"} ${new Date(
+                expires_at_ms,
+              ).toLocaleDateString(undefined, { dateStyle: "medium" })}`}
+            </>
+          }
+          trailing={<CopyButton value={owner} label="Copy owner address" />}
+        />
+      </ListGroup>
+      {help && (
+        <Notice
+          tone="warning"
+          action={<ManageAccess delegation={delegation} />}
+        >
+          {help}
+        </Notice>
+      )}
+      {!help && expired && <ManageAccess delegation={delegation} />}
+    </>
+  );
+}
+
+function ManageAccess({
+  delegation: { name, recovery_url, status },
+}: {
+  delegation: AomiAgentWalletDelegation;
+}) {
+  if (!recovery_url || status === "revoked") return null;
+  return (
+    <a
+      className="type-meta text-aomi-accent-strong inline-flex w-fit shrink-0 items-center gap-1 font-medium hover:underline"
+      href={recovery_url}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      Open {name}
+      <ArrowSquareOutIcon aria-hidden className="size-3.5" />
+    </a>
   );
 }
 
@@ -223,74 +360,108 @@ export function ReceiveStep({
       <SheetHeader
         onBack={onBack}
         title="Receive"
-        description={`${wallet.name} · send only on the networks listed`}
+        description={`To ${wallet.name}`}
         onClose={onClose}
       />
       <div className={sheetBody}>
         {wallet.addresses.length > 1 ? (
           <Segmented
             label="Address family"
-            className="self-center"
+            fullWidth
             value={family}
             onChange={onFamily}
             options={wallet.addresses.map((entry) => ({
               value: entry.family,
-              label: <FamilyLabel family={entry.family} />,
+              label: familyName(entry.family),
             }))}
           />
         ) : null}
         {address ? (
           <>
-            <div className="flex justify-center">
-              <AddressQr address={address.address} />
-            </div>
             <ListGroup>
-              <ListRow
-                title={`${familyName(family)} address`}
-                description={address.address}
-                descriptionMono
-                trailing={
-                  <>
-                    <CopyButton
-                      value={address.address}
-                      label={`Copy ${familyName(family)} address`}
-                    />
-                    {explorer ? (
-                      <a
-                        href={explorer}
-                        target="_blank"
-                        rel="noreferrer"
-                        aria-label="View on explorer"
-                        className={aomiButton({
-                          variant: "ghost",
-                          size: "icon-sm",
-                        })}
-                      >
-                        <ArrowSquareOutIcon size={14} />
-                      </a>
-                    ) : null}
-                  </>
-                }
-              />
-            </ListGroup>
-            <section className="flex flex-col gap-2">
-              <SectionHeader
-                title="Same address on"
-                detail={
-                  family === "evm" ? "every network Aomi supports" : undefined
-                }
-              />
-              <div className="flex flex-wrap gap-1.5">
-                {(family === "evm" ? EVM_NETWORKS : ["Solana"]).map((name) => (
-                  <Chip round key={name}>
-                    {name}
-                  </Chip>
-                ))}
+              <div className="flex flex-col items-center gap-3 px-4 py-5">
+                <AddressQr address={address.address} />
+                {/* Whole: it is what you check before you send. */}
+                <p className="type-address text-aomi-fg text-center break-all">
+                  {address.address}
+                </p>
               </div>
-            </section>
+              <div className="flex flex-col items-center gap-2.5 px-4 py-3.5">
+                <p className="type-meta text-aomi-muted">
+                  Only send on{" "}
+                  {family === "evm"
+                    ? `these ${EVM_NETWORKS.length} networks`
+                    : "Solana"}
+                </p>
+                <Networks family={family} />
+              </div>
+            </ListGroup>
+            <div className="flex gap-2">
+              <CopyAddress address={address.address} />
+              {explorer ? (
+                <a
+                  href={explorer}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={aomiButton({ size: "lg" })}
+                >
+                  Explorer
+                  <ArrowSquareOutIcon />
+                </a>
+              ) : null}
+            </div>
           </>
         ) : null}
       </div>
     </>
+  );
+}
+
+/** One row of logos on either family, so the sheet keeps its height. */
+function Networks({ family }: { family: WalletFamily }) {
+  const networks =
+    family === "evm"
+      ? EVM_NETWORKS.map(({ id, name }) => ({ name, Icon: getChainIcon(id) }))
+      : [{ name: "Solana", Icon: SolanaIcon }];
+  return (
+    <div className="flex flex-wrap justify-center gap-1">
+      {networks.map(({ name, Icon }) => (
+        <TapTooltip key={name} text={name}>
+          <button
+            type="button"
+            aria-label={name}
+            className="bg-aomi-surface-2 text-aomi-fg focus-visible:ring-aomi-ring flex size-[22px] items-center justify-center rounded-full outline-none focus-visible:ring-2"
+          >
+            {Icon ? <Icon aria-hidden className="size-3.5" /> : name[0]}
+          </button>
+        </TapTooltip>
+      ))}
+    </div>
+  );
+}
+
+/** The sheet's one main action. */
+function CopyAddress({ address }: { address: string }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 1500);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+  return (
+    <AomiButton
+      variant="primary"
+      size="lg"
+      className="flex-1"
+      onClick={() =>
+        void navigator.clipboard.writeText(address).then(
+          () => setCopied(true),
+          () => undefined,
+        )
+      }
+    >
+      {copied ? <CheckIcon /> : <CopyIcon />}
+      {copied ? "Copied" : "Copy address"}
+    </AomiButton>
   );
 }

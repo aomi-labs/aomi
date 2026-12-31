@@ -1,0 +1,504 @@
+@import "./palette.css";
+@import "./stage.css";
+@import "./trace.css";
+@import "./composer.css";
+
+/* Guided onboarding: one page at a time, on one blue sky.
+   Put .aomi-guided-page on the container that holds the stage. The gradient is
+   the same sky without its pearl, and stays when there is no WebGL. */
+.aomi-guided-page {
+  --guided-ink: var(--guided-white);
+  /* The message box, the form and the lists keep dark ink on white. Set here,
+     so the ordinary chat and the wallet sheets keep their theme. */
+  --aomi-fg: color-mix(
+    in srgb,
+    var(--aomi-on-band-ink) 90%,
+    var(--guided-white)
+  );
+  --aomi-muted: color-mix(in srgb, var(--aomi-fg) 82%, var(--aomi-border));
+  --aomi-bg: var(--guided-white);
+  --aomi-raised: var(--guided-white);
+  --aomi-well: var(--guided-white);
+  --aomi-border: color-mix(
+    in srgb,
+    var(--aomi-brand-blue) 32%,
+    var(--aomi-on-band)
+  );
+  --aomi-hover: color-mix(
+    in srgb,
+    var(--aomi-brand-blue) 8%,
+    var(--aomi-on-band)
+  );
+  --aomi-action-primary: var(--aomi-fg);
+  --aomi-action-primary-hover: color-mix(
+    in srgb,
+    var(--aomi-fg) 88%,
+    var(--guided-white)
+  );
+  --aomi-action-ink: var(--guided-white);
+  --aomi-action-tonal: var(--guided-white);
+  --aomi-action-tonal-ink: var(--aomi-fg);
+  --aomi-action-ghost-hover: color-mix(
+    in srgb,
+    var(--guided-white) 40%,
+    transparent
+  );
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  color: var(--guided-ink);
+  background-color: var(--guided-sky);
+  background-image:
+    radial-gradient(
+      ellipse 40% 50% at 113% 108%,
+      var(--guided-sky-warm),
+      transparent
+    ),
+    radial-gradient(
+      ellipse 95% 118% at 0% -5%,
+      var(--guided-sky-deep),
+      var(--guided-sky)
+    );
+}
+
+.aomi-guided-scene {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  animation: aomi-guided-in 0.7s both;
+}
+.aomi-guided {
+  container-type: inline-size;
+  width: 100%;
+  max-width: 88rem;
+  flex: 1 0 auto;
+  margin-inline: auto;
+  padding: 0.75rem clamp(1rem, 4vw, 2.5rem);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* Leaves room for the guest's actions above the message box. */
+  gap: clamp(0.75rem, 2.5dvh, 2rem);
+  text-align: center;
+  color: var(--guided-ink, currentColor);
+  animation: aomi-guided-in 0.5s both;
+}
+@media (max-width: 500px) {
+  .aomi-guided {
+    padding-inline: 0;
+  }
+}
+@keyframes aomi-guided-in {
+  from {
+    opacity: 0;
+  }
+}
+.aomi-guided-title {
+  margin: 0;
+  max-width: 22em;
+  font-family: var(--font-pt-serif, "PT Serif", ui-serif, Georgia, serif);
+  font-weight: 400;
+  font-size: clamp(1.5rem, min(5cqi, 5dvh), 4.5rem);
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.aomi-guided-title[data-length="long"] {
+  max-width: 30em;
+  font-size: clamp(1.375rem, min(3.2cqi, 5vh), 3rem);
+  line-height: 1.24;
+  letter-spacing: -0.015em;
+}
+.aomi-guided-pearl {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  box-shadow: 0 0 clamp(1rem, 9vh, 6rem) 0.5vh
+    color-mix(in srgb, var(--guided-white) 40%, transparent);
+}
+/* The first page: the question on top, the lines through the middle, the
+   stories and the message box at the bottom. */
+.aui-ideas {
+  flex: 1 0 auto;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: clamp(0rem, 9dvh - 3.5rem, 4.5rem);
+  text-align: center;
+  color: var(--guided-ink);
+  container-type: inline-size;
+}
+.aui-ideas-note {
+  margin: clamp(0.5rem, 1.6dvh, 1rem) auto 0;
+  max-width: 38rem;
+  font-size: clamp(1rem, 1.35cqi, 1.3125rem);
+  line-height: 1.45;
+  text-wrap: balance;
+}
+
+/* Paged onboarding: one exchange to a page. */
+.aui-paged {
+  flex: 1 0 auto;
+  min-height: 100%;
+  width: min(100%, 48rem);
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+}
+.aui-paged-spacer {
+  flex: 1 1 0;
+}
+
+.aomi-guided-page .aui-paged:has(.aomi-guided) {
+  width: min(100%, 76rem);
+  --thread-max-width: 76rem;
+}
+
+/* A question: its words, its choices and the buttons under them. */
+.aui-guided-form {
+  text-align: center;
+  display: grid;
+  gap: 1rem;
+  padding-bottom: 1rem;
+}
+.aui-guided-form p {
+  margin: 0;
+  font-size: calc(var(--guided-rem) * 1.0625);
+  line-height: 1.5;
+  text-wrap: balance;
+}
+/* Quiet buttons can lie on the pale keys, so white needs a darker blue. */
+.aui-guided-form button[data-variant="ghost"] {
+  --aomi-action-tonal-ink: var(--guided-white);
+  --aomi-action-ghost-hover: color-mix(
+    in srgb,
+    var(--guided-shade) 62%,
+    transparent
+  );
+  --aomi-action-tonal-hover: color-mix(
+    in srgb,
+    var(--guided-shade) 75%,
+    transparent
+  );
+  background: color-mix(in srgb, var(--guided-shade) 48%, transparent);
+}
+.aui-guided-form button[data-variant="ghost"]:hover {
+  background: var(--aomi-action-ghost-hover);
+}
+.aui-guided-form input {
+  max-width: 13rem;
+  border-radius: 0.5rem;
+  background: var(--aomi-bg);
+  padding: 0.5rem;
+}
+.aui-guided-form .aomi-guided-option[aria-pressed="true"] {
+  background: color-mix(
+    in srgb,
+    var(--aomi-brand-blue) 16%,
+    var(--aomi-on-band)
+  );
+  box-shadow: inset 0 0 0 var(--aomi-ring-width) var(--aomi-brand-blue);
+}
+.aui-guided-details {
+  margin-bottom: 0.75rem;
+  text-align: left;
+}
+.aui-guided-details > summary {
+  cursor: pointer;
+  text-decoration: underline;
+}
+.aui-guided-details[open] {
+  background: var(--aomi-bg);
+  border-radius: 1rem;
+  padding: 1rem;
+}
+.aomi-guided-body .aui-md {
+  min-width: 0;
+  width: 100%;
+}
+.aomi-guided-body .aui-md > div[role="group"] {
+  padding-bottom: 0;
+}
+/* Show the other ideas once the guest chooses to keep exploring, or beside an
+   invitation that brings them. */
+:is(.aomi-guided-body, .aomi-guided-stage:has(> .aui-sign-in-slot)):has(
+    .aui-guest-invite
+  )
+  .aui-more-ideas:not(.aui-guest-invite > *) {
+  display: none;
+}
+/* On a phone the way to sign in stays above the message box. */
+.aui-sign-in-slot:not(:empty) {
+  flex: none;
+  padding: 0.75rem var(--guided-side);
+}
+.aui-sign-in-slot > .aui-guest-invite {
+  margin-top: 0;
+}
+
+/* Choices */
+.aomi-guided-options {
+  width: 100%;
+  max-width: 47rem;
+  margin-block: auto;
+  display: flex;
+  flex-direction: column;
+  border-radius: 1.5rem;
+  overflow: clip;
+  background: var(--guided-white);
+  color: var(--guided-text);
+}
+.aomi-guided-option {
+  appearance: none;
+  border: 0;
+  margin: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  min-height: clamp(3.75rem, 9vh, 5.25rem);
+  padding: 0.875rem 1.75rem;
+  text-align: left;
+}
+.aomi-guided-option + .aomi-guided-option {
+  border-top: 1px solid var(--guided-line-warm);
+}
+.aomi-guided-option:hover:enabled {
+  background: var(--guided-hover);
+}
+.aomi-guided-option:focus-visible {
+  outline: 3px solid var(--guided-text);
+  outline-offset: -3px;
+  border-radius: inherit;
+}
+.aomi-guided-option:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.aomi-guided-option-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.aomi-guided-option-label {
+  display: block;
+  font-size: 1.125rem;
+  line-height: 1.35;
+  font-weight: 600;
+}
+.aomi-guided-option-note {
+  display: block;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  color: var(--guided-text-note);
+}
+.aomi-guided-option-rate {
+  flex: none;
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+}
+/* Choices as keys. scene.tsx draws the caps. These buttons lie on top of them,
+   with the same slant, so the whole cap can be pressed. */
+.aomi-guided[data-kind="keys"] .aomi-guided-options {
+  --guided-key: clamp(
+    4.75rem,
+    min(27cqi, 19vh, var(--guided-room, 100vh) / 2.5),
+    12rem
+  );
+  position: relative;
+  display: block;
+  max-width: none;
+  height: calc(var(--guided-key) * 2.5);
+  overflow: visible;
+  background: none;
+}
+.aomi-guided[data-kind="keys"] .aomi-guided-options[data-wide] {
+  --guided-key: clamp(
+    4.5rem,
+    min(
+      24cqi,
+      min(56vh, var(--guided-room, 100vh)) / (var(--guided-rows) * 0.8 + 0.7)
+    ),
+    10.5rem
+  );
+  height: calc(var(--guided-key) * (var(--guided-rows) * 0.8 + 0.7));
+}
+.aomi-guided[data-kind="keys"] .aomi-guided-option {
+  position: absolute;
+  left: calc(50% + var(--guided-key) * (var(--guided-x) - 0.43));
+  top: calc(50% + var(--guided-key) * (var(--guided-y) - 0.43));
+  width: calc(var(--guided-key) * 0.86);
+  height: calc(var(--guided-key) * 0.86);
+  min-height: 0;
+  padding: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0;
+  border: 0;
+  border-radius: calc(var(--guided-key) * 0.13);
+  text-align: center;
+  transform: matrix(0.92, 0.27, -0.46, 0.66, 0, 0);
+}
+.aomi-guided[data-kind="keys"] [data-wide] .aomi-guided-option {
+  left: calc(50% + var(--guided-key) * (var(--guided-x) - 1.43));
+  width: calc(var(--guided-key) * 2.86);
+}
+.aomi-guided[data-kind="keys"] .aomi-guided-option:hover:enabled {
+  background: none;
+}
+.aomi-guided[data-kind="keys"] .aomi-guided-option > span {
+  max-width: 90%;
+  transform: matrix(1.042, 0, 0.187, 1.287, 0, 0);
+}
+.aomi-guided[data-kind="keys"] .aomi-guided-option-label {
+  font-size: calc(var(--guided-key) * 0.155);
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.aomi-guided[data-kind="keys"] .aomi-guided-option-note,
+.aomi-guided[data-kind="keys"] .aomi-guided-option-rate {
+  font-size: max(0.75rem, var(--guided-key) * 0.12);
+  line-height: 1.2;
+  color: var(--guided-text-soft);
+}
+
+/* Choices with a rate */
+.aomi-guided[data-kind="rates"] .aomi-guided-options {
+  max-width: none;
+  flex-direction: row;
+  justify-content: center;
+  overflow: visible;
+  background: none;
+  color: inherit;
+}
+.aomi-guided[data-kind="rates"] .aomi-guided-option {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 22rem;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 0.25rem;
+  padding: 0.75rem 0.25rem;
+  border: 0;
+  border-radius: 1.5rem;
+  text-align: center;
+}
+.aomi-guided[data-kind="rates"] .aomi-guided-option:hover:enabled {
+  background: color-mix(in srgb, var(--guided-white) 10%, transparent);
+}
+.aomi-guided[data-kind="rates"] .aomi-guided-option:focus-visible {
+  outline-color: currentColor;
+}
+.aomi-guided[data-kind="rates"] .aomi-guided-option-rate {
+  order: 1;
+  margin-top: 0.75rem;
+  font-family: var(--font-pt-serif, "PT Serif", ui-serif, Georgia, serif);
+  font-size: clamp(1.5rem, 4.4cqi, 3.5rem);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+.aomi-guided[data-kind="rates"] .aomi-guided-option-text {
+  order: 2;
+}
+.aomi-guided[data-kind="rates"] .aomi-guided-option-label {
+  font-size: clamp(0.9375rem, 1.8cqi, 1.25rem);
+}
+.aomi-guided[data-kind="rates"] .aomi-guided-option-note {
+  font-size: clamp(0.8125rem, 1.4cqi, 1rem);
+  color: inherit;
+}
+.aomi-guided-rings {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(100%, 34vh);
+  aspect-ratio: 1;
+  color: var(--guided-white);
+}
+.aomi-guided-rings svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  stroke-width: 1.3px;
+}
+.aomi-guided-rings .aomi-guided-pearl {
+  width: 15%;
+  height: 15%;
+  transition: scale 0.25s;
+}
+.aomi-guided-option:hover:enabled .aomi-guided-rings .aomi-guided-pearl {
+  scale: 1.35;
+}
+
+/* Amount */
+.aomi-guided-amount {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: clamp(10rem, min(74cqi, 44vh, var(--guided-room, 100vh)), 30rem);
+  aspect-ratio: 1;
+}
+.aomi-guided-amount-pearl {
+  container-type: inline-size;
+  position: relative;
+  width: calc(var(--guided-size) * 100%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  color: var(--guided-text);
+  transition: width 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.aomi-guided-amount-pearl[data-dragging] {
+  cursor: grabbing;
+  transition: none;
+}
+.aomi-guided-amount-pearl[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.7;
+}
+.aomi-guided-amount-pearl:focus-visible {
+  outline: 3px solid var(--guided-ink, currentColor);
+  outline-offset: 5px;
+}
+.aomi-guided-amount-text {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-pt-serif, "PT Serif", ui-serif, Georgia, serif);
+  font-size: calc(140cqi / var(--guided-chars));
+  line-height: 1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .aomi-guided,
+  .aomi-guided-scene {
+    animation: none;
+  }
+  .aomi-guided-option,
+  .aomi-guided-amount-pearl,
+  .aomi-guided-rings .aomi-guided-pearl {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .aomi-guided-options {
+    border: 1px solid;
+  }
+}

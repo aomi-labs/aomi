@@ -1,0 +1,264 @@
+/* The guest's message box: one white line of text with a round arrow, and
+   other questions in a white panel above it. */
+.aui-guest-composer {
+  position: relative;
+  width: 100%;
+  max-width: 38.75rem;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  color: var(--guided-text);
+}
+/* The corner is half of one line's height: a pill at rest, and the same corner
+   once the words wrap. */
+.aui-guest-composer > .bg-aomi-well {
+  border: 0;
+  border-radius: 1.4375rem;
+  background: var(--guided-white);
+  box-shadow: none;
+  /* Above the panel's shadow. */
+  z-index: 11;
+}
+.aui-guest-composer > .bg-aomi-well:focus-within {
+  outline: 3px solid color-mix(in srgb, var(--guided-white) 55%, transparent);
+}
+.aui-guest-composer .aui-composer-root {
+  --aomi-surface: var(--guided-white);
+  color: var(--aomi-fg);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  min-height: 2.875rem;
+  padding-block: 0;
+  border-radius: inherit;
+}
+.aui-guest-composer
+  .aui-composer-root
+  > :last-child:not(.aui-composer-action-wrapper) {
+  grid-column: 1 / -1;
+}
+/* 16px, so a phone doesn't zoom in on focus. */
+.aui-guest-composer .aui-composer-input {
+  padding: 0.6875rem 0.5rem 0.6875rem 1.3125rem;
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+.aui-guest-composer .aui-composer-input [role="textbox"] {
+  min-height: 1.5rem;
+}
+.aui-guest-composer .aui-composer-action-wrapper {
+  min-height: 0;
+  margin: 0.375rem;
+}
+.aui-guest-composer .aui-composer-action-wrapper button {
+  width: 2.125rem;
+  height: 2.125rem;
+  margin: 0;
+}
+/* The press area fills the end of the pill. */
+.aui-guest-composer .aui-composer-action-wrapper button::before {
+  content: "";
+  position: absolute;
+  inset: -0.375rem;
+}
+.aui-guest-composer
+  .aui-composer-action-wrapper
+  button[type="submit"]:disabled {
+  background: color-mix(in srgb, var(--guided-text) 34%, var(--guided-white));
+  color: var(--guided-white);
+}
+.aui-new-question {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.375rem 0.375rem 0 1.3125rem;
+  font-size: 0.875rem;
+  color: var(--guided-text-warm);
+}
+
+.aui-guest-questions {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
+  overflow: clip;
+  border-radius: 1.4375rem;
+  background: var(--guided-white);
+  box-shadow: 0 0.75rem 2.5rem
+    color-mix(in srgb, var(--guided-shade) 22%, transparent);
+  animation: aomi-guided-in 0.2s both;
+}
+/* Clear, and inside the white box: Chromium can leave out the sky behind a box
+   that scrolls and has a fill of its own. */
+.aui-guest-questions > div {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-block: 0.625rem;
+}
+.aui-guest-questions:not([data-in-flow]) {
+  position: absolute;
+  inset: auto 0 calc(100% + 0.5rem);
+  z-index: 10;
+}
+.aui-guest-questions[data-in-flow] {
+  margin-bottom: 0.5rem;
+}
+/* The @ and $ picker needs the same place. */
+.aui-guest-composer:has([role="textbox"][aria-expanded="true"])
+  .aui-guest-questions {
+  display: none;
+}
+.aui-guest-questions p {
+  margin: 0;
+  padding: 0.5rem 1.3125rem;
+  font-size: 0.9375rem;
+  color: var(--guided-text-warm);
+}
+.aui-guest-questions button {
+  flex: none;
+  min-height: 2.75rem;
+  padding: 0.5rem 1.3125rem;
+  font-size: 1rem;
+  line-height: 1.4;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.aui-guest-questions button:hover {
+  background: var(--guided-hover);
+}
+.aui-guest-questions button:focus-visible {
+  outline: 3px solid var(--guided-text);
+  outline-offset: -3px;
+  border-radius: 1rem;
+}
+.aui-guest-questions .aui-guest-questions-more {
+  color: var(--guided-text-warm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aui-guest-questions {
+    animation: none;
+  }
+  .aomi-guided-dial {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .aui-guest-questions,
+  .aui-guest-composer > .bg-aomi-well {
+    border: 1px solid;
+  }
+}
+
+/* Where the open list reaches the stories beside the headline, they step back.
+   The dial sits in a container of its own, so the page's width comes down to
+   it as a property. */
+@container (max-width: 1160px) {
+  .aomi-guided-page:has(.aui-guest-composer[data-open]) .aomi-guided-stage {
+    --guest-aside: 0;
+    --guest-aside-press: none;
+  }
+}
+.aomi-guided-dial {
+  opacity: var(--guest-aside, 1);
+  pointer-events: var(--guest-aside-press, auto);
+  transition: opacity 0.2s;
+}
+
+/* The small line under the box: grey on the first page's pearl, pale on the
+   blue after it. Quiet on purpose. */
+.aomi-guided-page .aui-composer-wrapper {
+  gap: 0.5rem;
+  padding-bottom: max(0.625rem, env(safe-area-inset-bottom));
+}
+.aui-guest-rights {
+  margin: 0;
+  font-size: 0.65625rem;
+  line-height: 1rem;
+  font-family: var(--font-geist-mono, monospace);
+  letter-spacing: -0.02em;
+  text-align: center;
+  color: color-mix(in srgb, var(--guided-white) 68%, transparent);
+  user-select: none;
+}
+.aomi-guided-stage[data-scene="home"] .aui-guest-rights {
+  color: color-mix(in srgb, var(--guided-text) 62%, transparent);
+}
+/* The host's line there is as tall, so nothing moves when it goes. */
+.aui-guest-notice {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem 1.25rem;
+  font-size: 0.875rem;
+  line-height: 1rem;
+  color: var(--guided-white);
+}
+.aomi-guided-stage[data-scene="home"] .aui-guest-notice {
+  color: var(--guided-text);
+}
+/* An open keyboard leaves no room for either. */
+@media (max-height: 34rem) {
+  .aui-guest-rights,
+  .aui-guest-notice {
+    display: none;
+  }
+}
+
+/* The two buttons at the top are one pair: white, then black. */
+.aomi-guided-stage > header > button[data-variant="on-band"] {
+  background: var(--guided-white);
+  color: var(--guided-text);
+}
+.aomi-guided-stage > header > button[data-variant="on-band"]:hover {
+  background: var(--guided-hover);
+}
+.aomi-guided-stage > header > button[data-variant="primary"] {
+  background: var(--guided-text);
+  color: var(--guided-white);
+}
+.aomi-guided-stage > header > button[data-variant="primary"]:hover {
+  background: var(--guided-act-hover);
+}
+.aomi-guided-stage > header > button:focus-visible,
+.aui-guided-back button:focus-visible {
+  outline: 3px solid var(--guided-ink);
+  outline-offset: 2px;
+}
+
+/* The way back, on the left edge the words share. */
+.aui-guided-back {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-inline: var(--guided-side);
+  color: var(--guided-ink);
+}
+.aui-guided-back button {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border-radius: 0.5rem;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.aui-guided-back button:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+/* The drawing starts at the edge, and the press area reaches past it. */
+.aui-guided-back button[aria-label="Back"] {
+  display: grid;
+  place-items: center;
+  margin-left: -0.75rem;
+}
+.aui-guided-back svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}

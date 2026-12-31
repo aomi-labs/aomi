@@ -16,9 +16,10 @@ it.
 `approveChange`, `declineChange`) on `/v1/account/agent-wallets/:id/rules`,
 `/v1/account/rules/catalog` and `/v1/account/rule-changes/:id`. Policy types,
 on-chain enforcement (`enforce`, `AomiPolicySentError`, Swig and MetaMask
-steps), an address's `operating_address`, a profile's `operating_accounts` and
+steps), a profile's `operating_accounts` and
 `onchain_policy_bindings`, `transactionSafety`, `account.guard` and `transactionSafetyMode` on
-Pipeline inputs are removed. Only the signed-in owner approves a change that
+Pipeline inputs are removed. An address's `operating_address` is deprecated and
+never set. Only the signed-in owner approves a change that
 gives the agent more: a wallet as the admin, its `signer` and `sign_message`,
 and `rules_signature_required` are gone, and an open change's state is
 `awaiting_owner`. `CommitView.rules` carries a commit's asks and

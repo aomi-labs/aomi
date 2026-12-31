@@ -10,6 +10,7 @@ sources_of_truth:
   - packages/cli/src/context.ts
   - packages/cli/src/tui/chat.ts
   - packages/cli/src/commands/release.ts
+  - packages/cli/src/commands/workflows.ts
 ---
 
 # CLI
@@ -56,6 +57,22 @@ code of its own.
 - `library activate` reads an activation code from stdin or a hidden prompt. `library list --agent` and `library show --agent` read the pipeline package directory. `--instructions` prints the package’s skill files.
 - Device sign-in asks for `account:packages:read` and `account:packages:write`.
 
+## Workflows and portfolio
+
+- `aomi workflows` (`src/commands/workflows.ts`) drives `aomi.workflows` with
+  the normal device sign-in. `pull` and `save` move a workflow between the
+  account and a folder of its files plus `workflow.json`. `run` follows the
+  run until it ends or needs the person, then prints the `aomi tx` command for
+  each batch. Its exit code is 3 when it waits for a decision and 4 when
+  Ctrl-C stopped following; the run itself goes on.
+- `schedule` takes a time or a condition. A schedule made here always asks
+  before it signs. Automatic signing is turned on and resumed in the Portal only.
+- `aomi portfolio` prints stored balances, positions and exchange balances;
+  `--refresh` reads every chain again. The chat's `/portfolio` uses the same
+  formatter on stored data.
+- `aomi wallets create`, `rename` and `archive` manage agent wallets. Restoring
+  one is Portal-only.
+
 ## Releases
 
 `aomi build list <name>` and `unlist <name>` change the public Library listing.
@@ -70,6 +87,7 @@ verification are independent.
   `new package|agent`, `contracts add` (the CLI fetches a registry lookup
   through the pipeline's `evm_get_contract`/`svm_get_program`), `tool add`,
   `gen`, `doctor`, and `manifest`, which lists the root's packages and agents.
+- `aomi build guide` prints `packages/cli/skills/aomi-build/SKILL.md`, the one build guide for coding agents. `scripts/check-build-skill.mjs <agent command>` gives an agent only that guide and an empty folder, then checks the package it made with `doctor` and `test`. It needs a signed-in coding agent, so it is run by hand before a CLI release, not in CI.
 - Registry lookups accept an EVM chain word or numeric id for an EVM address and optional `--chain solana` for a Solana program id. The Solana cluster is selected separately.
   Failed registry reads suggest a local ABI or IDL with `--file` and `--address`.
   New agents require sign-in and charge the person chatting. Doctor reports unfinished package and skill text as warnings.

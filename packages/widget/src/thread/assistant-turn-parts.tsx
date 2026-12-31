@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { type FC, useEffect, useRef } from "react";
+import { type FC, useContext, useEffect, useRef } from "react";
 import {
   useMessage,
   type TextMessagePart,
@@ -14,11 +14,37 @@ import {
   walletContinuationPending,
   type TaskRunState,
 } from "@aomi-labs/react";
-import type { Event, TurnState } from "@aomi-labs/client";
-import { buildTraceItems, showToolStep } from "@aomi-labs/client/trace";
-import { transcriptAgent, type AgentRun } from "./working-agent";
+import type { Event, MessageEvent, TurnState } from "@aomi-labs/client";
+import {
+  buildTraceItems,
+  isFinished,
+  showToolStep,
+  stepOutcome,
+  type TraceItem,
+  type TraceToolPart,
+} from "@aomi-labs/client/trace";
+import {
+  transcriptAgent,
+  visibleAgentSteps,
+  type AgentRun,
+} from "./working-agent";
+import { activityItems } from "./trace-display";
 import type { DisplayToolPart } from "./trace-burst";
-import { ReplyPromptsEnabled } from "./reply-prompts";
+import { ExploreIdeas, Invite, useOnboarding } from "@/frame/onboarding";
+import { GuidedOutcome, GuidedWorking, type GuidedStep } from "@/frame/guided";
+import {
+  GuidedEvidence,
+  guidedFacts,
+  guidedVisual,
+  type GuidedBlock,
+} from "@/frame/guided-evidence";
+import {
+  GuidedNext,
+  InSignInSlot,
+  onlyExplores,
+  validNext,
+} from "@/frame/guided-next";
+import { ReplyPromptsEnabled, ReplySendBlocked } from "./reply-prompts";
 import { ScheduledCard } from "@/scheduled/cards";
 import { RuleNote } from "@/account/rules/rule-note";
 import { parseToolResultRecord } from "./tool-result";
@@ -34,6 +60,7 @@ import { AomiButton } from "@/ui/aomi/button";
 
 /** What the runtime projects onto an assistant message for its turn. */
 type TurnMetadata = {
+  aomiOnboarding?: MessageEvent["onboarding"];
   aomiTurnId?: string;
   aomiTraceStartedAt?: number;
   aomiTraceClosedAt?: number;
@@ -148,6 +175,51 @@ function traceWithRetries(
   return traceItems;
 }
 
+/** Once a callback has started, only a new admission can ask again. */
+function walletPrompt(
+  ids: readonly string[],
+  events: readonly Event[],
+  wallet?: TurnInput["wallet"],
+) {
+  for (const id of ids) {
+    if (
+      events.some(
+        (event) => event.turn_id === id && event.type === "turn_state_changed",
+      )
+    )
+      continue;
+    const views = wallet?.commits?.filter(
+      (commit) =>
+        id ===
+        `broadcast-terminal:${commit.batch?.batch_id ?? commit.commit_id}`,
+    );
+    if (!views?.length) {
+      // The admission and commit projection can travel in separate pages.
+      const admission = events.findLast(
+        (event) =>
+          event.type === "commit_admitted" &&
+          id === "broadcast-terminal:" + event.operation_id,
+      );
+      if (admission?.type !== "commit_admitted") return "signature";
+      if (admission.wait) return admission.wait;
+      continue;
+    }
+    for (const view of views) {
+      if (view.state === "awaiting_approval") return "approval";
+      if (
+        view.state === "needs_signature" &&
+        view.signing_mode !== "auto" &&
+        !view.approval &&
+        (!view.wallet_attempt ||
+          wallet?.commitController?.submissionPhase(view.commit_id) ===
+            "awaiting_wallet")
+      )
+        return "signature";
+    }
+  }
+  return undefined;
+}
+
 /**
  * One assistant message as a trace and an answer: whether its work is live,
  * how it ended, which parts are the trace and which one is the final answer.
@@ -200,10 +272,7 @@ export function turnParts({
     events,
     wallet,
   );
-  // A commit returns before wallet approval and the backend marks its model
-  // turn complete. Keep this trace live through the durable commit and its
-  // broadcast-terminal continuation. A later turn's processing state must not
-  // reanimate an unrelated completed trace.
+  // One logical turn can include several physical wallet callbacks.
   const live =
     !closed &&
     !ownStopped &&
@@ -212,19 +281,17 @@ export function turnParts({
         !ownTerminal &&
         (running ||
           ["processing", "awaiting_action"].includes(turnState ?? ""))));
-  // The model turn ended and its transaction needs the reader: nothing runs
-  // until a wallet callback starts.
-  const callbackRunning = continuationTurnIds.some((id) => {
-    const state = events.findLast(
-      (event) => event.type === "turn_state_changed" && event.turn_id === id,
-    );
-    return state?.type === "turn_state_changed" && state.state === "processing";
-  });
+  const prompt =
+    live && walletContinuation
+      ? walletPrompt(continuationTurnIds, events, wallet)
+      : undefined;
   const waiting =
     live &&
-    !callbackRunning &&
-    (ownStatus === "awaiting_action" ||
-      (walletContinuation && ownStatus === "complete"));
+    (Boolean(prompt) ||
+      ownStatus === "awaiting_action" ||
+      continuationTurnIds.some(
+        (id) => projectedContinuationStates?.[id] === "awaiting_action",
+      ));
   const outcome: WorkingTraceOutcome = live
     ? "running"
     : closed
@@ -325,7 +392,7 @@ export function turnParts({
     traceTurnId,
     continuationTurnIds,
     live,
-    walletContinuation,
+    prompt,
     waiting,
     outcome,
     pausedAtWorkLimit,
@@ -344,10 +411,41 @@ export function turnParts({
   };
 }
 
+/** The steps that are over, one pearl each on the guest's track. They come
+ * from the rows of the trace, down to the steps inside a subtask. */
+function finishedSteps(
+  items: readonly TraceItem<TraceToolPart, AgentRun>[],
+  scope = "",
+): GuidedStep[] {
+  return items.flatMap((item) => {
+    const id = scope + item.key;
+    if (item.kind === "agent") {
+      const run = item.run ?? transcriptAgent(item.agentId, item.tool);
+      return [...(item.run?.earlier ?? []), run].flatMap((attempt, index) => {
+        const steps = finishedSteps(
+          activityItems(visibleAgentSteps(attempt)),
+          `${id}:${index}:`,
+        );
+        return steps.length || attempt.status === "running"
+          ? steps
+          : [{ id: `${id}:${index}`, failed: attempt.status !== "completed" }];
+      });
+    }
+    if (item.kind !== "tool" && item.kind !== "read") return [];
+    const parts = item.kind === "tool" ? [item.tool] : item.parts;
+    const { display, result } = parts.at(-1)!;
+    const outcome = stepOutcome(display, result);
+    return parts.every(isFinished) && !display?.quiet && outcome !== "waiting"
+      ? [{ id, failed: outcome === "failed" }]
+      : [];
+  });
+}
+
 /** Keep working notes with their tools; only the final answer sits outside. */
 export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
   sending = false,
 }) => {
+  const guided = useOnboarding();
   const messageId = useMessage((s) => s.id);
   const metadata = useMessage(
     (s) => s.metadata?.custom as TurnMetadata | undefined,
@@ -363,7 +461,7 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
     traceTurnId,
     continuationTurnIds,
     live,
-    walletContinuation,
+    prompt,
     waiting,
     outcome,
     pausedAtWorkLimit,
@@ -442,35 +540,52 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
   const waitingForInput = pending?.some(
     (action) => action.request.type === "user_input",
   );
+  const failure = outcome === "failed" && !pausedAtWorkLimit && (
+    <TurnFailureFallback />
+  );
+  const trace = (hasTrace || waitingForInput || leaving) && (
+    <WorkingTrace
+      key={row.current.id}
+      viewKey={messageId}
+      running={live}
+      outcome={
+        pausedAtWorkLimit && outcome === "failed" ? "interrupted" : outcome
+      }
+      paused={pausedAtWorkLimit}
+      items={traceItems}
+      collapseReady={!live}
+      waiting={waiting && (Boolean(pending?.length) || Boolean(prompt))}
+      asking={waitingForInput}
+      guest={Boolean(guided)}
+      latest={isLast}
+      sending={sending}
+      leaving={leaving}
+      reply={reply}
+      startedAtMs={startedAtMs}
+      phaseEvents={events}
+      phaseTurnIds={traceTurnId ? [traceTurnId, ...continuationTurnIds] : []}
+      phaseBounds={{
+        start: metadata?.aomiTraceStartedAt,
+        end: metadata?.aomiTraceClosedAt,
+      }}
+    />
+  );
   return (
     <>
-      {(hasTrace || waitingForInput || leaving) && (
-        <WorkingTrace
+      {guided && trace ? (
+        <GuidedWorking
           key={row.current.id}
-          viewKey={messageId}
-          running={live}
-          outcome={
-            pausedAtWorkLimit && outcome === "failed" ? "interrupted" : outcome
-          }
-          paused={pausedAtWorkLimit}
-          items={traceItems}
-          collapseReady={!live}
-          waiting={waiting && (Boolean(pending?.length) || walletContinuation)}
-          asking={waitingForInput}
-          latest={isLast}
-          sending={sending}
-          leaving={leaving}
-          reply={reply}
-          startedAtMs={startedAtMs}
-          phaseEvents={events}
-          phaseTurnIds={
-            traceTurnId ? [traceTurnId, ...continuationTurnIds] : []
-          }
-          phaseBounds={{
-            start: metadata?.aomiTraceStartedAt,
-            end: metadata?.aomiTraceClosedAt,
-          }}
-        />
+          live={live && isLast && !waiting}
+          steps={finishedSteps(traceItems)}
+          startedAt={startedAtMs}
+          stopping={runtime?.isStopping}
+          onStop={runtime ? () => runtime.cancelGeneration() : undefined}
+        >
+          {trace}
+          {failure}
+        </GuidedWorking>
+      ) : (
+        trace
       )}
       {isLast && activity.reviewing && !activity.open && (
         <AomiButton size="sm" onClick={() => activity.setOpen(true)}>
@@ -508,7 +623,16 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
                 !runtime?.pendingActions?.length
               }
             >
-              <RenderedText text={part.text} shared={reply} />
+              {(guided || metadata?.aomiOnboarding) &&
+              index === answerParts.length - 1 &&
+              outcome === "complete" ? (
+                <GuestAnswer
+                  text={part.text}
+                  block={metadata?.aomiOnboarding}
+                />
+              ) : (
+                <RenderedText text={part.text} shared={reply} />
+              )}
             </ReplyPromptsEnabled.Provider>
           </div>
         ) : null,
@@ -524,7 +648,7 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
           ) : null,
         )}
       {/* A work-limit pause has its own notice with Continue. */}
-      {outcome === "failed" && !pausedAtWorkLimit && <TurnFailureFallback />}
+      {!(guided && trace) && failure}
     </>
   );
 };
@@ -534,3 +658,85 @@ const TurnFailureFallback: FC = () => (
     This run failed before it could finish.
   </p>
 );
+
+function summary(text: string, block?: GuidedBlock | null) {
+  if (!block) return;
+  const { result } = block;
+  const facts = guidedFacts(block);
+  if (
+    !result ||
+    !facts ||
+    !validNext(result.action) ||
+    !["found", "partial", "blocked", "failed"].includes(result.status) ||
+    typeof result.headline !== "string" ||
+    !result.headline.trim() ||
+    [...result.headline].length > 100
+  )
+    return;
+  return {
+    ...result,
+    facts,
+    details: text.trim() === result.headline ? "" : text,
+  };
+}
+
+// The model may omit a suggestion or even the summary. Keep a local exit
+// on the last settled turn without guessing an intent or sending anything.
+function GuestAnswer({
+  text,
+  block,
+}: {
+  text: string;
+  block?: GuidedBlock | null;
+}) {
+  const guest = useOnboarding();
+  const explore = useContext(ExploreIdeas);
+  const enabled = useContext(ReplyPromptsEnabled);
+  const blocked = useContext(ReplySendBlocked);
+  const result = summary(text, block);
+  const exit = enabled && !blocked && explore && (
+    <AomiButton
+      className="aui-more-ideas"
+      variant="ghost"
+      size="sm"
+      onClick={explore}
+    >
+      Back to home
+    </AomiButton>
+  );
+  // A plain answer may bring its own invitation.
+  const signUp = guest &&
+    enabled &&
+    !blocked &&
+    (block
+      ? !result || onlyExplores(result.action, block)
+      : !text.includes("{{offer_sign_in")) && (
+      <Invite onInvite={guest.onInvite}>{exit}</Invite>
+    );
+  if (!block || !result)
+    return (
+      <>
+        <RenderedText text={text} />
+        {signUp || exit}
+      </>
+    );
+  return (
+    <GuidedOutcome
+      status={result.status}
+      headline={result.headline}
+      facts={result.facts}
+      visual={guidedVisual(block)}
+    >
+      <GuidedEvidence block={block} />
+      {result.details && <RenderedText text={result.details} foldDetails />}
+      {signUp ? (
+        <InSignInSlot>{signUp}</InSignInSlot>
+      ) : (
+        <>
+          <GuidedNext block={block} />
+          {exit}
+        </>
+      )}
+    </GuidedOutcome>
+  );
+}

@@ -2,6 +2,7 @@ import { createRequire } from "node:module";
 import { expect, type Page, type Response } from "@playwright/test";
 import {
   installBrowserWallet,
+  walletChoice,
   type WalletFamily,
 } from "./hosted-wallet-fixture";
 import type { UpstreamRecord } from "./fake-backend/upstream";
@@ -168,18 +169,7 @@ export async function signInThroughUi(
           new URL(response.url()).pathname === verifyPath &&
           response.request().method() === "POST",
       );
-  await picker
-    .getByRole("button", {
-      name: input.family === "evm" ? /^MetaMask\b/ : /^Phantom\b/,
-    })
-    .click();
-  const chainPicker = page.getByRole("dialog", {
-    name: "Phantom",
-    exact: true,
-  });
-  if (input.family === "svm" && (await chainPicker.isVisible())) {
-    await chainPicker.getByRole("button", { name: /^SVM\b/ }).click();
-  }
+  await picker.getByTestId(walletChoice[input.family]).click();
   const signing = page.getByRole("dialog", { name: /^Check / });
   if (input.rejectSignatures) {
     await expect(signing).toBeVisible();
