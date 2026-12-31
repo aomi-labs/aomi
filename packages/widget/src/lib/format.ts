@@ -118,10 +118,10 @@ const minutes = clock();
 const withSeconds = clock("2-digit");
 
 /** The clock everywhere, 24 hours: `08:56`, or `08:56:07` for a log. */
-export function formatTime(at: At, seconds = false): string {
+export const formatTime = (at: At, seconds = false): string => {
   const date = dateOf(at);
   return date ? (seconds ? withSeconds : minutes).format(date) : NONE;
-}
+};
 
 /** `Dec 24`, with the year when it is not this one. */
 export function formatDate(at: At): string {
