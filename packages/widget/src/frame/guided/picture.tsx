@@ -5,7 +5,7 @@ import { drawingOf } from "./pictures";
 import { plainTitle } from "./words";
 
 /** The picture beside an answer. It keeps room for the canvas, which draws in
- * it, and puts the caption underneath. */
+ * it, and puts the reading underneath. */
 export function GuidedPicture({
   visual,
   question,
@@ -24,7 +24,6 @@ function Figure({
   layer,
   label,
   reading,
-  caption,
   ends,
 }: ReturnType<typeof drawingOf>) {
   const room = useRef<HTMLDivElement>(null);
@@ -55,22 +54,17 @@ function Figure({
           ))}
         </ul>
       )}
-      {(caption || reading) && (
+      {reading && (
         <figcaption className="aomi-guided-in">
-          {caption ||
-            (reading && (
-              <>
-                {ends ? (
-                  <>{ends.note} · </>
-                ) : (
-                  <>
-                    <b>{formatReading(reading)}</b>
-                    <span>{plainTitle(reading)}</span>
-                  </>
-                )}
-                <time dateTime={reading.asOf}>{formatTime(reading.asOf)}</time>
-              </>
-            ))}
+          {ends ? (
+            <>{ends.note} · </>
+          ) : (
+            <>
+              <b>{formatReading(reading)}</b>
+              <span>{plainTitle(reading)}</span>
+            </>
+          )}
+          <time dateTime={reading.asOf}>{formatTime(reading.asOf)}</time>
         </figcaption>
       )}
     </figure>

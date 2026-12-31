@@ -8,10 +8,8 @@
   .aomi-guided-page .aui-exchange .aomi-guided[data-kind="outcome"] {
     padding-top: 2.5rem;
   }
-}
-/* Beside the pearl a long trace scrolls under its first line, so the question,
-   Stop and the pearl stay where they are. The space comes from working.tsx. */
-@container (min-width: 1040px) {
+  /* Beside the pearl a long trace scrolls under its first line, so the question,
+     Stop and the pearl stay where they are. The space comes from working.tsx. */
   .aomi-guided-trace :has(> .aui-working-trace-body) {
     max-height: max(12rem, var(--guided-trace-room, 100vh) - 7rem);
     overflow-y: auto;

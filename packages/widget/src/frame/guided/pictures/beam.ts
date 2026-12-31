@@ -3,7 +3,6 @@ import { css, resize, smooth, WHITE } from "../paint";
 import { AIR, DEEP, LIGHT, MID, WARM, type Colour } from "../pearl";
 import { NACRE, shaderProgram } from "../sky";
 import { measured, middle, noPearl, say, unitIn, type Draw } from "./measure";
-import { readingAt } from "../series";
 
 /** Half the beam's height, where the glass starts and how steeply it opens. */
 const HALF = 0.18;
@@ -190,18 +189,11 @@ export const beam: Draw = (visual) => {
   if (!market) return;
   const [yes, no] = market.numbers as [number, number];
   if (yes < 0 || no < 0 || !(yes || no)) return;
-  const estimate = readingAt(visual, "estimate");
   return {
     name: "beam",
     // The same as yes / (yes + no), without adding two very large numbers.
     layer: beamLayer(yes ? 1 / (1 + no / yes) : 0),
-    label: [
-      `A beam of light splits in two, up for Yes and down for No. ${say(market.readings[0]!)}. ${say(market.readings[1]!)}.`,
-      estimate &&
-        `A separate estimate, not a market price and not drawn: ${say(estimate)}.`,
-    ]
-      .filter(Boolean)
-      .join(" "),
+    label: `A beam of light splits in two, up for Yes and down for No. ${say(market.readings[0]!)}. ${say(market.readings[1]!)}.`,
     reading: market.readings[0],
   };
 };

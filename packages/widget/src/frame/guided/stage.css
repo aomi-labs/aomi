@@ -158,8 +158,6 @@
   font-family: var(--font-geist-mono, monospace);
   font-weight: 500;
   letter-spacing: -0.02em;
-}
-.aomi-guided-meta b {
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
@@ -288,9 +286,6 @@
 /* The wait and the answer: every word on one left edge, the picture on the
    right. One under the other when there is no room for two. */
 .aomi-guided[data-layout="split"] {
-  container-type: inline-size;
-  display: flex;
-  flex: 1 0 auto;
   flex-direction: row;
   align-items: stretch;
   gap: 0;
@@ -298,7 +293,6 @@
   max-width: none;
   margin-inline: calc((100% - var(--guided-w)) / 2);
   padding: 0;
-  color: var(--guided-ink, currentColor);
   font-weight: 450;
   text-align: left;
   animation: none;

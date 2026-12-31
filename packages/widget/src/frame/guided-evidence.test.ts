@@ -31,13 +31,12 @@ it("only shows actual ordered observations and never fills a gap", () => {
   expect(series(["a", "missing"])).toBeUndefined();
 });
 
-it("requires every role and drops a misleading caption on downgrade", () => {
+it("requires every role", () => {
   const block: GuidedBlock = {
     ...base,
     visual: {
       relation: "comparison",
       event: "odds",
-      caption: "Both sides",
       refs: { yes: "a", value: "b" },
     },
   };
@@ -53,12 +52,6 @@ it("requires every role and drops a misleading caption on downgrade", () => {
         event: "odds",
         refs: { yes: "a", no: "a" },
       },
-    }),
-  ).toBeUndefined();
-  expect(
-    guidedVisual({
-      ...base,
-      visual: { relation: "flow", refs: { from: "a", to: "b" } },
     }),
   ).toBeUndefined();
 });
