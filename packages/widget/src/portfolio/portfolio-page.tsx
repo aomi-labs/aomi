@@ -313,10 +313,6 @@ function PortfolioContents() {
                   value={choices}
                   onChange={setChoices}
                   account={!!portfolio.chooseToken}
-                  wallets={shownWallets}
-                  chains={chains.map(({ chain }) => chain)}
-                  place={filter}
-                  onPlace={(place) => onFilter({ ...filter, ...place })}
                 />
               ) : (
                 <HoldingsFilter

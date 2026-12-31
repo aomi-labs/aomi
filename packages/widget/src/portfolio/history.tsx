@@ -7,11 +7,7 @@ import {
   type WalletTransaction,
   type WalletTransactionKind,
 } from "@aomi-labs/client";
-import {
-  plural,
-  walletTitle,
-  type PortfolioWalletInfo,
-} from "@aomi-labs/client/trace";
+import { plural, type PortfolioWalletInfo } from "@aomi-labs/client/trace";
 import { useOptionalAomiRuntime } from "@aomi-labs/react";
 import { cn } from "@/lib/cn";
 import { formatDate, formatTime } from "@/lib/format";
@@ -30,13 +26,13 @@ import { Menu, menuTriggerClass } from "@/ui/aomi/menu";
 import { AomiMark } from "@/ui/aomi-mark";
 import { focusRing } from "@/sidebar/activity/presentation";
 import { usePortfolio } from "./portfolio-context";
-import { BrandMark } from "@/account/account-management/controls";
-import { chainMark, ChainLabel, WalletLabel } from "./parts";
+import { ChainLabel, WalletLabel } from "./parts";
 import {
   approvalAmount,
   assetName,
   MadeInAomi,
   MoveLine,
+  owed,
   transactionWallet,
   TransactionMark,
   transferParty,
@@ -66,66 +62,19 @@ export type HistoryChoices = {
 };
 export const allHistory: HistoryChoices = { kind: "all", aomi: false };
 
-/** History's filters. Wallet and network are the page's own choice, so they
- * hold when the section changes. */
+/** The filters only History has. Wallet and network are the page's own. */
 export function HistoryTools({
   value,
   onChange,
   account,
-  wallets,
-  chains,
-  place,
-  onPlace,
 }: {
   value: HistoryChoices;
   onChange: (value: HistoryChoices) => void;
-  wallets: readonly PortfolioWalletInfo[];
-  /** CAIP-2. */
-  chains: readonly string[];
-  place: { wallet: string; chain: string };
-  onPlace: (place: Partial<{ wallet: string; chain: string }>) => void;
   /** Signed in: only then does Aomi know what it made. */
   account: boolean;
 }) {
   return (
     <>
-      {wallets.length > 1 && (
-        <Menu
-          label="Wallet"
-          align="end"
-          value={place.wallet}
-          options={[
-            { id: "all", label: "All wallets" },
-            ...wallets.map((wallet) => ({
-              id: wallet.id,
-              label: walletTitle(wallet),
-              leading: (
-                <BrandMark
-                  brand={wallet.brand ?? "Wallet"}
-                  size={15}
-                  box={16}
-                />
-              ),
-            })),
-          ]}
-          onChange={(wallet) => onPlace({ wallet })}
-        />
-      )}
-      <Menu
-        label="Network"
-        align="end"
-        search="networks"
-        value={place.chain}
-        options={[
-          { id: "all", label: "All networks" },
-          ...chains.map((chain) => ({
-            id: chain,
-            label: tokenChainLabel(chain),
-            leading: chainMark(chain),
-          })),
-        ]}
-        onChange={(chain) => onPlace({ chain })}
-      />
       <Menu
         label="Transaction type"
         align="end"
@@ -166,14 +115,15 @@ function dayOf(time: number | null | undefined, now = new Date()) {
   return days <= 0 ? "Today" : days === 1 ? "Yesterday" : formatDate(time);
 }
 
-/** What a row says moved. A deposit and its receipt token are one thing. */
+/** What a row says moved. A deposit and its receipt token are one thing, and
+ * so are a loan and its debt token. */
 function headline(tx: WalletTransaction) {
   const moves = wantedMoves(tx);
   const one =
     tx.kind === "deposit" || tx.kind === "repay"
-      ? moves.filter((item) => item.direction === "out")
+      ? moves.filter((item) => item.direction === "out" && !owed(item))
       : tx.kind === "withdraw" || tx.kind === "claim" || tx.kind === "borrow"
-        ? moves.filter((item) => item.direction === "in")
+        ? moves.filter((item) => item.direction === "in" && !owed(item))
         : [];
   return one.length ? one : moves;
 }

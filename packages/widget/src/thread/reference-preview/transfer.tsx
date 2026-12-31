@@ -44,13 +44,7 @@ function Amount({
 }
 
 /** A quoted swap or bridge, from the route's own facts. */
-export function Transfer({
-  pair,
-  minimum,
-}: {
-  pair: Pair;
-  minimum?: string;
-}) {
+export function Transfer({ pair, minimum }: { pair: Pair; minimum?: string }) {
   const { sent, received } = pair;
   const bridge = sent.chain !== received.chain;
   const Output = traceIcon(received.icon, undefined, {
@@ -60,11 +54,7 @@ export function Transfer({
   const title = bridge ? "Bridge quote" : "Swap quote";
   return (
     <>
-      <Header
-        Icon={traceIcon("glyph:quote")}
-        title={title}
-        detail="Estimate"
-      />
+      <Header Icon={traceIcon("glyph:quote")} title={title} detail="Estimate" />
       <div className="my-3.5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 [&>:last-child]:justify-self-end">
         <Amount token={sent} caption="in" />
         <ArrowRightIcon className="text-aomi-muted size-4 shrink-0" />

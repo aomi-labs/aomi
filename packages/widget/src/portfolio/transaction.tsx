@@ -97,6 +97,11 @@ export const wantedMoves = (tx: WalletTransaction) => {
   return wanted.length ? wanted : (tx.moves ?? []);
 };
 
+/** A debt token is worth less than nothing: more of it is owed, not gained. */
+export const owed = (item: WalletTransactionMove) => (item.usd ?? 0) < 0;
+const gained = (item: WalletTransactionMove) =>
+  (item.direction === "in") !== owed(item);
+
 const amountOf = (item: WalletTransactionMove) =>
   item.token_id ? `#${item.token_id}` : shownAmount(item.amount);
 
@@ -121,7 +126,7 @@ export function MoveLine({ item }: { item: WalletTransactionMove }) {
     <span
       className={cn(
         "flex min-w-0 items-center gap-1.5 whitespace-nowrap tabular-nums",
-        inbound ? "text-aomi-success" : "text-aomi-fg",
+        gained(item) ? "text-aomi-success" : "text-aomi-fg",
       )}
     >
       <MoveMark item={item} className="size-3.5 shrink-0" />
@@ -194,12 +199,18 @@ export function Moved({ tx }: { tx: WalletTransaction }) {
             key={index}
             mark={<MoveMark item={item} className="size-6" />}
             name={name}
-            detail={item.name && item.name !== name ? item.name : undefined}
+            detail={
+              owed(item)
+                ? "Debt"
+                : item.name && item.name !== name
+                  ? item.name
+                  : undefined
+            }
           >
             <p
               className={cn(
                 "type-section-page font-medium tabular-nums",
-                inbound ? "text-aomi-success" : "text-aomi-danger",
+                gained(item) ? "text-aomi-success" : "text-aomi-danger",
               )}
             >
               <ExactAmount
@@ -210,7 +221,7 @@ export function Moved({ tx }: { tx: WalletTransaction }) {
             </p>
             {item.usd != null && (
               <p className="type-meta text-aomi-muted tabular-nums">
-                {formatUsd(item.usd)}
+                {formatUsd(Math.abs(item.usd))}
               </p>
             )}
           </Asset>
