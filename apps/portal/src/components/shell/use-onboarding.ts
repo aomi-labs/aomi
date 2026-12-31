@@ -88,6 +88,7 @@ export function usePortalOnboarding(enabled: boolean, signedIn: boolean) {
     let wanted = false;
     let request: AbortController | undefined;
     let failures = 0;
+    let reported = false;
     let end: number | undefined;
     let retry: number | undefined;
 
@@ -124,6 +125,7 @@ export function usePortalOnboarding(enabled: boolean, signedIn: boolean) {
       request = undefined;
       if (typeof answer === "object") {
         failures = 0;
+        reported = false;
         if (shown && !wanted) {
           held = answer.data;
           return;
@@ -135,7 +137,10 @@ export function usePortalOnboarding(enabled: boolean, signedIn: boolean) {
       if (shown && !wanted) return;
       if (!shown) {
         setFailed(answer !== "pending");
-        if (failures === 0) trackOnboarding("unavailable");
+        if (answer !== "pending" && !reported) {
+          reported = true;
+          trackOnboarding("unavailable");
+        }
       }
       if (failures++ < RETRIES)
         retry = window.setTimeout(() => void load(), RETRY_MS);
@@ -145,6 +150,7 @@ export function usePortalOnboarding(enabled: boolean, signedIn: boolean) {
       swap,
       refresh() {
         failures = 0;
+        reported = false;
         if (swap()) return;
         const items = shown?.suggestions;
         if (shown && items && items.length > 3) {
@@ -152,7 +158,8 @@ export function usePortalOnboarding(enabled: boolean, signedIn: boolean) {
             ...shown,
             suggestions: [...items.slice(3), ...items.slice(0, 3)],
           };
-          return setOpening(shown);
+          setOpening(shown);
+          if (!stale) return;
         }
         // Old stories stay until newer ones are here.
         if (stale) wanted = true;

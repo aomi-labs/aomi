@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { trackOnboarding } from "@aomi-labs/app-kit/analytics";
 import { usePortalOnboarding } from "./use-onboarding";
 
 vi.mock("@aomi-labs/app-kit/analytics", () => ({ trackOnboarding: vi.fn() }));
@@ -256,6 +257,36 @@ describe("a batch that ended before the visit", () => {
     await page.answer(fresh());
     expect(page.front()).toBe("New 0");
     expect(page.asked()).toEqual([STALE, PLAIN, PLAIN]);
+  });
+
+  it("turns more than three old cards and still brings the new ones asked for", async () => {
+    const page = open();
+    await page.answer(old(60, 5));
+    await page.answer(pending());
+    page.refresh();
+    expect(page.front()).toBe("Old 3");
+    expect(page.asked()).toEqual([STALE, PLAIN, PLAIN]);
+    await page.answer(failure());
+    expect(page.front()).toBe("Old 3");
+    await page.wait(20_000);
+    await page.answer(fresh());
+    expect(page.front()).toBe("New 0");
+  });
+
+  it("reports stories unavailable once, at the first real failure", async () => {
+    vi.mocked(trackOnboarding).mockClear();
+    const reports = () =>
+      vi
+        .mocked(trackOnboarding)
+        .mock.calls.filter(([event]) => event === "unavailable").length;
+    const page = open();
+    await page.answer(pending());
+    expect(reports()).toBe(0);
+    for (const response of [failure(), pending(), failure()]) {
+      await page.wait(20_000);
+      await page.answer(response);
+      expect(reports()).toBe(1);
+    }
   });
 
   it("clears up to three current cards and loads when asked for new ones", async () => {
