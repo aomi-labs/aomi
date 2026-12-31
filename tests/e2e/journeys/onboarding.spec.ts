@@ -638,6 +638,59 @@ for (const waiting of [false, true])
     expect(agent.starts()).toHaveLength(2);
   });
 
+for (const waiting of [true, false])
+  test(`a new page ${waiting ? "ends the question left waiting and sends" : "says why it can’t send while another turn works"}`, async ({
+    widget,
+    agent,
+    page,
+  }) => {
+    await widget.submit("[wallets] Dip or drop?");
+    await expect(widget.stop).toBeVisible();
+    const thread = agent.sessions()[0]!.id;
+    if (waiting)
+      agent.appendTurnEvents(
+        thread,
+        question("view", "Which way?", [["dip", "A dip"]]),
+      );
+    // Like the service, refuse a guest's second open turn.
+    await page.route("**/v1/agent/chat", (route) =>
+      agent.requestsSince(0, "chat.interrupt").length
+        ? route.fallback()
+        : route.fulfill({
+            status: 409,
+            json: {
+              error: {
+                code: "session_busy",
+                message: "another run from this caller is still going",
+              },
+            },
+          }),
+    );
+    const history = page.waitForResponse((response) =>
+      new URL(response.url()).pathname.endsWith(`/chat/${thread}`),
+    );
+    await page.goto("/start?show=1");
+    await widget.ready();
+    await history;
+    await widget.submit("How does staking SOL work?");
+    if (waiting) {
+      await expect(widget.replies).toContainText(
+        "Fake reply: How does staking SOL work?",
+      );
+      expect(agent.requestsSince(0, "chat.interrupt")).toHaveLength(1);
+      return;
+    }
+    const refusal = page.getByRole("alert").filter({
+      hasText: "not sent because another question is still open",
+    });
+    await expect(refusal).toBeVisible();
+    // Toasts close after 6 s; this line must outlast that.
+    await page.waitForTimeout(7_000);
+    await expect(refusal).toBeVisible();
+    await expect(widget.input).toHaveText("How does staking SOL work?");
+    expect(agent.requestsSince(0, "chat.interrupt")).toHaveLength(0);
+  });
+
 for (const [width, height] of [
   [1440, 850],
   [1366, 768],

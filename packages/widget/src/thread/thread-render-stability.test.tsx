@@ -182,6 +182,7 @@ const api = (patch: Partial<AomiRuntimeApi> = {}) =>
   ({
     events: [],
     pendingActions: [],
+    notifications: [],
     isStopping: false,
     // The dot covers the send until the backend accepts it.
     isSubmitting: true,

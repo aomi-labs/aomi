@@ -13,6 +13,7 @@ import {
   CLIENT_TYPE_WEB_UI,
   Session as ClientSession,
   UserState as UserStateValue,
+  isAomiError,
   type ActionCapabilities,
   type CommitCapabilities,
   type AgentTarget,
@@ -34,6 +35,8 @@ type OrchestratorOptions = {
   getClientId?: () => string | undefined;
   getActions?: () => ActionCapabilities | undefined;
   getCommits?: () => CommitCapabilities | undefined;
+  /** The server allows a guest one open turn across all chats. */
+  isGuest?: () => boolean;
   /** A new turn is about to be sent; never a steer or a send while busy. */
   onTurnStart?: (threadId: string) => void;
   onSendSuccess?: (threadId: string) => void;
@@ -69,6 +72,21 @@ function watchTurnEnds(onEnded: (snapshot: SessionSnapshot) => void) {
       onEnded(snapshot);
     }
   };
+}
+
+/** The turn only waits for the person to answer a question. */
+function awaitsAnswer(session: ClientSession) {
+  const { turnState, turnId } = session.getSnapshot();
+  const open = session.actions
+    .includingUserInput()
+    .filter(
+      (action) => action.turn_id === turnId && action.state === "pending",
+    );
+  return (
+    turnState === "awaiting_action" &&
+    open.length > 0 &&
+    open.every((action) => action.request.type === "user_input")
+  );
 }
 
 export function useRuntimeOrchestrator(
@@ -267,6 +285,21 @@ export function useRuntimeOrchestrator(
     [ensureInitialState],
   );
 
+  /** End the guest's question that waits in another chat, if there is one. */
+  const leaveWaitingQuestion = useCallback(async () => {
+    if (!optionsRef.current.isGuest?.()) return false;
+    const waiting: ClientSession[] = [];
+    sessionManager.forEach((session) => {
+      if (awaitsAnswer(session)) waiting.push(session);
+    });
+    const [session] = waiting;
+    // Another tab may have answered it since; that turn is working again.
+    if (!session || (await session.sync()).has_more || !awaitsAnswer(session))
+      return false;
+    await session.interrupt();
+    return true;
+  }, [sessionManager]);
+
   const sendOnce = useCallback(
     async (text: string, threadId: string, sendOptions?: SendOptions) => {
       // A history read already in flight (a restored chat loads before the
@@ -297,7 +330,16 @@ export function useRuntimeOrchestrator(
       if (!isSending(before) && !isTurnActive(before))
         optionsRef.current.onTurnStart?.(threadId);
       const firstTurn = !before.turnId;
-      await session.sendAsync(text, sendOptions);
+      try {
+        await session.sendAsync(text, sendOptions);
+      } catch (error) {
+        if (
+          !isAomiError(error, "session_busy") ||
+          !(await leaveWaitingQuestion().catch(() => false))
+        )
+          throw error;
+        await session.sendAsync(text, sendOptions);
+      }
       if (sessionManager.get(threadId) !== session) return;
       loaded.current.add(threadId);
       optionsRef.current.onSendSuccess?.(threadId);
@@ -309,7 +351,7 @@ export function useRuntimeOrchestrator(
       if (firstTurn && !session.getSnapshot().title)
         refreshTitle(threadId, session);
     },
-    [getSession, refreshTitle, sessionManager],
+    [getSession, leaveWaitingQuestion, refreshTitle, sessionManager],
   );
 
   const reportFailure = useCallback(
