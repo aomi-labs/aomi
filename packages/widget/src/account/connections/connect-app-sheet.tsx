@@ -170,21 +170,29 @@ export function ConnectAppSheet({ onClose }: { onClose: () => void }) {
         : app.kind === "telegram"
           ? {
               title: "Connect Telegram",
-              description: "Send /link to any Aomi bot.",
+              description:
+                link && !alerts?.connected
+                  ? "Get workflow alerts and approval requests in Telegram."
+                  : "Send /link to any Aomi bot.",
               body: (
                 <>
-                  <p className="type-control text-center">
-                    The bot sends you a button back here to confirm.
-                  </p>
-                  {link && alerts && !alerts.connected && (
+                  {link && alerts && !alerts.connected ? (
                     <>
                       <a {...link} className={aomiButton({ size: "lg" })}>
-                        Get alerts from the Aomi bot
+                        Open the Aomi bot
                       </a>
                       <p className="type-meta text-aomi-muted text-center empty:hidden">
                         {approvesWhere(alerts)}
                       </p>
+                      <p className="type-control text-center">
+                        To connect another bot, send it /link and confirm in
+                        Aomi.
+                      </p>
                     </>
+                  ) : (
+                    <p className="type-control text-center">
+                      The bot sends you a button back here to confirm.
+                    </p>
                   )}
                 </>
               ),

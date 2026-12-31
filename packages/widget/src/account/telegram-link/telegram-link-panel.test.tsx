@@ -277,7 +277,9 @@ describe("TelegramLinkPanel", () => {
     expect(
       await screen.findByRole("button", { name: "Other: Instant" }),
     ).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Savings: Ask" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Savings: Ask in Aomi" }),
+    ).toBeTruthy();
     await chooseAomi();
     expect(calls.at(-1)?.body).toEqual({
       link_code: code,
@@ -328,7 +330,7 @@ describe("TelegramLinkPanel", () => {
     expect(screen.queryByText("Connected")).toBeNull();
     await click("Try again");
     expect(
-      await screen.findByRole("button", { name: "Trading: Ask" }),
+      await screen.findByRole("button", { name: "Trading: Ask in Aomi" }),
     ).toBeTruthy();
     expect(linkCalls(calls).map(({ path }) => path.split("/").pop())).toEqual([
       "preview",
@@ -386,10 +388,14 @@ describe("TelegramLinkPanel", () => {
       confirm: () => Response.json(linked),
     });
     fireEvent.click(
-      await screen.findByRole("button", { name: "Trading: Ask" }),
+      await screen.findByRole("button", { name: "Trading: Ask in Aomi" }),
     );
     expect(screen.queryByRole("button", { name: /^Instant/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /^Ask in @HooditBot/ }));
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: /^Ask in @HooditBot.*You approve each action in Telegram/,
+      }),
+    );
     await click("Connect");
     expect(calls.at(-1)).toEqual({
       path: "/v1/account/link/telegram/confirm",

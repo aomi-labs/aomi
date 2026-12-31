@@ -53,6 +53,7 @@ type AskModeOption = {
 function askModeOptions(
   client: string,
   portal = false,
+  telegramLink = false,
 ): [AskModeOption, ...AskModeOption[]] {
   const instant: AskModeOption = {
     id: "instant",
@@ -73,14 +74,16 @@ function askModeOptions(
   return [
     {
       id: "ask_aomi",
-      label: "Ask",
+      label: telegramLink ? "Ask in Aomi" : "Ask",
       description: "You approve each action in Aomi",
       Icon: UserCheckIcon,
     },
     {
       id: "ask_client",
       label: `Ask in ${client}`,
-      description: `${client} can approve its own actions`,
+      description: telegramLink
+        ? "You approve each action in Telegram"
+        : `${client} can approve its own actions`,
       Icon: SealCheckIcon,
     },
     instant,
@@ -94,7 +97,7 @@ export function AskModeSelect({
   askMode,
   portal = false,
   askOnly = false,
-  allowInstant = true,
+  telegramLink = false,
   disabled = false,
   onChange,
 }: {
@@ -105,11 +108,11 @@ export function AskModeSelect({
   portal?: boolean;
   /** Every action waits for the owner: the ask mode is fixed at Ask. */
   askOnly?: boolean;
-  allowInstant?: boolean;
+  telegramLink?: boolean;
   disabled?: boolean;
   onChange: (askMode: AomiAskMode) => void;
 }) {
-  const options = askModeOptions(client, portal);
+  const options = askModeOptions(client, portal, telegramLink);
   // The first option is the strictest: the picker's default and resting look.
   const [first] = options;
   const current = options.find((option) => option.id === askMode) ?? first;
@@ -131,7 +134,7 @@ export function AskModeSelect({
         {
           label: `Approvals for ${wallet}`,
           options: options
-            .filter(({ id }) => allowInstant || id !== "instant")
+            .filter(({ id }) => !telegramLink || id !== "instant")
             .map(({ id, label, description, Icon }) => ({
               id,
               label,
@@ -251,7 +254,7 @@ export function WalletView({
   onAskMode,
   portal = false,
   askOnly = false,
-  allowInstant = true,
+  telegramLink = false,
   disabled = false,
   title = "Your wallets",
   detail,
@@ -264,7 +267,7 @@ export function WalletView({
   onAskMode: (row: WalletViewRow, askMode: AomiAskMode) => void;
   portal?: boolean;
   askOnly?: boolean;
-  allowInstant?: boolean;
+  telegramLink?: boolean;
   disabled?: boolean;
   title?: string;
   detail?: ReactNode;
@@ -332,7 +335,11 @@ export function WalletView({
           <ListRow
             key={row.id}
             data-wallet-row={row.id}
-            className="sm:flex-nowrap"
+            className={
+              telegramLink
+                ? "sm:flex-wrap [&>div:first-child]:basis-44 [&>div:last-child]:ml-auto [&>div:last-child]:max-w-full"
+                : undefined
+            }
             leading={
               <BrandMark
                 brand={row.brand}
@@ -364,7 +371,7 @@ export function WalletView({
                   askMode={askModes[row.id] ?? "ask_aomi"}
                   portal={portal}
                   askOnly={askOnly}
-                  allowInstant={allowInstant}
+                  telegramLink={telegramLink}
                   disabled={disabled}
                   onChange={(askMode) => onAskMode(row, askMode)}
                 />

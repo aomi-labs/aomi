@@ -199,7 +199,7 @@ export function ConsentWallets({
         client={name}
         askModes={askModes}
         askOnly={askOnly}
-        allowInstant={!linkWallets}
+        telegramLink={!!linkWallets}
         detail={`${name} sees all`}
         onAskMode={(row, askMode) =>
           setPicked((previous) => ({ ...previous, [row.id]: askMode }))
