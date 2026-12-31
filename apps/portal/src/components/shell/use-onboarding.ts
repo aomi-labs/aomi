@@ -83,17 +83,22 @@ export function usePortalOnboarding(enabled: boolean, signedIn: boolean) {
     let shown: Opening | undefined;
     /** A newer batch, kept back while the visitor looks at the shown one. */
     let held: Opening | undefined;
+    let stale = false;
+    /** The visitor asked for a newer batch, so it shows when it arrives. */
+    let wanted = false;
     let request: AbortController | undefined;
     let failures = 0;
-    /** Ends the shown batch, or tries again when there is none. */
-    let timer: number | undefined;
+    let end: number | undefined;
+    let retry: number | undefined;
 
-    function show(batch?: Opening) {
+    function show(batch?: Opening, old = false) {
       shown = batch;
+      stale = old;
       held = undefined;
-      window.clearTimeout(timer);
+      wanted = false;
+      window.clearTimeout(end);
       if (batch)
-        timer = window.setTimeout(() => {
+        end = window.setTimeout(() => {
           if (swap()) return;
           show();
           void load();
@@ -108,7 +113,7 @@ export function usePortalOnboarding(enabled: boolean, signedIn: boolean) {
     async function load(allowStale = false) {
       // A batch being researched takes minutes. Don't start it over.
       if (request) return;
-      if (!shown) window.clearTimeout(timer);
+      window.clearTimeout(retry);
       const controller = (request = new AbortController());
       const timeout = window.setTimeout(() => controller.abort(), RESEARCH_MS);
       const answer = await getOpening(allowStale, controller.signal).catch(
@@ -119,19 +124,21 @@ export function usePortalOnboarding(enabled: boolean, signedIn: boolean) {
       request = undefined;
       if (typeof answer === "object") {
         failures = 0;
-        if (shown) {
+        if (shown && !wanted) {
           held = answer.data;
           return;
         }
-        show(answer.data);
+        show(answer.data, answer.stale);
         if (answer.stale) void load();
         return;
       }
-      if (shown) return;
-      setFailed(answer !== "pending");
-      if (failures++ === 0) trackOnboarding("unavailable");
-      if (failures <= RETRIES)
-        timer = window.setTimeout(() => void load(), RETRY_MS);
+      if (shown && !wanted) return;
+      if (!shown) {
+        setFailed(answer !== "pending");
+        if (failures === 0) trackOnboarding("unavailable");
+      }
+      if (failures++ < RETRIES)
+        retry = window.setTimeout(() => void load(), RETRY_MS);
     }
 
     batches.current = {
@@ -147,6 +154,9 @@ export function usePortalOnboarding(enabled: boolean, signedIn: boolean) {
           };
           return setOpening(shown);
         }
+        // Old stories stay until newer ones are here.
+        if (stale) wanted = true;
+        else show();
         ask((n) => n + 1);
         void load();
       },
@@ -156,7 +166,8 @@ export function usePortalOnboarding(enabled: boolean, signedIn: boolean) {
       live = false;
       batches.current = null;
       request?.abort();
-      window.clearTimeout(timer);
+      window.clearTimeout(end);
+      window.clearTimeout(retry);
       setOpening(undefined);
     };
   }, [enabled]);

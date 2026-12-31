@@ -242,10 +242,31 @@ describe("a batch that ended before the visit", () => {
     await page.wait(10 * MINUTE);
     expect(page.hook.result.current).toBe(before);
     expect(page.asked()).toHaveLength(2);
-    // Asking for new ideas looks again without emptying the dial.
+  });
+
+  it("keeps up to three cards until the new ones asked for arrive", async () => {
+    const page = open();
+    await page.answer(old(60, 3));
+    // The request already running is the one the visitor now waits for.
     page.refresh();
+    expect(page.asked()).toHaveLength(2);
+    await page.answer(pending());
     expect(page.front()).toBe("Old 0");
-    expect(page.asked()).toHaveLength(3);
+    await page.wait(20_000);
+    await page.answer(fresh());
+    expect(page.front()).toBe("New 0");
+    expect(page.asked()).toEqual([STALE, PLAIN, PLAIN]);
+  });
+
+  it("clears up to three current cards and loads when asked for new ones", async () => {
+    const page = open();
+    await page.answer(fresh("Today"));
+    page.refresh();
+    expect(page.front()).toBeUndefined();
+    expect(page.loading()).toBe(true);
+    await page.answer(fresh());
+    expect(page.front()).toBe("New 0");
+    expect(page.asked()).toEqual([STALE, PLAIN]);
   });
 
   it("gives way to the new one when it ends, or waits for it", async () => {
