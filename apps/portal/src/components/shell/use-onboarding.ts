@@ -30,10 +30,6 @@ export const QUESTIONS: Suggestion[] = [
     prompt: "Is everyone shorting BTC, and are they right?",
   },
   {
-    label: "Idle dollars could be earning",
-    prompt: "Where should 5,000 USDT earn?",
-  },
-  {
     label: "High yields, real or not?",
     prompt: "Which stablecoin yields above 8% are real?",
   },
