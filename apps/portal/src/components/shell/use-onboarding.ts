@@ -22,6 +22,8 @@ const RESEARCH_MS = 260_000;
 const RETRY_MS = 20_000;
 /** Together longer than the 288 seconds a failed batch holds the next one off. */
 const RETRIES = 15;
+/** How long the page says stories are loading. Trying goes on after that. */
+const NOTICE_MS = 15_000;
 const onAdvance = () => trackOnboarding("advance");
 const onSuggestion = () => trackOnboarding("suggestion");
 
@@ -30,7 +32,9 @@ export function usePortalOnboarding(enabled: boolean, signedIn: boolean) {
   const [opening, setOpening] = useState<Opening>();
   const [revision, reload] = useState(0);
   const failures = useRef(0);
-  const [resting, rest] = useState(false);
+  const pending = useRef(false);
+  const [late, setLate] = useState(false);
+  const [asked, ask] = useState(0);
   useEffect(() => {
     if (enabled && !viewed.current) {
       viewed.current = true;
@@ -45,6 +49,7 @@ export function usePortalOnboarding(enabled: boolean, signedIn: boolean) {
     const controller = new AbortController();
     let live = true;
     let next: number | undefined;
+    pending.current = true;
     const timeout = window.setTimeout(() => controller.abort(), RESEARCH_MS);
     const client = new Aomi({ baseUrl: location.origin, guest: false });
     void client.raw
@@ -68,16 +73,17 @@ export function usePortalOnboarding(enabled: boolean, signedIn: boolean) {
         )
           throw new Error();
         if (!live) return;
+        pending.current = false;
         failures.current = 0;
         setOpening(data);
         next = window.setTimeout(() => reload((n) => n + 1), ttl);
       })
       .catch(() => {
         if (!live) return;
+        pending.current = false;
         if (failures.current++ === 0) trackOnboarding("unavailable");
         if (failures.current <= RETRIES)
           next = window.setTimeout(() => reload((n) => n + 1), RETRY_MS);
-        else rest(true);
       })
       .finally(() => window.clearTimeout(timeout));
     return () => {
@@ -88,30 +94,42 @@ export function usePortalOnboarding(enabled: boolean, signedIn: boolean) {
       setOpening(undefined);
     };
   }, [enabled, revision]);
+  const waiting = enabled && !opening;
+  useEffect(() => {
+    if (!waiting) return;
+    const notice = window.setTimeout(() => setLate(true), NOTICE_MS);
+    return () => {
+      window.clearTimeout(notice);
+      setLate(false);
+    };
+  }, [waiting, asked]);
   return useMemo(
     () =>
       enabled
         ? {
             headline: opening?.headline,
             suggestions: opening?.suggestions ?? empty,
-            loading: !opening && !resting,
+            loading: !opening && !late,
             refresh: () => {
               trackOnboarding("refresh");
               failures.current = 0;
-              rest(false);
               const items = opening?.suggestions;
               if (opening && items && items.length > 3)
                 setOpening({
                   ...opening,
                   suggestions: [...items.slice(3), ...items.slice(0, 3)],
                 });
-              else reload((n) => n + 1);
+              else {
+                ask((n) => n + 1);
+                // A batch being researched takes minutes. Don't start it over.
+                if (!pending.current) reload((n) => n + 1);
+              }
             },
             onAdvance,
             onSuggestion,
             onInvite: trackOnboarding,
           }
         : undefined,
-    [enabled, opening, resting],
+    [enabled, opening, late],
   );
 }

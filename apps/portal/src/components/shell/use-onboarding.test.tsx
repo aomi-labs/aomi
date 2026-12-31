@@ -100,6 +100,45 @@ it("waits for a batch another visitor started, then shows it", async () => {
   }
 });
 
+it("says after 15 seconds that no stories came, and goes on trying", async () => {
+  vi.useFakeTimers();
+  try {
+    let answer = (_: Response) => {};
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockImplementation(
+        () => new Promise<Response>((resolve) => (answer = resolve)),
+      );
+    vi.stubGlobal("fetch", fetch);
+    const hook = renderHook(() => usePortalOnboarding(true, false));
+    const after = async (ms: number) => {
+      await act(() => vi.advanceTimersByTimeAsync(ms));
+      return hook.result.current?.loading;
+    };
+    expect(await after(14_900)).toBe(true);
+    expect(await after(200)).toBe(false);
+    // The next try runs quietly, and asking again doesn't start it over.
+    expect(await after(20_000)).toBe(false);
+    act(() => hook.result.current?.refresh());
+    expect(await after(0)).toBe(true);
+    expect(await after(15_000)).toBe(false);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    const suggestions = [{ label: "News", prompt: "Which way?" }];
+    answer(
+      Response.json({
+        suggestions,
+        expiresAt: new Date(Date.now() + 900_000).toISOString(),
+      }),
+    );
+    await after(0);
+    expect(hook.result.current).toMatchObject({ suggestions, loading: false });
+    hook.unmount();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("stops asking when no batch arrives and asks again on request", async () => {
   vi.useFakeTimers();
   try {
