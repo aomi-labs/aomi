@@ -319,6 +319,8 @@
 }
 /* Its picture brings its own sky, because every line is white. */
 .aomi-guided-picture:not(.aomi-guided-stage *) {
+  /* The card is low, so a lone number leaves the height to its pearl. */
+  --guided-number: 3rem;
   padding: 1rem;
   border-radius: 1.5rem;
   background: linear-gradient(
@@ -375,7 +377,7 @@
   font-size: clamp(
     var(--guided-rem) * 1.5,
     170cqi / var(--guided-chars),
-    var(--guided-rem) * 4.5
+    var(--guided-number, var(--guided-rem) * 4.5)
   );
   font-weight: 400;
   line-height: 1.1;
@@ -383,6 +385,11 @@
 }
 .aomi-guided-picture[data-picture="single"] figcaption span {
   font-size: var(--guided-body);
+}
+/* In the card the pearl's faint outer lines may use the padding. */
+.aomi-guided-picture[data-picture="single"]:not(.aomi-guided-stage *)
+  > .aomi-guided-room {
+  margin-block: -1rem -0.75rem;
 }
 /* Two rates keep a column at the right for their names. */
 .aomi-guided-picture[data-picture="fan"] {
