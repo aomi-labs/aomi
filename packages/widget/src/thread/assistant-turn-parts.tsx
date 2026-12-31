@@ -30,7 +30,7 @@ import {
 } from "./working-agent";
 import { activityItems } from "./trace-display";
 import type { DisplayToolPart } from "./trace-burst";
-import { ExploreIdeas, useOnboarding } from "@/frame/onboarding";
+import { ExploreIdeas, Invite, useOnboarding } from "@/frame/onboarding";
 import { GuidedOutcome, GuidedWorking, type GuidedStep } from "@/frame/guided";
 import {
   GuidedEvidence,
@@ -38,7 +38,12 @@ import {
   guidedVisual,
   type GuidedBlock,
 } from "@/frame/guided-evidence";
-import { GuidedNext, validNext } from "@/frame/guided-next";
+import {
+  GuidedNext,
+  InSignInSlot,
+  onlyExplores,
+  validNext,
+} from "@/frame/guided-next";
 import { ReplyPromptsEnabled, ReplySendBlocked } from "./reply-prompts";
 import { ScheduledCard } from "@/scheduled/cards";
 import { parseToolResultRecord } from "./tool-result";
@@ -673,6 +678,7 @@ function GuestAnswer({
   text: string;
   block?: GuidedBlock | null;
 }) {
+  const guest = useOnboarding();
   const explore = useContext(ExploreIdeas);
   const enabled = useContext(ReplyPromptsEnabled);
   const blocked = useContext(ReplySendBlocked);
@@ -684,14 +690,23 @@ function GuestAnswer({
       size="sm"
       onClick={explore}
     >
-      Try another idea
+      Back to home
     </AomiButton>
   );
+  // A plain answer may bring its own invitation.
+  const signUp = guest &&
+    enabled &&
+    !blocked &&
+    (block
+      ? !result || onlyExplores(result.action, block)
+      : !text.includes("{{offer_sign_in")) && (
+      <Invite onInvite={guest.onInvite}>{exit}</Invite>
+    );
   if (!block || !result)
     return (
       <>
         <RenderedText text={text} />
-        {exit}
+        {signUp || exit}
       </>
     );
   return (
@@ -703,8 +718,14 @@ function GuestAnswer({
     >
       <GuidedEvidence block={block} />
       {result.details && <RenderedText text={result.details} foldDetails />}
-      <GuidedNext block={block} />
-      {exit}
+      {signUp ? (
+        <InSignInSlot>{signUp}</InSignInSlot>
+      ) : (
+        <>
+          <GuidedNext block={block} />
+          {exit}
+        </>
+      )}
     </GuidedOutcome>
   );
 }
