@@ -2075,53 +2075,28 @@ describe("portal surface: wallets, agent wallets and connection ask modes", () =
 });
 
 describe("portal surface: wallet rules", () => {
-  const READS = [
-    "/v1/account/agent-wallets/g-1/rules",
-    "/v1/account/agent-wallets/g-1/rules/history",
-    "/v1/account/rules/catalog",
-    "/v1/account/rule-changes/ch-1",
-  ];
-  const WRITES = [
-    "/v1/account/agent-wallets/g-1/rules",
-    "/v1/account/rule-changes/ch-1/approve",
-    "/v1/account/rule-changes/ch-1/decline",
-  ];
-  const approve = (headers: Record<string, string>, body: unknown) =>
-    portal("/v1/account/rule-changes/ch-1/approve", {
-      method: "POST",
-      origin: "authorization" in headers ? undefined : PORTAL,
-      headers: { ...headers, "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
+  const RULES = "/v1/account/wallets/g-1/rules";
+  const CHANGE = "/v1/account/rule-changes/ch-1";
+  const READS = [RULES, "/v1/account/rules/catalog"];
+  const OWNER_READS = [`${RULES}/changes`, `${RULES}/changes?before=ch-9`, CHANGE];
+  const WRITES = [RULES, `${RULES}/preview`, CHANGE];
+  const SESSIONS = ["portal user", "widget user", "CLI session"];
 
-  it.each(READS)(
-    "reads %s from the backend for any session and an OAuth aomi:read grant",
-    async (path) => {
-      for (const name of [
-        "portal user",
-        "widget user",
-        "CLI session",
-        "OAuth user",
-      ])
-        expect((await call(name, "GET", path)).status).toBe(200);
-      expect(seen.map((record) => record.url)).toEqual(
-        Array(4).fill(`${BACKEND}${path}`),
-      );
-      const rungless = await oauthToken({
-        sub: "user",
-        scope: "offline_access",
-        aud: `${PORTAL}/v1/agent`,
-      });
-      expect(
-        (
-          await portal(path, {
-            headers: { authorization: `Bearer ${rungless}` },
-          })
-        ).status,
-      ).toBe(403);
-      expect(seen).toHaveLength(4);
-    },
-  );
+  it.each(READS)("reads %s from the backend for any session and an OAuth aomi:read grant", async (path) => {
+    for (const name of [...SESSIONS, "OAuth user"]) expect((await call(name, "GET", path)).status).toBe(200);
+    expect(seen.map((record) => record.url)).toEqual(Array(4).fill(`${BACKEND}${path}`));
+    const rungless = await oauthToken({ sub: "user", scope: "offline_access", aud: `${PORTAL}/v1/agent` });
+    expect((await portal(path, { headers: { authorization: `Bearer ${rungless}` } })).status).toBe(403);
+    expect(seen).toHaveLength(4);
+  });
+
+  it.each(OWNER_READS)("reads %s for the owner's sessions only", async (path) => {
+    for (const name of SESSIONS) expect((await call(name, "GET", path)).status).toBe(200);
+    expect(seen.map((record) => record.url)).toEqual(Array(3).fill(`${BACKEND}${path}`));
+    for (const [name, status] of [["OAuth user", 401], ["portal guest", 403], ["widget guest", 403]] as const)
+      expect([name, (await call(name, "GET", path)).status]).toEqual([name, status]);
+    expect(seen).toHaveLength(3);
+  });
 
   it.each(WRITES)("lets the portal session and a CLI session POST %s, and nobody else", async (path) => {
     for (const [name, source] of [
@@ -2141,7 +2116,7 @@ describe("portal surface: wallet rules", () => {
   });
 
   it("lets an aomi:act grant propose a change, and never an aomi:read one", async () => {
-    const path = "/v1/account/agent-wallets/g-1/rules/propose";
+    const path = `${RULES}/propose`;
     expect((await call("OAuth user", "POST", path)).status).toBe(200);
     expect(seen[0]).toMatchObject({ url: `${BACKEND}${path}`, method: "POST" });
     const rungless = await oauthToken({ sub: "user", scope: "aomi:read", aud: `${PORTAL}/v1/agent` });
@@ -2153,20 +2128,14 @@ describe("portal surface: wallet rules", () => {
 
   it("decides and files a change at any age of sign-in", async () => {
     account.sessionAgeMs = 24 * 60 * 60_000;
-    expect((await approve({ cookie: "session=user" }, {})).status).toBe(200);
-    expect((await approve({ authorization: "Bearer user" }, {})).status).toBe(
-      200,
-    );
-    expect((await call("portal user", "POST", "/v1/account/rule-changes/ch-1/decline")).status).toBe(200);
-    expect((await call("portal user", "POST", "/v1/account/agent-wallets/g-1/rules")).status).toBe(200);
-    expect(seen).toHaveLength(4);
+    for (const name of ["portal user", "CLI session"]) for (const path of WRITES) expect((await call(name, "POST", path)).status).toBe(200);
+    expect(seen).toHaveLength(6);
   });
 
   it.each([
-    ["PUT", "/v1/account/agent-wallets/g-1/rules"],
+    ["PUT", RULES],
+    ["POST", `${RULES}/changes`],
     ["POST", "/v1/account/rules/catalog"],
-    ["POST", "/v1/account/rule-changes/ch-1"],
-    ["GET", "/v1/account/rule-changes/ch-1/approve"],
   ] as const)("answers %s %s with 404 before identifying the caller", async (method, path) => {
     expect((await call("portal user", method, path)).status).toBe(404);
     expect(seen).toHaveLength(0);
@@ -2366,6 +2335,12 @@ describe("portal surface: removed routes", () => {
     ["GET", "/api/widget/v1/execution-profile"],
     ["PUT", "/api/widget/v1/aa-accounts/8453"],
     ["POST", "/api/widget/v1/signing-requests/sign%3Aabc"],
+    ["GET", "/v1/account/agent-wallets/g-1/rules"],
+    ["POST", "/v1/account/agent-wallets/g-1/rules"],
+    ["GET", "/v1/account/agent-wallets/g-1/rules/history"],
+    ["POST", "/v1/account/agent-wallets/g-1/rules/propose"],
+    ["POST", "/v1/account/rule-changes/ch-1/approve"],
+    ["POST", "/v1/account/rule-changes/ch-1/decline"],
   ] as const)("no longer serves %s %s at the edge", async (method, path) => {
     const response = await call("portal user", method, path);
     expect(((await response.json()) as { tag: string }).tag).toBe("vercel");

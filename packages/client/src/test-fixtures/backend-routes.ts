@@ -56,7 +56,7 @@ export const AOMI_BACKEND_ENDPOINTS = [
   {
     method: "DELETE",
     path: "/api/agents/:name/tokens/:id",
-    auth: ["builder","agent:promote"],
+    auth: ["builder", "agent:promote"],
   },
   {
     method: "DELETE",
@@ -76,17 +76,17 @@ export const AOMI_BACKEND_ENDPOINTS = [
   {
     method: "DELETE",
     path: "/api/packages/:name/codes/:id",
-    auth: ["builder","package:promote"],
+    auth: ["builder", "package:promote"],
   },
   {
     method: "DELETE",
     path: "/api/packages/:name/grants/:id",
-    auth: ["builder","package:promote"],
+    auth: ["builder", "package:promote"],
   },
   {
     method: "DELETE",
     path: "/api/packages/:name/secrets/:slot",
-    auth: ["builder","package:secrets"],
+    auth: ["builder", "package:secrets"],
   },
   {
     method: "DELETE",
@@ -101,7 +101,7 @@ export const AOMI_BACKEND_ENDPOINTS = [
   {
     method: "DELETE",
     path: "/api/threads/:thread_id",
-    auth: ["account","thread"],
+    auth: ["account", "thread"],
   },
   {
     method: "GET",
@@ -231,12 +231,12 @@ export const AOMI_BACKEND_ENDPOINTS = [
   {
     method: "GET",
     path: "/api/commits/:commit_id",
-    auth: ["account","thread"],
+    auth: ["account", "thread"],
   },
   {
     method: "GET",
     path: "/api/integrations/github-app/builder/agents/:agent_id",
-    auth: ["service","builder:read"],
+    auth: ["service", "builder:read"],
   },
   {
     method: "GET",
@@ -246,12 +246,12 @@ export const AOMI_BACKEND_ENDPOINTS = [
   {
     method: "GET",
     path: "/api/integrations/github-app/builder/agents/:agent_id/detail",
-    auth: ["service","publisher:observe"],
+    auth: ["service", "publisher:observe"],
   },
   {
     method: "GET",
     path: "/api/integrations/github-app/builder/agents/:agent_id/tools/:tool/trace",
-    auth: ["service","publisher:observe"],
+    auth: ["service", "publisher:observe"],
   },
   {
     method: "GET",
@@ -286,12 +286,12 @@ export const AOMI_BACKEND_ENDPOINTS = [
   {
     method: "GET",
     path: "/api/integrations/github-app/user/installations",
-    auth: ["service","builder:read"],
+    auth: ["service", "builder:read"],
   },
   {
     method: "GET",
     path: "/api/integrations/github-app/user/logs",
-    auth: ["service","publisher:observe"],
+    auth: ["service", "publisher:observe"],
   },
   {
     method: "GET",
@@ -301,42 +301,42 @@ export const AOMI_BACKEND_ENDPOINTS = [
   {
     method: "GET",
     path: "/api/integrations/github-app/user/observability",
-    auth: ["service","publisher:observe"],
+    auth: ["service", "publisher:observe"],
   },
   {
     method: "GET",
     path: "/api/integrations/github-app/user/payments",
-    auth: ["service","publisher:observe"],
+    auth: ["service", "publisher:observe"],
   },
   {
     method: "GET",
     path: "/api/integrations/github-app/user/projects",
-    auth: ["service","builder:read"],
+    auth: ["service", "builder:read"],
   },
   {
     method: "GET",
     path: "/api/integrations/github-app/user/projects/:id",
-    auth: ["service","builder:read"],
+    auth: ["service", "builder:read"],
   },
   {
     method: "GET",
     path: "/api/integrations/github-app/user/projects/:id/agents",
-    auth: ["service","builder:read"],
+    auth: ["service", "builder:read"],
   },
   {
     method: "GET",
     path: "/api/integrations/github-app/user/statement",
-    auth: ["service","publisher:observe"],
+    auth: ["service", "publisher:observe"],
   },
   {
     method: "GET",
     path: "/api/integrations/github-app/user/transactions",
-    auth: ["service","publisher:observe"],
+    auth: ["service", "publisher:observe"],
   },
   {
     method: "GET",
     path: "/api/integrations/github-app/user/usage",
-    auth: ["service","publisher:observe"],
+    auth: ["service", "publisher:observe"],
   },
   {
     method: "GET",
@@ -391,12 +391,12 @@ export const AOMI_BACKEND_ENDPOINTS = [
   {
     method: "GET",
     path: "/api/resource/packages",
-    auth: ["optional_account","agent_gate"],
+    auth: ["optional_account", "agent_gate"],
   },
   {
     method: "GET",
     path: "/api/resource/packages/:package",
-    auth: ["optional_account","agent_gate"],
+    auth: ["optional_account", "agent_gate"],
   },
   {
     method: "GET",
@@ -406,12 +406,12 @@ export const AOMI_BACKEND_ENDPOINTS = [
   {
     method: "GET",
     path: "/api/resource/tools",
-    auth: ["optional_account","agent_gate"],
+    auth: ["optional_account", "agent_gate"],
   },
   {
     method: "GET",
     path: "/api/resource/tools/:tool",
-    auth: ["optional_account","agent_gate"],
+    auth: ["optional_account", "agent_gate"],
   },
   {
     method: "GET",
@@ -421,7 +421,7 @@ export const AOMI_BACKEND_ENDPOINTS = [
   {
     method: "GET",
     path: "/api/thread/catalog",
-    auth: ["account","thread"],
+    auth: ["account", "thread"],
   },
   {
     method: "GET",
@@ -436,12 +436,12 @@ export const AOMI_BACKEND_ENDPOINTS = [
   {
     method: "GET",
     path: "/api/threads",
-    auth: ["account","thread"],
+    auth: ["account", "thread"],
   },
   {
     method: "GET",
     path: "/api/threads/:thread_id",
-    auth: ["account","thread"],
+    auth: ["account", "thread"],
   },
   {
     method: "GET",
@@ -485,16 +485,6 @@ export const AOMI_BACKEND_ENDPOINTS = [
   },
   {
     method: "GET",
-    path: "/v1/account/agent-wallets/:wallet_id/rules",
-    auth: ["account"],
-  },
-  {
-    method: "GET",
-    path: "/v1/account/agent-wallets/:wallet_id/rules/history",
-    auth: ["account"],
-  },
-  {
-    method: "GET",
     path: "/v1/account/rule-changes/:change_id",
     auth: ["account"],
   },
@@ -506,6 +496,16 @@ export const AOMI_BACKEND_ENDPOINTS = [
   {
     method: "GET",
     path: "/v1/account/wallets",
+    auth: ["account"],
+  },
+  {
+    method: "GET",
+    path: "/v1/account/wallets/:wallet_id/rules",
+    auth: ["account"],
+  },
+  {
+    method: "GET",
+    path: "/v1/account/wallets/:wallet_id/rules/changes",
     auth: ["account"],
   },
   {
@@ -551,7 +551,7 @@ export const AOMI_BACKEND_ENDPOINTS = [
   {
     method: "PATCH",
     path: "/api/threads/:thread_id",
-    auth: ["account","thread"],
+    auth: ["account", "thread"],
   },
   {
     method: "PATCH",
@@ -576,7 +576,7 @@ export const AOMI_BACKEND_ENDPOINTS = [
   {
     method: "POST",
     path: "/api/_internal/agent/turns",
-    auth: ["delegated","agent_gate"],
+    auth: ["delegated", "agent_gate"],
   },
   {
     method: "POST",
@@ -636,12 +636,12 @@ export const AOMI_BACKEND_ENDPOINTS = [
   {
     method: "POST",
     path: "/api/agents/:name/promote",
-    auth: ["builder","agent:promote"],
+    auth: ["builder", "agent:promote"],
   },
   {
     method: "POST",
     path: "/api/agents/:name/releases",
-    auth: ["builder","agent:publish"],
+    auth: ["builder", "agent:publish"],
   },
   {
     method: "POST",
@@ -661,27 +661,27 @@ export const AOMI_BACKEND_ENDPOINTS = [
   {
     method: "POST",
     path: "/api/commits",
-    auth: ["account","thread"],
+    auth: ["account", "thread"],
   },
   {
     method: "POST",
     path: "/api/commits/:commit_id/manual",
-    auth: ["account","thread"],
+    auth: ["account", "thread"],
   },
   {
     method: "POST",
     path: "/api/commits/:commit_id/wallet-attempts",
-    auth: ["account","thread"],
+    auth: ["account", "thread"],
   },
   {
     method: "POST",
     path: "/api/commits/:commit_id/wallet-attempts/:attempt_id/report",
-    auth: ["account","thread"],
+    auth: ["account", "thread"],
   },
   {
     method: "POST",
     path: "/api/commits/batch",
-    auth: ["account","thread"],
+    auth: ["account", "thread"],
   },
   {
     method: "POST",
@@ -746,72 +746,72 @@ export const AOMI_BACKEND_ENDPOINTS = [
   {
     method: "POST",
     path: "/api/packages/:name/codes",
-    auth: ["builder","package:promote"],
+    auth: ["builder", "package:promote"],
   },
   {
     method: "POST",
     path: "/api/packages/:name/promote",
-    auth: ["builder","package:promote"],
+    auth: ["builder", "package:promote"],
   },
   {
     method: "POST",
     path: "/api/packages/:name/releases",
-    auth: ["builder","package:publish"],
+    auth: ["builder", "package:publish"],
   },
   {
     method: "POST",
     path: "/api/pipeline/evm/build",
-    auth: ["account","agent_gate","delegated"],
+    auth: ["account", "agent_gate", "delegated"],
   },
   {
     method: "POST",
     path: "/api/pipeline/evm/commit",
-    auth: ["account","agent_gate","delegated"],
+    auth: ["account", "agent_gate", "delegated"],
   },
   {
     method: "POST",
     path: "/api/pipeline/evm/simulate",
-    auth: ["account","agent_gate","delegated"],
+    auth: ["account", "agent_gate", "delegated"],
   },
   {
     method: "POST",
     path: "/api/pipeline/evm/stage",
-    auth: ["account","agent_gate","delegated"],
+    auth: ["account", "agent_gate", "delegated"],
   },
   {
     method: "POST",
     path: "/api/pipeline/operations/:operation",
-    auth: ["account","agent_gate","delegated"],
+    auth: ["account", "agent_gate", "delegated"],
   },
   {
     method: "POST",
     path: "/api/pipeline/packages/:package/operations/:operation",
-    auth: ["account","agent_gate","delegated"],
+    auth: ["account", "agent_gate", "delegated"],
   },
   {
     method: "POST",
     path: "/api/pipeline/run",
-    auth: ["account","agent_gate","delegated"],
+    auth: ["account", "agent_gate", "delegated"],
   },
   {
     method: "POST",
     path: "/api/pipeline/svm/build",
-    auth: ["account","agent_gate","delegated"],
+    auth: ["account", "agent_gate", "delegated"],
   },
   {
     method: "POST",
     path: "/api/pipeline/svm/commit",
-    auth: ["account","agent_gate","delegated"],
+    auth: ["account", "agent_gate", "delegated"],
   },
   {
     method: "POST",
     path: "/api/pipeline/svm/simulate",
-    auth: ["account","agent_gate","delegated"],
+    auth: ["account", "agent_gate", "delegated"],
   },
   {
     method: "POST",
     path: "/api/pipeline/svm/stage",
-    auth: ["account","agent_gate","delegated"],
+    auth: ["account", "agent_gate", "delegated"],
   },
   {
     method: "POST",
@@ -836,7 +836,7 @@ export const AOMI_BACKEND_ENDPOINTS = [
   {
     method: "POST",
     path: "/api/system",
-    auth: ["account","thread"],
+    auth: ["account", "thread"],
   },
   {
     method: "POST",
@@ -851,7 +851,7 @@ export const AOMI_BACKEND_ENDPOINTS = [
   {
     method: "POST",
     path: "/api/thread/sim/world",
-    auth: ["account","thread"],
+    auth: ["account", "thread"],
   },
   {
     method: "POST",
@@ -861,26 +861,16 @@ export const AOMI_BACKEND_ENDPOINTS = [
   {
     method: "POST",
     path: "/api/threads/:thread_id/archive",
-    auth: ["account","thread"],
+    auth: ["account", "thread"],
   },
   {
     method: "POST",
     path: "/api/threads/:thread_id/unarchive",
-    auth: ["account","thread"],
+    auth: ["account", "thread"],
   },
   {
     method: "POST",
     path: "/v1/account/agent-wallets",
-    auth: ["account"],
-  },
-  {
-    method: "POST",
-    path: "/v1/account/agent-wallets/:wallet_id/rules",
-    auth: ["account"],
-  },
-  {
-    method: "POST",
-    path: "/v1/account/agent-wallets/:wallet_id/rules/propose",
     auth: ["account"],
   },
   {
@@ -905,12 +895,22 @@ export const AOMI_BACKEND_ENDPOINTS = [
   },
   {
     method: "POST",
-    path: "/v1/account/rule-changes/:change_id/approve",
+    path: "/v1/account/rule-changes/:change_id",
     auth: ["account"],
   },
   {
     method: "POST",
-    path: "/v1/account/rule-changes/:change_id/decline",
+    path: "/v1/account/wallets/:wallet_id/rules",
+    auth: ["account"],
+  },
+  {
+    method: "POST",
+    path: "/v1/account/wallets/:wallet_id/rules/preview",
+    auth: ["account"],
+  },
+  {
+    method: "POST",
+    path: "/v1/account/wallets/:wallet_id/rules/propose",
     auth: ["account"],
   },
   {
@@ -976,17 +976,17 @@ export const AOMI_BACKEND_ENDPOINTS = [
   {
     method: "PUT",
     path: "/api/packages/:name/listing",
-    auth: ["builder","package:publish"],
+    auth: ["builder", "package:publish"],
   },
   {
     method: "PUT",
     path: "/api/packages/:name/secrets/:slot",
-    auth: ["builder","package:secrets"],
+    auth: ["builder", "package:secrets"],
   },
   {
     method: "PUT",
     path: "/api/thread/wallet",
-    auth: ["account","thread"],
+    auth: ["account", "thread"],
   },
   {
     method: "PUT",

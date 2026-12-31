@@ -10787,198 +10787,127 @@
           }
         }
       },
-      "RulePlace": {
-        "description": "Where a rule applies.",
-        "oneOf": [
-          {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["kind"],
-            "properties": {
-              "kind": {
-                "const": "any_app"
-              }
-            }
-          },
-          {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["kind", "id"],
-            "properties": {
-              "kind": {
-                "const": "app"
-              },
-              "id": {
-                "type": "string"
-              }
-            }
-          },
-          {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["kind", "app", "id", "label"],
-            "properties": {
-              "kind": {
-                "const": "position"
-              },
-              "app": {
-                "type": "string"
-              },
-              "id": {
-                "type": "string"
-              },
-              "label": {
-                "type": "string"
-              }
-            }
-          },
-          {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["kind", "address"],
-            "properties": {
-              "kind": {
-                "const": "address"
-              },
-              "address": {
-                "type": "string"
-              }
-            }
-          },
-          {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["kind"],
-            "properties": {
-              "kind": {
-                "const": "any_address"
-              }
-            }
-          }
-        ]
-      },
-      "WalletRule": {
-        "type": "object",
-        "additionalProperties": false,
-        "description": "One sentence of what the agent may do with the wallet's money.",
-        "required": ["id", "place", "since"],
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "action": {
-            "type": "string",
-            "enum": ["spend", "take_out", "borrow", "send"]
-          },
-          "token": {
-            "type": "string",
-            "description": "A token on every chain it is on (`usdc`), else `<caip2>/<address>`. Absent: any token."
-          },
-          "limit": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["amount", "per"],
-            "description": "Absent: no limit.",
-            "properties": {
-              "amount": {
-                "type": "string",
-                "description": "Token units."
-              },
-              "per": {
-                "type": "string",
-                "enum": ["transaction", "day", "week", "total"]
-              }
-            }
-          },
-          "place": {
-            "$ref": "#/components/schemas/RulePlace"
-          },
-          "chains": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "CAIP-2 ids counted together. Absent: every chain."
-          },
-          "name": {
-            "type": "string"
-          },
-          "until": {
-            "type": "integer"
-          },
-          "since": {
-            "type": "integer"
-          },
-          "symbol": {
-            "type": "string"
-          }
-        }
-      },
       "CommitRules": {
         "type": "object",
         "additionalProperties": false,
-        "description": "How the agent wallet's rules judged the whole request. Without asks it is within them.",
-        "required": ["asks", "limits"],
+        "description": "How the agent wallet's rules judged the whole request.",
+        "required": [
+          "verdict",
+          "revision",
+          "title",
+          "coverage",
+          "reasons",
+          "checks"
+        ],
         "properties": {
-          "asks": {
+          "verdict": {
+            "type": "string",
+            "enum": ["go", "ask", "owner", "refuse"],
+            "description": "`go`: it runs. `ask`: the user says yes once. `owner`: the owner's own wallet signs. `refuse`: nobody can sign it."
+          },
+          "revision": {
+            "type": "integer",
+            "description": "The version of the rules it was judged by."
+          },
+          "title": {
+            "type": "string",
+            "description": "`Within your rules`, `Over your Aave limit`."
+          },
+          "coverage": {
+            "type": "string",
+            "enum": ["full", "partial"],
+            "description": "Whether every check could be done."
+          },
+          "reasons": {
             "type": "array",
+            "description": "Every reason it does not run by itself, the owner's first.",
             "items": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["reason", "title", "detail"],
+              "required": ["kind", "needs", "text", "chain"],
               "properties": {
-                "reason": {
+                "kind": {
+                  "type": "string"
+                },
+                "needs": {
                   "type": "string",
-                  "enum": [
-                    "over_rule",
-                    "no_rule",
-                    "new_address",
-                    "unknown_contract",
-                    "nothing_back",
-                    "lasting_approval",
-                    "signature",
-                    "unmeasured",
-                    "warning"
-                  ]
+                  "enum": ["owner", "tap"]
                 },
-                "title": {
+                "text": {
                   "type": "string"
                 },
-                "detail": {
-                  "type": "string"
+                "chain": {
+                  "type": ["string", "null"],
+                  "description": "CAIP-2. Null: several chains together."
                 },
-                "allow": {
-                  "$ref": "#/components/schemas/WalletRule",
-                  "description": "The rule that would let it go."
+                "limit": {
+                  "type": "string",
+                  "description": "The id of the limit it is over."
+                },
+                "raise": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "description": "Present when raising this one limit is enough.",
+                  "required": ["limit", "amount"],
+                  "properties": {
+                    "limit": {
+                      "type": "string"
+                    },
+                    "amount": {
+                      "type": "string",
+                      "description": "Token units."
+                    }
+                  }
                 }
               }
             }
           },
-          "limits": {
+          "checks": {
             "type": "array",
-            "description": "Each limit it counts against, in token units.",
+            "description": "Each limit the trade counts toward, amounts in token units.",
             "items": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["rule", "label", "symbol", "limit", "used", "adds"],
+              "required": [
+                "limit",
+                "name",
+                "token",
+                "symbol",
+                "amount",
+                "used",
+                "asked",
+                "over",
+                "on_chain"
+              ],
               "properties": {
-                "rule": {
+                "limit": {
                   "type": "string"
                 },
-                "label": {
+                "name": {
+                  "type": "string",
+                  "description": "`Aave this week`."
+                },
+                "token": {
                   "type": "string"
                 },
                 "symbol": {
                   "type": "string"
                 },
-                "limit": {
+                "amount": {
                   "type": "string"
                 },
                 "used": {
                   "type": "string"
                 },
-                "adds": {
+                "asked": {
                   "type": "string"
+                },
+                "over": {
+                  "type": "boolean"
+                },
+                "on_chain": {
+                  "type": "boolean",
+                  "description": "The chain checks it too."
                 }
               }
             }

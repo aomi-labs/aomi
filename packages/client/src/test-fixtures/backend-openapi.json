@@ -1062,7 +1062,7 @@
         ]
       }
     },
-    "/v1/account/agent-wallets/{wallet_id}/rules": {
+    "/v1/account/wallets/{wallet_id}/rules": {
       "get": {
         "responses": {
           "200": {
@@ -1094,8 +1094,8 @@
         ]
       }
     },
-    "/v1/account/agent-wallets/{wallet_id}/rules/history": {
-      "get": {
+    "/v1/account/wallets/{wallet_id}/rules/preview": {
+      "post": {
         "responses": {
           "200": {
             "description": "OK"
@@ -1111,8 +1111,25 @@
         ]
       }
     },
-    "/v1/account/agent-wallets/{wallet_id}/rules/propose": {
+    "/v1/account/wallets/{wallet_id}/rules/propose": {
       "post": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "accountBearer": []
+          }
+        ],
+        "x-aomi-auth": [
+          "account"
+        ]
+      }
+    },
+    "/v1/account/wallets/{wallet_id}/rules/changes": {
+      "get": {
         "responses": {
           "200": {
             "description": "OK"
@@ -1160,26 +1177,7 @@
         "x-aomi-auth": [
           "account"
         ]
-      }
-    },
-    "/v1/account/rule-changes/{change_id}/approve": {
-      "post": {
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "accountBearer": []
-          }
-        ],
-        "x-aomi-auth": [
-          "account"
-        ]
-      }
-    },
-    "/v1/account/rule-changes/{change_id}/decline": {
+      },
       "post": {
         "responses": {
           "200": {

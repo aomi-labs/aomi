@@ -1,212 +1,260 @@
 /**
- * An agent wallet's rules: what the agent may do without asking. A rule says
- * the agent may spend, take out, borrow or send up to an amount of a token,
- * per transaction, a day, a week or in total, at a place, on some chains.
- * What fits the rules goes; anything else asks the owner. A wallet starts
- * with one rule: any token, any app, no limit.
+ * An agent wallet's rules: what its agent may do without asking. Limits count
+ * a token everywhere, in one app or to one address; each app and address runs
+ * by itself or asks every time. New addresses and unknown contracts always ask.
  *
- * Served by the backend, whose routes the generated client does not cover:
- *   - `GET  /v1/account/agent-wallets/:id/rules`          -> `AomiWalletRules`
- *   - `POST /v1/account/agent-wallets/:id/rules`          -> `AomiRulesChangeResult`
- *   - `GET  /v1/account/agent-wallets/:id/rules/history`  -> `AomiRuleHistoryLine[]`
- *   - `GET  /v1/account/rules/catalog`                    -> `AomiRuleCatalog`
- *   - `GET  /v1/account/rule-changes/:id`                 -> `AomiRuleChange`
- *   - `POST /v1/account/rule-changes/:id/approve|decline` -> `AomiWalletRules`
- * Writes are for the owner's own session: the portal or a CLI login.
+ * The server writes every sentence about a rule. A client shows its `text`.
+ *
+ *   - `GET  /v1/account/wallets/:id/rules`          -> `AomiRules`
+ *   - `POST /v1/account/wallets/:id/rules`          -> `AomiRulesResult`
+ *   - `POST /v1/account/wallets/:id/rules/preview`  -> `AomiRulesPreview`
+ *   - `POST /v1/account/wallets/:id/rules/propose`  -> `AomiRulesResult`
+ *   - `GET  /v1/account/wallets/:id/rules/changes`  -> `AomiRuleChanges`
+ *   - `GET  /v1/account/rules/catalog`              -> `AomiRuleCatalog`
+ *   - `GET  /v1/account/rule-changes/:id`           -> `AomiRuleChange`
+ *   - `POST /v1/account/rule-changes/:id`           -> `AomiRulesResult`
+ *
+ * Only the owner's own session, the Portal or a CLI login, saves rules and
+ * answers a change. A connection proposes.
  */
-import { AomiApiError } from "../api-error";
 import type { components } from "../generated/agent-v1/types";
 import { asRecord, numberOrNull, responseReader } from "../internal/record";
-import type {
-  AomiHttpMethod,
-  AomiRequestOptions,
-  AomiWalletFamily,
-} from "../types";
-import { askModeOf, type AomiAskMode } from "./ask-modes";
+import type { AomiHttpMethod, AomiRequestOptions } from "../types";
+import { rulePaths } from "./rule-paths";
 import { walletRequest, type RequestResponse } from "./wallets";
+
+/** `run`: trades there go by themselves. `ask`: each one asks the owner. */
+export type AomiRuleAccess = "run" | "ask";
 
 export const RULE_ACTIONS = ["spend", "take_out", "borrow", "send"] as const;
 export type AomiRuleAction = (typeof RULE_ACTIONS)[number];
 
 export const RULE_PERS = ["transaction", "day", "week", "total"] as const;
-/** Days reset at 00:00 UTC; weeks start on Monday. */
+/** Days start at 00:00 UTC, weeks on Monday. */
 export type AomiRulePer = (typeof RULE_PERS)[number];
 
-/** Where a rule applies. `send` goes only with an address place. */
-export type AomiRulePlace =
-  | { kind: "any_app" }
-  | { kind: "app"; id: string }
-  /** `id` is a Portfolio position's key without its wallet segment. */
-  | { kind: "position"; app: string; id: string; label: string }
-  | { kind: "address"; address: string }
-  | { kind: "any_address" };
+/** At most `amount` of one token, over one window. */
+export type AomiRuleLimit = {
+  id: string;
+  action: AomiRuleAction;
+  /** A catalog id (`usdc`), else the token's asset id. */
+  token: string;
+  /** Token units: `"200"` is 200 USDC. */
+  amount: string;
+  per: AomiRulePer;
+  /** One market inside the app. Left out: all of them. */
+  position?: string;
+  /** Unix seconds. The server's. */
+  since: number;
+};
 
-/**
- * One sentence of what the agent may do. `id`, `since` and `symbol` are the
- * server's: send them back untouched or leave them out.
- */
-export type AomiRule = {
-  id?: string;
-  /** Left out (only without a limit): everything an app does. */
-  action?: AomiRuleAction;
-  /** A catalog id (`usdc`), or `<caip2>/<address>`. Left out: any token. */
-  token?: string;
-  /** `amount` is a decimal string in token units (`"200"`). Left out: no limit. */
-  limit?: { amount: string; per: AomiRulePer };
-  place: AomiRulePlace;
-  /** CAIP-2 ids counted together; empty or left out is every chain. */
-  chains?: string[];
+/** One app or one address, with the chains its access and limits hold on. */
+export type AomiRuleEntry<Limit = AomiRuleLimit> = {
+  /** The app's id, or the address. */
+  who: string;
   name?: string;
-  /** Unix seconds when it stops. */
-  until?: number;
-  since?: number;
-  symbol?: string;
+  /** CAIP-2 ids; never empty. */
+  chains: string[];
+  access: AomiRuleAccess;
+  limits: Limit[];
 };
 
-/** A rule with what it counted so far. `held` is the part of `used` not final yet. */
-export type AomiRuleView = {
-  rule: AomiRule;
-  /** `Uniswap · 200 USDC a day`. */
-  label: string;
-  sentence: string;
-  used: string;
-  held: string;
+export type AomiWalletRules<Limit = AomiRuleLimit> = {
+  /** Count what is spent and sent on every chain together. */
+  everywhere: Limit[];
+  apps: AomiRuleEntry<Limit>[];
+  addresses: AomiRuleEntry<Limit>[];
+  /** Supported apps without a row. */
+  other_apps: AomiRuleAccess;
 };
 
-const CHANGE_STATES = [
-  "awaiting_owner",
-  "applied",
-  "declined",
-  "expired",
-  "superseded",
-] as const;
+/** A limit as a client sends it. Without an `id` it is new. */
+export type AomiRuleLimitDraft = Omit<AomiRuleLimit, "id" | "since"> & {
+  id?: string;
+};
 
-/** One line of what a change does. `loosens` marks one that gives the agent more. */
+/** The full new rules, made for the `revision` that was read. */
+export type AomiRulesDraft = {
+  revision: number;
+  rules: AomiWalletRules<AomiRuleLimitDraft>;
+};
+
+/** Which chains do something about a row. Empty: only Aomi does. */
+export type AomiRuleAccessCover = {
+  value: AomiRuleAccess;
+  /** `Runs without asking`. */
+  text: string;
+  on_chain: string[];
+  /** The owner has to sign there first. */
+  waiting: string[];
+  /** Here the owner signs every trade. */
+  you_sign: string[];
+};
+
+export type AomiRuleLimitCover = {
+  id: string;
+  /** `Spend 100 USDC a week`. */
+  text: string;
+  /** Left out for a limit on each transaction, as is `left`. */
+  used?: string;
+  left?: string;
+  on_chain: string[];
+  waiting: string[];
+};
+
+type RuleRowCover = {
+  name?: string;
+  chains: string[];
+  access: AomiRuleAccessCover;
+  limits: AomiRuleLimitCover[];
+};
+export type AomiRuleAppCover = RuleRowCover & { app: string; name: string };
+export type AomiRuleAddressCover = RuleRowCover & { address: string };
+
+/** The rules in words, with what they counted. Same rows and order as the rules. */
+export type AomiRuleCoverage = {
+  everywhere: AomiRuleLimitCover[];
+  apps: AomiRuleAppCover[];
+  addresses: AomiRuleAddressCover[];
+  other_apps: AomiRuleAccessCover;
+  /** Chains that could not be read. */
+  unread: string[];
+};
+
+/** One thing the owner signs on one chain for a rule. */
+export type AomiRuleSignature = {
+  chain: string;
+  part: "spending" | "apps" | "roles";
+  text: string;
+};
+
+/** One line of what a change does. `looser`: the agent may do more. */
 export type AomiRuleChangeLine = {
   text: string;
-  loosens: boolean;
-  /** The rule as it is; null for a line that adds one, or is not about a rule. */
-  before: AomiRule | null;
-  /** The rule as it would be; null for a line that removes one. */
-  after: AomiRule | null;
+  was: string | null;
+  looser: boolean;
 };
 
-/** A filed rule change, waiting for the owner or already decided. */
 export type AomiRuleChange = {
   id: string;
-  agent_wallet_id: string;
-  wallet_name: string;
+  wallet: { id: string; name: string };
+  state: "waiting" | "applied" | "declined" | "expired" | "replaced";
+  by: { kind: "owner" | "agent"; name: string };
+  note: string | null;
+  /** The revision it was made for. */
+  base: number;
+  /** Unix seconds, as are the other times. */
+  made_at: number;
+  expires_at: number | null;
+  decided_at: number | null;
   lines: AomiRuleChangeLine[];
-  state: (typeof CHANGE_STATES)[number];
-  /** `agent:<connection key>` when the agent filed it, else `portal` or `cli`. */
-  proposed_by: string;
-  /** Unix seconds. */
-  expires_at: number;
+  sign: AomiRuleSignature[];
 };
 
-export type AomiWalletRules = {
-  agent_wallet_id: string;
-  wallet_name: string;
+/** Newest first. `next` is the `before` of the following page. */
+export type AomiRuleChanges = {
+  changes: AomiRuleChange[];
+  next: string | null;
+};
+
+export type AomiRules = {
+  wallet: {
+    id: string;
+    name: string;
+    standing: "active" | "paused" | "archived";
+  };
   /** 0 for a wallet whose rules never changed. */
   revision: number;
-  rules: AomiRuleView[];
-  /** Unix seconds while the agent stopped the wallet. */
-  stopped_until: number | null;
-  pending: AomiRuleChange | null;
-  /** The caller's own connection's ask mode on this wallet; only on a read. */
-  ask_mode?: AomiAskMode;
-};
-
-/** A field left out keeps its current value. `rules` is the full new list. */
-export type AomiRulesChangeRequest = {
-  /** The `revision` read; a moved one fails with `rules_changed`. */
-  revision?: number;
-  rules?: AomiRule[];
-};
-
-/** Rules an app asks for: ones to add or put in place, ids to remove. */
-export type AomiRulesProposal = { set?: AomiRule[]; remove?: string[] };
-
-/** `waiting`: the change is in `rules.pending` until the owner approves. */
-export type AomiRulesChangeResult = {
-  status: "applied" | "waiting" | "unchanged";
   rules: AomiWalletRules;
+  coverage: AomiRuleCoverage;
+  /** The one change that waits for the owner. */
+  waiting: AomiRuleChange | null;
+  /** Unix seconds each protected chain was last read. */
+  read_at: Record<string, number>;
 };
 
-/** One thing the wallet did that its rules counted. */
-export type AomiRuleHistoryLine = {
-  at: number;
-  action: AomiRuleAction;
-  amount: string;
-  symbol: string;
-  /** `Uniswap`, or the address it went to. */
-  place: string;
-  chain: string;
-  held: boolean;
+/** `waiting`: the change is in `rules.waiting` until the owner answers. */
+export type AomiRulesResult = {
+  status: "applied" | "waiting" | "unchanged";
+  rules: AomiRules;
+  sign: AomiRuleSignature[];
 };
 
+/** What a draft would do. Nothing is saved. */
+export type AomiRulesPreview = {
+  direction: "same" | "tighter" | "looser" | "both";
+  lines: AomiRuleChangeLine[];
+  /** What the form has to say before it saves. */
+  notes: string[];
+  sign: AomiRuleSignature[];
+};
+
+export type AomiRuleCatalogMarket = {
+  id: string;
+  name: string;
+  chains: string[];
+};
 export type AomiRuleCatalogApp = {
   id: string;
-  label: string;
+  name: string;
+  icon: string | null;
   chains: string[];
-  /** What a rule for this app can say, besides `send`. */
   actions: AomiRuleAction[];
+  markets: AomiRuleCatalogMarket[];
+  /** The chains that can check this app themselves. */
+  protectable: string[];
 };
-
 export type AomiRuleCatalogToken = {
   id: string;
   symbol: string;
   name: string;
-  /** `token:<id>` or a URL. */
   icon: string | null;
   chains: string[];
 };
+export type AomiRuleCatalogChain = {
+  id: string;
+  name: string;
+  protectable: boolean;
+};
 
-/** The apps and tokens a rule can name. */
+/** The apps, tokens and chains a rule can name. */
 export type AomiRuleCatalog = {
   apps: AomiRuleCatalogApp[];
   tokens: AomiRuleCatalogToken[];
+  chains: AomiRuleCatalogChain[];
 };
 
-/** How the rules judged a commit's whole request; no asks: within rules. */
+/** How the rules judged a commit's whole request. */
 export type AomiCommitRules = components["schemas"]["CommitRules"];
-/** One thing a request asks the owner about. `allow` is the rule that would let it go. */
-export type AomiRuleAsk = AomiCommitRules["asks"][number];
-/** A limited rule a request counts against, amounts in token units. */
-export type AomiRuleLimitUse = AomiCommitRules["limits"][number];
+/** One reason a trade does not run by itself, and who can settle it. */
+export type AomiRuleReason = AomiCommitRules["reasons"][number];
+/** A limit a trade counts toward, amounts in token units. */
+export type AomiRuleCheck = AomiCommitRules["checks"][number];
 /** A position a simulated request changed, in base units. */
 export type AomiPositionChange =
   components["schemas"]["PipelinePositionChange"];
 
 export const RULE_ERROR_CODES = {
-  walletNotFound: "agent_wallet_not_found",
-  changeNotFound: "rules_change_not_found",
-  /** The change was already approved, declined, replaced or expired. */
-  changeNotOpen: "rules_change_not_open",
-  /** The rules moved since they were read: read again and retry. */
+  /** The rules moved since they were read: read again and show them again. */
   changed: "rules_changed",
-  changePending: "rules_change_pending",
+  unchanged: "rules_unchanged",
+  changeNotFound: "rule_change_not_found",
+  /** The change was already approved, declined or replaced. */
+  changeNotOpen: "rule_change_not_open",
+  changeExpired: "rule_change_expired",
+  walletNotFound: "wallet_not_found",
+  walletArchived: "wallet_archived",
+  tooMany: "rules_too_many",
+  twice: "rules_twice",
+  action: "rules_action_place_mismatch",
+  amount: "rules_amount_invalid",
+  token: "rules_token_missing",
+  position: "rules_position_place_mismatch",
+  chain: "rules_chain_invalid",
+  address: "rules_address_invalid",
+  addressChain: "rules_address_chain_mismatch",
+  name: "rules_name_too_long",
 } as const;
-
-/** Every REST path of the rules client. */
-export const rulePaths = {
-  wallet: (id: string) =>
-    `/v1/account/agent-wallets/${encodeURIComponent(id)}/rules`,
-  propose: (id: string) =>
-    `/v1/account/agent-wallets/${encodeURIComponent(id)}/rules/propose`,
-  history: (id: string) =>
-    `/v1/account/agent-wallets/${encodeURIComponent(id)}/rules/history`,
-  catalog: "/v1/account/rules/catalog",
-  change: (id: string) => `/v1/account/rule-changes/${encodeURIComponent(id)}`,
-  approve: (id: string) =>
-    `/v1/account/rule-changes/${encodeURIComponent(id)}/approve`,
-  decline: (id: string) =>
-    `/v1/account/rule-changes/${encodeURIComponent(id)}/decline`,
-} as const;
-
-/** The portal page of a rule change. */
-export const ruleChangePath = (id: string) =>
-  `/rules/${encodeURIComponent(id)}`;
 
 const PER_WORDS: Record<AomiRulePer, string> = {
   transaction: "per transaction",
@@ -215,8 +263,8 @@ const PER_WORDS: Record<AomiRulePer, string> = {
   total: "in total",
 };
 
-/** `a day`, `per transaction`: how a rule reads its window. */
-export const perWords = (per: AomiRulePer) => PER_WORDS[per];
+/** `a day`, `per transaction`: a window as a choice in a menu. */
+export const perWords = (per: AomiRulePer): string => PER_WORDS[per] ?? per;
 
 /** Base units ("500000000") as a token amount ("0.5"), by string math. */
 export function fromBaseUnits(amount: string, decimals: number): string {
@@ -243,310 +291,422 @@ export function positionDelta(
   }
 }
 
-/**
- * The words of the button that saves an ask's `allow` for good: `Raise to 270
- * USDC a day` over a rule, else `Always allow this address` or `Always allow
- * this`.
- */
-export function allowLabel(ask: AomiRuleAsk, symbol?: string): string | null {
-  const rule = ask.allow;
-  if (!rule) return null;
-  if (ask.reason === "new_address") return "Always allow this address";
-  if (ask.reason === "over_rule" && rule.limit)
-    return `Raise to ${rule.limit.amount} ${rule.symbol ?? symbol ?? ""} ${perWords(rule.limit.per)}`.replace(
-      /\s+/g,
-      " ",
-    );
-  return "Always allow this";
+/** The rules as read, ready to edit and send back. */
+export function rulesDraft({
+  revision,
+  rules,
+}: Pick<AomiRules, "revision" | "rules">): AomiRulesDraft {
+  const limits = (held: AomiRuleLimit[]): AomiRuleLimitDraft[] =>
+    held.map(({ since: _since, ...limit }) => limit);
+  const rows = (held: AomiRuleEntry[]) =>
+    held.map((entry) => ({ ...entry, limits: limits(entry.limits) }));
+  return {
+    revision,
+    rules: {
+      everywhere: limits(rules.everywhere),
+      apps: rows(rules.apps),
+      addresses: rows(rules.addresses),
+      other_apps: rules.other_apps,
+    },
+  };
 }
 
-const PER_LATELY: Record<AomiRulePer, string> = {
-  transaction: "per transaction",
-  day: "today",
-  week: "this week",
-  total: "in total",
-};
+/** Where a limit stands. */
+export type AomiRulePlace =
+  | { kind: "everywhere" }
+  | { kind: "app" | "address"; who: string };
 
-/** A limit line's place and window, from its label: `Aave · 200 USDC a day`
- * is `Aave` and `Aave today`. */
-export function limitName({ label }: Pick<AomiRuleLimitUse, "label">) {
-  const [place = label] = label.split(" · ");
-  const per = RULE_PERS.find((per) => label.endsWith(PER_WORDS[per]));
-  return { place, name: per ? `${place} ${PER_LATELY[per]}` : place };
+/** The place of the limit with this id; null once it is gone. */
+export function limitPlace(
+  { everywhere, apps, addresses }: AomiWalletRules<{ id?: string }>,
+  id: string,
+): AomiRulePlace | null {
+  const has = (limits: { id?: string }[]) =>
+    limits.some((limit) => limit.id === id);
+  if (has(everywhere)) return { kind: "everywhere" };
+  const app = apps.find((entry) => has(entry.limits));
+  if (app) return { kind: "app", who: app.who };
+  const address = addresses.find((entry) => has(entry.limits));
+  return address ? { kind: "address", who: address.who } : null;
 }
 
-/** What an ask is about, in a few words: `Over your Aave limit`, else its
- * title without what follows the dot (`New address`). */
-export function askName(rules: AomiCommitRules, ask: AomiRuleAsk): string {
-  if (ask.reason !== "over_rule") return ask.title.split(" · ")[0]!;
-  const line = rules.limits.find(({ rule }) => rule === ask.allow?.id);
-  const place = line && limitName(line).place;
-  return place && place !== "Any app"
-    ? `Over your ${place} limit`
-    : "Over your limit";
-}
-
-/** `rules` with `rule` in place of the one with its id, or added. */
-export function withRule(
-  rules: readonly AomiRule[],
-  rule: AomiRule,
-): AomiRule[] {
-  return rule.id && rules.some((held) => held.id === rule.id)
-    ? rules.map((held) => (held.id === rule.id ? rule : held))
-    : [...rules, rule];
-}
-
-/** `rules` without the one with this id. */
-export const withoutRule = (rules: readonly AomiRule[], id: string) =>
-  rules.filter((held) => held.id !== id);
-
-/** How much of a rule's limit is used, 0 to 1; null without a limit or a window. */
-export function ruleUse(view: Pick<AomiRuleView, "rule" | "used">) {
-  const limit = Number(view.rule.limit?.amount);
-  if (!limit || view.rule.limit?.per === "transaction") return null;
-  return Math.min(Number(view.used) / limit, 1);
+/** How much of a limit is used, 0 to 1; null for one on each transaction. */
+export function limitUse(
+  limit: Pick<AomiRuleLimit, "amount">,
+  { used }: Pick<AomiRuleLimitCover, "used">,
+): number | null {
+  if (used === undefined) return null;
+  const amount = Number(limit.amount);
+  return amount > 0 ? Math.min(Number(used) / amount, 1) : 1;
 }
 
 const { invalid, list, text } = responseReader("rules");
 
-function seconds(value: unknown, field: string): number {
+function record(value: unknown, field: string): Record<string, unknown> {
+  const found = asRecord(value);
+  if (!found) throw invalid(`${field} must be an object`);
+  return found;
+}
+function count(value: unknown, field: string): number {
   if (typeof value !== "number") throw invalid(`${field} must be a number`);
   return value;
 }
+const optional = (value: unknown) =>
+  typeof value === "string" ? value : undefined;
+const orNull = (value: unknown) => optional(value) ?? null;
+const strings = (value: unknown, field: string) =>
+  list(value, field).map((entry) => text(entry, field));
+/** A word of a closed list. One from a newer server stays as it came. */
+const word = <T extends string>(value: unknown, field: string) =>
+  text(value, field) as T;
 
-function parseRule(value: unknown): AomiRule {
-  const rule = asRecord(value);
-  if (!rule || !asRecord(rule.place)) throw invalid("rule must have a place");
-  return rule as AomiRule;
+function parseLimit(value: unknown): AomiRuleLimit {
+  const limit = record(value, "limit");
+  const position = optional(limit.position);
+  return {
+    id: text(limit.id, "limit.id"),
+    action: word(limit.action, "limit.action"),
+    token: text(limit.token, "limit.token"),
+    amount: text(limit.amount, "limit.amount"),
+    per: word(limit.per, "limit.per"),
+    ...(position === undefined ? {} : { position }),
+    since: count(limit.since, "limit.since"),
+  };
 }
+
+function parseEntry(value: unknown): AomiRuleEntry {
+  const entry = record(value, "row");
+  const name = optional(entry.name);
+  return {
+    who: text(entry.who, "row.who"),
+    ...(name === undefined ? {} : { name }),
+    chains: strings(entry.chains, "row.chains"),
+    access: word(entry.access, "row.access"),
+    limits: list(entry.limits, "row.limits").map(parseLimit),
+  };
+}
+
+function parseAccessCover(value: unknown): AomiRuleAccessCover {
+  const cover = record(value, "access");
+  return {
+    value: word(cover.value, "access.value"),
+    text: text(cover.text, "access.text"),
+    on_chain: strings(cover.on_chain, "access.on_chain"),
+    waiting: strings(cover.waiting, "access.waiting"),
+    you_sign: strings(cover.you_sign, "access.you_sign"),
+  };
+}
+
+function parseLimitCover(value: unknown): AomiRuleLimitCover {
+  const cover = record(value, "limit");
+  const used = optional(cover.used);
+  const left = optional(cover.left);
+  return {
+    id: text(cover.id, "limit.id"),
+    text: text(cover.text, "limit.text"),
+    ...(used === undefined ? {} : { used }),
+    ...(left === undefined ? {} : { left }),
+    on_chain: strings(cover.on_chain, "limit.on_chain"),
+    waiting: strings(cover.waiting, "limit.waiting"),
+  };
+}
+
+function parseRowCover(row: Record<string, unknown>) {
+  return {
+    chains: strings(row.chains, "row.chains"),
+    access: parseAccessCover(row.access),
+    limits: list(row.limits, "row.limits").map(parseLimitCover),
+  };
+}
+
+/** Every row of `rules` needs its words: a missing one would hide a rule. */
+function parseCoverage(value: unknown, rules: AomiWalletRules) {
+  const cover = record(value, "coverage");
+  const coverage: AomiRuleCoverage = {
+    everywhere: list(cover.everywhere, "everywhere").map(parseLimitCover),
+    apps: list(cover.apps, "apps").map((value) => {
+      const row = record(value, "app");
+      const app = text(row.app, "app.app");
+      return { app, name: optional(row.name) ?? app, ...parseRowCover(row) };
+    }),
+    addresses: list(cover.addresses, "addresses").map((value) => {
+      const row = record(value, "address");
+      const name = optional(row.name);
+      return {
+        address: text(row.address, "address.address"),
+        ...(name === undefined ? {} : { name }),
+        ...parseRowCover(row),
+      };
+    }),
+    other_apps: parseAccessCover(cover.other_apps),
+    unread: strings(cover.unread, "unread"),
+  };
+  const ids = (limits: { id: string }[]) => limits.map(({ id }) => id).join();
+  const same = [
+    [ids(rules.everywhere), ids(coverage.everywhere)],
+    [
+      rules.apps.map((row) => `${row.who}:${ids(row.limits)}`).join("|"),
+      coverage.apps.map((row) => `${row.app}:${ids(row.limits)}`).join("|"),
+    ],
+    [
+      rules.addresses.map((row) => `${row.who}:${ids(row.limits)}`).join("|"),
+      coverage.addresses
+        .map((row) => `${row.address}:${ids(row.limits)}`)
+        .join("|"),
+    ],
+  ].every(([held, covered]) => held === covered);
+  if (!same) throw invalid("coverage must have the rows of rules");
+  return coverage;
+}
+
+const parseSignatures = (value: unknown): AomiRuleSignature[] =>
+  list(value, "sign").map((entry) => {
+    const sign = record(entry, "sign");
+    return {
+      chain: text(sign.chain, "sign.chain"),
+      part: word(sign.part, "sign.part"),
+      text: text(sign.text, "sign.text"),
+    };
+  });
+
+const parseLines = (value: unknown): AomiRuleChangeLine[] =>
+  list(value, "lines").map((entry) => {
+    const line = record(entry, "line");
+    return {
+      text: text(line.text, "line.text"),
+      was: orNull(line.was),
+      looser: line.looser === true,
+    };
+  });
 
 export function parseRuleChange(value: unknown): AomiRuleChange {
-  const record = asRecord(value);
-  if (!record) throw invalid("change must be an object");
-  const state = CHANGE_STATES.find((known) => known === record.state);
-  if (!state)
-    throw invalid(`unsupported change state: ${String(record.state)}`);
+  const change = record(value, "change");
+  const wallet = record(change.wallet, "change.wallet");
+  const by = record(change.by, "change.by");
   return {
-    id: text(record.id, "change.id"),
-    agent_wallet_id: text(record.agent_wallet_id, "change.agent_wallet_id"),
-    wallet_name: text(record.wallet_name, "change.wallet_name"),
-    lines: list(record.lines, "change.lines").map((entry) => {
-      const line = asRecord(entry);
-      return {
-        text: text(line?.text, "line.text"),
-        loosens: line?.loosens === true,
-        before: line?.before ? parseRule(line.before) : null,
-        after: line?.after ? parseRule(line.after) : null,
-      };
-    }),
-    state,
-    proposed_by:
-      typeof record.proposed_by === "string" ? record.proposed_by : "",
-    expires_at: seconds(record.expires_at, "change.expires_at"),
+    id: text(change.id, "change.id"),
+    wallet: {
+      id: text(wallet.id, "wallet.id"),
+      name: text(wallet.name, "wallet.name"),
+    },
+    state: word(change.state, "change.state"),
+    by: { kind: word(by.kind, "by.kind"), name: text(by.name, "by.name") },
+    note: orNull(change.note),
+    base: count(change.base, "change.base"),
+    made_at: count(change.made_at, "change.made_at"),
+    expires_at: numberOrNull(change.expires_at),
+    decided_at: numberOrNull(change.decided_at),
+    lines: parseLines(change.lines),
+    sign: parseSignatures(change.sign),
   };
 }
 
-export function parseWalletRules(value: unknown): AomiWalletRules {
-  const record = asRecord(value);
-  if (!record) throw invalid("rules must be an object");
+export function parseRules(value: unknown): AomiRules {
+  const response = record(value, "rules");
+  const wallet = record(response.wallet, "wallet");
+  const held = record(response.rules, "rules.rules");
+  const rules: AomiWalletRules = {
+    everywhere: list(held.everywhere, "everywhere").map(parseLimit),
+    apps: list(held.apps, "apps").map(parseEntry),
+    addresses: list(held.addresses, "addresses").map(parseEntry),
+    other_apps: word(held.other_apps, "other_apps"),
+  };
   return {
-    agent_wallet_id: text(record.agent_wallet_id, "agent_wallet_id"),
-    wallet_name: text(record.wallet_name, "wallet_name"),
-    revision: seconds(record.revision, "revision"),
-    rules: list(record.rules, "rules").map((entry) => {
-      const view = asRecord(entry);
-      return {
-        rule: parseRule(view?.rule),
-        label: text(view?.label, "rule.label"),
-        sentence: text(view?.sentence, "rule.sentence"),
-        used: text(view?.used, "rule.used"),
-        held: text(view?.held, "rule.held"),
-      };
-    }),
-    stopped_until: numberOrNull(record.stopped_until),
-    pending: asRecord(record.pending) ? parseRuleChange(record.pending) : null,
-    ...(record.ask_mode ? { ask_mode: askModeOf(record.ask_mode) } : {}),
+    wallet: {
+      id: text(wallet.id, "wallet.id"),
+      name: text(wallet.name, "wallet.name"),
+      standing: word(wallet.standing, "wallet.standing"),
+    },
+    revision: count(response.revision, "revision"),
+    rules,
+    coverage: parseCoverage(response.coverage, rules),
+    waiting: response.waiting ? parseRuleChange(response.waiting) : null,
+    read_at: Object.fromEntries(
+      Object.entries(asRecord(response.read_at) ?? {}).map(([chain, at]) => [
+        chain,
+        count(at, "read_at"),
+      ]),
+    ),
   };
 }
 
-function parseChangeResult(value: unknown): AomiRulesChangeResult {
-  const record = asRecord(value);
-  const status = record?.status;
+function parseResult(value: unknown): AomiRulesResult {
+  const result = record(value, "result");
+  const { status } = result;
   if (status !== "applied" && status !== "waiting" && status !== "unchanged")
     throw invalid(`unsupported status: ${String(status)}`);
-  return { status, rules: parseWalletRules(record?.rules) };
+  return {
+    status,
+    rules: parseRules(result.rules),
+    sign: parseSignatures(result.sign),
+  };
+}
+
+function parsePreview(value: unknown): AomiRulesPreview {
+  const preview = record(value, "preview");
+  return {
+    direction: word(preview.direction, "direction"),
+    lines: parseLines(preview.lines),
+    notes: strings(preview.notes, "notes"),
+    sign: parseSignatures(preview.sign),
+  };
 }
 
 export function parseRuleCatalog(value: unknown): AomiRuleCatalog {
-  const record = asRecord(value);
-  const strings = (value: unknown, field: string) =>
-    list(value, field).map((entry) => text(entry, field));
+  const catalog = record(value, "catalog");
   return {
-    apps: list(record?.apps, "apps").map((entry) => {
-      const app = asRecord(entry);
-      const id = text(app?.id, "app.id");
+    apps: list(catalog.apps, "apps").map((entry) => {
+      const app = record(entry, "app");
+      const id = text(app.id, "app.id");
       return {
         id,
-        label: typeof app?.label === "string" ? app.label : id,
-        chains: strings(app?.chains, "app.chains"),
-        actions: strings(app?.actions, "app.actions").filter(
+        name: optional(app.name) ?? id,
+        icon: orNull(app.icon),
+        chains: strings(app.chains, "app.chains"),
+        // A form can't offer an action it has no words for.
+        actions: strings(app.actions, "app.actions").filter(
           (action): action is AomiRuleAction =>
             (RULE_ACTIONS as readonly string[]).includes(action),
         ),
+        markets: list(app.markets, "app.markets").map((entry) => {
+          const market = record(entry, "market");
+          const id = text(market.id, "market.id");
+          return {
+            id,
+            name: optional(market.name) ?? id,
+            chains: strings(market.chains, "market.chains"),
+          };
+        }),
+        protectable: strings(app.protectable, "app.protectable"),
       };
     }),
-    tokens: list(record?.tokens, "tokens").map((entry) => {
-      const token = asRecord(entry);
+    tokens: list(catalog.tokens, "tokens").map((entry) => {
+      const token = record(entry, "token");
       return {
-        id: text(token?.id, "token.id"),
-        symbol: text(token?.symbol, "token.symbol"),
-        name: typeof token?.name === "string" ? token.name : "",
-        icon: typeof token?.icon === "string" ? token.icon : null,
-        chains: strings(token?.chains, "token.chains"),
+        id: text(token.id, "token.id"),
+        symbol: text(token.symbol, "token.symbol"),
+        name: optional(token.name) ?? "",
+        icon: orNull(token.icon),
+        chains: strings(token.chains, "token.chains"),
+      };
+    }),
+    chains: list(catalog.chains, "chains").map((entry) => {
+      const chain = record(entry, "chain");
+      const id = text(chain.id, "chain.id");
+      return {
+        id,
+        name: optional(chain.name) ?? id,
+        protectable: chain.protectable === true,
       };
     }),
   };
 }
 
-/** An agent wallet's rules, the catalog they pick from, and rule changes. */
+type Signal = { signal?: AbortSignal };
+
+/** An agent wallet's rules, their changes, and the catalog they pick from. */
 export class AccountRulesTransport {
   constructor(private readonly requestResponse: RequestResponse) {}
 
-  /** The wallet's rules and any waiting change. */
-  async get(
-    agentWalletId: string,
-    options: { signal?: AbortSignal } = {},
-  ): Promise<AomiWalletRules> {
-    return parseWalletRules(
-      await this.request("GET", rulePaths.wallet(agentWalletId), options),
+  async get(walletId: string, options: Signal = {}): Promise<AomiRules> {
+    return parseRules(
+      await this.request("GET", rulePaths.wallet(walletId), options),
     );
   }
 
   /**
-   * Change the rules. A change that only takes power away answers `applied`;
-   * any other answers `waiting`, with the change in `rules.pending`.
+   * Save the full new rules, as their owner. Edit what `rulesDraft` gives.
+   * Fails with `rules_changed` when the rules moved since they were read.
    */
-  async change(
-    agentWalletId: string,
-    request: AomiRulesChangeRequest,
-    options: { signal?: AbortSignal } = {},
-  ): Promise<AomiRulesChangeResult> {
-    return parseChangeResult(
-      await this.request("POST", rulePaths.wallet(agentWalletId), {
+  async save(
+    walletId: string,
+    draft: AomiRulesDraft,
+    options: Signal = {},
+  ): Promise<AomiRulesResult> {
+    return parseResult(
+      await this.request("POST", rulePaths.wallet(walletId), {
         ...options,
-        body: request,
+        body: draft,
+      }),
+    );
+  }
+
+  /** What saving this draft would change, for a form. */
+  async preview(
+    walletId: string,
+    draft: AomiRulesDraft,
+    options: Signal = {},
+  ): Promise<AomiRulesPreview> {
+    return parsePreview(
+      await this.request("POST", rulePaths.preview(walletId), {
+        ...options,
+        body: draft,
       }),
     );
   }
 
   /**
-   * Add `rule` to the rules as read in `held`, or put it in place of the one
-   * with its id. Fails with `rules_changed` when they moved since.
-   */
-  save(held: AomiWalletRules, rule: AomiRule) {
-    return this.write(held, (rules) => withRule(rules, rule));
-  }
-
-  /** Remove the rule with this id from the rules as read in `held`. */
-  remove(held: AomiWalletRules, id: string) {
-    return this.write(held, (rules) => withoutRule(rules, id));
-  }
-
-  /**
-   * Save the rule that lets a reviewed request go: a new one, or the limit the
-   * request went over (one of the review's `limits`), raised. Fails with
-   * `rules_changed` when that limit is no longer the one reviewed.
-   */
-  async allow(
-    agentWalletId: string,
-    allow: AomiRule,
-    limits: readonly AomiRuleLimitUse[],
-  ): Promise<AomiRulesChangeResult> {
-    const held = await this.get(agentWalletId);
-    // An ended rule covers nothing, so the review did not count it.
-    const now = held.rules.find(
-      ({ rule: { id, until } }) =>
-        id === allow.id && (until === undefined || until > Date.now() / 1000),
-    )?.rule;
-    const reviewed = limits.find((line) => line.rule === allow.id);
-    if (
-      Boolean(now) !== Boolean(reviewed) ||
-      now?.limit?.amount !== reviewed?.limit
-    )
-      throw new AomiApiError(
-        409,
-        RULE_ERROR_CODES.changed,
-        "The rules changed since this request was reviewed",
-      );
-    return this.save(held, now ? { ...now, limit: allow.limit } : allow);
-  }
-
-  private write(
-    held: AomiWalletRules,
-    edit: (rules: AomiRule[]) => AomiRule[],
-  ) {
-    return this.change(held.agent_wallet_id, {
-      rules: edit(held.rules.map(({ rule }) => rule)),
-      revision: held.revision,
-    });
-  }
-
-  /**
-   * Ask the owner for a change, from an app the owner signed in to. Only the
-   * owner's own session may `change` rules. Answers as `change` does.
+   * Change the rules from an app the owner signed in to. A stricter change
+   * answers `applied`; any other answers `waiting` for the owner, who finds it
+   * at `ruleChangePath(result.rules.waiting.id)`.
    */
   async propose(
-    agentWalletId: string,
-    proposal: AomiRulesProposal,
-  ): Promise<AomiRulesChangeResult> {
-    return parseChangeResult(
-      await this.request("POST", rulePaths.propose(agentWalletId), {
-        body: proposal,
+    walletId: string,
+    { note, ...draft }: AomiRulesDraft & { note?: string },
+    options: Signal = {},
+  ): Promise<AomiRulesResult> {
+    return parseResult(
+      await this.request("POST", rulePaths.propose(walletId), {
+        ...options,
+        body: { ...draft, ...(note ? { note } : {}) },
       }),
     );
   }
 
-  /** What the wallet did lately that its rules counted, newest first. */
-  async history(
-    agentWalletId: string,
-    options: { signal?: AbortSignal } = {},
-  ): Promise<AomiRuleHistoryLine[]> {
-    const record = asRecord(
-      await this.request("GET", rulePaths.history(agentWalletId), options),
+  /** A page of the changes made and asked for, newest first. */
+  async changes(
+    walletId: string,
+    { before, ...options }: Signal & { before?: string } = {},
+  ): Promise<AomiRuleChanges> {
+    const page = record(
+      await this.request("GET", rulePaths.changes(walletId), {
+        ...options,
+        query: before ? { before } : undefined,
+      }),
+      "changes",
     );
-    return list(record?.history, "history") as AomiRuleHistoryLine[];
+    return {
+      changes: list(page.changes, "changes").map(parseRuleChange),
+      next: orNull(page.next),
+    };
   }
 
-  /** The apps and tokens a rule can name. */
-  async catalog(
-    options: { signal?: AbortSignal } = {},
-  ): Promise<AomiRuleCatalog> {
+  /** The apps, tokens and chains a rule can name. */
+  async catalog(options: Signal = {}): Promise<AomiRuleCatalog> {
     return parseRuleCatalog(
       await this.request("GET", rulePaths.catalog, options),
     );
   }
 
-  /** One rule change by id, open or decided. */
+  /** One rule change, open or decided. */
   async getChange(
     changeId: string,
-    options: { signal?: AbortSignal } = {},
+    options: Signal = {},
   ): Promise<AomiRuleChange> {
     return parseRuleChange(
       await this.request("GET", rulePaths.change(changeId), options),
     );
   }
 
-  /** Approve a waiting change. */
-  async approveChange(changeId: string): Promise<AomiWalletRules> {
-    return parseWalletRules(
-      await this.request("POST", rulePaths.approve(changeId), { body: {} }),
-    );
-  }
-
-  /** Decline a waiting change; the rules stay as they are. */
-  async declineChange(changeId: string): Promise<AomiWalletRules> {
-    return parseWalletRules(
-      await this.request("POST", rulePaths.decline(changeId), { body: {} }),
+  /** Answer a waiting change, as its owner. A declined one changes no rule. */
+  async answerChange(
+    changeId: string,
+    answer: "approve" | "decline",
+  ): Promise<AomiRulesResult> {
+    return parseResult(
+      await this.request("POST", rulePaths.change(changeId), {
+        body: { answer },
+      }),
     );
   }
 

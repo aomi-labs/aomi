@@ -544,6 +544,9 @@ const wallets = (
   ...extra,
 });
 
+const rules = (path: RegExp, methods: Route["methods"]): Route =>
+  wallets(path, methods, { operation: "account.rules" });
+
 /** A portal session, or an OAuth client holding aomi:act. */
 const AGENT_WALLET_WRITE = {
   capability: "portal_session",
@@ -688,44 +691,26 @@ export const ROUTES: readonly Route[] = [
   wallets(/^\/v1\/account\/agent-wallets\/[^/]+\/withdraw$/, {
     POST: PORTAL_SESSION,
   }),
-  // Wallet rules: anyone with aomi:read sees them, only the owner's own
-  // session changes them, and a click-approval needs a recent portal sign-in.
-  wallets(
-    /^\/v1\/account\/agent-wallets\/[^/]+\/rules$/,
-    { GET: "aomi:read", POST: OWNER_SESSION },
-    { operation: "account.rules" },
-  ),
-  wallets(
-    /^\/v1\/account\/agent-wallets\/[^/]+\/rules\/history$/,
-    { GET: "aomi:read" },
-    { operation: "account.rules" },
-  ),
-  // An agent client asks for a change; the backend files it for the owner.
-  wallets(
-    /^\/v1\/account\/agent-wallets\/[^/]+\/rules\/propose$/,
-    { POST: "aomi:act" },
-    { operation: "account.rules" },
-  ),
-  wallets(
-    /^\/v1\/account\/rules\/catalog$/,
-    { GET: "aomi:read" },
-    { operation: "account.rules" },
-  ),
-  wallets(
-    /^\/v1\/account\/rule-changes\/[^/]+$/,
-    { GET: "aomi:read" },
-    { operation: "account.rules" },
-  ),
-  wallets(
-    /^\/v1\/account\/rule-changes\/[^/]+\/approve$/,
-    { POST: OWNER_SESSION },
-    { operation: "account.rules" },
-  ),
-  wallets(
-    /^\/v1\/account\/rule-changes\/[^/]+\/decline$/,
-    { POST: OWNER_SESSION },
-    { operation: "account.rules" },
-  ),
+  // Wallet rules: a connection reads and proposes, the owner sees every
+  // change, and only the owner's own session saves rules or answers one.
+  rules(/^\/v1\/account\/wallets\/[^/]+\/rules$/, {
+    GET: "aomi:read",
+    POST: OWNER_SESSION,
+  }),
+  rules(/^\/v1\/account\/wallets\/[^/]+\/rules\/preview$/, {
+    POST: OWNER_SESSION,
+  }),
+  rules(/^\/v1\/account\/wallets\/[^/]+\/rules\/propose$/, {
+    POST: "aomi:act",
+  }),
+  rules(/^\/v1\/account\/wallets\/[^/]+\/rules\/changes$/, {
+    GET: settings,
+  }),
+  rules(/^\/v1\/account\/rules\/catalog$/, { GET: "aomi:read" }),
+  rules(/^\/v1\/account\/rule-changes\/[^/]+$/, {
+    GET: settings,
+    POST: OWNER_SESSION,
+  }),
   wallets(/^\/v1\/account\/pause-all$/, { PUT: PORTAL_SESSION }),
   wallets(/^\/v1\/account\/connection-settings\/[^/]+$/, {
     PUT: PORTAL_SESSION,

@@ -81,10 +81,10 @@ describe("aomi.account", () => {
     const { aomi, calls } = backend({
       "POST /v1/account/agent-wallets": () =>
         Response.json({ id: "aw_1", name: "Trading" }),
-      "POST /v1/account/agent-wallets/aw_1/rules/propose": () =>
+      "POST /v1/account/wallets/aw_1/rules/propose": () =>
         Response.json({
           status: "waiting",
-          rules: { pending: { id: "ch_1" } },
+          rules: { waiting: { id: "ch_1" } },
         }),
     });
     const wallet = await aomi.account.wallets.createAgentWallet({
@@ -102,7 +102,7 @@ describe("aomi.account", () => {
     const { aomi, calls } = backend({
       "POST /v1/account/agent-wallets": () =>
         Response.json({ id: "aw_1", name: "Trading" }),
-      "POST /v1/account/agent-wallets/aw_1/rules/propose": vi
+      "POST /v1/account/wallets/aw_1/rules/propose": vi
         .fn()
         .mockReturnValueOnce(
           Response.json({ error: "scope_denied" }, { status: 403 }),
@@ -110,7 +110,7 @@ describe("aomi.account", () => {
         .mockReturnValueOnce(
           Response.json({
             status: "waiting",
-            rules: { pending: { id: "ch_2" } },
+            rules: { waiting: { id: "ch_2" } },
           }),
         ),
     });
@@ -341,75 +341,6 @@ describe("aomi.account", () => {
       "/api/account/packages/7/secrets/KEY?account=acct%201",
       "/api/account/packages/7?account=acct%201",
     ]);
-  });
-
-  it("raises the limit a request went over, and only while it is the one reviewed", async () => {
-    const uni = {
-      id: "uni",
-      action: "spend" as const,
-      token: "usdc",
-      limit: { amount: "200", per: "day" as const },
-      place: { kind: "app" as const, id: "uniswap" },
-    };
-    const any = { id: "any", place: { kind: "any_app" as const } };
-    const rules = (held: object[]) => ({
-      agent_wallet_id: "aw_1",
-      wallet_name: "Trading",
-      revision: 2,
-      rules: held.map((rule) => ({
-        rule,
-        label: "",
-        sentence: "",
-        used: "0",
-        held: "0",
-      })),
-      stopped_until: null,
-      pending: null,
-    });
-    const named = { ...uni, name: "Swaps" };
-    const { aomi, calls } = backend({
-      "GET /v1/account/agent-wallets/aw_1/rules": vi
-        .fn()
-        .mockReturnValueOnce(Response.json(rules([any, named])))
-        .mockReturnValueOnce(
-          Response.json(
-            rules([any, { ...uni, limit: { amount: "50", per: "day" } }]),
-          ),
-        )
-        .mockReturnValueOnce(Response.json(rules([any])))
-        .mockReturnValueOnce(
-          Response.json(rules([{ ...any, until: 4_000_000_000 }])),
-        ),
-      "POST /v1/account/agent-wallets/aw_1/rules": () =>
-        Response.json({ status: "waiting", rules: rules([any, named]) }),
-    });
-    const raised = { ...uni, limit: { amount: "270", per: "day" as const } };
-    const reviewed = [
-      {
-        rule: "uni",
-        label: "",
-        symbol: "USDC",
-        limit: "200",
-        used: "120",
-        adds: "150",
-      },
-    ];
-    const allow = () => aomi.account.rules.allow("aw_1", raised, reviewed);
-
-    await expect(allow()).resolves.toMatchObject({ status: "waiting" });
-    // Only the amount moves: the name given meanwhile stays.
-    expect(calls.at(-1)?.body).toEqual({
-      rules: [any, { ...named, limit: raised.limit }],
-      revision: 2,
-    });
-    // Lowered or removed since, or a grant added where there was none:
-    // nothing is written.
-    for (const _ of ["lowered", "removed"])
-      await expect(allow()).rejects.toMatchObject({ code: "rules_changed" });
-    await expect(
-      aomi.account.rules.allow("aw_1", any, []),
-    ).rejects.toMatchObject({ code: "rules_changed" });
-    expect(calls.filter(({ method }) => method === "POST")).toHaveLength(1);
   });
 
   it("reads credits and the statement", async () => {

@@ -1,56 +1,279 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
-  askName,
-  limitName,
-  type AomiCommitRules,
-  type AomiRuleAsk,
+  AccountRulesTransport,
+  limitPlace,
+  limitUse,
+  parseRuleCatalog,
+  parseRuleChange,
+  parseRules,
+  rulesDraft,
+  type AomiRuleAccess,
 } from "./rules";
 
-const limit = (label: string, rule = "r1") => ({
-  rule,
-  label,
-  symbol: "USDC",
-  limit: "0.03",
-  used: "0",
-  adds: "0.04",
+const none = { on_chain: [], waiting: [] };
+const access = (value: AomiRuleAccess) => ({
+  value,
+  text: value === "run" ? "Runs without asking" : "Asks you first",
+  ...none,
+  you_sign: [],
 });
-const ask = (reason: string, title: string, id?: string) =>
-  ({ reason, title, allow: id && { id } }) as unknown as AomiRuleAsk;
+const TO = "0x4E270000000000000000000000000000000000001";
 
-describe("a limit's short name", () => {
-  it.each([
-    ["Aave · 0.03 USDC a day", "Aave today"],
-    ["Aave · take out 500 USDC a week", "Aave this week"],
-    ["Uniswap · 9 USDC in total", "Uniswap in total"],
-    ["Any app · 100 USDC per transaction", "Any app per transaction"],
-    ["Rule b", "Rule b"],
-  ])("reads %s as %s", (label, name) => {
-    expect(limitName(limit(label)).name).toBe(name);
-  });
-});
-
-describe("an ask's short name", () => {
-  const rules = {
-    asks: [],
-    limits: [
-      limit("Any app · 100 USDC per transaction", "any"),
-      limit("Aave · 0.03 USDC a day", "aave"),
+const RULES = {
+  wallet: { id: "aw_1", name: "Trading", standing: "active" },
+  revision: 3,
+  rules: {
+    everywhere: [
+      {
+        id: "e1",
+        action: "spend",
+        token: "usdc",
+        amount: "200",
+        per: "week",
+        since: 5,
+      },
     ],
-  } as AomiCommitRules;
+    apps: [
+      {
+        who: "aave",
+        chains: ["eip155:8453"],
+        access: "run",
+        limits: [
+          {
+            id: "a1",
+            action: "spend",
+            token: "usdc",
+            amount: "100",
+            per: "week",
+            position: "usdc-base",
+            since: 6,
+          },
+        ],
+      },
+    ],
+    addresses: [
+      {
+        who: TO,
+        name: "Rent",
+        chains: ["eip155:8453"],
+        access: "ask",
+        limits: [
+          {
+            id: "s1",
+            action: "send",
+            token: "usdc",
+            amount: "50",
+            per: "transaction",
+            since: 7,
+          },
+        ],
+      },
+    ],
+    other_apps: "run",
+  },
+  coverage: {
+    everywhere: [
+      {
+        id: "e1",
+        text: "Spend 200 USDC a week",
+        used: "85",
+        left: "115",
+        ...none,
+      },
+    ],
+    apps: [
+      {
+        app: "aave",
+        name: "Aave",
+        chains: ["eip155:8453"],
+        access: access("run"),
+        limits: [
+          {
+            id: "a1",
+            text: "Spend 100 USDC a week in USDC on Base",
+            used: "120",
+            left: "0",
+            ...none,
+          },
+        ],
+      },
+    ],
+    addresses: [
+      {
+        address: TO,
+        name: "Rent",
+        chains: ["eip155:8453"],
+        access: access("ask"),
+        limits: [{ id: "s1", text: "Send 50 USDC per transaction", ...none }],
+      },
+    ],
+    other_apps: access("run"),
+    unread: [],
+  },
+  waiting: null,
+  read_at: {},
+};
 
-  it.each([
-    ["Over your Aave limit", "aave"],
-    ["Over your limit", "any"],
-    ["Over your limit", undefined],
-  ])("is %s", (name, id) => {
-    expect(
-      askName(rules, ask("over_rule", "Above your rule · 0.01 USDC over", id)),
-    ).toBe(name);
+const CHANGE = {
+  id: "ch_1",
+  wallet: { id: "aw_1", name: "Trading" },
+  state: "waiting",
+  by: { kind: "agent", name: "Claude" },
+  note: null,
+  base: 3,
+  made_at: 10,
+  expires_at: 20,
+  decided_at: null,
+  lines: [
+    {
+      text: "Spend 150 USDC a week",
+      was: "Spend 100 USDC a week",
+      looser: true,
+    },
+  ],
+  sign: [],
+};
+
+describe("reading rules", () => {
+  it("keeps what the server sent", () => {
+    expect(parseRules({ ...RULES, waiting: CHANGE })).toEqual({
+      ...RULES,
+      waiting: CHANGE,
+    });
   });
 
-  it("is what the server calls anything else", () => {
-    expect(askName(rules, ask("new_address", "New address · 0x9a1b…"))).toBe(
-      "New address",
+  it("keeps a word it does not know, and its text", () => {
+    const newer = structuredClone(RULES);
+    newer.rules.apps[0]!.access = "sometimes";
+    newer.coverage.apps[0]!.access = {
+      ...access("run"),
+      value: "sometimes" as AomiRuleAccess,
+      text: "Runs on weekdays",
+    };
+    const rules = parseRules(newer);
+    expect(rules.coverage.apps[0]!.access.text).toBe("Runs on weekdays");
+    expect(rulesDraft(rules).rules.apps[0]!.access).toBe("sometimes");
+    expect(parseRuleChange({ ...CHANGE, state: "undone" }).state).toBe(
+      "undone",
     );
+  });
+
+  it("fails instead of showing fewer rules than there are", () => {
+    const short = structuredClone(RULES);
+    short.coverage.apps = [];
+    expect(() => parseRules(short)).toThrow("coverage must have the rows");
+    expect(() => parseRules({})).toThrow("Invalid rules response");
+    expect(() => parseRules({ ...RULES, rules: undefined })).toThrow();
+  });
+
+  it("offers no action it has no words for", () => {
+    const app = {
+      id: "aave",
+      name: "Aave",
+      icon: null,
+      chains: [],
+      actions: ["spend", "lend"],
+      markets: [],
+      protectable: [],
+    };
+    expect(
+      parseRuleCatalog({ apps: [app], tokens: [], chains: [] }).apps[0]!
+        .actions,
+    ).toEqual(["spend"]);
+  });
+});
+
+describe("a draft", () => {
+  const rules = parseRules(RULES);
+
+  it("is the full rules without what only the server sets", () => {
+    const draft = rulesDraft(rules);
+    expect(draft.revision).toBe(3);
+    expect(JSON.stringify(draft)).not.toContain("since");
+    expect(draft.rules.apps[0]!.limits[0]).toEqual({
+      id: "a1",
+      action: "spend",
+      token: "usdc",
+      amount: "100",
+      per: "week",
+      position: "usdc-base",
+    });
+    // Editing it leaves the rules that were read alone.
+    draft.rules.apps[0]!.limits[0]!.amount = "1";
+    draft.rules.everywhere.pop();
+    expect(rules.rules.apps[0]!.limits[0]!.amount).toBe("100");
+    expect(rules.rules.everywhere).toHaveLength(1);
+  });
+
+  it("finds where a limit stands", () => {
+    expect(
+      ["e1", "a1", "s1", "gone"].map((id) => limitPlace(rules.rules, id)),
+    ).toEqual([
+      { kind: "everywhere" },
+      { kind: "app", who: "aave" },
+      { kind: "address", who: TO },
+      null,
+    ]);
+  });
+
+  it("measures how full a limit is", () => {
+    expect(limitUse({ amount: "200" }, { used: "85" })).toBe(0.425);
+    expect(limitUse({ amount: "100" }, { used: "120" })).toBe(1);
+    expect(limitUse({ amount: "50" }, {})).toBeNull();
+  });
+});
+
+describe("the requests", () => {
+  const transport = (answer: unknown) => {
+    const send = vi.fn(async (..._args: unknown[]) => Response.json(answer));
+    return { send, rules: new AccountRulesTransport(send as never) };
+  };
+  const draft = rulesDraft(parseRules(RULES));
+
+  it("asks for a change with a note, and leaves an empty note out", async () => {
+    const { send, rules } = transport({
+      status: "waiting",
+      rules: { ...RULES, waiting: CHANGE },
+      sign: [],
+    });
+    const result = await rules.propose("aw 1", { ...draft, note: "more" });
+    expect(result.rules.waiting?.id).toBe("ch_1");
+    expect(send.mock.lastCall).toMatchObject([
+      "POST",
+      "/v1/account/wallets/aw%201/rules/propose",
+      { body: { ...draft, note: "more" } },
+    ]);
+    await rules.propose("aw 1", { ...draft, note: "" });
+    expect(send.mock.lastCall?.[2]).toMatchObject({ body: draft });
+    expect(JSON.stringify(send.mock.lastCall?.[2])).not.toContain("note");
+  });
+
+  it("previews, answers and pages", async () => {
+    const preview = {
+      direction: "looser",
+      lines: CHANGE.lines,
+      notes: ["Aave now runs without asking."],
+      sign: [],
+    };
+    const one = transport(preview);
+    await expect(one.rules.preview("aw_1", draft)).resolves.toEqual(preview);
+
+    const two = transport({ status: "applied", rules: RULES, sign: [] });
+    await two.rules.answerChange("ch_1", "approve");
+    expect(two.send.mock.lastCall).toMatchObject([
+      "POST",
+      "/v1/account/rule-changes/ch_1",
+      { body: { answer: "approve" } },
+    ]);
+
+    const three = transport({ changes: [CHANGE], next: "ch_1" });
+    await expect(
+      three.rules.changes("aw_1", { before: "ch_9" }),
+    ).resolves.toEqual({ changes: [CHANGE], next: "ch_1" });
+    expect(three.send.mock.lastCall).toMatchObject([
+      "GET",
+      "/v1/account/wallets/aw_1/rules/changes",
+      { query: { before: "ch_9" } },
+    ]);
   });
 });

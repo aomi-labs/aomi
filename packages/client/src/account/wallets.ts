@@ -24,6 +24,7 @@ import {
   type AomiAgentWalletWithdraw,
   type AomiAgentWallets,
 } from "./agent-wallets";
+import { ruleChangePath, rulePaths } from "./rule-paths";
 import type { components } from "../generated/agent-v1/types";
 import type {
   AomiHttpMethod,
@@ -159,15 +160,16 @@ export class AccountWalletsTransport {
 
   /** Propose Instant for this OAuth connection and return the portal path where the owner approves. */
   async requestInstant(walletId: string): Promise<string> {
-    const path = `${agentWalletPaths.wallet(walletId)}/rules/propose`;
     const proposal = asRecord(
-      await this.request("POST", path, { body: { instant_here: true } }),
+      await this.request("POST", rulePaths.propose(walletId), {
+        body: { instant_here: true },
+      }),
     );
-    const pending = asRecord(asRecord(proposal?.rules)?.pending);
-    const id = stringValue(pending?.id);
+    const waiting = asRecord(asRecord(proposal?.rules)?.waiting);
+    const id = stringValue(waiting?.id);
     if (proposal?.status !== "waiting" || !id)
-      throw invalid("expected a pending Instant approval");
-    return `/rules/${encodeURIComponent(id)}`;
+      throw invalid("expected a waiting Instant approval");
+    return ruleChangePath(id);
   }
 
   /**
