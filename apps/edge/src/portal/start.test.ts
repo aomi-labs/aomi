@@ -61,7 +61,8 @@ it.each([
 });
 
 it("sends a new browser from home to onboarding with its campaign tags", async () => {
-  for (const query of ["", "?utm_source=x&utm_campaign=y"]) {
+  const clicks = ["gclid", "fbclid", "twclid", "ttclid", "msclkid", "gbraid", "wbraid"];
+  for (const query of ["", "?utm_source=x&utm_campaign=y", ...clicks.map((id) => `?${id}=x`)]) {
     const response = await open(`/${query}`);
     expect(response.status).toBe(302);
     expect(response.headers.get("location")).toBe(`/start${query}`);

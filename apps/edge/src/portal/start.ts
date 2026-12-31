@@ -27,6 +27,9 @@ export function answerStart(request: Request): Response | null {
   return redirect(`/${search}`);
 }
 
+/** Campaign tags and the click IDs ad networks add. */
+const CAMPAIGN = /^utm_|clk?id$|^[gw]braid$/;
+
 /**
  * Sends a new browser that opens the home page to onboarding; null opens home.
  * A link with any query but campaign tags has a purpose of its own.
@@ -34,7 +37,7 @@ export function answerStart(request: Request): Response | null {
 export function answerHome(request: Request): Response | null {
   const { searchParams, search } = new URL(request.url);
   const page = request.method === "GET" && request.headers.get("accept")?.includes("text/html");
-  if (!page || known(request) || [...searchParams.keys()].some((key) => !key.startsWith("utm_")))
+  if (!page || known(request) || [...searchParams.keys()].some((key) => !CAMPAIGN.test(key)))
     return null;
   return redirect(`/start${search}`);
 }

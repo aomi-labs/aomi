@@ -360,8 +360,8 @@ transcript. The flag selects presentation only.
 The Edge (`apps/edge/src/portal/start.ts`) decides who reaches `/start`. A
 browser it knows gets a 302 to `/` with the query kept. A browser it does not
 know gets a 302 from `/` to `/start` when the page load has no query or only
-`utm_*` tags. Any other query keeps the ordinary home. It knows a browser by
-any Better Auth session cookie, whether or not the session is still valid, or
+campaign tags: `utm_*` and ad click IDs such as `gclid`. Any other query keeps
+the ordinary home. It knows a browser by any Better Auth session cookie, whether or not the session is still valid, or
 by `aomi-seen` (`__Host-` prefixed on HTTPS, `HttpOnly`, value `1`, 400 days,
 renewed on every page load). The Edge sets `aomi-seen` when a response starts a
 session, which covers sign-in and a guest's first message, and when the page
