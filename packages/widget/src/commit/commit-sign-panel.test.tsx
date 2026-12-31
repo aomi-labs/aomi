@@ -761,6 +761,47 @@ describe("CommitSignPanel · sequential batch", () => {
     expect(screen.queryByRole("button", { name: SEND })).toBeNull();
   });
 
+  it("can approve a scheduled swap whose call carries its sealed quote", async () => {
+    const [approve, swap] = batchReview.request.transactions;
+    const member = (index: number) =>
+      parked({
+        commit_id: index ? second : ref,
+        batch: batch(index),
+        review: {
+          ...batchReview,
+          request: {
+            ...batchReview.request,
+            transactions: [
+              approve,
+              { ...swap, guard_evidence: { httpRecord: { status: 200 } } },
+            ],
+          },
+        } as unknown as CommitRefView["review"],
+      });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof globalThis.fetch>(async (input) => {
+        const path = String(input);
+        if (path.includes(ref)) return Response.json(member(0));
+        if (path.includes(second)) return Response.json(member(1));
+        return Response.json({ connections: [] });
+      }),
+    );
+    const run: WorkflowRun = {
+      ...receipt,
+      source: "schedule",
+      thread_id: "cli-thread",
+      parent_thread_id: null,
+      status: "awaiting_approval",
+    };
+    render(<RunReview run={run} close={vi.fn()} />);
+    expect(
+      await screen.findByRole("button", { name: /^Approve/ }),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Reject/ })).toBeTruthy();
+    expect(screen.queryByText(/no review to show/)).toBeNull();
+  });
+
   it("keeps one Send through a receipt update while the wallet is open", async () => {
     const views = new Map([
       [ref, leg(0)],
