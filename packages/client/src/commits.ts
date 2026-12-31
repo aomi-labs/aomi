@@ -3,6 +3,7 @@ import { parseChainId } from "./wallet-utils";
 import type { AomiServiceLocation } from "./service-location";
 import type { AomiClient } from "./client";
 import { isAomiError } from "./api-error";
+import type { AomiOwnerSign } from "./account/protection";
 import { isDomainOnlyChain } from "./wallet/signing-domain";
 import { normalizeEvmWalletTarget } from "./wallet/target";
 import type { EvmWallet, Wallets } from "./wallet/types";
@@ -100,7 +101,10 @@ export type MessageReview = {
   expires_at?: number;
   warning?: string;
 };
-export type CommitView = components["schemas"]["CommitView"];
+export type CommitView = components["schemas"]["CommitView"] & {
+  /** The wallet's owner signs this one: the chain asks for it. */
+  owner_sign?: AomiOwnerSign;
+};
 export type CommitState = CommitView["state"];
 export type SignableCommit = components["schemas"]["SignableCommit"];
 export type CommitAction = NonNullable<CommitView["action"]>;

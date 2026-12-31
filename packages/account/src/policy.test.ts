@@ -118,6 +118,8 @@ const NO_OAUTH: Record<string, string> = {
   "GET account.rules /v1/account/wallets/x/rules/changes": "the owner's list, with what other clients asked for",
   "GET account.rules /v1/account/rule-changes/x": "the owner reads a change; a client sees its own in the rules",
   "POST account.rules /v1/account/rule-changes/x": "only the owner answers a rule change",
+  "POST account.protection /v1/account/wallets/x/protection/submit": "only the owner signs their wallet's protection",
+  "POST account.protection /v1/account/commits/x/owner-sign": "the owner signs this trade themselves",
   "PUT account.wallets /v1/account/pause-all": "the owner's stop switch, also over this client",
   "PUT account.wallets /v1/account/connection-settings/x": "a client must not widen its own connection",
   "PUT account.wallets /v1/account/connections/x/wallets": "a client must not widen its own connection",

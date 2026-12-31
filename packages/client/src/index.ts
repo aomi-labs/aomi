@@ -521,6 +521,29 @@ export {
   positionDelta,
   rulesDraft,
 } from "./account/rules";
+export {
+  AccountProtectionTransport,
+  PROTECTION_ERROR_CODES,
+} from "./account/protection";
+export type {
+  AomiOwnerSign,
+  AomiOwnerSignAnswer,
+  AomiProtection,
+  AomiProtectionChain,
+  AomiProtectionMark,
+  AomiProtectionOwner,
+  AomiProtectionOwners,
+  AomiProtectionPartState,
+  AomiProtectionPlan,
+  AomiProtectionPlanLine,
+  AomiProtectionPrepare,
+  AomiProtectionStep,
+  AomiProtectionStepLine,
+  AomiProtectionSubmit,
+  AomiSignPayload,
+  AomiSignResult,
+  AomiToSignNow,
+} from "./account/protection";
 export { ruleChangePath } from "./account/rule-paths";
 export type {
   AomiCommitRules,

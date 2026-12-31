@@ -547,6 +547,9 @@ const wallets = (
 const rules = (path: RegExp, methods: Route["methods"]): Route =>
   wallets(path, methods, { operation: "account.rules" });
 
+const protection = (path: RegExp, methods: Route["methods"]): Route =>
+  wallets(path, methods, { operation: "account.protection" });
+
 /** A portal session, or an OAuth client holding aomi:act. */
 const AGENT_WALLET_WRITE = {
   capability: "portal_session",
@@ -711,6 +714,19 @@ export const ROUTES: readonly Route[] = [
     GET: settings,
     POST: OWNER_SESSION,
   }),
+  // On-chain protection: a connection reads it, only the owner's own session
+  // prepares and submits a signature, for a wallet or for one trade.
+  protection(/^\/v1\/account\/wallets\/[^/]+\/protection$/, {
+    GET: "aomi:read",
+  }),
+  protection(
+    /^\/v1\/account\/wallets\/[^/]+\/protection\/(?:prepare|submit)$/,
+    { POST: OWNER_SESSION },
+  ),
+  protection(
+    new RegExp(`^\\/v1\\/account\\/commits\\/${REF}\\/owner-sign(?:\\/submit)?$`),
+    { POST: OWNER_SESSION },
+  ),
   wallets(/^\/v1\/account\/pause-all$/, { PUT: PORTAL_SESSION }),
   wallets(/^\/v1\/account\/connection-settings\/[^/]+$/, {
     PUT: PORTAL_SESSION,

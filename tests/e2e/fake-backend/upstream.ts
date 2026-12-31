@@ -7,7 +7,14 @@ import type {
   CreditBalance,
   CreditLedger,
 } from "../../../packages/client/src/account/credits";
+import type { AomiSignResult } from "../../../packages/client/src/account/protection";
 import type { AomiRulesProposal } from "../../../packages/client/src/account/rules";
+import {
+  FakeProtection,
+  signed,
+  tradePayload,
+  type FakeProtectionSeed,
+} from "./protection";
 import {
   createServer,
   type IncomingMessage,
@@ -18,6 +25,7 @@ import {
   FakeRulesError,
   FakeWalletRules,
   RULE_CATALOG,
+  SOLANA,
   type FakeTrade,
 } from "./rules";
 import { readBody, sendFakeResponse } from "./server";
@@ -77,7 +85,20 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
    * with a `trade` is judged by the owner's rules each time it is read. */
   const commits = new Map<
     string,
-    { owner: string; view: unknown; trade?: FakeTrade; send?: boolean }
+    {
+      owner: string;
+      view: unknown;
+      trade?: FakeTrade;
+      send?: boolean;
+      /** The agent wallet of an owner's own Send. */
+      wallet?: string;
+      /** The chain refused it for this reason: now the owner signs. */
+      own?: string;
+      /** What the chain will say once Aomi signed. */
+      refuses?: string;
+      /** Signatures the owner gives it, one after another. */
+      signatures?: number;
+    }
   >();
   /** Each account's pause all over its agent wallets. */
   const pausedAll = new Map<string, boolean>();
@@ -95,6 +116,44 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
   /** Each account's rules, by wallet: its first one's by default. */
   const walletRules = new Map<string, Map<string, FakeWalletRules>>();
   let ruleBlocks = 0;
+  const protections = new Map<FakeWalletRules, FakeProtection>();
+  const protectionFor = (owner: string, wallet?: string) => {
+    const rules = rulesFor(owner, wallet);
+    let own = protections.get(rules);
+    if (!own) {
+      const { id } = rules.read().wallet;
+      own = new FakeProtection(
+        rules,
+        () => walletsOf(owner).find(id).addresses,
+      );
+      protections.set(rules, own);
+    }
+    return own;
+  };
+  /** Why the owner signs this one, when the wallet is theirs on that chain. */
+  const ownerSign = (
+    owner: string,
+    commit: { view: unknown; trade?: FakeTrade; send?: boolean; own?: string },
+    wallet?: string,
+  ) => {
+    const view = commit.view as { chain_family: string; chain_ref: string };
+    const chain =
+      commit.trade?.chain ??
+      (view.chain_family === "evm" ? `eip155:${view.chain_ref}` : SOLANA);
+    const owned = protectionFor(owner, wallet).ownerOn(chain);
+    if (!owned) return undefined;
+    const reason =
+      commit.own ??
+      (commit.send
+        ? "You own this wallet"
+        : commit.trade &&
+          rulesFor(owner, wallet)
+            .judge(commit.trade)
+            .reasons.find(({ needs }) => needs === "owner")?.text);
+    return reason === undefined
+      ? undefined
+      : { signer: owned.address, name: owned.name, chain, text: reason };
+  };
   const rulesFor = (owner: string, wallet: string = FIRST_WALLET.id) => {
     const own = walletRules.get(owner) ?? new Map<string, FakeWalletRules>();
     walletRules.set(owner, own);
@@ -172,7 +231,10 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
         owner: string;
         view: unknown;
         trade?: FakeTrade;
+        refuses?: string;
+        signatures?: number;
       };
+      protectionFor(seed.owner);
       // Within the rules a trade asks nobody: it goes and is counted.
       const rules = rulesFor(seed.owner);
       const goes = seed.trade && rules.judge(seed.trade).verdict === "go";
@@ -188,6 +250,8 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
         owner: seed.owner,
         view: seed.view,
         trade: goes ? undefined : seed.trade,
+        refuses: seed.refuses,
+        signatures: seed.signatures,
       });
       return json(response, 200, { state: goes ? "confirmed" : "waiting" });
     }
@@ -199,6 +263,16 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
       ) as FakeWalletsSeed & { owner: string };
       walletsOf(owner).seed(seed);
       return json(response, 200, walletsOf(owner).list());
+    }
+
+    // The wallet's protection as a test wants it.
+    if (url.pathname === "/__protection" && method === "POST") {
+      const { owner, wallet, ...seed } = JSON.parse(
+        await readBody(request),
+      ) as FakeProtectionSeed & { owner: string; wallet?: string };
+      const protection = protectionFor(owner, wallet);
+      protection.seed(seed);
+      return json(response, 200, protection.read());
     }
 
     // What the wallet's agent asks for, and the wallet's own standing.
@@ -244,6 +318,10 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
         ...(commit.trade
           ? { rules: rulesFor(principal.sub).judge(commit.trade) }
           : {}),
+        ...(() => {
+          const owner_sign = ownerSign(principal.sub, commit, commit.wallet);
+          return owner_sign ? { owner_sign } : {};
+        })(),
       } as Record<string, unknown>;
       // A portal or CLI login approves a parked commit; an OAuth connection
       // only its own, where its ask mode on the wallet is Ask in that client.
@@ -287,6 +365,40 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
             code: "commit_version_conflict",
             status: 409,
           });
+        // A tap is not enough where the chain asks for the owner.
+        if (view.owner_sign)
+          return json(response, 409, {
+            code: "commit_version_conflict",
+            status: 409,
+          });
+        // The chain says no to what Aomi let through: the owner signs it.
+        if (commit.refuses) {
+          commit.own = commit.refuses;
+          commit.refuses = undefined;
+          commit.view = {
+            ...(commit.view as object),
+            version: (view.version as number) + 1,
+            rules: {
+              ...((view.rules as object) ?? {}),
+              verdict: "owner",
+              title: commit.own,
+              reasons: [
+                {
+                  kind: "chain",
+                  needs: "owner",
+                  text: commit.own,
+                  chain: null,
+                },
+              ],
+            },
+          };
+          commit.trade = undefined;
+          return json(response, 200, {
+            ...(commit.view as object),
+            owner_sign: ownerSign(principal.sub, commit, commit.wallet),
+            can_approve: true,
+          });
+        }
         const approved = {
           ...view,
           version: (view.version as number) + 1,
@@ -314,6 +426,107 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
       return json(response, 404, {
         error: { code: "fixture_route_not_found" },
       });
+    }
+
+    // On-chain protection, and a trade the owner signs: everyone with the
+    // wallet reads it, only the owner's own session prepares and submits.
+    const protectionPath =
+      /^\/v1\/account\/wallets\/([^/]+)\/protection(?:\/(prepare|submit))?$/.exec(
+        url.pathname,
+      );
+    const signPath =
+      /^\/v1\/account\/commits\/([^/]+)\/owner-sign(\/submit)?$/.exec(
+        url.pathname,
+      );
+    if (protectionPath || signPath) {
+      const principal = verifyBearer(request, "aomi-backend");
+      record(principal);
+      if (!principal)
+        return json(response, 401, { error: { code: "invalid_token" } });
+      const reads = method === "GET" && protectionPath && !protectionPath[2];
+      if (
+        !reads &&
+        principal.auth_source !== "session" &&
+        principal.auth_source !== "cli_session"
+      )
+        return json(response, 403, { error: "scope_denied" });
+      try {
+        if (protectionPath) {
+          const [, wallet, step] = protectionPath;
+          const protection = protectionFor(principal.sub, wallet);
+          if (reads) return json(response, 200, protection.read());
+          if (method !== "POST" || !step)
+            return json(response, 404, { error: "not_found" });
+          const body = JSON.parse(await readBody(request));
+          return json(
+            response,
+            200,
+            step === "prepare"
+              ? protection.prepare(body)
+              : await protection.submit(body),
+          );
+        }
+        const [, ref, answers] = signPath!;
+        const commit = commits.get(ref!);
+        if (!commit || commit.owner !== principal.sub)
+          return json(response, 404, { code: "commit_not_found", status: 404 });
+        const view = commit.view as Record<string, unknown>;
+        const { version, result } = JSON.parse(await readBody(request)) as {
+          version: number;
+          result?: AomiSignResult;
+        };
+        const sign = ownerSign(principal.sub, commit, commit.wallet);
+        if (
+          version !== view.version ||
+          !sign ||
+          view.state !== "awaiting_approval"
+        )
+          return json(response, 409, {
+            code: "commit_version_conflict",
+            status: 409,
+          });
+        const left = commit.signatures ?? 1;
+        const next = tradePayload(sign.chain, sign.signer, `${ref}:${left}`);
+        if (!answers) return json(response, 200, next);
+        if (result!.kind === "rejected")
+          return json(response, 200, {
+            ...view,
+            owner_sign: sign,
+            can_approve: true,
+          });
+        if (!(await signed(next.payload, sign.signer, result!)))
+          return json(response, 422, { error: "protection_signature_invalid" });
+        if (left > 1) {
+          commit.signatures = left - 1;
+          return json(
+            response,
+            200,
+            tradePayload(sign.chain, sign.signer, `${ref}:${left - 1}`),
+          );
+        }
+        const { approval, ...rest } = view;
+        commit.view = {
+          ...rest,
+          version: version + 1,
+          state: "confirmed",
+          transaction_id: `0x${"ef".repeat(32)}`,
+          approval: {
+            ...(approval as object),
+            state: "approved",
+            approved_at: Math.floor(Date.now() / 1000),
+            approved_by: "portal",
+          },
+        };
+        if (commit.trade) rulesFor(principal.sub).count(commit.trade);
+        commit.trade = commit.own = commit.send = undefined;
+        return json(response, 200, commit.view);
+      } catch (error) {
+        if (error instanceof FakeWalletsError)
+          return json(response, 404, { error: "wallet_not_found" });
+        if (error instanceof FakeRulesError)
+          return json(response, error.status, { error: error.code });
+        throw error;
+      }
     }
 
     // The agent wallet's rules: the owner's own session, the Portal or a CLI
@@ -493,6 +706,7 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
               owner: principal.sub,
               view: own.withdraw(id, body, ref),
               send: true,
+              wallet: id,
             });
             return json(response, 200, { ref });
           }

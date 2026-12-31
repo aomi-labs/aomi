@@ -31,21 +31,6 @@ import { ClockIcon, KeyIcon, WarningCircleIcon } from "@/icons/ui-icons";
 import { useApprovalAuthority } from "./approval-authority";
 import { useGas } from "./gas";
 import { useSignHref, useSignUrl } from "./sign-href";
-import { shortAddress } from "@/lib/format";
-
-/**
- * The operation also points the agent wallet's own account at new code
- * (EIP-7702). The wallet runs that contract from then on, so say so first.
- */
-export function accountChangeNotices(commit: CommitView): string[] {
-  const change = commit.account_change;
-  if (!change) return [];
-  return [
-    change.from
-      ? `This also changes your agent wallet's account code (EIP-7702) from ${shortAddress(change.from)} to ${shortAddress(change.delegate)}. The wallet runs the new contract from now on.`
-      : `This also turns your agent wallet into a smart account (EIP-7702) running ${shortAddress(change.delegate)}. The wallet runs that contract from now on.`,
-  ];
-}
 
 function approvalError(error: unknown): string {
   if (error instanceof CommitStaleError)
@@ -168,7 +153,6 @@ export function ParkedReview({ commit }: { commit: CommitView }) {
         approveLabel={linkOnly ? "Sign on Aomi" : undefined}
         approveHref={linkOnly ? signUrl : undefined}
         approveDisabled={linkOnly}
-        notices={accountChangeNotices(commit)}
         status={error}
         statusIsError={Boolean(error)}
         rules={commit.rules}
@@ -391,7 +375,6 @@ export function CommitApprovePanel({
         supportedChains={supportedChains}
         approving={busy || signing}
         pendingLabel={pendingLabel}
-        notices={accountChangeNotices(view)}
         status={error}
         statusIsError={Boolean(error)}
         rules={view.rules}

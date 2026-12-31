@@ -20,12 +20,14 @@ import type {
   AomiRulesResult,
   AomiWalletRules,
 } from "../../../packages/client/src/account/rules";
+import { tokenChainLabel } from "../../../packages/client/src/package-chains";
+import type { FakeProtection } from "./protection";
 
 export const BASE = "eip155:8453";
-const ARBITRUM = "eip155:42161";
-const ETHEREUM = "eip155:1";
+export const ARBITRUM = "eip155:42161";
+export const ETHEREUM = "eip155:1";
 const EVM = [ETHEREUM, BASE, ARBITRUM];
-const SOLANA = "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
+export const SOLANA = "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
 
 const app = (
   id: string,
@@ -39,7 +41,8 @@ const app = (
   chains,
   actions: ["spend"],
   markets: [],
-  protectable: [],
+  // Every app passed the test on these chains, but Pendle.
+  protectable: id === "pendle" ? [] : chains.filter((c) => c !== ETHEREUM),
   ...extra,
 });
 const token = (id: string, symbol: string, name: string, chains: string[]) => ({
@@ -79,7 +82,7 @@ export const RULE_CATALOG: AomiRuleCatalog = {
     token("sol", "SOL", "Solana", [SOLANA]),
   ],
   chains: [
-    { id: ETHEREUM, name: "Ethereum", protectable: true },
+    { id: ETHEREUM, name: "Ethereum", protectable: false },
     { id: BASE, name: "Base", protectable: true },
     { id: ARBITRUM, name: "Arbitrum", protectable: true },
     { id: SOLANA, name: "Solana", protectable: true },
@@ -123,7 +126,7 @@ const VERBS = {
   borrow: "Borrow",
   send: "Send",
 };
-const PERS = {
+export const PERS = {
   transaction: "per transaction",
   day: "a day",
   week: "a week",
@@ -136,14 +139,15 @@ const NOW_USED = {
   total: "in total",
 };
 
-const symbolOf = (token: string) =>
+export const symbolOf = (token: string) =>
   RULE_CATALOG.tokens.find(({ id }) => id === token)?.symbol ??
   (token.includes("/") ? token : token.toUpperCase());
-const chainName = (chain: string) =>
-  RULE_CATALOG.chains.find(({ id }) => id === chain)?.name ?? chain;
+export const chainName = (chain: string) =>
+  RULE_CATALOG.chains.find(({ id }) => id === chain)?.name ??
+  tokenChainLabel(chain);
 const short = (address: string) =>
   `${address.slice(0, 6)}…${address.slice(-4)}`;
-const nameOf = (kind: Kind, { who, name }: Pick<Row, "who" | "name">) =>
+export const nameOf = (kind: Kind, { who, name }: Pick<Row, "who" | "name">) =>
   name ??
   (kind === "app"
     ? (RULE_CATALOG.apps.find(({ id }) => id === who)?.name ?? who)
@@ -173,6 +177,8 @@ const same = (a: unknown, b: unknown) =>
 
 /** One wallet's rules. Times are unix seconds. */
 export class FakeWalletRules {
+  /** Set by the wallet's `FakeProtection`: what its chains check too. */
+  protection: FakeProtection | null = null;
   private revision = 0;
   private rules: AomiWalletRules = {
     everywhere: [],
@@ -190,10 +196,20 @@ export class FakeWalletRules {
     public standing: AomiRules["wallet"]["standing"] = "active",
   ) {}
 
+  /** The rules as they are kept. */
+  get now(): AomiWalletRules {
+    return this.rules;
+  }
+
   read(): AomiRules {
     this.expire();
+    const chain = this.protection;
+    const nowhere = { on_chain: [], waiting: [] };
     const { everywhere, apps, addresses, other_apps } = this.rules;
-    const cover = (limit: AomiRuleLimit) => {
+    const cover = (
+      limit: AomiRuleLimit,
+      held: { on_chain: string[]; waiting: string[] } = nowhere,
+    ) => {
       const used = this.used.get(limit.id) ?? 0;
       return {
         id: limit.id,
@@ -204,39 +220,92 @@ export class FakeWalletRules {
               used: plain(used),
               left: plain(Math.max(0, Number(limit.amount) - used)),
             }),
-        on_chain: [],
-        waiting: [],
+        ...held,
       };
     };
-    const access = (value: AomiRuleAccess) => ({
-      value,
-      text: accessText(value),
-      on_chain: [],
-      waiting: [],
-      you_sign: [],
-    });
-    const row = (entry: AomiRuleEntry) => ({
+    // A chain that checks this wallet lets the owner sign what it does not run.
+    const access = (kind: Kind, entry: AomiRuleEntry) => {
+      const { who, chains } = entry;
+      const runs = entry.access === "run";
+      const listed = (held: Parameters<FakeProtection["appHeld"]>[0]) =>
+        kind === "app"
+          ? chain!.appHeld(held, who)
+          : chain!.addressHeld(held, who);
+      const can = (one: string) =>
+        kind === "address" || chain!.protectable(who, one);
+      const { on_chain, waiting } =
+        chain?.cover(
+          chains.filter(can),
+          (held) => listed(held) === runs,
+          // Nothing is there yet to take off the list.
+          (one) => runs || chain.ownerOn(one) !== null,
+        ) ?? nowhere;
+      const guarded = chains.filter((one) => chain?.ownerOn(one));
+      const you_sign = runs
+        ? guarded.filter((one) => !can(one))
+        : guarded.filter((one) => on_chain.includes(one) || !can(one));
+      const all = chains.length > 0 && you_sign.length === chains.length;
+      return {
+        value: entry.access,
+        text: all ? "You sign" : accessText(entry.access),
+        on_chain,
+        waiting,
+        you_sign,
+      };
+    };
+    const row = (kind: Kind, entry: AomiRuleEntry) => ({
       chains: entry.chains,
-      access: access(entry.access),
-      limits: entry.limits.map(cover),
+      access: access(kind, entry),
+      limits: entry.limits.map((limit) =>
+        cover(
+          limit,
+          kind === "address" &&
+            entry.access === "run" &&
+            limit.per !== "transaction"
+            ? chain?.cover(entry.chains, (held) =>
+                chain.addressHeld(held, entry.who, limit),
+              )
+            : undefined,
+        ),
+      ),
     });
+    const tokenChains = (token: string) =>
+      RULE_CATALOG.tokens.find(({ id }) => id === token)?.chains ?? [];
+    const rest = chain?.cover(chain.all, () => true) ?? nowhere;
     return {
       wallet: { ...this.wallet, standing: this.standing },
       revision: this.revision,
       rules: this.rules,
       coverage: {
-        everywhere: everywhere.map(cover),
+        everywhere: everywhere.map((limit) =>
+          cover(
+            limit,
+            limit.per === "transaction"
+              ? undefined
+              : chain?.cover(
+                  chain.all.filter((one) =>
+                    tokenChains(limit.token).includes(one),
+                  ),
+                  (held) => chain.limitHeld(held, limit),
+                ),
+          ),
+        ),
         apps: apps.map((entry) => ({
           app: entry.who,
           name: nameOf("app", entry),
-          ...row(entry),
+          ...row("app", entry),
         })),
         addresses: addresses.map((entry) => ({
           address: entry.who,
           ...(entry.name ? { name: entry.name } : {}),
-          ...row(entry),
+          ...row("address", entry),
         })),
-        other_apps: access(other_apps),
+        other_apps: {
+          value: other_apps,
+          text: rest.on_chain.length ? "You sign" : accessText(other_apps),
+          ...rest,
+          you_sign: rest.on_chain,
+        },
         unread: [],
       },
       waiting: this.waiting?.change ?? null,
@@ -269,7 +338,7 @@ export class FakeWalletRules {
           : "same",
       lines,
       notes,
-      sign: [],
+      sign: this.protection?.sign(next) ?? [],
     };
   }
 
@@ -301,7 +370,7 @@ export class FakeWalletRules {
       expires_at: waits ? now + 86_400 : null,
       decided_at: waits ? null : now,
       lines,
-      sign: [],
+      sign: preview.sign,
     };
     if (waits && this.waiting) this.decide(this.waiting.change, "replaced");
     this.log.push({ change, next });
@@ -309,7 +378,7 @@ export class FakeWalletRules {
     return {
       status: waits ? "waiting" : "applied",
       rules: this.read(),
-      sign: [],
+      sign: waits ? [] : preview.sign,
     };
   }
 
@@ -359,8 +428,9 @@ export class FakeWalletRules {
     }
     if (change.base !== this.revision) refuse(409, "rules_changed");
     this.decide(change, "applied");
+    const sign = this.protection?.sign(next) ?? [];
     this.apply(next);
-    return { status: "applied", rules: this.read(), sign: [] };
+    return { status: "applied", rules: this.read(), sign };
   }
 
   /** What the rules say of a trade, before it goes. */
@@ -379,6 +449,52 @@ export class FakeWalletRules {
         on_chain: false,
       }),
     );
+    // The chain has its own say: what it won't run, the owner signs.
+    const chain = this.protection?.weigh(trade.chain, trade.to, trade.token);
+    if (chain) {
+      const at = chainName(trade.chain);
+      const who = "app" in trade.to ? trade.to.app : trade.to.address;
+      const kind: Kind = "app" in trade.to ? "app" : "address";
+      const symbol = symbolOf(trade.token);
+      const asks = reasons.findIndex(({ kind }) =>
+        /^(asks|address)$/.test(kind),
+      );
+      if (!chain.runs) {
+        if (asks >= 0) reasons.splice(asks, 1);
+        reasons.unshift({
+          kind: "list",
+          needs: "owner",
+          text:
+            kind === "app"
+              ? `${nameOf(kind, { who })} isn't in your apps on ${at}`
+              : `${nameOf(kind, { who })} isn't in your addresses on ${at}`,
+          chain: trade.chain,
+        });
+      }
+      if (chain.limit) {
+        const { amount, used, per } = chain.limit;
+        const over = used + Number(trade.amount) > Number(amount);
+        checks.unshift({
+          limit: `chain-${trade.token}`,
+          name: at,
+          token: trade.token,
+          symbol,
+          amount,
+          used: plain(used),
+          asked: trade.amount,
+          over,
+          on_chain: true,
+        });
+        if (over)
+          reasons.unshift({
+            kind: "chain_limit",
+            needs: "owner",
+            text: `Over ${amount} ${symbol} ${PERS[per]} on ${at}`,
+            chain: trade.chain,
+          });
+      }
+    }
+    const signs = reasons.some(({ needs }) => needs === "owner");
     const paused = this.standing !== "active";
     if (paused)
       reasons.unshift({
@@ -395,17 +511,25 @@ export class FakeWalletRules {
         amount: plain(over.used + Number(trade.amount)),
       };
     return {
-      verdict: paused ? "refuse" : reasons.length ? "ask" : "go",
+      verdict: paused
+        ? "refuse"
+        : signs
+          ? "owner"
+          : reasons.length
+            ? "ask"
+            : "go",
       revision: this.revision,
       title: paused
         ? "Wallet paused"
-        : over
-          ? `${plain(over.used + Number(trade.amount) - Number(over.limit.amount))} ${symbolOf(over.limit.token)} over ${over.place === "Everywhere" ? "your" : over.place} limit`
-          : reasons.length
-            ? "address" in trade.to
-              ? "New address"
-              : "Asks you first"
-            : "Within your rules",
+        : signs
+          ? reasons.find(({ needs }) => needs === "owner")!.text
+          : over
+            ? `${plain(over.used + Number(trade.amount) - Number(over.limit.amount))} ${symbolOf(over.limit.token)} over ${over.place === "Everywhere" ? "your" : over.place} limit`
+            : reasons.length
+              ? "address" in trade.to
+                ? "New address"
+                : "Asks you first"
+              : "Within your rules",
       coverage: "full",
       reasons,
       checks,
@@ -414,6 +538,8 @@ export class FakeWalletRules {
 
   /** The trade went: every limit it counts toward has it. */
   count(trade: FakeTrade) {
+    if (trade.action !== "borrow" && trade.action !== "take_out")
+      this.protection?.count(trade.chain, trade.token, Number(trade.amount));
     for (const { limit, used } of this.weigh(trade).counted)
       if (limit.per !== "transaction")
         this.used.set(limit.id, used + Number(trade.amount));

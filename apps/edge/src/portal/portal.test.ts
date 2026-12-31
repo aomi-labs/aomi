@@ -2143,6 +2143,35 @@ describe("portal surface: wallet rules", () => {
   });
 });
 
+describe("portal surface: on-chain protection", () => {
+  const PROTECTION = "/v1/account/wallets/g-1/protection";
+  const SIGN = "/v1/account/commits/c-1/owner-sign";
+  const WRITES = [`${PROTECTION}/prepare`, `${PROTECTION}/submit`, SIGN, `${SIGN}/submit`];
+
+  it("reads it for any session and an OAuth aomi:read grant", async () => {
+    for (const name of ["portal user", "widget user", "CLI session", "OAuth user"])
+      expect((await call(name, "GET", PROTECTION)).status).toBe(200);
+    expect(seen.map((record) => record.url)).toEqual(Array(4).fill(`${BACKEND}${PROTECTION}`));
+  });
+
+  it.each(WRITES)("lets only the owner's own session POST %s", async (path) => {
+    for (const name of ["portal user", "CLI session"]) expect((await call(name, "POST", path)).status).toBe(200);
+    expect(seen.map((record) => record.url)).toEqual(Array(2).fill(`${BACKEND}${path}`));
+    for (const name of ["portal guest", "widget user", "widget guest", "OAuth user"]) {
+      const refused = await call(name, "POST", path);
+      expect([name, refused.status, await refused.json()]).toEqual([name, 403, { error: "owner_session_required" }]);
+    }
+    expect(seen).toHaveLength(2);
+  });
+
+  it("answers anything else with 404 before identifying the caller", async () => {
+    for (const [method, path] of [["PUT", PROTECTION], ["GET", SIGN]] as const)
+      expect((await call("portal user", method, path)).status).toBe(404);
+    expect(seen).toHaveLength(0);
+    expect(account.lookups).toBe(0);
+  });
+});
+
 describe("portal surface: thread-less commits", () => {
   it.each([
     "/v1/commits/c-1/sign",

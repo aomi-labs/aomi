@@ -2,6 +2,7 @@ import type { components } from "../generated/agent-v1/types";
 import { AomiApiError } from "../api-error";
 import { AccountGraphTransport } from "./graph";
 import { AccountWalletsTransport } from "./wallets";
+import { AccountProtectionTransport } from "./protection";
 import { AccountRulesTransport } from "./rules";
 import { AccountConnectionsTransport } from "./connections";
 import { AccountLinkTransport } from "./account-link";
@@ -179,6 +180,8 @@ export class AccountTransport extends AccountGraphTransport {
   readonly wallets: AccountWalletsTransport;
   /** An agent wallet's rules, their catalog and rule changes. */
   readonly rules: AccountRulesTransport;
+  /** An agent wallet's on-chain protection, and the trades its owner signs. */
+  readonly protection: AccountProtectionTransport;
   /** Connected OAuth clients and Telegram (portal sessions only). */
   readonly connections: AccountConnectionsTransport;
   /** Link a platform account with a one-time code (portal sessions only). */
@@ -193,6 +196,7 @@ export class AccountTransport extends AccountGraphTransport {
     this.credits = new AccountCreditsTransport(requestResponse);
     this.wallets = new AccountWalletsTransport(requestResponse);
     this.rules = new AccountRulesTransport(requestResponse);
+    this.protection = new AccountProtectionTransport(requestResponse);
     this.connections = new AccountConnectionsTransport(requestResponse);
     this.link = new AccountLinkTransport(requestResponse);
   }
