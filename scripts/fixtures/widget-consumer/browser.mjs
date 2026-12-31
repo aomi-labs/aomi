@@ -170,6 +170,23 @@ export async function verifyConsumer({ origin, upstream, css, provider }) {
         providerRequests.some((url) => url.includes(`${provider}-adapter`)),
         "Chosen embedded wallet loads its own provider island",
       );
+      // Privy signs for server-side embedded wallets with the global Buffer,
+      // which a browser does not have. The island loads asynchronously.
+      const encoded = await page
+        .waitForFunction(
+          () =>
+            typeof globalThis.Buffer === "function" &&
+            globalThis.Buffer.from([1, 2, 3]).toString("base64"),
+          undefined,
+          { timeout: 10_000 },
+        )
+        .then((handle) => handle.jsonValue())
+        .catch(() => "no global Buffer");
+      assert.equal(
+        encoded,
+        "AQID",
+        "The Privy island gives the page a working global Buffer",
+      );
     }
     stage = "host-stylesheet-isolation";
     // Replacing the live React document detaches SDK iframes without an

@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import {
   AssistantRuntimeProvider,
@@ -405,6 +406,22 @@ it.each(["found", "partial"] as const)(
         expect.objectContaining({ content: [{ type: "text", text: follow }] }),
       ),
     );
+  },
+);
+
+it.each([0, 1])(
+  "keeps the card and its button with %i facts, and no empty list",
+  async (count) => {
+    const facts = onboarding.facts.slice(0, count);
+    render(
+      <Fixture source="More detail." onboarding={{ ...onboarding, facts }} />,
+    );
+    const card = await screen.findByRole("region", { name: result.headline });
+    expect(
+      within(card).getByRole("button", { name: "See the terms" }),
+    ).toBeVisible();
+    expect(card.querySelectorAll(".aomi-guided-prose")).toHaveLength(count);
+    expect(card.querySelectorAll(".aomi-guided-prose li")).toHaveLength(count);
   },
 );
 

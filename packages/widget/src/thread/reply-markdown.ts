@@ -25,6 +25,34 @@ const skip = new Set([
   "definition",
 ]);
 const visuals = ["chart", "mermaid"];
+/** Guest answers saved in December 2026 can hold a ~~~plan block of up to three
+ * "label | value | note" lines. It has no picture any more, so it reads as a
+ * list. Anything else in such a block stays code. */
+function planList({ lang, value = "" }: Node): Node | undefined {
+  if (lang !== "plan") return;
+  const rows = value
+    .split("\n")
+    .filter((line) => line.trim())
+    .map((line) => line.split("|").map((part) => part.trim()));
+  if (
+    !rows.length ||
+    rows.length > 3 ||
+    !rows.every(([label, amount, , ...rest]) => label && amount && !rest.length)
+  )
+    return;
+  return {
+    type: "list",
+    children: rows.map(([label, amount, note]) => ({
+      type: "listItem",
+      children: [
+        {
+          type: "paragraph",
+          children: [literal(`${label}: ${amount}${note ? ` (${note})` : ""}`)],
+        },
+      ],
+    })),
+  };
+}
 const literal = (value: string): Node => ({ type: "text", value });
 
 // Notes, link captions and overflow text cannot host interactive reply labels.
@@ -69,6 +97,8 @@ export function remarkReply({
         if (!start) return [node];
         const closed = end?.startsWith(start);
         const lang = node.lang ?? "";
+        const plan = closed && planList(node);
+        if (plan) return visit(plan);
         if (!visuals.includes(lang)) {
           // A stream can split the language name itself.
           if (

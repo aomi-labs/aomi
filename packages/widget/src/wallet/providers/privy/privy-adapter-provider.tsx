@@ -15,7 +15,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { Chain, Hex } from "viem";
+import { getTypesForEIP712Domain, type Chain, type Hex } from "viem";
 import { AomiWalletKitComposer } from "@/wallet/composer/aomi-wallet-kit-composer";
 import type { AuthRuntime, ExecutionRuntime } from "@/wallet/composer/types";
 import { useResolvedAccountRuntime } from "@/wallet/account/use-resolved-account-runtime";
@@ -560,8 +560,21 @@ function PrivySession({
                 // uint256 fields arrive as bigints; JSON carries them as decimal strings.
                 params: [
                   owner,
-                  JSON.stringify(args, (_key, value: unknown) =>
-                    typeof value === "bigint" ? value.toString() : value,
+                  JSON.stringify(
+                    {
+                      ...args,
+                      // Without this Privy orders the domain type by the domain's
+                      // keys. The backend hashes the present fields in EIP-712
+                      // order whatever the payload declares, so derive the same.
+                      types: {
+                        ...args.types,
+                        EIP712Domain: getTypesForEIP712Domain({
+                          domain: args.domain,
+                        }),
+                      },
+                    },
+                    (_key, value: unknown) =>
+                      typeof value === "bigint" ? value.toString() : value,
                   ),
                 ],
               });
