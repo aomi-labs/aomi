@@ -38,7 +38,7 @@ export const QUESTIONS: Suggestion[] = [
     prompt: "Which stablecoin yields above 8% are real?",
   },
   {
-    label: "Room to run, or run its course?",
+    label: "Is Chainlink just getting started?",
     prompt: "Does LINK still have room to run?",
   },
 ];
