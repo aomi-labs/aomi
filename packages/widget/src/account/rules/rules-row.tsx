@@ -1,29 +1,28 @@
 "use client";
 
 import { useContext } from "react";
-import { ruleChangePath } from "@aomi-labs/client";
+import { ruleChangePath, type AomiRules } from "@aomi-labs/client";
 import { CloseSettingsContext } from "@/account/settings-events";
-import { useShellAomi } from "@/account/transport";
 import { useApprovalAuthority } from "@/commit/approval-authority";
 import { useFrameNavigation } from "@/frame/navigation";
 import { ScrollIcon } from "@/icons/ui-icons";
 import { ActionRow } from "@/ui/aomi/action-row";
-import { useRules } from "./use-rules";
 
 /** An agent wallet's Manage sheet: how many rules it has, a change that waits
  * for the owner (the row then opens it), and the way to the Rules page. */
 export function RulesRow({
   walletId,
+  rules,
   onClose,
 }: {
   walletId: string;
+  /** Left out until they are read. */
+  rules: AomiRules | undefined;
   onClose: () => void;
 }) {
   const closeSettings = useContext(CloseSettingsContext);
   const { navigate } = useFrameNavigation();
   const authority = useApprovalAuthority();
-  const { rules: read } = useRules(useShellAomi(), walletId);
-  const rules = read === "failed" ? undefined : read;
   const waiting = rules?.waiting;
   return (
     <ActionRow

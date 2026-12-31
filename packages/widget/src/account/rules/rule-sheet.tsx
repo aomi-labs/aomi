@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   limitPlace,
   rulesDraft,
@@ -8,6 +8,7 @@ import {
   type AomiRules,
 } from "@aomi-labs/client";
 import { useDisplayQuery } from "@aomi-labs/react";
+import { useProtectionFlow } from "@/account/protection/use-protection-flow";
 import { ruleCatalogQuery } from "@/account/account-queries";
 import { useShellAomi } from "@/account/transport";
 import { LoadState } from "@/scheduled/load-state";
@@ -61,6 +62,12 @@ export function useRuleCatalog(): CatalogRead {
   };
 }
 
+/**
+ * `moved`: someone else changed them first, so they are to be read again.
+ * `sign`: saved, and a chain still needs the owner's signature.
+ */
+type SaveOutcome = "saved" | "sign" | "failed" | "moved";
+
 /** Saves an edit over the rules it was made on. */
 export function useSaveRules(onSaved: (rules: AomiRules) => void) {
   const aomi = useShellAomi();
@@ -70,11 +77,7 @@ export function useSaveRules(onSaved: (rules: AomiRules) => void) {
     saving,
     error,
     clear: () => setError(undefined),
-    /** `moved`: someone else changed them first, so they are to be read again. */
-    save: async (
-      rules: AomiRules,
-      edit: RulesEdit,
-    ): Promise<"saved" | "failed" | "moved"> => {
+    save: async (rules: AomiRules, edit: RulesEdit): Promise<SaveOutcome> => {
       setSaving(true);
       setError(undefined);
       try {
@@ -84,7 +87,8 @@ export function useSaveRules(onSaved: (rules: AomiRules) => void) {
           rules: edit(draft.rules),
         });
         onSaved(result.rules);
-        return "saved";
+        // A chain checks these too: it is behind until the owner signs.
+        return result.sign.length ? "sign" : "saved";
       } catch (caught) {
         const code = rulesErrorCode(caught);
         // The rules are what the edit made them already.
@@ -236,8 +240,18 @@ export function RaiseLimitSheet({
   const catalog = useRuleCatalog();
   const { rules, read, retry, set } = useRules(aomi, walletId);
   const { saving, error, save } = useSaveRules(set);
-  const place =
-    rules && rules !== "failed" ? limitPlace(rules.rules, raise.limit) : null;
+  const held = rules && rules !== "failed" ? rules : null;
+  const flow = useProtectionFlow({
+    walletId,
+    rules: held,
+    catalog: catalog.data,
+  });
+  const [signing, setSigning] = useState(false);
+  useEffect(() => {
+    // Closed, signed or not: the trade is judged again either way.
+    if (signing && !flow.sheet && !flow.starting) onSaved();
+  }, [signing, flow.sheet, flow.starting]);
+  const place = held && limitPlace(held.rules, raise.limit);
   if (!rules || rules === "failed" || !place)
     return (
       <SheetStack depth={0} size="medium" onClose={onClose}>
@@ -251,6 +265,7 @@ export function RaiseLimitSheet({
         </div>
       </SheetStack>
     );
+  if (signing) return flow.sheet;
   return (
     <RuleSheet
       target={raiseTarget(place, raise)}
@@ -262,6 +277,10 @@ export function RaiseLimitSheet({
       onSave={(edit) =>
         void save(rules, edit).then((outcome) => {
           if (outcome === "saved") onSaved();
+          if (outcome === "sign") {
+            setSigning(true);
+            flow.finishRules("Raise limit");
+          }
           if (outcome === "moved") read(walletId);
         })
       }

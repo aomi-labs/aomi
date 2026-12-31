@@ -1,6 +1,13 @@
 "use client";
 
-import { useContext, useMemo, useState, type ReactNode } from "react";
+import {
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import type { AomiAgentWallet, AomiRules } from "@aomi-labs/client";
 import { useDisplayQuery } from "@aomi-labs/react";
 import { BrandMark } from "@/account/account-management/controls";
@@ -32,6 +39,14 @@ import { PageTitle, pageLayout } from "@/ui/aomi/page-layout";
 import { ScrollRows } from "@/ui/aomi/scroll-rows";
 import { SectionTabs } from "@/ui/aomi/section-tabs";
 import { SignInPrompt } from "@/wallet/picker/sign-in-prompt";
+import {
+  ProtectedContext,
+  protectedBy,
+  useProtected,
+} from "@/account/protection/protection-context";
+import { ProtectionLine } from "@/account/protection/protection-line";
+import { chainWords } from "@/account/protection/protection-model";
+import { useProtectionFlow } from "@/account/protection/use-protection-flow";
 import { RuleChangePanel } from "./rule-change-card";
 import { RuleChanges } from "./rule-changes";
 import type { CatalogRead } from "./rule-form";
@@ -131,9 +146,26 @@ function WalletPage({
   const readOnly =
     ready?.wallet.standing === "archived" || wallet.archived_at !== null;
   const waiting = ready?.waiting;
+  const flow = useProtectionFlow({
+    walletId: wallet.id,
+    rules: ready,
+    catalog: catalog.data,
+    readOnly,
+  });
+  // A chain that went live changes what every rule says of itself.
+  const live = flow.protection?.chains
+    .map(({ chain, state }) => `${chain}:${state}`)
+    .concat(flow.protection.open?.id ?? "")
+    .join();
+  const seen = useRef(live);
+  useEffect(() => {
+    // The first read of both is the page's own.
+    if (seen.current !== undefined && seen.current !== live) read(wallet.id);
+    seen.current = live;
+  }, [live, read, wallet.id]);
 
   return (
-    <>
+    <ProtectedContext.Provider value={protectedBy(flow, readOnly)}>
       <PageBar
         tabs={
           <SectionTabs
@@ -166,6 +198,11 @@ function WalletPage({
           catalog={catalog.data}
           walletId={wallet.id}
           revision={`${ready?.revision}:${waiting?.id}`}
+          unsigned={
+            flow.standing?.is === "sign" && flow.standing.rules
+              ? flow.standing.chains
+              : []
+          }
           onOpen={setChange}
         />
       ) : ready ? (
@@ -179,6 +216,7 @@ function WalletPage({
               This wallet is paused. Nothing runs until you resume it.
             </Notice>
           ) : null}
+          <ProtectionLine flow={flow} readOnly={readOnly} />
           <RuleSections
             rules={ready}
             catalog={catalog}
@@ -209,6 +247,7 @@ function WalletPage({
               // What the form was made from is gone: the page shows what is.
               setTarget(null);
               if (outcome === "moved") read(wallet.id);
+              if (outcome === "sign") flow.finishRules(title(target, ready));
             })
           }
         />
@@ -219,11 +258,32 @@ function WalletPage({
           client={aomi}
           changeId={change}
           onDecided={set}
-          onClose={() => setChange(undefined)}
+          onClose={() => {
+            setChange(undefined);
+            flow.retry();
+          }}
         />
       ) : null}
-    </>
+      {flow.sheet}
+    </ProtectedContext.Provider>
   );
+}
+
+/** What a sheet about this rule is called. */
+function title(target: RuleTarget, rules: AomiRules): string | undefined {
+  switch (target.on) {
+    case "limit":
+    case "new-limit":
+      return "Everywhere";
+    case "entry":
+      return entryViews(rules, target.kind).find(
+        ({ entry }) => entry.who === target.who,
+      )?.name;
+    case "new-entry":
+      return target.kind === "app" ? "Add app" : "Add address";
+    case "other-apps":
+      return "Other supported apps";
+  }
 }
 
 function Section({
@@ -327,6 +387,7 @@ function RuleSections({
   const limits = everywhereLimits(rules);
   const apps = entryViews(rules, "app");
   const everywhere = limits.length > 0;
+  const { chains, everywhere: all } = useProtected();
   const add = (target: RuleTarget) =>
     readOnly ? undefined : () => onOpen(target);
   const rows = (kind: EntryView["kind"], first: number, label: string) => (
@@ -426,6 +487,7 @@ function RuleSections({
                 : "Every app Aomi supports"
             }
             access={rules.coverage.other_apps.text}
+            held={rules.coverage.other_apps}
             limit={
               rules.rules.other_apps === "run" ? { everywhere } : undefined
             }
@@ -445,7 +507,15 @@ function RuleSections({
             icon={<UserIcon className="size-4" />}
             name="New addresses"
             description="And unknown contracts"
-            access="Asks you first"
+            // Protected, the chain takes nothing but the owner's signature.
+            access={
+              !chains.length
+                ? "Asks you first"
+                : all
+                  ? "You sign"
+                  : `You sign on ${chainWords(chains)}`
+            }
+            held={{ on_chain: chains, waiting: [] }}
           />
           {rows("address", 3, "Addresses")}
         </div>

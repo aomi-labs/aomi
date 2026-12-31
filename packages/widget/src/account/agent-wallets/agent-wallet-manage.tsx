@@ -45,6 +45,11 @@ import {
 import { Mono } from "@/account/account-management/labels";
 import { ConnectionAskModes } from "@/account/connections/connection-ask-modes";
 import { RulesRow } from "@/account/rules/rules-row";
+import { ProtectionRow } from "@/account/protection/protection-line";
+import { useProtectionFlow } from "@/account/protection/use-protection-flow";
+import { useRuleCatalog } from "@/account/rules/rule-sheet";
+import { useRules } from "@/account/rules/use-rules";
+import { useShellAomi } from "@/account/transport";
 import { explorerUrl } from "@/thread/explorer-links";
 import { AddressQr } from "./address-qr";
 import {
@@ -98,6 +103,13 @@ export function AgentWalletManage({
   const { delegation } = wallet;
   const can = walletCapabilities(wallet);
   const archived = wallet.archived_at !== null;
+  const { rules } = useRules(useShellAomi(), can.rules ? wallet.id : undefined);
+  const protection = useProtectionFlow({
+    walletId: can.rules ? wallet.id : undefined,
+    rules: rules && rules !== "failed" ? rules : null,
+    catalog: useRuleCatalog().data,
+    readOnly: archived,
+  });
   const disconnect = async () => {
     if (!delegation || !can.disconnect || pending) return;
     if (
@@ -126,6 +138,8 @@ export function AgentWalletManage({
         />
       </SheetStack>
     );
+
+  if (protection.sheet) return protection.sheet;
 
   return (
     <SheetStack depth={0} onClose={onClose}>
@@ -183,7 +197,12 @@ export function AgentWalletManage({
         )}
         {can.rules && (
           <ListGroup>
-            <RulesRow walletId={wallet.id} onClose={onClose} />
+            <RulesRow
+              walletId={wallet.id}
+              rules={rules === "failed" ? undefined : rules}
+              onClose={onClose}
+            />
+            <ProtectionRow flow={protection} readOnly={archived} />
           </ListGroup>
         )}
         {(can.pause || can.disconnect) && (

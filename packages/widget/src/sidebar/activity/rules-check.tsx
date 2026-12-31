@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import {
   addAmounts,
+  tokenChainLabel,
   type AomiCommitRules,
   type AomiRuleCatalog,
   type AomiRuleCheck,
@@ -8,7 +9,8 @@ import {
 } from "@aomi-labs/client";
 import { useDisplayQuery } from "@aomi-labs/react";
 import { ruleCatalogQuery } from "@/account/account-queries";
-import { RuleTokenMark } from "@/account/rules/rule-marks";
+import { Shield } from "@/account/protection/protection-marks";
+import { ChainMark, RuleTokenMark } from "@/account/rules/rule-marks";
 import { useShellAomi } from "@/account/transport";
 import { WarningCircleIcon } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
@@ -28,7 +30,14 @@ export const raiseOf = (rules: AomiCommitRules | undefined) =>
 
 /** Every reason to ask, then each limit the request counts toward, hung on
  * one thin line under the checks icon. */
-export function RulesDetail({ rules }: { rules: AomiCommitRules }) {
+export function RulesDetail({
+  rules,
+  chain,
+}: {
+  rules: AomiCommitRules;
+  /** Where it runs: a limit of that chain has its logo. */
+  chain?: string;
+}) {
   const { reasons, checks } = rules;
   // Only it knows a token's logo.
   const catalog = useDisplayQuery(ruleCatalogQuery(useShellAomi())).data;
@@ -65,6 +74,11 @@ export function RulesDetail({ rules }: { rules: AomiCommitRules }) {
         <CheckRow
           key={check.limit}
           check={check}
+          chain={
+            check.on_chain && chain && check.name === tokenChainLabel(chain)
+              ? chain
+              : undefined
+          }
           catalog={catalog ?? null}
           reason={reasons.find(({ limit }) => limit === check.limit)?.text}
         />
@@ -90,10 +104,13 @@ const Line = ({
 
 function CheckRow({
   check,
+  chain,
   catalog,
   reason,
 }: {
   check: AomiRuleCheck;
+  /** It is this chain's own limit. */
+  chain?: string;
   catalog: AomiRuleCatalog | null;
   reason?: string;
 }) {
@@ -103,15 +120,20 @@ function CheckRow({
     <Line
       title={reason}
       mark={
-        <RuleTokenMark
-          token={check.token}
-          symbol={check.symbol}
-          catalog={catalog}
-          className="text-aomi-fg size-4"
-        />
+        chain ? (
+          <ChainMark chain={chain} className="size-4" />
+        ) : (
+          <RuleTokenMark
+            token={check.token}
+            symbol={check.symbol}
+            catalog={catalog}
+            className="text-aomi-fg size-4"
+          />
+        )
       }
     >
       <span className="text-aomi-fg min-w-0 truncate">{check.name}</span>
+      {check.on_chain ? <Shield is="on" /> : null}
       <span className="ml-auto flex shrink-0 items-center gap-2">
         <span className="text-aomi-muted whitespace-nowrap tabular-nums">
           <span

@@ -31,6 +31,7 @@ import { ClockIcon, KeyIcon, WarningCircleIcon } from "@/icons/ui-icons";
 import { useApprovalAuthority } from "./approval-authority";
 import { useGas } from "./gas";
 import { useSignHref, useSignUrl } from "./sign-href";
+import { useOwnerSign } from "./use-owner-sign";
 
 function approvalError(error: unknown): string {
   if (error instanceof CommitStaleError)
@@ -104,6 +105,13 @@ function useRaise(
   };
 }
 
+/** Only the owner can let it go, and Aomi has nothing for them to sign: a tap
+ * is never enough then. */
+const needsOwner = (
+  { rules, state }: CommitView,
+  owner: ReturnType<typeof useOwnerSign>,
+) => state === "awaiting_approval" && rules?.verdict === "owner" && !owner;
+
 /**
  * The sidebar card for a parked commit: Sign (once for a whole batch) and
  * Reject. Where this session cannot sign (an embed), it opens the commit's
@@ -137,6 +145,9 @@ export function ParkedReview({ commit }: { commit: CommitView }) {
     commitController?.refresh(id),
   );
   const gas = useGas(commit, request, wallet);
+  const owner = useOwnerSign(linkOnly ? undefined : commit, async () =>
+    commitController?.refresh(id),
+  );
   if (!commitController || !request) return null;
   return (
     <>
@@ -149,18 +160,24 @@ export function ParkedReview({ commit }: { commit: CommitView }) {
           chips: commit.display?.chips,
         }}
         supportedChains={supportedChains}
-        approving={busy}
-        approveLabel={linkOnly ? "Sign on Aomi" : undefined}
+        approving={busy || owner?.signing}
+        approveLabel={linkOnly ? "Sign on Aomi" : owner?.label}
         approveHref={linkOnly ? signUrl : undefined}
-        approveDisabled={linkOnly}
-        status={error}
-        statusIsError={Boolean(error)}
+        approveDisabled={
+          linkOnly || needsOwner(commit, owner) || Boolean(owner?.note)
+        }
+        signWith={owner?.brand}
+        note={owner?.note}
+        status={owner?.error ?? error}
+        statusIsError={Boolean(owner?.error ?? error)}
         rules={commit.rules}
         agent={wallet?.name}
         onRaise={linkOnly ? undefined : raise.open}
         trouble={gas.trouble}
-        connect={gas.add}
-        onApprove={() => void run(approve, onApproveError)}
+        connect={gas.add ?? owner?.switchTo}
+        onApprove={() =>
+          void (owner ? owner.sign() : run(approve, onApproveError))
+        }
         onReject={() => void run(() => commitController.reject(id))}
       />
       {gas.sheet}
@@ -333,6 +350,7 @@ export function CommitApprovePanel({
   const wallet = useSignerWallet(view);
   const raise = useRaise(view, wallet, () => handle.refresh());
   const gas = useGas(view, review, wallet);
+  const owner = useOwnerSign(view, () => handle.refresh());
   if (!view.can_approve && !signing)
     return (
       <p role="status" className="type-meta text-aomi-muted mt-3">
@@ -373,16 +391,22 @@ export function CommitApprovePanel({
           chips: view.display?.chips,
         }}
         supportedChains={supportedChains}
-        approving={busy || signing}
+        approving={busy || signing || owner?.signing}
+        approveLabel={owner?.label}
+        approveDisabled={needsOwner(view, owner) || Boolean(owner?.note)}
         pendingLabel={pendingLabel}
-        status={error}
-        statusIsError={Boolean(error)}
+        signWith={owner?.brand}
+        note={owner?.note}
+        status={owner?.error ?? error}
+        statusIsError={Boolean(owner?.error ?? error)}
         rules={view.rules}
         agent={wallet?.name}
         onRaise={raise.open}
         trouble={gas.trouble}
-        connect={gas.add}
-        onApprove={() => void run(() => handle.approve(view), refresh)}
+        connect={gas.add ?? owner?.switchTo}
+        onApprove={() =>
+          void (owner ? owner.sign() : run(() => handle.approve(view), refresh))
+        }
         onReject={() => void run(() => handle.reject(), refresh)}
       />
       <SlowSigning commit={view} />

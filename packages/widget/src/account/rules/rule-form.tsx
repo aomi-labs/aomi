@@ -12,6 +12,10 @@ import {
   type AomiRules,
   sameRuleAddress,
 } from "@aomi-labs/client";
+import { useProtected } from "@/account/protection/protection-context";
+import { OnChain } from "@/account/protection/protection-marks";
+import { chainWords } from "@/account/protection/protection-model";
+import { Field } from "@/ui/aomi/labelled";
 import { useShellAomi } from "@/account/transport";
 import { CaretDownIcon, GlobeIcon, PlusIcon, XIcon } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
@@ -19,7 +23,7 @@ import { LoadState } from "@/scheduled/load-state";
 import { SheetFooter, SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
 import { AomiButton } from "@/ui/aomi/button";
 import { Fact, Facts } from "@/ui/aomi/fact";
-import { fieldClass, fieldLabel, FormField } from "@/ui/aomi/form-field";
+import { fieldClass, FormField } from "@/ui/aomi/form-field";
 import { Menu } from "@/ui/aomi/menu";
 import { Notice } from "@/ui/aomi/notice";
 import { Segmented } from "@/ui/aomi/segmented";
@@ -71,24 +75,65 @@ export type FormProps = {
   onClose: () => void;
 };
 
-const Field = ({ label, children }: { label: string; children: ReactNode }) => (
-  <div className="flex min-w-0 flex-col gap-2">
-    <span className={cn(fieldLabel, "flex h-5 items-center")}>{label}</span>
-    {children}
-  </div>
-);
+/** Of these chains, the ones that check a rule themselves. */
+const useHeldOn = () => {
+  const { chains } = useProtected();
+  return (among: readonly string[]) =>
+    chains.filter((chain) => among.includes(chain));
+};
+
+/** Who checks a field, once protection is on. */
+function Checks({
+  chains,
+  children,
+}: {
+  chains: readonly string[];
+  children?: ReactNode;
+}) {
+  const { shown } = useProtected();
+  if (!shown) return null;
+  return (
+    <span className="type-meta">
+      {chains.length ? <OnChain>{children}</OnChain> : "Aomi only"}
+    </span>
+  );
+}
+
+/** While protection is off: the way to turn it on, for the whole wallet. */
+function OnlyAomi() {
+  const { turnOn } = useProtected();
+  return turnOn ? (
+    <p className="type-meta text-aomi-muted">
+      Only Aomi checks this now.{" "}
+      <button
+        type="button"
+        onClick={turnOn}
+        className="text-aomi-fg font-medium hover:underline"
+      >
+        Turn on protection
+      </button>
+    </p>
+  ) : null;
+}
+
+/** The button of a form: how many signatures it takes, when the chain checks it. */
+const saveLabel = (signatures: number, otherwise: string) =>
+  signatures
+    ? `Continue · ${signatures} signature${signatures === 1 ? "" : "s"}`
+    : otherwise;
 
 /** What the server says this edit does beyond its own fields. */
 function useNotes(rules: AomiRules, edit: RulesEdit | null) {
   const aomi = useShellAomi();
   const [notes, setNotes] = useState<string[]>([]);
+  const [signatures, setSignatures] = useState(0);
   const held = useMemo(() => rulesDraft(rules), [rules]);
   const next = edit ? JSON.stringify(edit(held.rules)) : null;
   const changed = next !== null && next !== JSON.stringify(held.rules);
   const { id } = rules.wallet;
   useEffect(() => {
     setNotes([]);
-    if (!changed) return;
+    if (!changed) return setSignatures(0);
     const read = new AbortController();
     const timer = window.setTimeout(() => {
       aomi.account.rules
@@ -98,7 +143,11 @@ function useNotes(rules: AomiRules, edit: RulesEdit | null) {
           { signal: read.signal },
         )
         .then(
-          (preview) => !read.signal.aborted && setNotes(preview.notes),
+          (preview) => {
+            if (read.signal.aborted) return;
+            setNotes(preview.notes);
+            setSignatures(preview.sign.length);
+          },
           // Saving says what is wrong.
           () => undefined,
         );
@@ -108,7 +157,7 @@ function useNotes(rules: AomiRules, edit: RulesEdit | null) {
       read.abort();
     };
   }, [aomi, id, held, next, changed]);
-  return { notes, changed };
+  return { notes, signatures, changed };
 }
 
 /** What every form ends with: notes, a failure, Cancel and Save. */
@@ -125,7 +174,7 @@ function FormEnd({
   edit: RulesEdit | null;
   children: ReactNode;
 }) {
-  const { notes, changed } = useNotes(rules, edit);
+  const { notes, signatures, changed } = useNotes(rules, edit);
   return (
     <form
       className="contents"
@@ -153,7 +202,7 @@ function FormEnd({
           busy={saving}
           disabled={saving || !edit || !changed}
         >
-          Save
+          {saveLabel(signatures, "Save")}
         </AomiButton>
       </SheetFooter>
     </form>
@@ -419,6 +468,11 @@ export function EverywhereForm({
       : newLimit("spend", firstToken(catalog.data, null, taken)),
   ]);
   const ready = readyLimits(limits);
+  const heldOn = useHeldOn();
+  const tokenChains = limits.flatMap(
+    ({ token }) =>
+      catalog.data?.tokens.find(({ id }) => id === token)?.chains ?? [],
+  );
   return (
     <>
       <SheetHeader
@@ -433,7 +487,14 @@ export function EverywhereForm({
       />
       {catalog.data ? (
         <FormEnd {...props} edit={ready?.length ? putEverywhere(ready) : null}>
-          <Field label="At most">
+          <Field
+            label="At most"
+            side={
+              <Checks chains={heldOn(tokenChains)}>
+                On chain, for each chain
+              </Checks>
+            }
+          >
             {limits.map((limit) => (
               <LimitLine
                 key={limit.key}
@@ -461,6 +522,7 @@ export function EverywhereForm({
               </AddLine>
             )}
           </Field>
+          <OnlyAomi />
         </FormEnd>
       ) : (
         <Wait catalog={catalog} />
@@ -502,6 +564,8 @@ export function EntryForm({
   const address = kind === "address";
   const who = draft.who.trim();
   const { chains } = draft;
+  const heldOn = useHeldOn();
+  const signs = heldOn(chains);
 
   const app = address ? undefined : catalog?.apps.find(({ id }) => id === who);
   const family = address ? addressFamily(who) : null;
@@ -644,7 +708,18 @@ export function EntryForm({
                 />
               </Field>
             )}
-            <Field label="Chains">
+            <Field
+              label="Chains"
+              side={
+                <Checks
+                  chains={
+                    address
+                      ? signs
+                      : signs.filter((id) => app?.protectable.includes(id))
+                  }
+                />
+              }
+            >
               <Menu
                 look="field"
                 label="Chains"
@@ -669,7 +744,11 @@ export function EntryForm({
           </div>
           {address || app || view ? (
             <>
-              <Field label="Limits">
+              <Field
+                label="Limits"
+                // What an app does inside itself only Aomi can read.
+                side={<Checks chains={address ? signs : []} />}
+              >
                 {limits.map((limit) => (
                   <LimitLine
                     key={limit.key}
@@ -709,8 +788,15 @@ export function EntryForm({
                 </AddLine>
               </Field>
               <label className="flex items-center gap-3">
-                <span className="type-row min-w-0 flex-1 font-normal">
-                  Ask me every time
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="type-row font-normal">
+                    Ask me every time
+                  </span>
+                  {draft.access === "ask" && signs.length ? (
+                    <span className="type-meta text-aomi-muted">
+                      You sign on {chainWords(signs)}
+                    </span>
+                  ) : null}
                 </span>
                 <Switch
                   aria-label="Ask me every time"
@@ -718,6 +804,7 @@ export function EntryForm({
                   onCheckedChange={(on) => set({ access: on ? "ask" : "run" })}
                 />
               </label>
+              <OnlyAomi />
             </>
           ) : null}
         </FormEnd>
@@ -732,6 +819,7 @@ export function EntryForm({
 export function OtherAppsForm(props: FormProps) {
   const { rules, onClose } = props;
   const [access, setAccess] = useState(rules.rules.other_apps);
+  const { chains } = useProtected();
   return (
     <>
       <SheetHeader
@@ -751,6 +839,11 @@ export function OtherAppsForm(props: FormProps) {
               { value: "ask", label: "Ask me first" },
             ]}
           />
+          {chains.length ? (
+            <p className="type-meta text-aomi-muted">
+              On {chainWords(chains)} you always sign.
+            </p>
+          ) : null}
         </Field>
       </FormEnd>
     </>
@@ -772,13 +865,22 @@ export function RemoveEntry({
   // Without a row an app does what the other supported apps do.
   const runs = app && rules.rules.other_apps === "run";
   const asked = entry.access === "ask";
-  const warning = !runs
-    ? null
-    : asked
-      ? `${name} would run without asking.`
-      : limits.length
-        ? `${name} would still run, now without a limit.`
-        : null;
+  const signs = useHeldOn()(entry.chains);
+  const always = signs.length > 0 && signs.length === entry.chains.length;
+  const { signatures } = useNotes(rules, dropEntry(kind, entry.who));
+  const elsewhere = runs
+    ? "Runs, like other supported apps"
+    : app
+      ? "Asks you first, like other supported apps"
+      : "Asks you first, like new addresses";
+  const warning =
+    !runs || always
+      ? null
+      : asked
+        ? `${name} would run without asking.`
+        : limits.length
+          ? `${name} would still run, now without a limit.`
+          : null;
   return (
     <>
       <SheetHeader
@@ -790,12 +892,11 @@ export function RemoveEntry({
       <div className={sheetBody}>
         <Facts>
           <Fact label="After this">
-            {runs
-              ? "Runs, like other supported apps"
-              : app
-                ? "Asks you first, like other supported apps"
-                : "Asks you first, like new addresses"}
+            {always ? "You sign each time" : elsewhere}
           </Fact>
+          {signs.length && !always ? (
+            <Fact label={`On ${chainWords(signs)}`}>You sign each time</Fact>
+          ) : null}
           {limits.length ? (
             <Fact
               label={
@@ -821,7 +922,7 @@ export function RemoveEntry({
           disabled={saving}
           onClick={() => onSave(dropEntry(kind, entry.who))}
         >
-          Remove
+          {saveLabel(signatures, "Remove")}
         </AomiButton>
         {warning && !asked ? (
           <AomiButton
@@ -848,6 +949,7 @@ export function RemoveLimit({
   onCancel,
   onClose,
 }: FormProps & { view: LimitView }) {
+  const { signatures } = useNotes(rules, dropEverywhere(limit.id));
   return (
     <>
       <SheetHeader
@@ -877,7 +979,7 @@ export function RemoveLimit({
           disabled={saving}
           onClick={() => onSave(dropEverywhere(limit.id))}
         >
-          Remove
+          {saveLabel(signatures, "Remove")}
         </AomiButton>
       </SheetFooter>
     </>

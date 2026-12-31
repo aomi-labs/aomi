@@ -11,6 +11,7 @@ import { AomiButton } from "@/ui/aomi/button";
 import { EmptyState } from "@/ui/aomi/empty-state";
 import { ledgerTable } from "@/ui/aomi/ledger-table";
 import { Notice } from "@/ui/aomi/notice";
+import { NeedsSigning } from "@/account/protection/protection-marks";
 import { changeOutcome } from "./rule-change-card";
 import { ChangeMark, ChangeValue } from "./rule-marks";
 import { rowColumns, RowTile, wideCell } from "./rule-row";
@@ -20,12 +21,15 @@ export function RuleChanges({
   walletId,
   revision,
   catalog,
+  unsigned = [],
   onOpen,
 }: {
   walletId: string;
   /** New rules are a new change to read. */
   revision: string;
   catalog: AomiRuleCatalog | null;
+  /** Chains that don't have the newest rules yet. */
+  unsigned?: readonly string[];
   onOpen: (id: string) => void;
 }) {
   const aomi = useShellAomi();
@@ -68,6 +72,7 @@ export function RuleChanges({
       />
     );
   if (!changes.length) return <EmptyState compact title="No changes yet" />;
+  const newest = changes.find(({ state }) => state === "applied")?.id;
   return (
     <div>
       <div className={cn(rowColumns, ledgerTable.head)}>
@@ -84,7 +89,15 @@ export function RuleChanges({
             : change.state === "applied"
               ? null
               : changeOutcome(change.state);
-        const outcome = said ? (
+        const behind =
+          change.id === newest
+            ? unsigned.filter((chain) =>
+                change.sign.some((sign) => sign.chain === chain),
+              )
+            : [];
+        const outcome = behind.length ? (
+          <NeedsSigning chains={behind} />
+        ) : said ? (
           <span
             className={cn(
               "truncate",

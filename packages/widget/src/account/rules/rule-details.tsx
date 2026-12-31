@@ -14,6 +14,8 @@ import { SheetFooter, SheetHeader } from "@/ui/aomi/aomi-sheet";
 import { AomiButton } from "@/ui/aomi/button";
 import { Fact, Facts } from "@/ui/aomi/fact";
 import { ScrollRows } from "@/ui/aomi/scroll-rows";
+import { useProtected } from "@/account/protection/protection-context";
+import { Held, type Cover } from "@/account/protection/protection-marks";
 import { ChainMark, PlaceMark, RuleTokenMark } from "./rule-marks";
 import {
   chainNames,
@@ -149,6 +151,34 @@ const Actions = ({
     </SheetFooter>
   ) : null;
 
+/** Who checks a section, at the right of its title. */
+const side = (cover: Cover) => (
+  <span className="type-meta text-aomi-muted">
+    <Held cover={cover} />
+  </span>
+);
+/** One word for a row's limits: a chain counts only if it has them all. */
+const sameCover = (limits: readonly LimitView[]): Cover => ({
+  on_chain: (limits[0]?.cover.on_chain ?? []).filter((chain) =>
+    limits.every(({ cover }) => cover.on_chain.includes(chain)),
+  ),
+  waiting: [...new Set(limits.flatMap(({ cover }) => cover.waiting))],
+});
+
+const Chains = ({ chains }: { chains: readonly string[] }) => (
+  <ScrollRows rows={4} label="Chains">
+    {chains.map((chain) => (
+      <div
+        key={chain}
+        className="type-row flex min-h-10 items-center gap-2 font-normal"
+      >
+        <ChainMark chain={chain} />
+        {tokenChainLabel(chain)}
+      </div>
+    ))}
+  </ScrollRows>
+);
+
 /** One Everywhere limit: what it is, how much is left, and what happens over it. */
 export function LimitDetail({
   view,
@@ -159,6 +189,8 @@ export function LimitDetail({
 }: DetailProps & { view: LimitView }) {
   const { limit } = view;
   const symbol = tokenLabel(limit.token, catalog);
+  const { shown } = useProtected();
+  const chains = view.cover.on_chain;
   return (
     <>
       <SheetHeader
@@ -177,9 +209,18 @@ export function LimitDetail({
         aside={
           <DetailSection title="If it does not fit">
             <Facts dense>
-              <Fact label={`Over ${grouped(limit.amount)} ${symbol}`}>
+              <Fact
+                label={`Over ${grouped(limit.amount)}${chains.length ? " in all" : ` ${symbol}`}`}
+              >
                 Aomi asks you
               </Fact>
+              {chains.length ? (
+                <Fact
+                  label={`Over ${grouped(limit.amount)} on ${chains.length === 1 ? chainNames(chains) : "one chain"}`}
+                >
+                  You sign
+                </Fact>
+              ) : null}
             </Facts>
           </DetailSection>
         }
@@ -187,6 +228,14 @@ export function LimitDetail({
         <DetailSection title="Limit">
           <Meter view={view} catalog={catalog} />
         </DetailSection>
+        {shown && chains.length + view.cover.waiting.length ? (
+          <DetailSection
+            title={chains.length > 1 ? "On each chain" : "On chain"}
+            side={side(view.cover)}
+          >
+            <Chains chains={[...chains, ...view.cover.waiting]} />
+          </DetailSection>
+        ) : null}
       </Columns>
       <Actions {...actions} />
     </>
@@ -203,6 +252,7 @@ export function EntryDetail({
 }: DetailProps & { view: EntryView }) {
   const { kind, entry, name, access, limits } = view;
   const asks = entry.access === "ask";
+  const { shown } = useProtected();
   return (
     <>
       <SheetHeader
@@ -227,21 +277,15 @@ export function EntryDetail({
                 ? "May run on"
                 : "May get money on"
           }
+          side={shown ? side(access) : undefined}
         >
-          <ScrollRows rows={4} label="Chains">
-            {entry.chains.map((chain) => (
-              <div
-                key={chain}
-                className="type-row flex min-h-10 items-center gap-2 font-normal"
-              >
-                <ChainMark chain={chain} />
-                {tokenChainLabel(chain)}
-              </div>
-            ))}
-          </ScrollRows>
+          <Chains chains={entry.chains} />
         </DetailSection>
         {limits.length ? (
-          <DetailSection title={limits.length > 1 ? "Limits" : "Limit"}>
+          <DetailSection
+            title={limits.length > 1 ? "Limits" : "Limit"}
+            side={shown ? side(sameCover(limits)) : undefined}
+          >
             <div className="divide-aomi-border-soft divide-y">
               {limits.map((limit) => (
                 <Meter key={limit.limit.id} view={limit} catalog={catalog} />

@@ -29,6 +29,7 @@ import {
   ArrowSquareOutIcon,
   GasPumpIcon,
   GaugeIcon,
+  ShieldWarningIcon,
   WalletIcon,
 } from "@/icons/ui-icons";
 import { AomiButton, aomiButton } from "@/ui/aomi/button";
@@ -178,6 +179,7 @@ export function TransactionReview({
   submitting = false,
   rules,
   agent,
+  signWith,
   onRaise,
   trouble,
   onReject,
@@ -214,6 +216,8 @@ export function TransactionReview({
   rules?: AomiCommitRules;
   /** The agent wallet that signs, by name. */
   agent?: string;
+  /** Another wallet signs than the one that sends: its owner's, by brand. */
+  signWith?: string;
   /** Over one Aomi limit: opens that limit's form instead. */
   onRaise?: () => void;
   /** What stands between the request and the network, under the facts. */
@@ -355,9 +359,10 @@ export function TransactionReview({
   const logo = (
     <SignerLogo
       brand={
-        agent
+        signWith ??
+        (agent
           ? AGENT_WALLET
-          : signerBrand(signers[0] ?? "", kit.wallets, chips ?? [])
+          : signerBrand(signers[0] ?? "", kit.wallets, chips ?? []))
       }
     />
   );
@@ -830,6 +835,12 @@ function Signer({
   );
 }
 
+/** The network a request runs on; none for a message. */
+const requestChain = (request: ReviewedRequest) =>
+  request.type === "execute_evm"
+    ? `eip155:${request.transactions[0]?.chain_id}`
+    : undefined;
+
 /** The check line: how much the guards cover, then the simulation. For an
  * agent wallet, what its rules say comes first and stands for the rest. A
  * message has no simulation: its check is the whole of it. Nothing where
@@ -865,7 +876,11 @@ function reviewChecks(
           ? [rulesPart(rules, cover.part.tone), cover.part]
           : [rulesPart(rules, "warning")],
       layers: cover.layers,
-      ...(rules.checks.some((check) => check.over) ? { Icon: GaugeIcon } : {}),
+      ...(rules.verdict === "owner"
+        ? { Icon: ShieldWarningIcon }
+        : rules.checks.some((check) => check.over)
+          ? { Icon: GaugeIcon }
+          : {}),
     };
   }
   if (!simulation && !request.transactionSafety) return undefined;
@@ -991,7 +1006,9 @@ function ReviewFacts({
       ) : null}
       <Fold open={open && !unverified} keep>
         <div id={detailsId}>
-          {rules ? <RulesDetail rules={rules} /> : null}
+          {rules ? (
+            <RulesDetail rules={rules} chain={requestChain(request)} />
+          ) : null}
           {/* The rules stand for the steps, unless something was left out. */}
           {!rules || pro || rules.coverage !== "full" ? (
             <>

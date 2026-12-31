@@ -7,6 +7,12 @@ import { CaretRightIcon } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
 import { ledgerTable } from "@/ui/aomi/ledger-table";
 import { listGroupClass } from "@/ui/aomi/list-group";
+import {
+  Held,
+  HeldEach,
+  type Cover,
+} from "@/account/protection/protection-marks";
+import { useProtected } from "@/account/protection/protection-context";
 import { LimitText, UseBar } from "./rule-details";
 import { PlaceMark, RuleTokenMark } from "./rule-marks";
 import {
@@ -45,6 +51,7 @@ export function LimitTile({
   onOpen: () => void;
 }) {
   const use = limitUse(limit, cover);
+  const { shown } = useProtected();
   return (
     <button
       type="button"
@@ -75,6 +82,11 @@ export function LimitTile({
           <UseBar use={use} className="mt-3 w-full" />
         </>
       )}
+      {shown ? (
+        <span className="type-meta text-aomi-muted mt-2.5 flex w-full">
+          <HeldEach cover={cover} />
+        </span>
+      ) : null}
     </button>
   );
 }
@@ -94,6 +106,7 @@ export function EntryRow({
 }) {
   const [first, ...more] = limits;
   const use = first ? limitUse(first.limit, first.cover) : null;
+  const { shown } = useProtected();
   const limit = first ? (
     <>
       <LimitText view={first} catalog={catalog} />
@@ -123,18 +136,23 @@ export function EntryRow({
             {chainNames(entry.chains)}
           </span>
           <span className="mt-1.5 flex flex-col gap-1 @[36rem]:hidden">
-            <span className="text-aomi-fg">{access.text}</span>
+            <span className="flex flex-wrap items-center gap-x-2">
+              <span className="text-aomi-fg">{access.text}</span>
+              {shown ? <Held cover={access} /> : null}
+            </span>
             {first ? <span>{limit}</span> : null}
           </span>
         </span>
       </span>
       <span className={wideCell}>
         <span className="text-aomi-fg truncate">{access.text}</span>
+        {shown ? <Held cover={access} /> : null}
       </span>
       <span className={wideCell}>
         <span className="truncate" title={first?.cover.text}>
           {limit}
         </span>
+        {shown && first ? <Held cover={first.cover} /> : null}
       </span>
       <span className="flex items-center justify-end gap-2">
         {first && use !== null ? (
@@ -166,6 +184,7 @@ export function RestRow({
   name,
   description,
   access,
+  held,
   limit,
   onOpen,
 }: {
@@ -173,10 +192,13 @@ export function RestRow({
   name: string;
   description: string;
   access: string;
+  /** Who checks it, once protection is on. */
+  held?: Cover;
   limit?: { everywhere: boolean };
   /** Left out for what can't be changed. */
   onOpen?: () => void;
 }) {
+  const { shown } = useProtected();
   const content = (
     <>
       <span className="flex min-w-0 items-center gap-3">
@@ -188,13 +210,15 @@ export function RestRow({
             {name}
           </span>
           <span className="mt-0.5 block truncate">{description}</span>
-          <span className="text-aomi-fg mt-1.5 block @[36rem]:hidden">
-            {access}
+          <span className="mt-1.5 flex flex-wrap items-center gap-x-2 @[36rem]:hidden">
+            <span className="text-aomi-fg">{access}</span>
+            {shown && held ? <Held cover={held} /> : null}
           </span>
         </span>
       </span>
       <span className={wideCell}>
         <span className="text-aomi-fg truncate">{access}</span>
+        {shown && held ? <Held cover={held} /> : null}
       </span>
       <span className={wideCell}>
         {limit ? noLimit(limit.everywhere) : null}
