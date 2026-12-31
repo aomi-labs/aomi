@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AomiApiError, type AomiProtection } from "@aomi-labs/client";
+import {
+  AomiApiError,
+  type AomiProtection,
+  type AomiProtectionPlan,
+} from "@aomi-labs/client";
 import type { useShellAomi } from "@/account/transport";
 
 /** How often a signed chain is read again until it is live (ms). */
@@ -57,5 +61,18 @@ export function useProtection(
     );
     return () => window.clearTimeout(timer);
   }, [current, read]);
-  return { protection: current?.protection, read };
+  /** A plan the server just answered with, newer than any read under way. */
+  const take = useCallback((open: AomiProtectionPlan) => {
+    if (!open.id) return;
+    turn.current++;
+    setHeld((now) =>
+      now?.protection && now.protection !== "failed"
+        ? {
+            ...now,
+            protection: { ...now.protection, open: open.done ? null : open },
+          }
+        : now,
+    );
+  }, []);
+  return { protection: current?.protection, read, take };
 }

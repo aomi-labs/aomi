@@ -90,7 +90,7 @@ export function useProtectionFlow({
   readOnly?: boolean;
 }): ProtectionFlow {
   const aomi = useShellAomi();
-  const { protection: held, read } = useProtection(aomi, walletId);
+  const { protection: held, read, take } = useProtection(aomi, walletId);
   const protection = held && held !== "failed" ? held : null;
   const [view, setView] = useState<View | null>(null);
   const [error, setError] = useState<string>();
@@ -103,8 +103,10 @@ export function useProtectionFlow({
     plan,
     action: view?.at === "sign" ? view.action : null,
     read,
-    onPlan: (next) =>
-      setView((now) => (now?.at === "sign" ? { ...now, plan: next } : now)),
+    onPlan: (next) => {
+      take(next);
+      setView((now) => (now?.at === "sign" ? { ...now, plan: next } : now));
+    },
   });
   const standing = protection ? standingOf(protection, rules) : null;
 
@@ -129,7 +131,9 @@ export function useProtectionFlow({
         ...(preview ? { preview } : {}),
         action,
       });
-      if (plan.steps.length) show({ at: "sign", title, plan, action });
+      if (!plan.steps.length) return;
+      take(plan);
+      show({ at: "sign", title, plan, action });
     } catch (caught) {
       setError(protectionFailure(caught));
     } finally {

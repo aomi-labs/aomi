@@ -17,6 +17,7 @@ import {
   type AomiAgentWalletBalances,
   type AomiAgentWalletNetwork,
   type CommitHandle,
+  type CommitView,
 } from "@aomi-labs/client";
 import { SheetStack } from "@/ui/aomi/sheet-stack";
 import { RowCaret } from "@/ui/aomi/action-row";
@@ -28,6 +29,12 @@ import { Notice } from "@/ui/aomi/notice";
 import { WaitingButton } from "@/wallet/picker/sheet-parts";
 import type { WalletFamily } from "@/wallet/types";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
+import {
+  familyOf,
+  protectedChains,
+} from "@/account/protection/protection-model";
+import { useProtection } from "@/account/protection/use-protection";
+import { useOwnerSign } from "@/commit/use-owner-sign";
 import { useShellAomi } from "@/account/transport";
 import { BrandMark } from "@/account/account-management/controls";
 import {
@@ -462,6 +469,29 @@ function Destination({
   const [ref, setRef] = useState<string | null>(null);
   const handle = useRef<CommitHandle | null>(null);
   useEffect(() => () => handle.current?.close(), []);
+  const done = (current: CommitHandle) => {
+    handle.current = null;
+    void refresh();
+    onSent(current);
+  };
+  // A chain that checks this wallet takes the send from its owner only.
+  const { protection } = useProtection(aomi, wallet.id);
+  const owned =
+    protection &&
+    protection !== "failed" &&
+    protectedChains(protection).some((chain) =>
+      family === "evm"
+        ? chain === `eip155:${network.chain_id}`
+        : familyOf(chain) === "svm",
+    );
+  const [toSign, setToSign] = useState<CommitView>();
+  const owner = useOwnerSign(toSign, async () => {
+    const current = handle.current;
+    if (!current) return;
+    const view = await current.refresh();
+    if (view.state === "awaiting_approval") setToSign(view);
+    else done(current);
+  });
   const chosen = picks.filter((pick) => pick.checked);
   const destination = to ?? typed.trim();
   const valid = ADDRESS[family].test(destination);
@@ -496,10 +526,14 @@ function Destination({
     try {
       handle.current ??= await aomi.commits.get(id);
       const current = handle.current;
-      if (current.view.state === "awaiting_approval") await current.approve();
-      handle.current = null;
-      void refresh();
-      onSent(current);
+      if (current.view.state === "awaiting_approval") {
+        if (current.view.owner_sign) {
+          setToSign(current.view);
+          return;
+        }
+        await current.approve();
+      }
+      done(current);
     } catch {
       // The approve or the read may have landed anyway: never claim nothing
       // was sent; Try again re-reads and re-approves this same send.
@@ -508,9 +542,7 @@ function Destination({
         .then((view) => view.state as string)
         .catch(() => undefined);
       if (state && state !== "awaiting_approval" && handle.current) {
-        const current = handle.current;
-        handle.current = null;
-        onSent(current);
+        done(handle.current);
         return;
       }
       setError(
@@ -519,6 +551,13 @@ function Destination({
           : "Couldn’t confirm the send. Try again to check it; it won’t be sent twice.",
       );
     }
+  };
+
+  /** Closed unsigned: the send is not left waiting for anyone. */
+  const cancel = async () => {
+    await handle.current?.reject().catch(() => undefined);
+    void refresh();
+    onClose();
   };
 
   const withdraw = async () => {
@@ -584,22 +623,61 @@ function Destination({
             }
           />
         </ListGroup>
-        {error ? <Notice>{error}</Notice> : null}
+        {(owner?.error ?? error) ? (
+          <Notice>{owner?.error ?? error}</Notice>
+        ) : owner?.note ? (
+          <Notice tone="neutral">{owner.note}</Notice>
+        ) : null}
       </div>
-      <SheetFooter>
-        <AomiButton onClick={onClose} disabled={busy}>
-          Cancel
-        </AomiButton>
-        <AomiButton
-          variant="primary"
-          busy={busy}
-          disabled={!valid && !ref}
-          onClick={() => void withdraw()}
-        >
-          <SignerLogo brand={AGENT_WALLET} />
-          {busy ? STATES.signing.label : ref ? "Try again" : "Sign transaction"}
-        </AomiButton>
-      </SheetFooter>
+      {owner ? (
+        <SheetFooter>
+          <AomiButton onClick={() => void cancel()} disabled={owner.signing}>
+            Cancel
+          </AomiButton>
+          {owner.switchTo && !owner.signing ? (
+            <AomiButton
+              variant="primary"
+              disabled={owner.switchTo.disabled}
+              onClick={owner.switchTo.onClick}
+            >
+              {owner.switchTo.label}
+            </AomiButton>
+          ) : (
+            <AomiButton
+              variant="primary"
+              busy={owner.signing}
+              disabled={Boolean(owner.note)}
+              onClick={() => void owner.sign()}
+            >
+              <SignerLogo brand={owner.brand} />
+              {owner.signing
+                ? STATES.signing.label
+                : (owner.label ?? "Sign transaction")}
+            </AomiButton>
+          )}
+        </SheetFooter>
+      ) : (
+        <SheetFooter>
+          <AomiButton onClick={onClose} disabled={busy}>
+            Cancel
+          </AomiButton>
+          <AomiButton
+            variant="primary"
+            busy={busy}
+            disabled={!valid && !ref}
+            onClick={() => void withdraw()}
+          >
+            {owned ? null : <SignerLogo brand={AGENT_WALLET} />}
+            {busy && !owned
+              ? STATES.signing.label
+              : ref
+                ? "Try again"
+                : owned
+                  ? "Continue"
+                  : "Sign transaction"}
+          </AomiButton>
+        </SheetFooter>
+      )}
     </>
   );
 }

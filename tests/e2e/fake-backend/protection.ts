@@ -41,7 +41,9 @@ import {
 } from "./rules";
 
 const clientRequire = createRequire(
-  new URL("../../../packages/client/package.json", import.meta.url),
+  createRequire(import.meta.url).resolve(
+    "../../../packages/client/package.json",
+  ),
 );
 const {
   PublicKey,
