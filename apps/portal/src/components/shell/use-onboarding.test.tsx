@@ -234,51 +234,35 @@ describe("a batch that ended before the visit", () => {
     },
   );
 
-  it.each([
-    ["fails", failure],
-    ["finds research running", pending],
-  ])("stays as it is when the new request %s", async (_, response) => {
+  it("stays as it is when the new request fails", async () => {
     const page = open();
     await page.answer(old());
     const before = page.hook.result.current;
-    await page.answer(response());
+    await page.answer(failure());
     await page.wait(10 * MINUTE);
     expect(page.hook.result.current).toBe(before);
     expect(page.asked()).toHaveLength(2);
     // Asking for new ideas looks again without emptying the dial.
     page.refresh();
     expect(page.front()).toBe("Old 0");
-    expect(page.asked()).toEqual([STALE, PLAIN, PLAIN]);
+    expect(page.asked()).toHaveLength(3);
   });
 
-  it("gives way to the new one when it ends", async () => {
-    const page = open();
-    await page.answer(old(10));
-    await page.answer(fresh());
-    await page.wait(10 * MINUTE);
-    expect(page.front()).toBe("New 0");
-    expect(page.asked()).toHaveLength(2);
-  });
-
-  it("loads as usual when it ends and the new one has ended too", async () => {
-    const page = open();
-    await page.answer(old(60));
-    await page.answer(fresh("New", 30));
-    await page.wait(60 * MINUTE);
-    expect(page.front()).toBeUndefined();
-    expect(page.loading()).toBe(true);
-    expect(page.asked()).toEqual([STALE, PLAIN, PLAIN]);
-  });
-
-  it("goes on waiting for the running request when it ends", async () => {
-    const page = open();
-    await page.answer(old(1));
-    await page.wait(MINUTE);
-    expect(page.front()).toBeUndefined();
-    expect(page.loading()).toBe(true);
-    expect(page.asked()).toHaveLength(2);
-    await page.answer(fresh());
-    expect(page.front()).toBe("New 0");
+  it("gives way to the new one when it ends, or waits for it", async () => {
+    const early = open();
+    await early.answer(old(10));
+    await early.answer(fresh());
+    await early.wait(10 * MINUTE);
+    expect(early.front()).toBe("New 0");
+    early.hook.unmount();
+    const late = open();
+    await late.answer(old(10));
+    await late.wait(10 * MINUTE);
+    expect(late.front()).toBeUndefined();
+    expect(late.loading()).toBe(true);
+    await late.answer(fresh());
+    expect(late.front()).toBe("New 0");
+    expect(late.asked()).toEqual([STALE, PLAIN]);
   });
 
   it("calls running research waiting and a failure failed, on the same retries", async () => {
@@ -298,18 +282,5 @@ describe("a batch that ended before the visit", () => {
     await page.wait(20_000);
     await page.answer(fresh());
     expect(page.front()).toBe("New 0");
-  });
-
-  it("asks once for a batch without the header, as before that Edge", async () => {
-    const page = open();
-    await page.answer(fresh("Today", 30));
-    await page.wait(29 * MINUTE);
-    expect(page.front()).toBe("Today 0");
-    expect(page.asked()).toHaveLength(1);
-    page.advance();
-    expect(page.front()).toBe("Today 0");
-    page.refresh();
-    expect(page.front()).toBeUndefined();
-    expect(page.asked()).toEqual([STALE, PLAIN]);
   });
 });

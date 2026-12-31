@@ -81,7 +81,6 @@ export function usePortalOnboarding(enabled: boolean, signedIn: boolean) {
     if (!enabled) return;
     let live = true;
     let shown: Opening | undefined;
-    let stale = false;
     /** A newer batch, kept back while the visitor looks at the shown one. */
     let held: Opening | undefined;
     let request: AbortController | undefined;
@@ -89,9 +88,8 @@ export function usePortalOnboarding(enabled: boolean, signedIn: boolean) {
     /** Ends the shown batch, or tries again when there is none. */
     let timer: number | undefined;
 
-    function show(batch?: Opening, old = false) {
+    function show(batch?: Opening) {
       shown = batch;
-      stale = old;
       held = undefined;
       window.clearTimeout(timer);
       if (batch)
@@ -125,7 +123,7 @@ export function usePortalOnboarding(enabled: boolean, signedIn: boolean) {
           held = answer.data;
           return;
         }
-        show(answer.data, answer.stale);
+        show(answer.data);
         if (answer.stale) void load();
         return;
       }
@@ -149,8 +147,6 @@ export function usePortalOnboarding(enabled: boolean, signedIn: boolean) {
           };
           return setOpening(shown);
         }
-        // Old stories stay until newer ones are here.
-        if (!stale) show();
         ask((n) => n + 1);
         void load();
       },
@@ -174,10 +170,6 @@ export function usePortalOnboarding(enabled: boolean, signedIn: boolean) {
       setFailed(false);
     };
   }, [waiting, asked]);
-  const refresh = useCallback(() => {
-    trackOnboarding("refresh");
-    batches.current?.refresh();
-  }, []);
   // The visitor has just left the home page, so its stories can change unseen.
   const onAdvance = useCallback(() => {
     trackOnboarding("advance");
@@ -190,12 +182,15 @@ export function usePortalOnboarding(enabled: boolean, signedIn: boolean) {
             headline: opening?.headline,
             suggestions: opening?.suggestions ?? empty,
             loading: !opening && !(late && failed),
-            refresh,
+            refresh: () => {
+              trackOnboarding("refresh");
+              batches.current?.refresh();
+            },
             onAdvance,
             onSuggestion,
             onInvite: trackOnboarding,
           }
         : undefined,
-    [enabled, opening, late, failed, refresh, onAdvance],
+    [enabled, opening, late, failed, onAdvance],
   );
 }
