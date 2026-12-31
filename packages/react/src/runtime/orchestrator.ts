@@ -286,19 +286,29 @@ export function useRuntimeOrchestrator(
   );
 
   /** End the guest's question that waits in another chat, if there is one. */
-  const leaveWaitingQuestion = useCallback(async () => {
-    if (!optionsRef.current.isGuest?.()) return false;
-    const waiting: ClientSession[] = [];
-    sessionManager.forEach((session) => {
-      if (awaitsAnswer(session)) waiting.push(session);
-    });
-    const [session] = waiting;
-    // Another tab may have answered it since; that turn is working again.
-    if (!session || (await session.sync()).has_more || !awaitsAnswer(session))
-      return false;
-    await session.interrupt();
-    return true;
-  }, [sessionManager]);
+  const leaveWaitingQuestion = useCallback(
+    async (sender: ClientSession) => {
+      if (!optionsRef.current.isGuest?.()) return false;
+      const waiting: ClientSession[] = [];
+      sessionManager.forEach((session) => {
+        if (session !== sender && awaitsAnswer(session)) waiting.push(session);
+      });
+      const [session] = waiting;
+      if (!session) return false;
+      const { turnId } = session.getSnapshot();
+      // Another tab may have answered it since; that turn is working again.
+      if (
+        (await session.sync()).has_more ||
+        session.getSnapshot().turnId !== turnId ||
+        !awaitsAnswer(session) ||
+        !optionsRef.current.isGuest?.()
+      )
+        return false;
+      await session.interrupt();
+      return true;
+    },
+    [sessionManager],
+  );
 
   const sendOnce = useCallback(
     async (text: string, threadId: string, sendOptions?: SendOptions) => {
@@ -315,12 +325,14 @@ export function useRuntimeOrchestrator(
           "This conversation hasn't loaded yet. Load it again, then send your message.",
         );
       const session = getSession(threadId);
+      const plain =
+        !sendOptions?.edit &&
+        !sendOptions?.regenerate &&
+        !sendOptions?.onboardingContinue;
       // A plain follow-up while the turn works joins that turn.
       const { turnState, isSubmitting } = session.getSnapshot();
       if (
-        !sendOptions?.edit &&
-        !sendOptions?.regenerate &&
-        !sendOptions?.onboardingContinue &&
+        plain &&
         turnState === "processing" &&
         !isSubmitting &&
         (await session.steer(text))
@@ -334,8 +346,9 @@ export function useRuntimeOrchestrator(
         await session.sendAsync(text, sendOptions);
       } catch (error) {
         if (
+          !plain ||
           !isAomiError(error, "session_busy") ||
-          !(await leaveWaitingQuestion().catch(() => false))
+          !(await leaveWaitingQuestion(session).catch(() => false))
         )
           throw error;
         await session.sendAsync(text, sendOptions);
