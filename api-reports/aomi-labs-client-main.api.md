@@ -841,6 +841,7 @@ export type AomiAgentWallet = {
     last_used_at: number | null;
     created_at: number;
     addresses: AomiAgentWalletAddress[];
+    pending?: AomiWalletFamily[];
     connections: AomiAgentWalletConnection[];
 };
 
@@ -850,6 +851,7 @@ export type AomiAgentWalletAddress = {
     address: string;
     wallet_id: string;
     operating_address?: string;
+    deposits_stopped?: true;
 };
 
 // @public
@@ -913,6 +915,7 @@ export type AomiAgentWalletNetwork = {
 export type AomiAgentWallets = {
     pause_all: boolean;
     connection?: string;
+    deposits_stopped: AomiWalletFamily[];
     wallets: AomiAgentWallet[];
 };
 
@@ -4921,6 +4924,8 @@ export const WALLET_ERROR_CODES: {
     readonly guestAccount: "guest_account";
     readonly agentWalletUnavailable: "agent_wallet_unavailable";
     readonly agentWalletProviderError: "agent_wallet_provider_error";
+    readonly agentWalletLimit: "agent_wallet_limit";
+    readonly solanaWalletsStopped: "solana_wallets_stopped";
     readonly invalidWalletId: "invalid_wallet_id";
     readonly walletNotFound: "wallet_not_found";
     readonly balanceUnavailable: "balance_unavailable";

@@ -75,7 +75,7 @@ export function AgentWalletRow({
         making={Object.fromEntries(
           (wallet.pending ?? []).map((family) => [
             family,
-            stopped.includes(family) ? "Stopped for now" : "Being made…",
+            stopped.includes(family) ? "Stopped" : "Being made…",
           ]),
         )}
         note={

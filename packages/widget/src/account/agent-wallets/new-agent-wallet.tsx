@@ -55,7 +55,7 @@ export function NewAgentWalletStep({
   const [name, setName] = useState("Agent wallet");
   const [picked, setChains] = useState<Chains>("both");
   const { data } = useDisplayQuery(agentWalletsQuery(aomi));
-  const stopped = Boolean(data?.deposits_stopped?.includes("svm"));
+  const stopped = Boolean(data?.deposits_stopped.includes("svm"));
   const chains = stopped ? "evm" : picked;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

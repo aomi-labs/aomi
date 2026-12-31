@@ -97,7 +97,7 @@ export type AomiAgentWallets = {
   /** This client's own `key` in each wallet's `connections`. */
   connection?: string;
   /** Families where no wallet is made and nobody should pay in for now. */
-  deposits_stopped?: AomiWalletFamily[];
+  deposits_stopped: AomiWalletFamily[];
   wallets: AomiAgentWallet[];
 };
 
@@ -181,13 +181,12 @@ export function parseAgentWallets(
 ): AomiAgentWallets {
   const record = asRecord(value);
   if (!record) throw invalid("agent wallets must be an object");
-  const stopped = families(record.deposits_stopped, "deposits_stopped");
   return {
     pause_all: record.pause_all === true,
     ...(typeof record.connection === "string" && {
       connection: record.connection,
     }),
-    ...(stopped.length > 0 && { deposits_stopped: stopped }),
+    deposits_stopped: families(record.deposits_stopped, "deposits_stopped"),
     wallets: list(record.wallets, "wallets").flatMap(
       (wallet) => readWallet(wallet, includeDelegations) ?? [],
     ),

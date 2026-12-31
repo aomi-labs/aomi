@@ -33,7 +33,7 @@ export function walletCapabilities(wallet: AomiAgentWallet) {
     rename: !delegation && !archived,
     archive: !delegation,
     pause: !archived && !expired && !disconnected,
-    permissions: !delegation || (!archived && active),
+    permissions: !archived && active,
     rules: !delegation && !archived,
     disconnect: Boolean(delegation && !archived && !disconnected),
     attention:

@@ -71,7 +71,8 @@ code of its own.
   `--refresh` reads every chain again. The chat's `/portfolio` uses the same
   formatter on stored data.
 - `aomi wallets create`, `rename` and `archive` manage agent wallets. Restoring
-  one is Portal-only.
+  one is Portal-only. `list` and `create` print the wallet's own addresses, and
+  say when a Solana one is still being made or takes no deposits for now.
 
 ## Releases
 

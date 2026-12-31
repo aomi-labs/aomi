@@ -159,6 +159,7 @@ export function WalletLine({
               <span
                 key={family}
                 className={cn(
+                  "flex items-center",
                   addressColumn[family],
                   !row && !making?.[family] && "@max-lg:hidden",
                 )}

@@ -1,10 +1,11 @@
-// Shoots every rules screen of the Portal against the fake backend, in light,
-// dark and phone width: `pnpm run screens:rules [name…]`. Needs a disposable
+// Shoots every rules and agent wallet screen of the Portal against the fake
+// backend, in light, dark and phone width: `pnpm run screens:rules [name…]`. Needs a disposable
 // database, as the browser suites do. `--no-build` reuses the last Portal
 // build, `--keep` leaves the servers up afterwards.
 import { chromium } from "@playwright/test";
 import { join } from "node:path";
 import { createHosts, required, root } from "./browser-hosts.mjs";
+import { walletScreens } from "./wallet-screens.mjs";
 
 const ports = { portal: 3460, upstream: 3462, portalUpstream: 3463 };
 const at = (port) => `http://127.0.0.1:${port}`;
@@ -604,6 +605,14 @@ async function shoot(page, owner, wallet) {
       await settle();
     },
     "trade-other-wallet": async () => signPage(await trade(ownTrade(TARGET))),
+    ...walletScreens({
+      page,
+      portal,
+      owner,
+      post,
+      settle,
+      databaseUrl,
+    }),
     // Last: from here on the browser's wallet is on its second account.
     "trade-switch": async () => {
       await page.goto(portal);

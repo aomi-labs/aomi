@@ -21,6 +21,12 @@ import {
   type FakeTrade,
 } from "./rules";
 import { readBody, sendFakeResponse } from "./server";
+import {
+  FakeWallets,
+  FakeWalletsError,
+  FIRST_WALLET,
+  type FakeWalletsSeed,
+} from "./wallets";
 
 import { bffPrivateKey, trustedDevIssuers } from "../edge-keys";
 
@@ -71,7 +77,7 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
    * with a `trade` is judged by the owner's rules each time it is read. */
   const commits = new Map<
     string,
-    { owner: string; view: unknown; trade?: FakeTrade }
+    { owner: string; view: unknown; trade?: FakeTrade; send?: boolean }
   >();
   /** Each account's pause all over its agent wallets. */
   const pausedAll = new Map<string, boolean>();
@@ -79,20 +85,45 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
   const settings = new Map<string, ConnectionSetting>();
   /** Each connection's ask mode per agent wallet, by account and connection key. */
   const askModes = new Map<string, { id: string; ask_mode: string }[]>();
-  /** Each account's rules on its one agent wallet. */
-  const walletRules = new Map<string, FakeWalletRules>();
-  const rulesFor = (owner: string) => {
-    let rules = walletRules.get(owner);
+  /** Each account's agent wallets. */
+  const wallets = new Map<string, FakeWallets>();
+  const walletsOf = (owner: string) => {
+    let own = wallets.get(owner);
+    if (!own) wallets.set(owner, (own = new FakeWallets()));
+    return own;
+  };
+  /** Each account's rules, by wallet: its first one's by default. */
+  const walletRules = new Map<string, Map<string, FakeWalletRules>>();
+  let ruleBlocks = 0;
+  const rulesFor = (owner: string, wallet: string = FIRST_WALLET.id) => {
+    const own = walletRules.get(owner) ?? new Map<string, FakeWalletRules>();
+    walletRules.set(owner, own);
+    let rules = own.get(wallet);
     if (!rules) {
-      const block = String(walletRules.size).padStart(4, "0");
+      const block = String(ruleBlocks++).padStart(4, "0");
+      const { id } = walletsOf(owner).find(wallet);
       rules = new FakeWalletRules(
-        { id: AGENT_GROUP.id, name: AGENT_GROUP.name },
+        {
+          id,
+          get name() {
+            return walletsOf(owner).find(id).name;
+          },
+        },
         `00000000-${block}-4000-8000-`,
       );
-      walletRules.set(owner, rules);
+      own.set(wallet, rules);
     }
     return rules;
   };
+  /** The ask modes the owner set on `wallet`, by connection. */
+  const modesOn = (owner: string, wallet: string) =>
+    [...askModes].flatMap(([id, rows]) => {
+      const [account, key] = id.split("\0");
+      const row = rows.find((one) => one.id === wallet);
+      return account === owner && row
+        ? [{ key, label: key, ask_mode: row.ask_mode }]
+        : [];
+    });
   const agents = new Map<string, FakeAgentBackend>();
   const streams = new Set<ServerResponse>();
   const agentFor = (owner: string) => {
@@ -129,6 +160,8 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
       settings.clear();
       askModes.clear();
       walletRules.clear();
+      ruleBlocks = 0;
+      wallets.clear();
       for (const agent of agents.values()) agent.reset();
       return json(response, 204);
     }
@@ -157,6 +190,15 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
         trade: goes ? undefined : seed.trade,
       });
       return json(response, 200, { state: goes ? "confirmed" : "waiting" });
+    }
+
+    // The account's agent wallets as a test wants them.
+    if (url.pathname === "/__wallets" && method === "POST") {
+      const { owner, ...seed } = JSON.parse(
+        await readBody(request),
+      ) as FakeWalletsSeed & { owner: string };
+      walletsOf(owner).seed(seed);
+      return json(response, 200, walletsOf(owner).list());
     }
 
     // What the wallet's agent asks for, and the wallet's own standing.
@@ -215,7 +257,7 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
             .get(`${principal.sub}\0${own}`)
             ?.some(
               (row) =>
-                row.id === AGENT_GROUP.id && row.ask_mode === "ask_client",
+                row.id === FIRST_WALLET.id && row.ask_mode === "ask_client",
             ) ??
             false));
       if (method === "GET" && rest.length === 0)
@@ -248,7 +290,10 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
         const approved = {
           ...view,
           version: (view.version as number) + 1,
-          state: "needs_signature",
+          // The owner's own Send lands at once.
+          ...(commit.send
+            ? { state: "confirmed", transaction_id: `0x${"cd".repeat(32)}` }
+            : { state: "needs_signature" }),
           approval: {
             ...(view.approval as object),
             state: "approved",
@@ -298,7 +343,6 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
           : own
             ? null
             : "scope_denied";
-      const rules = rulesFor(principal.sub);
       const by = own
         ? ({ kind: "owner", name: "You" } as const)
         : ({ kind: "agent", name: principal.client_id ?? "Agent" } as const);
@@ -306,8 +350,7 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
       try {
         if (rulesPath) {
           const [, wallet, step = ""] = rulesPath;
-          if (wallet !== AGENT_GROUP.id)
-            return json(response, 404, { error: "wallet_not_found" });
+          const rules = rulesFor(principal.sub, wallet);
           if (method === "GET" && !step)
             return json(response, 200, rules.read());
           if (method === "GET" && step === "/changes")
@@ -333,8 +376,11 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
           }
         } else if (changePath) {
           // A stranger's change answers 404, never 403.
-          const change = rules.change(changePath[1]!);
-          if (!change)
+          const rules = [
+            ...(walletRules.get(principal.sub)?.values() ?? []),
+          ].find((one) => one.change(changePath[1]!));
+          const change = rules?.change(changePath[1]!);
+          if (!rules || !change)
             return json(response, 404, { error: "rule_change_not_found" });
           if (method === "GET") return json(response, 200, change);
           if (refused) return json(response, 403, { error: refused });
@@ -342,6 +388,8 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
           return json(response, 200, rules.answer(change.id, answer));
         } else return json(response, 200, RULE_CATALOG);
       } catch (error) {
+        if (error instanceof FakeWalletsError)
+          return json(response, 404, { error: "wallet_not_found" });
         if (error instanceof FakeRulesError)
           return json(response, error.status, { error: error.code });
         throw error;
@@ -349,9 +397,8 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
       return json(response, 404, { error: "not_found" });
     }
 
-    // The account's wallet list: one EVM agent wallet
-    // ("Trading") per account, so Settings renders the agent band; pause-all
-    // and each connection's label and wallet ask modes.
+    // The account's wallet list: one EVM agent wallet ("Trading") until it
+    // makes more; pause-all and each connection's label and wallet ask modes.
     if (
       url.pathname.startsWith("/v1/account/wallets") ||
       url.pathname.startsWith("/v1/account/agent-wallets") ||
@@ -363,13 +410,20 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
       record(principal);
       if (!principal)
         return json(response, 401, { error: { code: "invalid_token" } });
+      const own = walletsOf(principal.sub);
       if (method === "GET" && url.pathname === "/v1/account/wallets")
-        return json(response, 200, { wallets: [AGENT_WALLET] });
-      if (method === "GET" && url.pathname === "/v1/account/agent-wallets")
+        return json(response, 200, { wallets: own.entries() });
+      if (method === "GET" && url.pathname === "/v1/account/agent-wallets") {
+        const list = own.list();
         return json(response, 200, {
+          ...list,
           pause_all: pausedAll.get(principal.sub) ?? false,
-          wallets: [AGENT_GROUP],
+          wallets: list.wallets.map((wallet) => ({
+            ...wallet,
+            connections: modesOn(principal.sub, wallet.id),
+          })),
         });
+      }
       // The backend's require_portal_session for writes.
       // True once it has answered 403: `json` returns nothing to test.
       const portalOnly = () => {
@@ -410,6 +464,57 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
         };
         askModes.set(`${principal.sub}\0${key}`, update.wallets);
         return json(response, 200, update);
+      }
+      const path =
+        /^\/v1\/account\/agent-wallets(?:\/([^/]+)(?:\/(balances|withdraw))?)?$/.exec(
+          url.pathname,
+        );
+      if (path) {
+        const [, id, step] = path;
+        try {
+          if (method === "GET" && id && step === "balances")
+            return json(
+              response,
+              200,
+              own.balances(
+                id,
+                url.searchParams.get("family") === "svm" ? "svm" : "evm",
+              ),
+            );
+          if (method === "GET") throw new FakeWalletsError(404, "not_found");
+          // The owner's session makes one; an agent client may too.
+          if (step && portalOnly()) return;
+          const body = JSON.parse((await readBody(request)) || "{}");
+          if (method === "POST" && !id)
+            return json(response, 200, own.create(body));
+          if (method === "POST" && id && step === "withdraw") {
+            const ref = crypto.randomUUID();
+            commits.set(ref, {
+              owner: principal.sub,
+              view: own.withdraw(id, body, ref),
+              send: true,
+            });
+            return json(response, 200, { ref });
+          }
+          if (method === "PATCH" && id && !step) {
+            if (
+              (body.paused !== undefined || body.archived === false) &&
+              portalOnly()
+            )
+              return;
+            const wallet = own.update(id, body);
+            rulesFor(principal.sub, id).standing = wallet.archived_at
+              ? "archived"
+              : wallet.paused
+                ? "paused"
+                : "active";
+            return json(response, 200, wallet);
+          }
+        } catch (error) {
+          if (error instanceof FakeWalletsError)
+            return json(response, error.status, { error: error.code });
+          throw error;
+        }
       }
       return json(response, 404, { error: "wallet_not_found" });
     }
@@ -544,38 +649,6 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
 
 const TOKEN_LOGO =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22Zm0 6a5 5 0 1 1 0 10 5 5 0 0 1 0-10Z"/></svg>';
-
-const AGENT_WALLET = {
-  id: "w_900",
-  kind: "agent",
-  family: "evm",
-  address: "0x7a3f5e1d2c4b6a8901234567890abcdef012c41e",
-  label: "Trading",
-  custom_label: null,
-  browser_app: null,
-  provider: "privy",
-  created_at: 1_760_000_000,
-  agent_wallet_id: "6f1c2b8e-0000-4000-8000-000000000900",
-  maker_agent: null,
-} as const;
-
-const AGENT_GROUP = {
-  id: AGENT_WALLET.agent_wallet_id,
-  name: AGENT_WALLET.label,
-  paused: false,
-  archived_at: null,
-  agent: null,
-  last_used_at: null,
-  created_at: AGENT_WALLET.created_at,
-  addresses: [
-    {
-      family: "evm",
-      address: AGENT_WALLET.address,
-      wallet_id: AGENT_WALLET.id,
-    },
-  ],
-  connections: [],
-};
 
 type ConnectionSetting = {
   key: string;

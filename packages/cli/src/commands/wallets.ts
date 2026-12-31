@@ -108,7 +108,7 @@ export async function list(flags: Flags): Promise<void> {
         wallet.id,
         wallet.name,
         family,
-        agent.deposits_stopped?.includes(family) ? "stopped" : "being made",
+        agent.deposits_stopped.includes(family) ? "stopped" : "being made",
         "",
       ]),
     ),

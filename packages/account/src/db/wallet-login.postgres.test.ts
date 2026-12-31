@@ -241,14 +241,30 @@ describe.skipIf(!enabled)("canonical wallet login", () => {
        values ($1, 'evm', $2, $3, 'fixture-id', $4, $4)`,
       [agentWalletId, owner.userId, agentId, now],
     );
+    const agentWallets = async () =>
+      (
+        await service.getAccountResponseForBetterAuthSession({
+          betterAuthUserId: owner.betterAuthUserId,
+        })
+      ).wallets.filter((entry) => entry.kind === "agent");
 
-    // The agent address is named after its agent wallet.
-    const account = await service.getAccountResponseForBetterAuthSession({
-      betterAuthUserId: owner.betterAuthUserId,
-    });
-    expect(
-      account.wallets.find((entry) => entry.address === agentAddress),
-    ).toMatchObject({ id: agentId, kind: "agent", label: "Trading" });
+    // Without an address of its own the wallet isn't listed, least of all at
+    // its key's.
+    expect(await agentWallets()).toEqual([]);
+    const walletAddress =
+      privateKeyToAccount(generatePrivateKey()).address.toLowerCase();
+    await pool.query(
+      `insert into operating_accounts
+         (user_id, agent_wallet_id, owner_public_key_id, chain_family, chain_ref,
+          operating_address, kind, status, first_owner, salt, creation_code)
+       select $1, $2, $3, 'evm', chain, $4, 'hybrid_delegator', 'provisioning',
+              $5, decode(repeat('00', 32), 'hex'), ''
+         from unnest(array['1', '8453']) chain`,
+      [owner.userId, agentWalletId, agentId, walletAddress, agentAddress],
+    );
+    expect(await agentWallets()).toMatchObject([
+      { id: agentId, address: walletAddress, label: "Trading" },
+    ]);
 
     // The agent wallet's identity is no login: the SIWE wallet is the last factor.
     const siwe = await pool.query(

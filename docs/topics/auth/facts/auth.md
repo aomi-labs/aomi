@@ -120,9 +120,17 @@ wallets stay out of the account UI and login-factor counts. Managed keys,
 including those detached from a wallet, remain reserved. They cannot sign a
 user in, create a new account, be linked or identify a merge candidate.
 
+### Agent wallets in the account graph
+
+An agent wallet is an account on chain. Its address is in
+`operating_accounts`; the key in `agent_wallet_keys` only signs for it.
+`listWalletsForUser` (`packages/account/src/db/queries.ts`) lists the wallet
+under its own name and address with the key's id, and never lists the key's
+address. A wallet without an address yet is left out.
+
 ### Archived agent wallets without a key
 
-The backend's move to Privy archives every earlier agent wallet and sets
+The backend can close a wallet for good: it archives it and sets
 `agent_wallet_keys.public_key_id` to NULL. No flag marks these wallets.
 
 - The key's `public_keys` row stays, under an identity with method `agent`. The

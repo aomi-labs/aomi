@@ -171,7 +171,10 @@ it("says which address is being made and which takes no deposits", async () => {
     `w_1  evm  ${address} (deposits stopped, don't send here)`,
     "svm  being made; see aomi wallets",
   ]);
-  agentWallets.mockResolvedValueOnce({ wallets: [wallet] });
+  agentWallets.mockResolvedValueOnce({
+    deposits_stopped: [],
+    wallets: [wallet],
+  });
   const listed = await cli("wallets", "list");
   expect(listed.stdout).toContain(`${address} (deposits stopped`);
   expect(listed.stdout).toMatch(/uuid-1\s+Trader\s+svm\s+being made/);

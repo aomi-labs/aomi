@@ -60,6 +60,29 @@ Authorization and bind requests name the exact operating signer. A mode stays pe
 succeeds; no UI availability check replaces backend linked-owner, exact-wallet,
 expiry, or version checks.
 
+## Agent wallets
+
+Settings › Account lists them under the sign-in wallets, each with its address
+per family. The code is in `packages/widget/src/account/agent-wallets/`.
+
+- An address is always the wallet's own, never that of the key that signs for
+  it. The EVM one is there at once and can receive before the wallet is on
+  chain; its first trade puts it there.
+- A Solana wallet is made a few seconds later. Until then its family is in the
+  wallet's `pending`, the row and Receive say it is being made, and the list is
+  read again every five seconds.
+- `deposits_stopped` names the families that take no deposits for now. Receive
+  then shows no address, and New agent wallet offers only the others. Send
+  still works.
+- An account makes at most five a day. The sixth is a 429 `agent_wallet_limit`.
+- `AGENT_NETWORKS` lists the EVM networks they work on. Sign-in wallets have
+  their own list, `EVM_NETWORKS`.
+- Gas is free except on Ethereum, where it comes from the wallet's own ETH
+  (`paysOwnGas`). Send and the transaction review warn only there.
+- Send is the owner's own action: no rule or limit applies to it, and it works
+  while a wallet is paused or archived.
+- An archived wallet keeps Receive, Send and Restore.
+
 ## Delegated agent wallets
 
 Portal Manage opts in with `agentWallets({includeDelegations: true})`. Its

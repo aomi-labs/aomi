@@ -1,6 +1,7 @@
 "use client";
 
 import { SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
+import { getAddress, isAddress } from "viem";
 import { useEffect, useState } from "react";
 import {
   ArchiveIcon,
@@ -175,7 +176,7 @@ export function AgentWalletManage({
 
         {can.permissions && (
           <ConnectionAskModes
-            agentWallet={archived ? undefined : wallet}
+            agentWallet={wallet}
             disabled={paused || pending}
             onClose={onClose}
           />
@@ -383,7 +384,10 @@ export function ReceiveStep({
   onClose: () => void;
 }) {
   const place = wallet.places.find((entry) => entry.family === family);
-  const address = place?.stopped ? undefined : place?.address;
+  const given = place?.stopped ? undefined : place?.address;
+  // Its checksum casing, as everywhere else it is shown.
+  const address =
+    given && isAddress(given, { strict: false }) ? getAddress(given) : given;
   const explorer = address
     ? explorerUrl(family === "evm" ? 1 : "solana:mainnet", "address", address)
     : null;

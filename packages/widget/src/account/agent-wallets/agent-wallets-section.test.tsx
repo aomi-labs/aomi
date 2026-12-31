@@ -1,3 +1,4 @@
+import { getAddress } from "viem";
 import {
   act,
   cleanup,
@@ -715,12 +716,14 @@ describe("Agent wallets band", () => {
     fireEvent.click(within(sheet).getByRole("button", { name: /Receive/ }));
     const receive = await screen.findByRole("dialog");
     expect(
-      within(receive).getByRole("img", { name: `QR code for ${EVM}` }),
+      within(receive).getByRole("img", {
+        name: `QR code for ${getAddress(EVM)}`,
+      }),
     ).toBeInTheDocument();
-    expect(receive).toHaveTextContent(EVM);
+    expect(receive).toHaveTextContent(getAddress(EVM));
     expect(
       within(receive).getByRole("link", { name: "Explorer" }),
-    ).toHaveAttribute("href", expect.stringContaining(EVM));
+    ).toHaveAttribute("href", expect.stringContaining(getAddress(EVM)));
     for (const network of ["Ethereum", "Base", "Robinhood Chain", "Arc"])
       expect(
         within(receive).getByRole("button", { name: network }),
@@ -741,7 +744,7 @@ describe("Agent wallets band", () => {
     const sheet = await manage("Solo");
     fireEvent.click(within(sheet).getByRole("button", { name: /Receive/ }));
     const receive = await screen.findByRole("dialog");
-    expect(receive).toHaveTextContent(SOLO);
+    expect(receive).toHaveTextContent(getAddress(SOLO));
     expect(within(receive).queryByRole("radiogroup")).toBeNull();
     fireEvent.click(
       within(receive).getAllByRole("button", { name: "Close" })[0]!,
@@ -756,6 +759,8 @@ describe("Agent wallets band", () => {
     for (const gone of ["Rename", "Archive"])
       expect(within(archived).queryByRole("button", { name: gone })).toBeNull();
     expect(within(archived).queryByRole("switch")).toBeNull();
+    // Nothing can use it, so nothing is asked who may.
+    expect(archived).not.toHaveTextContent("Who can use it");
   });
 
   it("shows a wallet still being made, then its address once it is there", async () => {
@@ -803,7 +808,7 @@ describe("Agent wallets band", () => {
       wallets: [trading, wallet("g-new", "Fresh", { pending: ["svm"] })],
     } as typeof list;
     await renderSection();
-    expect(parent("g-new")).toHaveTextContent("Stopped for now");
+    expect(parent("g-new")).toHaveTextContent("Stopped");
     const sheet = await manage("Trading");
     expect(within(sheet).getByRole("button", { name: "Send" })).toBeEnabled();
     fireEvent.click(within(sheet).getByRole("button", { name: /Receive/ }));

@@ -357,7 +357,7 @@ function Assets({
               <input
                 inputMode="decimal"
                 aria-label={`${pick.symbol} amount`}
-                aria-invalid={pickError(pick) || undefined}
+                aria-invalid={(pick.amount && pickError(pick)) || undefined}
                 disabled={!pick.checked}
                 value={pick.max ? "Max" : pick.amount}
                 placeholder="0.0"
