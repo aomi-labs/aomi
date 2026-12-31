@@ -30,8 +30,22 @@ const posthog = vi.hoisted(() => {
 });
 vi.mock("posthog-js", () => ({ default: posthog }));
 
-beforeEach(() => localStorage.clear());
+// Edge's country answer (here: none); the SDK above sends nothing itself.
+beforeEach(() => {
+  localStorage.clear();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(null, { status: 204 })),
+  );
+});
+// Past the SDK's import and Edge's country answer.
+const flush = () =>
+  act(async () => {
+    await vi.dynamicImportSettled();
+    await new Promise((done) => setTimeout(done, 0));
+  });
 afterEach(() => {
+  vi.unstubAllGlobals();
   cleanup();
   vi.resetModules();
   vi.clearAllMocks();
@@ -162,7 +176,7 @@ describe("loading PostHog", () => {
         excluded: (location) => location.pathname.startsWith("/link/"),
       }),
     );
-    await act(async () => {});
+    await flush();
     return { ...analytics, hook };
   }
 
@@ -172,6 +186,8 @@ describe("loading PostHog", () => {
     expect(document.cookie).toBe("");
     await render("accepted", "/link/telegram?code=secret");
     expect(posthog.init).not.toHaveBeenCalled();
+    // Nor is Edge asked for the country.
+    expect(fetch).not.toHaveBeenCalled();
     // Only the choice itself, for Edge.
     expect(document.cookie).toBe("aomi-analytics-consent=accepted");
   });
@@ -222,7 +238,7 @@ describe("loading PostHog", () => {
         excluded: never,
       }),
     );
-    await act(async () => {});
+    await flush();
     expect(posthog.identify).toHaveBeenCalledWith("acct_1");
   });
 
@@ -263,7 +279,7 @@ describe("loading PostHog", () => {
         excluded: never,
       }),
     );
-    await act(async () => {});
+    await flush();
     expect(posthog.register_once).toHaveBeenCalledWith({
       first_utm_source: "x",
       first_utm_campaign: "launch",
@@ -287,7 +303,7 @@ describe("loading PostHog", () => {
         excluded: never,
       }),
     );
-    await act(async () => {});
+    await flush();
     expect(posthog.identify).not.toHaveBeenCalled();
     expect(posthog.register).toHaveBeenCalledWith({ guest_id: "guest_1" });
     expect(posthog.capture).toHaveBeenCalledWith("guest_linked", {

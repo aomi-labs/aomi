@@ -25,6 +25,8 @@ it("lets a visitor who accepted turn analytics off, and names the real provider"
   expect(document.cookie).not.toContain("aomi-analytics-consent=accepted");
   expect(container.textContent).not.toContain("Whether or not you accept");
   expect(container.textContent).not.toContain("Google Analytics");
+  expect(container.textContent).toMatch(/If you accept: the country you connect from/);
+  expect(container.textContent).toMatch(/event\s+properties, and we instruct PostHog to disable/);
   // No server reports a transaction.
   expect(container.textContent).toMatch(/never includes your\s+transactions/);
   expect(container.textContent).toMatch(/It holds no\s+identifier and lasts up to 400 days/);
