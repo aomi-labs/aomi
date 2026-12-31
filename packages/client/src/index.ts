@@ -548,6 +548,7 @@ export type {
   AomiRules,
   AomiRulesDraft,
   AomiRulesPreview,
+  AomiRulesProposal,
   AomiRulesResult,
   AomiRuleSignature,
   AomiWalletRules,

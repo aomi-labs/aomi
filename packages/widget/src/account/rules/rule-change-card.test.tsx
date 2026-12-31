@@ -56,8 +56,9 @@ describe("RuleChangePanel", () => {
       name: "Rule change for Trading",
     });
     expect(within(card).getByTestId("rule-change-row")).toHaveTextContent(
-      "Aave: Spend 150 USDC a weekWas: Spend 100 USDC a week",
+      "100 → 150 USDC a weekBase",
     );
+    expect(within(card).getByText("Aave limit")).toBeVisible();
     // The same progress a trade has.
     for (const phase of ["Review", "Save", "Active"])
       expect(within(card).getAllByText(phase).length).toBeGreaterThan(0);

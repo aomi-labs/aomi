@@ -22,6 +22,16 @@ to the fake upstream, which accepts bearers from the development keys of both
 the edge (`aomi-edge-dev-1`) and the portal BFF (`aomi-bff-dev-1`,
 `edge-keys.ts`).
 
+## Rules screens
+
+`pnpm run screens:rules` (with the two database variables above) starts the
+fake upstream, a production Portal and the edge Worker, signs in, and shoots
+every rules screen in light, dark and phone width into
+`output/playwright/rules-screens/`. Name screens to shoot only those
+(`pnpm run screens:rules changes ask`), add `--no-build` to reuse the Portal
+build and `--keep` to leave the servers up. `AOMI_CHROMIUM_PATH` picks another
+Chromium than Playwright's own.
+
 ## Production runners (CI)
 
 - `pnpm run test:browser:contracts`: real-auth contracts (sign-in, signing,
@@ -87,10 +97,10 @@ that turn. It stops when a turn stays open or a guest limit is reached.
 Pass individual IDs or groups in any combination. Omit selectors to run the
 whole fixture. The `business` group includes both of these groups.
 
-| Group | Case IDs |
-| --- | --- |
-| `primary` | `business-sol`, `business-xrp`, `business-usdc`, `business-spot` |
-| `supplemental` | `business-holdings`, `business-nvdax`, `business-pepe` |
+| Group          | Case IDs                                                         |
+| -------------- | ---------------------------------------------------------------- |
+| `primary`      | `business-sol`, `business-xrp`, `business-usdc`, `business-spot` |
+| `supplemental` | `business-holdings`, `business-nvdax`, `business-pepe`           |
 
 Business cases submit only the visitor's prompt and scripted clarifications.
 For completed business cases, inspect the final `onboarding` object and

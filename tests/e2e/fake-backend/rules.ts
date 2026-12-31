@@ -14,6 +14,7 @@ import type {
   AomiRules,
   AomiRulesDraft,
   AomiRulesPreview,
+  AomiRulesProposal,
   AomiRulesResult,
   AomiWalletRules,
 } from "../../../packages/client/src/account/rules";
@@ -147,8 +148,21 @@ const nameOf = (kind: Kind, { who, name }: Pick<Row, "who" | "name">) =>
 const plain = (amount: number) => String(Number(amount.toFixed(9)));
 const accessText = (access: AomiRuleAccess) =>
   access === "run" ? "Runs without asking" : "Asks you first";
+const amountText = (limit: AomiRuleLimitDraft) =>
+  `${limit.amount} ${symbolOf(limit.token)} ${PERS[limit.per]}${limit.position ? ` in ${limit.position}` : ""}`;
 const limitText = (limit: AomiRuleLimitDraft) =>
-  `${VERBS[limit.action]} ${limit.amount} ${symbolOf(limit.token)} ${PERS[limit.per]}${limit.position ? ` in ${limit.position}` : ""}`;
+  `${VERBS[limit.action]} ${amountText(limit)}`;
+const chainsText = (chains: string[]) =>
+  chains.length === 1 ? chainName(chains[0]!) : `${chains.length} chains`;
+const instantLine = (name: string, wallet: string): AomiRuleChangeLine => ({
+  text: `${name} on ${wallet}: signs at once what fits the rules`,
+  looser: true,
+  title: name,
+  place: wallet,
+  from: "Asks you first",
+  to: "Instant",
+  mark: {},
+});
 const what = (limit: AomiRuleLimitDraft) =>
   [limit.action, limit.token, limit.per, limit.position].join();
 const same = (a: unknown, b: unknown) =>
@@ -261,9 +275,14 @@ export class FakeWalletRules {
     draft: AomiRulesDraft,
     by: FakeAuthor,
     note: string | null = null,
+    instant = false,
   ): AomiRulesResult {
     this.expire();
-    const { lines, direction } = this.preview(draft);
+    const preview = this.preview(draft);
+    const lines = instant
+      ? [...preview.lines, instantLine(by.name, this.wallet.name)]
+      : preview.lines;
+    const direction = instant ? "looser" : preview.direction;
     if (direction === "same") refuse(409, "rules_unchanged");
     const next = this.check(draft.rules);
     const now = seconds();
@@ -289,6 +308,24 @@ export class FakeWalletRules {
       rules: this.read(),
       sign: [],
     };
+  }
+
+  /** A connection's request: new rules, Instant for itself, or both. */
+  propose(
+    { rules, revision, instant_here, note }: AomiRulesProposal,
+    by: FakeAuthor,
+  ): AomiRulesResult {
+    if (!rules && !instant_here) refuse(422, "rules_invalid");
+    if (instant_here && by.kind === "owner")
+      refuse(422, "rules_connection_invalid");
+    return this.save(
+      rules
+        ? { rules, revision: revision! }
+        : { rules: this.rules, revision: this.revision },
+      by,
+      note ?? null,
+      instant_here,
+    );
   }
 
   change(id: string): AomiRuleChange | undefined {
@@ -522,82 +559,111 @@ export class FakeWalletRules {
   /** What an edit does, one line for each thing. */
   private lines(next: Draft): AomiRuleChangeLine[] {
     const lines: AomiRuleChangeLine[] = [];
+    type At = Pick<AomiRuleChangeLine, "title" | "place" | "mark">;
+    const say = (
+      at: At,
+      from: string | null,
+      to: string,
+      looser: boolean,
+      worded = from === null ? to : `${from} to ${to}`,
+    ) =>
+      lines.push({
+        text: `${at.title}${at.place === "Everywhere" ? " everywhere" : ` on ${at.place}`}: ${worded}`,
+        looser,
+        ...at,
+        from,
+        to,
+      });
     const limits = (
-      place: string,
+      at: (limit: AomiRuleLimitDraft) => At,
       was: AomiRuleLimit[],
       now: AomiRuleLimitDraft[],
     ) => {
       for (const limit of now) {
         const held = was.find(({ id }) => id === limit.id);
         if (held && limitText(held) === limitText(limit)) continue;
-        lines.push({
-          text: `${place}: ${limitText(limit)}`,
-          was: held ? limitText(held) : null,
-          looser: Boolean(
-            held &&
-            (what(held) !== what(limit) ||
-              Number(limit.amount) > Number(held.amount)),
+        // Only the amount moved: the rest is said once.
+        const short = held && what(held) === what(limit);
+        say(
+          at(limit),
+          held ? (short ? held.amount : amountText(held)) : null,
+          amountText(limit),
+          Boolean(
+            held && (!short || Number(limit.amount) > Number(held.amount)),
           ),
-        });
+        );
       }
       for (const held of was)
         if (!now.some(({ id }) => id === held.id))
-          lines.push({
-            text: `${place}: limit removed`,
-            was: limitText(held),
-            looser: true,
-          });
+          say(at(held), amountText(held), "Removed", true);
     };
-    limits("Everywhere", this.rules.everywhere, next.everywhere);
+    limits(
+      ({ token }) => ({
+        title: `${symbolOf(token)} limit`,
+        place: "Everywhere",
+        mark: { token },
+      }),
+      this.rules.everywhere,
+      next.everywhere,
+    );
     for (const kind of ["app", "address"] as const) {
       const was = this.rules[ROWS[kind]];
       const now = next[ROWS[kind]];
+      const at = (row: Row): At => ({
+        title: nameOf(kind, row),
+        place: chainsText(row.chains),
+        mark: { [kind]: row.who },
+      });
+      const limitAt = (row: Row) => (limit: AomiRuleLimitDraft) => ({
+        ...at(row),
+        title: `${nameOf(kind, row)}${/^(take_out|borrow)$/.test(limit.action) ? ` ${VERBS[limit.action].toLowerCase()}` : ""} limit`,
+      });
       for (const row of now) {
         const held = was.find(({ who }) => who === row.who);
-        const name = nameOf(kind, row);
         if (!held) {
-          lines.push({
-            text: `${name}: ${accessText(row.access)}`,
-            was: null,
-            looser: kind === "address" || row.access === "run",
-          });
-          limits(name, [], row.limits);
+          say(
+            at(row),
+            null,
+            "Added",
+            kind === "address" || row.access === "run",
+          );
+          limits(limitAt(row), [], row.limits);
           continue;
         }
         if (held.access !== row.access)
-          lines.push({
-            text: `${name}: ${accessText(row.access)}`,
-            was: accessText(held.access),
-            looser: row.access === "run",
-          });
+          say(
+            at(row),
+            accessText(held.access),
+            accessText(row.access),
+            row.access === "run",
+          );
         if (!same([...held.chains].sort(), [...row.chains].sort()))
-          lines.push({
-            text: `${name}: ${row.chains.map(chainName).join(", ")}`,
-            was: held.chains.map(chainName).join(", "),
-            looser: row.chains.some((chain) => !held.chains.includes(chain)),
-          });
+          say(
+            at(row),
+            chainsText(held.chains),
+            chainsText(row.chains),
+            row.chains.some((chain) => !held.chains.includes(chain)),
+          );
         if (held.name !== row.name)
-          lines.push({
-            text: `${name}: name`,
-            was: nameOf(kind, held),
-            looser: true,
-          });
-        limits(name, held.limits, row.limits);
+          say(at(row), nameOf(kind, held), nameOf(kind, row), true);
+        limits(limitAt(row), held.limits, row.limits);
       }
       for (const held of was)
         if (!now.some(({ who }) => who === held.who))
-          lines.push({
-            text: `${nameOf(kind, held)} removed`,
-            was: accessText(held.access),
-            looser: kind === "app" && this.rules.other_apps === "run",
-          });
+          say(
+            at(held),
+            null,
+            "Removed",
+            kind === "app" && this.rules.other_apps === "run",
+          );
     }
     if (this.rules.other_apps !== next.other_apps)
-      lines.push({
-        text: `Other supported apps: ${accessText(next.other_apps)}`,
-        was: accessText(this.rules.other_apps),
-        looser: next.other_apps === "run",
-      });
+      say(
+        { title: "Other supported apps", place: "Everywhere", mark: {} },
+        accessText(this.rules.other_apps),
+        accessText(next.other_apps),
+        next.other_apps === "run",
+      );
     return lines;
   }
 }

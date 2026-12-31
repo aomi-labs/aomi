@@ -292,7 +292,17 @@ describe("the Rules page", () => {
         id: "ch-0",
         state: "applied",
         by: { kind: "owner", name: "You" },
-        lines: [{ text: "Uniswap added", was: null, looser: true }],
+        lines: [
+          {
+            text: "Uniswap on Base: added",
+            looser: true,
+            title: "Uniswap",
+            place: "Base",
+            from: null,
+            to: "Added",
+            mark: { app: "uniswap" },
+          },
+        ],
       }),
     ];
     held.waiting = changes[0]!;
@@ -303,10 +313,14 @@ describe("the Rules page", () => {
     page();
     await section("Everywhere");
     fireEvent.click(screen.getByRole("button", { name: /^Changes/ }));
-    expect(await screen.findByText("Uniswap added")).toBeVisible();
-    fireEvent.click(
-      screen.getByRole("button", { name: /Aave: Spend 150 USDC a week/ }),
-    );
+    expect(
+      await screen.findByRole("button", { name: /Uniswap/ }),
+    ).toHaveTextContent("Added");
+    const waiting = screen.getByRole("button", { name: /Aave limit/ });
+    expect(waiting).toHaveTextContent("Base");
+    expect(waiting).toHaveTextContent("100 → 150 USDC a week");
+    expect(waiting).toHaveTextContent("Waiting for you");
+    fireEvent.click(waiting);
     expect(
       await screen.findByRole("region", { name: "Rule change for Trading" }),
     ).toBeVisible();

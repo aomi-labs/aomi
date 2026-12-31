@@ -50,8 +50,8 @@ function timeLeft(expiresAt: number): string {
 }
 
 const changeLines = (change: Pick<AomiRuleChange, "lines">) =>
-  change.lines.map(({ text, was, looser }) =>
-    plain(`${looser ? "↑" : "-"} ${text}${was ? ` (was: ${was})` : ""}`),
+  change.lines.map(({ text, looser }) =>
+    plain(`${looser ? "↑" : "-"} ${text}`),
   );
 
 const chainsOf = (chains: readonly string[]) =>

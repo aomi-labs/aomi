@@ -4,6 +4,7 @@ import {
   tokenChainLabel,
   type AomiRuleAction,
   type AomiRuleCatalog,
+  type AomiRuleChangeLine,
   type AomiRulePer,
   type AomiRulePlace,
 } from "@aomi-labs/client";
@@ -12,6 +13,7 @@ import {
   GlobeIcon,
   HandCoinsIcon,
   PaperPlaneTiltIcon,
+  SlidersHorizontalIcon,
   TrayArrowDownIcon,
   TrayArrowUpIcon,
   type IconComponent,
@@ -67,6 +69,57 @@ export function RuleTokenMark({
   });
   return <Mark aria-hidden className={cn("shrink-0", className)} />;
 }
+
+/** The logo of what a change is about: its app, address or token. */
+export function ChangeMark({
+  mark,
+  catalog,
+  className,
+}: {
+  mark: AomiRuleChangeLine["mark"];
+  catalog: AomiRuleCatalog | null;
+  className?: string;
+}) {
+  if (mark.app)
+    return (
+      <PlaceMark place={{ kind: "app", who: mark.app }} className={className} />
+    );
+  if (mark.address)
+    return (
+      <PlaceMark
+        place={{ kind: "address", who: mark.address }}
+        className={className}
+      />
+    );
+  if (mark.token)
+    return (
+      <RuleTokenMark
+        token={mark.token}
+        catalog={catalog}
+        className={className}
+      />
+    );
+  return (
+    <SlidersHorizontalIcon
+      aria-hidden
+      className={cn("shrink-0", className ?? "size-4")}
+    />
+  );
+}
+
+/** `150 → 100 USDC a week`: what it was, quiet, and what it is. */
+export const ChangeValue = ({
+  line,
+}: {
+  line: Pick<AomiRuleChangeLine, "from" | "to">;
+}) => (
+  <>
+    {line.from === null ? null : (
+      <span className="text-aomi-muted">{line.from} → </span>
+    )}
+    <span className="text-aomi-fg">{line.to}</span>
+  </>
+);
 
 export function ChainMark({
   chain,

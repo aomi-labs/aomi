@@ -78,6 +78,7 @@
     "check:frontend-boundaries": "node scripts/check-frontend-boundaries.mjs",
     "check:design-tokens": "node scripts/check-design-tokens.mjs --stale",
     "test:journeys": "playwright test --config=playwright.journeys.config.ts tests/e2e/journeys",
+    "screens:rules": "NODE_PATH=node_modules/.pnpm/node_modules node scripts/rules-screens.mjs",
     "test:browser:contracts": "node scripts/test-browser-contracts.mjs",
     "test:browser:consumers": "node scripts/test-packed-consumers.mjs",
     "check:package-api": "node scripts/check-package-api.mjs",

@@ -126,9 +126,13 @@ const CHANGE = {
   decided_at: null,
   lines: [
     {
-      text: "Spend 150 USDC a week",
-      was: "Spend 100 USDC a week",
+      text: "Aave limit on Base: 100 to 150 USDC a week",
       looser: true,
+      title: "Aave limit",
+      place: "Base",
+      from: "100",
+      to: "150 USDC a week",
+      mark: { app: "aave" },
     },
   ],
   sign: [],
@@ -140,6 +144,21 @@ describe("reading rules", () => {
       ...RULES,
       waiting: CHANGE,
     });
+  });
+
+  it("fails on a change line without its parts", () => {
+    const [line] = CHANGE.lines;
+    for (const part of ["title", "place", "to", "mark"])
+      expect(() =>
+        parseRuleChange({ ...CHANGE, lines: [{ ...line, [part]: undefined }] }),
+      ).toThrow(`line.${part}`);
+  });
+
+  it("says how the caller's own connection asks", () => {
+    expect(parseRules({ ...RULES, ask_mode: "instant" }).ask_mode).toBe(
+      "instant",
+    );
+    expect(parseRules(RULES)).not.toHaveProperty("ask_mode");
   });
 
   it("keeps a word it does not know, and its text", () => {
@@ -246,6 +265,10 @@ describe("the requests", () => {
     await rules.propose("aw 1", { ...draft, note: "" });
     expect(send.mock.lastCall?.[2]).toMatchObject({ body: draft });
     expect(JSON.stringify(send.mock.lastCall?.[2])).not.toContain("note");
+    await rules.propose("aw 1", { instant_here: true });
+    expect(send.mock.lastCall?.[2]).toMatchObject({
+      body: { instant_here: true },
+    });
   });
 
   it("previews, answers and pages", async () => {

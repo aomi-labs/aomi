@@ -321,9 +321,7 @@ export class AccountRulesTransport {
     get(walletId: string, options?: Signal): Promise<AomiRules>;
     getChange(changeId: string, options?: Signal): Promise<AomiRuleChange>;
     preview(walletId: string, draft: AomiRulesDraft, options?: Signal): Promise<AomiRulesPreview>;
-    propose(walletId: string, input: AomiRulesDraft & {
-        note?: string;
-    }, options?: Signal): Promise<AomiRulesResult>;
+    propose(walletId: string, input: AomiRulesProposal, options?: Signal): Promise<AomiRulesResult>;
     save(walletId: string, draft: AomiRulesDraft, options?: Signal): Promise<AomiRulesResult>;
 }
 
@@ -1853,8 +1851,16 @@ export type AomiRuleChange = {
 // @public
 export type AomiRuleChangeLine = {
     text: string;
-    was: string | null;
     looser: boolean;
+    title: string;
+    place: string;
+    from: string | null;
+    to: string;
+    mark: {
+        app?: string;
+        token?: string;
+        address?: string;
+    };
 };
 
 // @public
@@ -1926,6 +1932,7 @@ export type AomiRuleReason = AomiCommitRules["reasons"][number];
 
 // @public (undocumented)
 export type AomiRules = {
+    ask_mode?: AomiAskMode;
     wallet: {
         id: string;
         name: string;
@@ -1957,6 +1964,16 @@ export type AomiRulesPreview = {
     lines: AomiRuleChangeLine[];
     notes: string[];
     sign: AomiRuleSignature[];
+};
+
+// @public
+export type AomiRulesProposal = (AomiRulesDraft | {
+    revision?: undefined;
+    rules?: undefined;
+    instant_here: true;
+}) & {
+    instant_here?: true;
+    note?: string;
 };
 
 // @public

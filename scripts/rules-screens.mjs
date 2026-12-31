@@ -1,0 +1,594 @@
+// Shoots every rules screen of the Portal against the fake backend, in light,
+// dark and phone width: `pnpm run screens:rules [name…]`. Needs a disposable
+// database, as the browser suites do. `--no-build` reuses the last Portal
+// build, `--keep` leaves the servers up afterwards.
+import { chromium } from "@playwright/test";
+import { join } from "node:path";
+import { createHosts, required, root } from "./browser-hosts.mjs";
+
+const ports = { portal: 3460, upstream: 3462, portalUpstream: 3463 };
+const at = (port) => `http://127.0.0.1:${port}`;
+const [portal, upstreamOrigin, portalUpstream] = [
+  at(ports.portal),
+  at(ports.upstream),
+  at(ports.portalUpstream),
+];
+process.env.BROWSER_CONTRACT_UPSTREAM_URL = upstreamOrigin;
+const { startAgentUpstream } =
+  await import("../tests/e2e/fake-backend/upstream.ts");
+const { portalEnv } = await import("../tests/e2e/portal-env.ts");
+const { startEdgeHost } = await import("../tests/e2e/edge-host.ts");
+const { fixtureKeys } = await import("../tests/e2e/fixture-wallets.ts");
+const { portalAccount, resetContractState, seedCommit, signInThroughUi } =
+  await import("../tests/e2e/browser-contract-helpers.ts");
+
+const flags = process.argv.slice(2).filter((arg) => arg.startsWith("--"));
+const names = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
+const databaseUrl = required("AOMI_TEST_DATABASE_URL");
+if (process.env.AOMI_TEST_DATABASE_DISPOSABLE !== "1")
+  throw new Error("AOMI_TEST_DATABASE_DISPOSABLE=1 must confirm the database");
+const output = join(root, "output/playwright/rules-screens");
+const hosts = createHosts(output);
+
+const WALLET = "6f1c2b8e-0000-4000-8000-000000000900";
+const AGENT = "0x7a3f5e1d2c4b6a8901234567890abcdef012c41e";
+const FRIEND = "0x4e27000000000000000000000000000000000001";
+const TARGET = "0x2222222222222222222222222222222222222222";
+const [ETHEREUM, BASE, ARBITRUM] = ["eip155:1", "eip155:8453", "eip155:42161"];
+const SOLANA = "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
+const limit = (token, amount, action = "spend") => ({
+  token,
+  amount,
+  action,
+  per: "week",
+});
+const row = (who, chains, limits = [], access = "run", name) => ({
+  who,
+  chains,
+  limits,
+  access,
+  ...(name ? { name } : {}),
+});
+const NONE = { everywhere: [], apps: [], addresses: [], other_apps: "run" };
+const SET = {
+  everywhere: [limit("usdc", "200"), limit("eth", "0.5"), limit("sol", "5")],
+  apps: [
+    row("aave", [BASE], [limit("usdc", "100"), limit("usdc", "50", "borrow")]),
+    row("jupiter", [SOLANA], [limit("sol", "2")]),
+    row("gmx", [ARBITRUM], [], "ask"),
+  ],
+  addresses: [
+    row(FRIEND, [BASE], [limit("usdc", "50", "send")], "run", "Rent"),
+  ],
+  other_apps: "run",
+};
+const MANY = {
+  everywhere: ["usdc", "eth", "sol", "usdt", "weth"].map((token, i) =>
+    limit(token, String(100 + i)),
+  ),
+  apps: [
+    ...["aave", "uniswap", "morpho", "aerodrome"].map((who) =>
+      row(who, [BASE]),
+    ),
+    row("jupiter", [SOLANA]),
+    row("kamino", [SOLANA]),
+    row("gmx", [ARBITRUM]),
+    row("lido", [ETHEREUM]),
+  ],
+  addresses: [1, 2, 3, 4, 5].map((n) =>
+    row(`0x${String(n).padStart(40, "4")}`, [BASE], [], "run", `Friend ${n}`),
+  ),
+  other_apps: "ask",
+};
+
+/** The limits that were there keep their ids, as in the page's own edits. */
+function withIds(rules, held) {
+  const keep = (limits, before = []) =>
+    limits.map((one) => {
+      const same = before.find(
+        ({ token, action }) => token === one.token && action === one.action,
+      );
+      return same ? { ...one, id: same.id } : one;
+    });
+  const rows = (entries, before) =>
+    entries.map((entry) => ({
+      ...entry,
+      limits: keep(
+        entry.limits,
+        before.find(({ who }) => who === entry.who)?.limits,
+      ),
+    }));
+  return {
+    ...rules,
+    everywhere: keep(rules.everywhere, held.everywhere),
+    apps: rows(rules.apps, held.apps),
+    addresses: rows(rules.addresses, held.addresses),
+  };
+}
+
+async function post(path, body) {
+  const response = await fetch(`${upstreamOrigin}${path}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) throw new Error(`${path}: ${await response.text()}`);
+  const text = await response.text();
+  return text ? JSON.parse(text) : undefined;
+}
+
+const SIMULATION = {
+  status: "passed",
+  balanceChanges: [
+    {
+      asset: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      symbol: "USDC",
+      amount: "80000000",
+      decimals: 6,
+      direction: "out",
+    },
+  ],
+  approvals: [],
+  warnings: [],
+  fees: [],
+  guards: [],
+  gas: null,
+  logs: [],
+  networkFee: "0.0000014 ETH",
+  networkFeeUsd: "< $0.01",
+};
+const WITHIN = {
+  verdict: "go",
+  revision: 1,
+  title: "Within your rules",
+  coverage: "full",
+  reasons: [],
+  checks: [
+    {
+      limit: "a",
+      name: "USDC this week",
+      token: "usdc",
+      symbol: "USDC",
+      amount: "200",
+      used: "60",
+      asked: "80",
+      over: false,
+      on_chain: false,
+    },
+  ],
+};
+let commits = 0;
+const reviewOf = (labels, simulation, from) => ({
+  version: 2,
+  revision: 1,
+  digest: "screens",
+  request: {
+    type: "execute_evm",
+    transactions: labels.map((label) => ({
+      chain_id: 8453,
+      from,
+      to: TARGET,
+      data: "0x",
+      label,
+      kind: "transaction",
+    })),
+    simulation: { ...SIMULATION, ...simulation },
+  },
+  legs: [],
+});
+
+function view(ref, { labels = ["Supply 80 USDC"], simulation, ...more } = {}) {
+  const now = Math.floor(Date.now() / 1000);
+  return {
+    version: 2,
+    commit_id: ref,
+    thread_id: "rules-screens",
+    stage_id: "direct:rules:0",
+    chain_family: "evm",
+    chain_ref: "8453",
+    signer: AGENT,
+    broadcaster: "hosted",
+    state: "awaiting_approval",
+    signing_mode: "auto",
+    transaction_id: null,
+    failure_code: null,
+    batch: null,
+    wallet_attempt: null,
+    action: null,
+    approval: {
+      state: "pending",
+      client: "portal",
+      expires_at: now + 23.5 * 3600,
+    },
+    review: reviewOf(labels, simulation, more.signer ?? AGENT),
+    origin: "portal",
+    origin_agent_id: null,
+    initiator: "portal",
+    notify: "portal",
+    sign_url: `${portal}/sign/${ref}`,
+    created_at: now - 60,
+    ...more,
+  };
+}
+/** A trade the owner's own wallet signs. */
+const ownTrade = (signer) => ({
+  signer,
+  broadcaster: "wallet",
+  state: "needs_signature",
+  signing_mode: undefined,
+  approval: undefined,
+  action: {
+    kind: "sign",
+    payload: {
+      kind: "evm_transaction",
+      chain_id: 8453,
+      signer,
+      transaction: {
+        to: TARGET,
+        data: "0x",
+        value: "0",
+        nonce: 0,
+        gas: "21000",
+        max_fee_per_gas: "1",
+        max_priority_fee_per_gas: "1",
+      },
+    },
+  },
+});
+
+async function shoot(page, owner) {
+  const failed = [];
+  const button = (name) => page.getByRole("button", { name }).first();
+  const settle = (ms = 400) => page.waitForTimeout(ms);
+  const rulesPage = async () => {
+    await page.goto(`${portal}/rules?wallet=${WALLET}`);
+    await page.getByRole("heading", { name: "Everywhere" }).waitFor();
+    await settle(700);
+  };
+  const read = () => post("/__rules", { owner });
+  // Through the owner's own route, as the page saves.
+  const save = async (rules) => {
+    const { revision, rules: held } = await read();
+    const error = await page.evaluate(
+      async ([path, body]) => {
+        const response = await fetch(path, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body,
+        });
+        return response.ok ? null : response.text();
+      },
+      [
+        `/v1/account/wallets/${WALLET}/rules`,
+        JSON.stringify({ revision, rules: withIds(rules, held) }),
+      ],
+    );
+    if (error) throw new Error(error);
+  };
+  const trade = async (more, asked) => {
+    const ref = `5f0c2a1e-8d4b-4c3a-9e7f-${String(++commits).padStart(12, "0")}`;
+    const state = await seedCommit(ref, owner, view(ref, more), asked);
+    return { ref, state };
+  };
+  const spend = (amount) =>
+    trade(
+      { labels: [`Supply ${amount} USDC`] },
+      { to: { app: "aave" }, chain: BASE, token: "usdc", amount },
+    );
+  const signPage = async ({ ref }) => {
+    await page.goto(`${portal}/sign/${ref}`);
+    await page.getByRole("region", { name: "Transaction request" }).waitFor();
+    await settle(900);
+  };
+  const pick = async (field, name) => {
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: field }).first().click();
+    await settle(250);
+    if (!name) return;
+    await page.getByRole("button", { name, exact: true }).last().click();
+    await settle(250);
+  };
+  const rulesWith = async (rules, name) => {
+    if (rules !== NONE) await save(rules);
+    await rulesPage();
+    if (!name) return;
+    await button(name).click();
+    await settle();
+  };
+  const judged = (rules, more) => async () =>
+    signPage(await trade({ ...more, rules: { ...WITHIN, ...rules } }));
+  const ask = async (proposal, name) => {
+    await save({ ...NONE, everywhere: SET.everywhere });
+    await save({ ...SET, apps: SET.apps.slice(0, 1), addresses: [] });
+    await save({ ...SET, apps: SET.apps.slice(0, 1) });
+    await save(SET);
+    await save({ ...SET, other_apps: "ask" });
+    const { revision, rules } = await read();
+    const wanted = structuredClone(rules);
+    const aave = wanted.apps.find(({ who }) => who === "aave");
+    aave.limits[0].amount = "150";
+    await post("/__rules", {
+      owner,
+      proposal: proposal ?? { revision, rules: wanted, note: "A bigger loan" },
+    });
+    await rulesPage();
+    await page.getByRole("button", { name: /^Changes/ }).click();
+    await settle(700);
+    if (!name) return;
+    await button(name).click();
+    await settle();
+  };
+
+  const screens = {
+    "page-empty": () => rulesWith(NONE),
+    every: async () => {
+      await rulesWith(NONE);
+      await button("Set a limit").click();
+      await settle();
+    },
+    "page-one": () => rulesWith({ ...NONE, everywhere: SET.everywhere }),
+    "page-set": async () => {
+      await save(SET);
+      await spend("60");
+      await rulesPage();
+    },
+    "page-many": () => rulesWith(MANY),
+    "page-many-open": async () => {
+      await rulesWith(MANY);
+      const more = page.getByRole("button", { name: /Show \d+ more/ });
+      while (await more.count()) {
+        await more.first().click();
+        await settle();
+      }
+    },
+    "page-limit-gone": () =>
+      rulesWith({ ...SET, apps: [row("aave", [BASE])], other_apps: "ask" }),
+    "page-failed": async () => {
+      await page.route("**/v1/account/wallets/*/rules", (route) =>
+        route.fulfill({ status: 503, json: { error: "unavailable" } }),
+      );
+      await page.goto(`${portal}/rules?wallet=${WALLET}`);
+      await page.getByRole("button", { name: "Try again" }).waitFor();
+      await settle();
+    },
+    "every-view": () => rulesWith(SET, /USDC a week/),
+    "every-edit": async () => {
+      await rulesWith(SET, /USDC a week/);
+      await button("Edit").click();
+      await settle();
+    },
+    "app-one": async () => {
+      await rulesWith(NONE, "Add app");
+    },
+    "app-two": async () => {
+      await screens["app-one"]();
+      await pick(/^App/, "Aave");
+      await button("Add limit").click();
+      await page.getByRole("textbox", { name: "Amount" }).fill("100");
+      await button(/^Add another/).click();
+      await page.getByRole("textbox", { name: "Amount" }).last().fill("50");
+    },
+    "app-kinds": async () => {
+      await screens["app-two"]();
+      await page.getByRole("button", { name: /^What/ }).last().click();
+      await settle();
+    },
+    "app-chains": async () => {
+      await screens["app-one"]();
+      await pick(/^App/, "Aave");
+      await pick(/^Chains/);
+    },
+    "app-every": async () => {
+      await screens["app-two"]();
+      await page.getByRole("switch", { name: /Ask me every time/ }).click();
+      await settle();
+    },
+    market: async () => {
+      await screens["app-one"]();
+      await pick(/^App/, "Morpho");
+      await button("Add limit").click();
+      await settle();
+    },
+    address: () => rulesWith(SET, "Add address"),
+    rest: () => rulesWith(SET, /Other supported apps/),
+    "rent-view": () => rulesWith(SET, /Rent/),
+    "rent-edit": async () => {
+      await rulesWith(SET, /Rent/);
+      await button("Edit").click();
+      await settle();
+    },
+    "aave-view": () => rulesWith(SET, /^Aave/),
+    "aave-edit": async () => {
+      await rulesWith(SET, /^Aave/);
+      await button("Edit").click();
+      await settle();
+    },
+    "aave-nolimit": async () => {
+      await rulesWith({ ...SET, apps: [row("aave", [BASE])] }, /^Aave/);
+      await button("Edit").click();
+      await settle();
+    },
+    "aave-remove-run": async () => {
+      await rulesWith(SET, /^Aave/);
+      await button("Remove").click();
+      await settle();
+    },
+    changes: () => ask(),
+    ask: () => ask(undefined, /Aave limit/),
+    "ask-instant": () => ask({ instant_here: true }, /^Claude/),
+    "over-app": async () => {
+      await save(SET);
+      await spend("60");
+      await signPage(await spend("80"));
+    },
+    raise: async () => {
+      await screens["over-app"]();
+      await button("Raise limit").click();
+      await settle(700);
+    },
+    "trade-ask": async () => {
+      await save(SET);
+      await signPage(
+        await trade(
+          { labels: ["Send 5 USDC"] },
+          {
+            to: { address: "0x9999999999999999999999999999999999999999" },
+            chain: BASE,
+            token: "usdc",
+            amount: "5",
+          },
+        ),
+      );
+    },
+    inside: judged({}),
+    "trade-batch": judged(
+      {},
+      { labels: ["Approve USDC", "Supply 80 USDC", "Borrow 0.01 ETH"] },
+    ),
+    "trade-partial": judged({ coverage: "partial" }),
+    "trade-fails": judged(
+      {},
+      {
+        simulation: {
+          status: "failed",
+          error: "execution reverted: SUPPLY_CAP_EXCEEDED",
+        },
+      },
+    ),
+    "trade-refuse": judged({
+      verdict: "refuse",
+      title: "Blocked address",
+      reasons: [
+        {
+          kind: "blocked",
+          needs: "owner",
+          text: "0x2222…2222 can't get money from Aomi",
+          chain: BASE,
+        },
+      ],
+    }),
+    "trade-own": async () =>
+      signPage(await trade(ownTrade(fixtureKeys.evmAddress))),
+    "trade-other-wallet": async () => signPage(await trade(ownTrade(TARGET))),
+    "page-paused": async () => {
+      await save(SET);
+      await post("/__rules", { owner, standing: "paused" });
+      await rulesPage();
+    },
+    "page-archived": async () => {
+      await save(SET);
+      await post("/__rules", { owner, standing: "archived" });
+      await rulesPage();
+      await button(/^Aave/).click();
+      await settle();
+    },
+  };
+
+  const unknown = names.filter((name) => !screens[name]);
+  if (unknown.length) throw new Error(`No such screen: ${unknown.join(", ")}`);
+  for (const name of names.length ? names : Object.keys(screens)) {
+    try {
+      await post("/__reset", {});
+      await screens[name]();
+      for (const [mode, width, height] of [
+        ["light", 1280, 900],
+        ["dark", 1280, 900],
+        ["phone", 390, 844],
+      ]) {
+        await page.setViewportSize({ width, height });
+        await page.evaluate(
+          (dark) => document.documentElement.classList.toggle("dark", dark),
+          mode === "dark",
+        );
+        await settle(250);
+        await page.screenshot({ path: join(output, `${name}-${mode}.png`) });
+      }
+    } catch (error) {
+      failed.push(name);
+      console.error(`${name}: ${error.message.split("\n")[0]}`);
+      await page.screenshot({ path: join(output, `${name}-failed.png`) });
+    }
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await page.setViewportSize({ width: 1280, height: 900 });
+  }
+  return failed;
+}
+
+let browser;
+try {
+  const upstream = await startAgentUpstream({
+    port: ports.upstream,
+    transactionFrom: fixtureKeys.evmAddress,
+  });
+  hosts.onStop(() => upstream.close());
+  const env = {
+    ...process.env,
+    ...portalEnv({
+      portal,
+      upstream: upstream.origin,
+      databaseUrl,
+      embedOrigins: [],
+    }),
+    NODE_ENV: "production",
+  };
+  const pnpm = (...args) => hosts.run("corepack", ["pnpm", ...args], env);
+  await pnpm("exec", "tsx", "apps/edge/scripts/migrate-browser-contract-db.ts");
+  if (!flags.includes("--no-build")) await pnpm("--filter", "portal", "build");
+  await hosts.serve(
+    "portal",
+    process.execPath,
+    [
+      "node_modules/vite/bin/vite.js",
+      "preview",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      String(ports.portalUpstream),
+      "--strictPort",
+    ],
+    { cwd: join(root, "apps/portal"), env, origin: portalUpstream },
+  );
+  const edge = await startEdgeHost({
+    port: ports.portal,
+    portalUpstream,
+    agentUpstream: upstream.origin,
+    trustedOrigins: [],
+    databaseUrl,
+    log: hosts.log,
+  });
+  hosts.onStop(() => edge.close());
+  browser = await chromium.launch({
+    executablePath: process.env.AOMI_CHROMIUM_PATH || undefined,
+  });
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 900 },
+  });
+  // Not a first visit, which starts on the landing page.
+  await context.addCookies([{ name: "aomi-seen", value: "1", url: portal }]);
+  // tsx names the functions Playwright sends to the page.
+  await context.addInitScript("globalThis.__name = (value) => value");
+  const page = await context.newPage();
+  page.setDefaultTimeout(12_000);
+  await resetContractState();
+  await signInThroughUi(page, {
+    family: "evm",
+    pageOrigin: portal,
+    challengeOrigin: portal,
+    privateKeys: [fixtureKeys.evm[0]],
+  }).catch(async (error) => {
+    await page.screenshot({ path: join(output, "sign-in-failed.png") });
+    throw error;
+  });
+  const { user } = await portalAccount(page);
+  const failed = await shoot(page, user.id);
+  console.log(`Screens are in ${output}`);
+  if (failed.length) process.exitCode = 1;
+  if (flags.includes("--keep")) {
+    console.log(`The Portal stays up at ${portal}. Ctrl+C stops it.`);
+    await new Promise(() => {});
+  }
+} finally {
+  await browser?.close();
+  await hosts.stop();
+}
+process.exit();

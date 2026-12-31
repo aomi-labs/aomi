@@ -106,9 +106,13 @@ export const changeOf = (
   decided_at: null,
   lines: [
     {
-      text: "Aave: Spend 150 USDC a week",
-      was: "Spend 100 USDC a week",
+      text: "Aave limit on Base: 100 to 150 USDC a week",
       looser: true,
+      title: "Aave limit",
+      place: "Base",
+      from: "100",
+      to: "150 USDC a week",
+      mark: { app: "aave" },
     },
   ],
   sign: [],

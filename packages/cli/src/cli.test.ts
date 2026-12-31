@@ -2095,9 +2095,13 @@ describe("aomi rules", () => {
     decided_at: null,
     lines: [
       {
-        text: "Aave: Spend 150 USDC a week",
-        was: "Spend 100 USDC a week",
+        text: "Aave limit on Base: 100 to 150 USDC a week",
         looser: true,
+        title: "Aave limit",
+        place: "Base",
+        from: "100",
+        to: "150 USDC a week",
+        mark: { app: "aave" },
       },
     ],
     sign: [],
@@ -2261,7 +2265,7 @@ describe("aomi rules", () => {
       "  Other apps     Runs without asking",
       "  New addresses  Asks you first",
       `  Waiting for you · ${CHANGE} · 23 h left`,
-      "    ↑ Aave: Spend 150 USDC a week (was: Spend 100 USDC a week)",
+      "    ↑ Aave limit on Base: 100 to 150 USDC a week",
       "",
     ]);
     expect(requests.some((r) => r.key.includes("archived"))).toBe(false);
@@ -2382,7 +2386,7 @@ describe("aomi rules", () => {
     const { code, stdout } = await rules("set", "aave", "150", "usdc", "week");
     expect(code).toBe(3);
     expect(stdout).toBe(
-      `Waiting for you\n  ↑ Aave: Spend 150 USDC a week (was: Spend 100 USDC a week)\nSave or reject it at ${BASE}/rules/${CHANGE}\n`,
+      `Waiting for you\n  ↑ Aave limit on Base: 100 to 150 USDC a week\nSave or reject it at ${BASE}/rules/${CHANGE}\n`,
     );
     expect(sentTo(paths.propose)).toEqual(sentTo(paths.write));
   });
@@ -2404,7 +2408,7 @@ describe("aomi rules", () => {
     const { stdout } = await rules("changes");
     expect(stdout.split("\n")).toEqual([
       "WHEN              BY      STATE    WHAT",
-      "2026-12-22 09:30  Claude  waiting  ↑ Aave: Spend 150 USDC a week (was: Spend 100 USDC a week)",
+      "2026-12-22 09:30  Claude  waiting  ↑ Aave limit on Base: 100 to 150 USDC a week",
       "",
     ]);
   });

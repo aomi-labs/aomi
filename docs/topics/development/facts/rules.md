@@ -55,7 +55,9 @@ with the `revision` it read (`rulesDraft` makes it), and fails with
 `rules_changed` when they moved since. Every signed-in connection reads rules.
 Only the owner's own session (the Portal or a key-signed CLI session,
 `OWNER_SESSION` in `packages/account/src/policy.ts`) saves them. An OAuth
-`aomi:act` client proposes a change instead. `on_chain`, `waiting`, `you_sign`
+`aomi:act` client proposes a change instead: new rules, `instant_here` (Instant
+for itself, which always waits for the owner) or both. It reads its own request
+with `getChange`, and `ask_mode` on the rules is its own on that wallet. `on_chain`, `waiting`, `you_sign`
 and `sign` are part of the types and nothing in the clients shows them.
 
 ## Rule changes
@@ -63,7 +65,10 @@ and `sign` are part of the types and nothing in the clients shows them.
 What the owner saves applies at once. What an agent asks for applies at once
 when it gives no more power, and waits for the owner otherwise. A change is
 `waiting`, `applied`, `declined`, `expired` or `replaced`, says who made it
-(`by`), and has lines with a `text`, what it `was` and whether it is `looser`.
+(`by`), and has lines. A line has the whole sentence (`text`), whether it is
+`looser`, and the same in parts for a row with a logo: `title`, `place`, `from`
+(null when there was nothing before), `to` and `mark`. The CLI prints the
+sentence; the Changes tab and the card show the parts.
 The owner answers with Save or Reject on one card: at `/rules/:id`, from the
 page's Changes tab, and in the chat's To sign group when the agent asked there.
 

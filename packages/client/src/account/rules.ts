@@ -20,6 +20,7 @@
 import type { components } from "../generated/agent-v1/types";
 import { asRecord, numberOrNull, responseReader } from "../internal/record";
 import type { AomiHttpMethod, AomiRequestOptions } from "../types";
+import { askModeOf, type AomiAskMode } from "./ask-modes";
 import { rulePaths } from "./rule-paths";
 import { walletRequest, type RequestResponse } from "./wallets";
 
@@ -79,6 +80,16 @@ export type AomiRulesDraft = {
   rules: AomiWalletRules<AomiRuleLimitDraft>;
 };
 
+/** What a connection asks for: new rules, Instant for itself, or both. */
+export type AomiRulesProposal = (
+  | AomiRulesDraft
+  | { revision?: undefined; rules?: undefined; instant_here: true }
+) & {
+  /** Sign what fits the rules at once. Always waits for the owner. */
+  instant_here?: true;
+  note?: string;
+};
+
 /** Which chains do something about a row. Empty: only Aomi does. */
 export type AomiRuleAccessCover = {
   value: AomiRuleAccess;
@@ -128,11 +139,22 @@ export type AomiRuleSignature = {
   text: string;
 };
 
-/** One line of what a change does. `looser`: the agent may do more. */
+/** One line of what a change does: as a sentence, and the same in parts. */
 export type AomiRuleChangeLine = {
+  /** `Aave limit on Base: 150 to 100 USDC a week`. */
   text: string;
-  was: string | null;
+  /** The agent may do more. */
   looser: boolean;
+  /** `Aave limit`. */
+  title: string;
+  /** `Everywhere`, `Base` or `3 chains`. */
+  place: string;
+  /** `150`; null when there was nothing before. */
+  from: string | null;
+  /** `100 USDC a week`, `Added` or `Removed`. */
+  to: string;
+  /** Whose logo it has. Empty: a plain icon. */
+  mark: { app?: string; token?: string; address?: string };
 };
 
 export type AomiRuleChange = {
@@ -158,6 +180,8 @@ export type AomiRuleChanges = {
 };
 
 export type AomiRules = {
+  /** The calling connection's own, on this wallet. */
+  ask_mode?: AomiAskMode;
   wallet: {
     id: string;
     name: string;
@@ -472,10 +496,22 @@ const parseSignatures = (value: unknown): AomiRuleSignature[] =>
 const parseLines = (value: unknown): AomiRuleChangeLine[] =>
   list(value, "lines").map((entry) => {
     const line = record(entry, "line");
+    const mark = record(line.mark, "line.mark");
+    const app = optional(mark.app);
+    const token = optional(mark.token);
+    const address = optional(mark.address);
     return {
       text: text(line.text, "line.text"),
-      was: orNull(line.was),
       looser: line.looser === true,
+      title: text(line.title, "line.title"),
+      place: text(line.place, "line.place"),
+      from: orNull(line.from),
+      to: text(line.to, "line.to"),
+      mark: {
+        ...(app === undefined ? {} : { app }),
+        ...(token === undefined ? {} : { token }),
+        ...(address === undefined ? {} : { address }),
+      },
     };
   });
 
@@ -512,6 +548,9 @@ export function parseRules(value: unknown): AomiRules {
     other_apps: word(held.other_apps, "other_apps"),
   };
   return {
+    ...(response.ask_mode === undefined
+      ? {}
+      : { ask_mode: askModeOf(response.ask_mode) }),
     wallet: {
       id: text(wallet.id, "wallet.id"),
       name: text(wallet.name, "wallet.name"),
@@ -652,13 +691,13 @@ export class AccountRulesTransport {
    */
   async propose(
     walletId: string,
-    { note, ...draft }: AomiRulesDraft & { note?: string },
+    { note, ...asked }: AomiRulesProposal,
     options: Signal = {},
   ): Promise<AomiRulesResult> {
     return parseResult(
       await this.request("POST", rulePaths.propose(walletId), {
         ...options,
-        body: { ...draft, ...(note ? { note } : {}) },
+        body: { ...asked, ...(note ? { note } : {}) },
       }),
     );
   }

@@ -163,6 +163,7 @@ function WalletPage({
       {error && !target ? <Notice>{error}</Notice> : null}
       {tab === "Changes" ? (
         <RuleChanges
+          catalog={catalog.data}
           walletId={wallet.id}
           revision={`${ready?.revision}:${waiting?.id}`}
           onOpen={setChange}

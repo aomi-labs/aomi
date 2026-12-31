@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   shortAddress,
   type AccountTransport,
+  type AomiRuleCatalog,
   type AomiRuleChange,
   type AomiRuleChangeLine,
   type AomiRules,
@@ -11,7 +12,7 @@ import {
 import { useDisplayQuery } from "@aomi-labs/react";
 import { BrandMark } from "@/account/account-management/controls";
 import { AGENT_WALLET } from "@/account/account-management/wallet-model";
-import { agentWalletsQuery } from "@/account/account-queries";
+import { agentWalletsQuery, ruleCatalogQuery } from "@/account/account-queries";
 import { SlidersHorizontalIcon } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
 import { timeUntil } from "@/lib/format";
@@ -24,6 +25,7 @@ import { Notice } from "@/ui/aomi/notice";
 import { QuoteExpiry } from "@/ui/aomi/quote-expiry";
 import { SheetStack } from "@/ui/aomi/sheet-stack";
 import { WaitingButton } from "@/wallet/picker/sheet-parts";
+import { ChangeMark, ChangeValue } from "./rule-marks";
 import { rulesErrorCode, rulesFailure } from "./rules-format";
 
 /** The client a rule change is read and answered with. */
@@ -45,29 +47,38 @@ const BAR: Record<
   replaced: { at: 1, over: true },
 };
 
-/** A change's lines: what it says now, and what it said before. */
-const ChangeLines = ({ lines }: { lines: readonly AomiRuleChangeLine[] }) => (
+/** What each line changes. One alone is named by the well above it. */
+const ChangeLines = ({
+  lines,
+  catalog,
+}: {
+  lines: readonly AomiRuleChangeLine[];
+  catalog: AomiRuleCatalog | null;
+}) => (
   <ul aria-label="Rule changes" className="m-0 flex list-none flex-col p-0">
-    {lines.map(({ text, was }, index) => (
-      <li
-        key={index}
-        data-testid="rule-change-row"
-        className="flex min-h-11 items-center gap-3 py-1.5"
-      >
-        <span className={factIcon}>
-          <SlidersHorizontalIcon
-            aria-hidden
-            className="text-aomi-muted size-4"
-          />
-        </span>
-        <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-          <span className="type-control block font-medium">{text}</span>
-          {was === null ? null : (
-            <span className="type-meta text-aomi-muted block">Was: {was}</span>
-          )}
-        </span>
-      </li>
-    ))}
+    {lines.map((line, index) => {
+      const value = <ChangeValue line={line} />;
+      return (
+        <li
+          key={index}
+          data-testid="rule-change-row"
+          className="flex min-h-11 items-center gap-3 py-1.5"
+        >
+          <span className={factIcon}>
+            <ChangeMark mark={line.mark} catalog={catalog} className="size-5" />
+          </span>
+          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+            <span className="type-control block font-medium">
+              {lines.length === 1 ? value : line.title}
+            </span>
+            <span className="type-meta text-aomi-muted block">
+              {line.place}
+              {lines.length === 1 ? null : <> · {value}</>}
+            </span>
+          </span>
+        </li>
+      );
+    })}
   </ul>
 );
 
@@ -82,9 +93,11 @@ function ChangeBody({
   const wallets = useDisplayQuery(agentWalletsQuery(client)).data?.wallets;
   const address = wallets?.find(({ id }) => id === change.wallet.id)
     ?.addresses[0]?.address;
+  const catalog = useDisplayQuery(ruleCatalogQuery(client)).data ?? null;
+  const [only] = change.lines;
   const title =
-    change.lines.length === 1
-      ? "Rule change"
+    only && change.lines.length === 1
+      ? only.title
       : `${change.lines.length} rule changes`;
   return (
     <>
@@ -108,7 +121,7 @@ function ChangeBody({
         </div>
       </ToSignWell>
       <div className="mt-3 flex min-w-0 flex-col gap-2">
-        <ChangeLines lines={change.lines} />
+        <ChangeLines lines={change.lines} catalog={catalog} />
         {change.note ? (
           <p className="type-meta [overflow-wrap:anywhere]">{change.note}</p>
         ) : null}

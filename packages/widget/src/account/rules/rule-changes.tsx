@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { AomiRuleChange } from "@aomi-labs/client";
+import type { AomiRuleCatalog, AomiRuleChange } from "@aomi-labs/client";
 import { useShellAomi } from "@/account/transport";
-import { CaretRightIcon, SlidersHorizontalIcon } from "@/icons/ui-icons";
+import { CaretRightIcon } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
 import { ago, formatDateTime } from "@/lib/format";
 import { LoadState } from "@/scheduled/load-state";
@@ -12,17 +12,20 @@ import { EmptyState } from "@/ui/aomi/empty-state";
 import { ledgerTable } from "@/ui/aomi/ledger-table";
 import { Notice } from "@/ui/aomi/notice";
 import { changeOutcome } from "./rule-change-card";
+import { ChangeMark, ChangeValue } from "./rule-marks";
 import { rowColumns, RowTile, wideCell } from "./rule-row";
 
 /** What changed, who did it, and what still waits for an answer. */
 export function RuleChanges({
   walletId,
   revision,
+  catalog,
   onOpen,
 }: {
   walletId: string;
   /** New rules are a new change to read. */
   revision: string;
+  catalog: AomiRuleCatalog | null;
   onOpen: (id: string) => void;
 }) {
   const aomi = useShellAomi();
@@ -69,7 +72,7 @@ export function RuleChanges({
     <div>
       <div className={cn(rowColumns, ledgerTable.head)}>
         <span>Rule</span>
-        <span>Before</span>
+        <span>Change</span>
         <span>By</span>
         <span className="pr-[22px] text-right">When</span>
       </div>
@@ -100,20 +103,25 @@ export function RuleChanges({
           >
             <span className="flex min-w-0 items-center gap-3">
               <RowTile>
-                <SlidersHorizontalIcon className="size-4" />
+                <ChangeMark
+                  mark={line?.mark ?? {}}
+                  catalog={catalog}
+                  className="size-5"
+                />
               </RowTile>
               <span className="min-w-0">
-                <span className="type-row text-aomi-fg line-clamp-2 font-medium [overflow-wrap:anywhere]">
-                  {line?.text ?? "Rule change"}
+                <span className="type-row text-aomi-fg block truncate font-medium">
+                  {line?.title ?? "Rule change"}
                 </span>
-                {more.length ? (
-                  <span className="mt-0.5 block truncate">
-                    +{more.length} more
-                  </span>
-                ) : null}
+                <span className="mt-0.5 block truncate">
+                  {line?.place}
+                  {more.length ? ` · +${more.length} more` : null}
+                </span>
                 <span className="mt-1.5 flex flex-col gap-1 @[36rem]:hidden">
-                  {line?.was ? (
-                    <span className="truncate">Was: {line.was}</span>
+                  {line ? (
+                    <span>
+                      <ChangeValue line={line} />
+                    </span>
                   ) : null}
                   <span className="flex gap-2">
                     <span>{change.by.name}</span>
@@ -123,7 +131,9 @@ export function RuleChanges({
               </span>
             </span>
             <span className={wideCell}>
-              <span className="truncate">{line?.was ?? "–"}</span>
+              <span className="truncate" title={line?.text}>
+                {line ? <ChangeValue line={line} /> : "–"}
+              </span>
               {outcome}
             </span>
             <span className={wideCell}>

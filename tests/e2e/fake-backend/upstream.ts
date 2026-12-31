@@ -7,7 +7,7 @@ import type {
   CreditBalance,
   CreditLedger,
 } from "../../../packages/client/src/account/credits";
-import type { AomiRulesDraft } from "../../../packages/client/src/account/rules";
+import type { AomiRulesProposal } from "../../../packages/client/src/account/rules";
 import {
   createServer,
   type IncomingMessage,
@@ -163,8 +163,7 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
     if (url.pathname === "/__rules" && method === "POST") {
       const seed = JSON.parse(await readBody(request)) as {
         owner: string;
-        draft?: AomiRulesDraft;
-        note?: string;
+        proposal?: AomiRulesProposal;
         standing?: FakeWalletRules["standing"];
       };
       const rules = rulesFor(seed.owner);
@@ -172,12 +171,8 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
       return json(
         response,
         200,
-        seed.draft
-          ? rules.save(
-              seed.draft,
-              { kind: "agent", name: "Claude" },
-              seed.note ?? null,
-            )
+        seed.proposal
+          ? rules.propose(seed.proposal, { kind: "agent", name: "Claude" })
           : rules.read(),
       );
     }
@@ -319,8 +314,13 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
               return json(response, 409, { error: "wallet_archived" });
             if (!step && refused)
               return json(response, 403, { error: refused });
-            const { note, ...draft } = await body();
-            return json(response, 200, rules.save(draft, by, note ?? null));
+            return json(
+              response,
+              200,
+              step
+                ? rules.propose(await body(), by)
+                : rules.save(await body(), by),
+            );
           }
         } else if (changePath) {
           // A stranger's change answers 404, never 403.
