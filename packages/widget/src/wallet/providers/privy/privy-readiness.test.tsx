@@ -1,4 +1,5 @@
 import { act, cleanup, render } from "@testing-library/react";
+import { hashTypedData } from "viem";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AomiWalletKitComposerProps } from "@/wallet/composer/types";
 import { AomiPrivyAdapterProvider } from "./privy-adapter-provider";
@@ -195,6 +196,64 @@ function mount(execution?: import("@/wallet/config/types").ExecutionConfig) {
   );
   return fixture.props!.execution;
 }
+
+const ZERO = "0x0000000000000000000000000000000000000000";
+const DOMAIN_TYPE = [
+  { name: "name", type: "string" },
+  { name: "version", type: "string" },
+  { name: "chainId", type: "uint256" },
+  { name: "verifyingContract", type: "address" },
+];
+// Same rule as Privy's SDK: keep a supplied EIP712Domain, otherwise build it
+// in the key order of the domain object.
+function privyDigest(serialized: string) {
+  const sent = JSON.parse(serialized);
+  const EIP712Domain =
+    sent.types.EIP712Domain ??
+    Object.keys(sent.domain).flatMap((key) =>
+      DOMAIN_TYPE.filter(({ name }) => name === key),
+    );
+  return hashTypedData({ ...sent, types: { ...sent.types, EIP712Domain } });
+}
+const AGENT_ORDER = {
+  domain: {
+    name: "Exchange",
+    chainId: 1337,
+    version: "1",
+    verifyingContract: ZERO,
+  },
+  types: {
+    Agent: [
+      { name: "source", type: "string" },
+      { name: "connectionId", type: "bytes32" },
+    ],
+  },
+  primaryType: "Agent",
+  message: { source: "a", connectionId: `0x${"ab".repeat(32)}` },
+};
+const APPROVE_AGENT = {
+  domain: {
+    name: "HyperliquidSignTransaction",
+    chainId: 42161,
+    version: "1",
+    verifyingContract: ZERO,
+  },
+  types: {
+    "HyperliquidTransaction:ApproveAgent": [
+      { name: "hyperliquidChain", type: "string" },
+      { name: "agentAddress", type: "address" },
+      { name: "agentName", type: "string" },
+      { name: "nonce", type: "uint64" },
+    ],
+  },
+  primaryType: "HyperliquidTransaction:ApproveAgent",
+  message: {
+    hyperliquidChain: "Mainnet",
+    agentAddress: SMART,
+    agentName: "agent",
+    nonce: 1_700_000_000_000,
+  },
+};
 
 describe("Privy signer readiness", () => {
   it("exchanges the signed identity token when the SDK provides it", async () => {
@@ -559,4 +618,57 @@ describe("Privy signer readiness", () => {
       "123456789012345678901234567890",
     );
   });
+  it.each([
+    {
+      name: "a Hyperliquid order",
+      typedData: AGENT_ORDER,
+      declared: DOMAIN_TYPE,
+      domainType: DOMAIN_TYPE,
+    },
+    {
+      name: "a Hyperliquid agent approval",
+      typedData: APPROVE_AGENT,
+      declared: DOMAIN_TYPE,
+      domainType: DOMAIN_TYPE,
+    },
+    {
+      name: "a partial domain with no declared domain type",
+      typedData: {
+        ...AGENT_ORDER,
+        domain: { verifyingContract: ZERO, chainId: 1337, name: "Exchange" },
+      },
+      declared: undefined,
+      domainType: DOMAIN_TYPE.filter(({ name }) => name !== "version"),
+    },
+    {
+      // The backend hashes the domain's own fields and ignores this list.
+      name: "a declared domain type that omits the domain's fields",
+      typedData: AGENT_ORDER,
+      declared: [],
+      domainType: DOMAIN_TYPE,
+    },
+  ])(
+    "has the embedded signer sign the standard digest for $name",
+    async ({ typedData, declared, domainType }) => {
+      fixture.providerRequest.mockResolvedValueOnce("0xsignature");
+      const execution = mount();
+      await execution.evm.signTypedData!({
+        signer: EOA,
+        typed_data: {
+          ...typedData,
+          types: {
+            ...typedData.types,
+            ...(declared ? { EIP712Domain: declared } : {}),
+          },
+        },
+      });
+      const [{ params }] = fixture.providerRequest.mock.calls[0]!;
+      expect(privyDigest(params[1])).toBe(
+        hashTypedData({
+          ...typedData,
+          types: { ...typedData.types, EIP712Domain: domainType },
+        } as never),
+      );
+    },
+  );
 });
