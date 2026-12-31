@@ -364,21 +364,22 @@ The Portal's `/sign/:ref` page reads the commit and loads the review sheet's cod
 
 ## Guest conversation layout
 
-Portal home (`/`) is the ordinary home for everyone. The guided layout opens
-only at `/start`, for visitors and guests. A conversation started there carries
+Portal home (`/`) is the ordinary home. The guided layout opens only at
+`/start`, for visitors and guests. A conversation started there carries
 `?onboarding=1` on its thread link. New chat, sign-in and sign-out go to `/`.
 Unmarked threads, agent links and signed-in accounts use the ordinary vertical
 transcript. The flag selects presentation only.
 
 The Edge (`apps/edge/src/portal/start.ts`) decides who reaches `/start`. A
-browser it knows gets a 302 to `/` with the query kept. It knows a browser by
-any Better Auth session cookie, whether or not the session is still valid, or
+browser it knows gets a 302 to `/` with the query kept. A browser it does not
+know gets a 302 from `/` to `/start` when the page load has no query or only
+campaign tags: `utm_*` and ad click IDs such as `gclid`. Any other query keeps
+the ordinary home. It knows a browser by any Better Auth session cookie, whether or not the session is still valid, or
 by `aomi-seen` (`__Host-` prefixed on HTTPS, `HttpOnly`, value `1`, 400 days,
 renewed on every page load). The Edge sets `aomi-seen` when a response starts a
 session, which covers sign-in and a guest's first message, and when the page
-posts to `/start` because someone left onboarding. Opening `/` does not
-set it for a new browser. It survives sign-out. `/start?show=1` skips the check
-and opens the guided page for a signed-in account too.
+posts to `/start` because someone left onboarding. It survives sign-out.
+`/start?show=1` skips the check and opens the guided page for a signed-in account too.
 
 Portal slides two rows of prompts across the signed-in welcome screen with `aui-suggestions-marquee`, which embeds can use too. They pause under the pointer and wrap in place for keyboard focus and reduced motion.
 

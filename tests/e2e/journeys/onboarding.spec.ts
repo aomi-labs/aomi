@@ -95,7 +95,10 @@ async function at(page: Page, index: number, total = index + 1) {
 }
 
 // Only request the bare browser fixture. The agent fixture seeds a guest cookie.
-test("onboarding opens at /start for a new browser, once", async ({ page }) => {
+test("a new browser gets onboarding at / and /start until it leaves", async ({
+  page,
+}) => {
+  await page.context().clearCookies();
   expect(
     await (await page.request.get("/api/auth/get-session")).json(),
   ).toBeNull();
@@ -105,10 +108,26 @@ test("onboarding opens at /start for a new browser, once", async ({ page }) => {
   );
   const paged = page.locator("[data-page][data-pages]");
   await page.goto("/");
+  await expect(page).toHaveURL(/\/start$/);
+  await at(page, 0);
+  const left = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      response.url().endsWith("/start"),
+  );
+  await button(page, "New chat").click();
+  await expect(page).toHaveURL(/\/$/);
+  await left;
+  await page.reload();
   await expect(button(page, "Open Library")).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
   await expect(paged).toHaveCount(0);
-  // Opening the app does not use up the invitation.
-  await page.goto("/start?utm_source=x");
+
+  // Leave first: a response still on its way would mark the browser again.
+  await page.goto("about:blank");
+  await page.context().clearCookies();
+  await page.goto("/?utm_source=x");
+  await expect(page).toHaveURL(/\/start\?utm_source=x$/);
   await at(page, 0);
   await expect(button(page, "Sign in")).toBeVisible();
   // Use Edge's real guest bootstrap and its account-scoped fake upstream.

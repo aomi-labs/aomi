@@ -250,7 +250,7 @@ export function PortalAomiFrame() {
         : (account ?? { kind: "visitor" });
   usePortalSession(identity);
   // Onboarding opens only at `/start` and stays with the chat started there.
-  // `/` is the ordinary home for everyone.
+  // The Edge sends a new browser there from `/`.
   const start = useOnStart();
   const forced = start && params.get("show") === "1";
   const eligible = identity.kind === "visitor" || identity.kind === "guest";
