@@ -338,6 +338,261 @@
         ]
       }
     },
+    "/v1/portfolio/transactions": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalletHistory"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {},
+          {
+            "accountBearer": []
+          }
+        ],
+        "x-aomi-auth": [
+          "optional_account"
+        ],
+        "parameters": [
+          {
+            "name": "wallets",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "chain",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "CAIP-2; every indexed network without it."
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "swap",
+                        "deposit",
+                        "withdraw",
+                        "borrow",
+                        "repay",
+                        "claim",
+                        "bridge",
+                        "send",
+                        "receive",
+                        "approve"
+                      ]
+                    },
+                    {
+                      "type": "string",
+                      "const": "wrap",
+                      "description": "The native coin into or out of its own wrapped token."
+                    },
+                    {
+                      "type": "string",
+                      "const": "call",
+                      "description": "A contract call nothing else describes."
+                    }
+                  ],
+                  "description": "What a transaction was for."
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "name": "app",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "A package (`aomi/uniswap`) or an app's name."
+            }
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "A contract, a ticker or `native`."
+            }
+          },
+          {
+            "name": "address",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Who sent or received, the contract called or the spender approved."
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "What someone typed: an address or token contract, or words in the\ntitle, app, ticker or hash."
+            }
+          },
+          {
+            "name": "aomi",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "`1`: only what the signed-in account made in Aomi."
+            }
+          },
+          {
+            "name": "until",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64",
+              "description": "Exclusive, unix seconds."
+            }
+          },
+          {
+            "name": "spam",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "`1`: include what is hidden as spam."
+            }
+          },
+          {
+            "name": "fresh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "`1`: check every network now."
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint",
+              "minimum": 0
+            }
+          }
+        ]
+      }
+    },
+    "/v1/portfolio/transaction": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalletTransaction"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {},
+          {
+            "accountBearer": []
+          }
+        ],
+        "x-aomi-auth": [
+          "optional_account"
+        ],
+        "parameters": [
+          {
+            "name": "chain",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "CAIP-2."
+            }
+          },
+          {
+            "name": "hash",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "wallet",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Whose side to read it from; its sender's without it."
+            }
+          }
+        ]
+      }
+    },
     "/v1/portfolio/token-choice": {
       "post": {
         "responses": {
@@ -7731,6 +7986,489 @@
           "icon",
           "share"
         ]
+      },
+      "WalletHistory": {
+        "type": "object",
+        "properties": {
+          "transactions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WalletTransaction"
+            }
+          },
+          "next_until": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Pass as `until` for the next page; absent at the end of the history."
+          },
+          "searched_to": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "How far back this answer looked (unix seconds); absent when it looked\nat everything."
+          },
+          "hidden_spam": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Spam left out of this page."
+          },
+          "chains": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "CAIP-2 ids of the networks this answer covers."
+          },
+          "failed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnreadNetwork"
+            }
+          }
+        },
+        "required": [
+          "transactions",
+          "hidden_spam",
+          "chains"
+        ],
+        "description": "One page, newest first."
+      },
+      "WalletTransaction": {
+        "type": "object",
+        "properties": {
+          "chain": {
+            "type": "string",
+            "description": "CAIP-2."
+          },
+          "hash": {
+            "type": "string",
+            "description": "EVM hash or Solana signature."
+          },
+          "wallet": {
+            "type": "string",
+            "description": "Whose side it is read from."
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "block": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0,
+            "description": "Block, or slot on Solana."
+          },
+          "time": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Unix seconds."
+          },
+          "status": {
+            "$ref": "#/components/schemas/TransactionStatus"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TransactionKind"
+          },
+          "title": {
+            "type": "string",
+            "description": "One line for people: `Swapped on Uniswap`.",
+            "default": ""
+          },
+          "signed": {
+            "type": "boolean",
+            "description": "The wallet itself sent it."
+          },
+          "from": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The contract or address called; the main program on Solana."
+          },
+          "app": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TransactionApp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "call": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TransactionCall"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "moves": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransactionMove"
+            }
+          },
+          "approvals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransactionApproval"
+            }
+          },
+          "fee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TransactionFee"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why it failed, when running it again says so."
+          },
+          "unknown": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransactionUnknown"
+            }
+          },
+          "aomi": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TransactionOrigin"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "chain",
+          "hash",
+          "wallet",
+          "status",
+          "kind",
+          "title",
+          "signed"
+        ]
+      },
+      "TransactionStatus": {
+        "type": "string",
+        "enum": [
+          "confirmed",
+          "failed",
+          "pending"
+        ]
+      },
+      "TransactionKind": {
+        "oneOf": [
+          {
+            "type": "string",
+            "enum": [
+              "swap",
+              "deposit",
+              "withdraw",
+              "borrow",
+              "repay",
+              "claim",
+              "bridge",
+              "send",
+              "receive",
+              "approve"
+            ]
+          },
+          {
+            "type": "string",
+            "const": "wrap",
+            "description": "The native coin into or out of its own wrapped token."
+          },
+          {
+            "type": "string",
+            "const": "call",
+            "description": "A contract call nothing else describes."
+          }
+        ],
+        "description": "What a transaction was for."
+      },
+      "TransactionApp": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "package": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its package (`aomi/uniswap`), when it has one: also its icon's key."
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "description": "The app a transaction used: a verified package, or a contract the\ncompiled directory knows."
+      },
+      "TransactionCall": {
+        "type": "object",
+        "properties": {
+          "selector": {
+            "type": "string",
+            "description": "`0x` and the selector's hex."
+          },
+          "function": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its signature, when a verified release declares one that hashes to it."
+          }
+        },
+        "required": [
+          "selector"
+        ],
+        "description": "The function called."
+      },
+      "TransactionMove": {
+        "type": "object",
+        "properties": {
+          "direction": {
+            "$ref": "#/components/schemas/MoveDirection"
+          },
+          "amount": {
+            "type": "string",
+            "description": "Decimal units."
+          },
+          "token": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Contract or mint; absent for the native coin."
+          },
+          "token_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "counterparty": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The one address on the other side, when there was one."
+          },
+          "usd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "What the amount was worth when it moved."
+          },
+          "spam": {
+            "type": "boolean",
+            "description": "An airdrop lure, a lookalike or dust nobody asked for."
+          },
+          "symbol": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its ticker, or its address when nobody vouches for one."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "badge": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "direction",
+          "amount"
+        ],
+        "description": "What one asset did in the wallet over the whole transaction."
+      },
+      "MoveDirection": {
+        "type": "string",
+        "enum": [
+          "in",
+          "out"
+        ]
+      },
+      "TransactionApproval": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "spender": {
+            "type": "string"
+          },
+          "amount": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Decimal units; absent when unlimited, or for every token of an NFT\ncontract."
+          },
+          "unlimited": {
+            "type": "boolean"
+          },
+          "revoked": {
+            "type": "boolean",
+            "description": "It took the permission back."
+          },
+          "symbol": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "spender_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The app the spender belongs to."
+          }
+        },
+        "required": [
+          "token",
+          "spender"
+        ],
+        "description": "A permission the wallet gave or took back."
+      },
+      "TransactionFee": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "string",
+            "description": "Whole units of the native coin."
+          },
+          "symbol": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "by_wallet": {
+            "type": "boolean",
+            "description": "The wallet paid it; otherwise whoever sent the transaction did."
+          }
+        },
+        "required": [
+          "amount",
+          "by_wallet"
+        ],
+        "description": "What the network charged, layer 1 data included."
+      },
+      "TransactionUnknown": {
+        "oneOf": [
+          {
+            "type": "string",
+            "const": "native",
+            "description": "Native coin a contract sent back leaves no log, and the wallet's\nbalance around the block did not settle it."
+          }
+        ],
+        "description": "What the chain could not tell us."
+      },
+      "TransactionOrigin": {
+        "type": "object",
+        "properties": {
+          "thread_id": {
+            "type": "string"
+          },
+          "chat": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reviewed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransactionMove"
+            },
+            "description": "What the review said would move before it was signed."
+          }
+        },
+        "required": [
+          "thread_id"
+        ],
+        "description": "The chat that made it: known only to the wallet's own account."
+      },
+      "UnreadNetwork": {
+        "type": "object",
+        "properties": {
+          "chain": {
+            "type": "string",
+            "description": "CAIP-2."
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "chain",
+          "reason"
+        ],
+        "description": "A network that could not be read."
       },
       "PriceHistoryResponse": {
         "type": "object",

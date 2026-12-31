@@ -134,7 +134,7 @@ export function resolveReference(
         ? group?.rows.find(({ token }) => sameDeployment(token) && token.price)
             ?.token.price?.usd
         : group?.price?.usd,
-      description: address ? undefined : (group?.name ?? undefined),
+      description: undefined,
     };
   const wallet = unique(
     catalog.filter(

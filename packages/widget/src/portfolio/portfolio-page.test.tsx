@@ -1215,3 +1215,25 @@ describe("a fresh read landing in stages", () => {
     );
   });
 });
+
+it("opens History on the wallet and network already chosen", async () => {
+  data = response;
+  const transactions = vi.fn<PortfolioContextValue["transactions"]>(
+    async () => ({ transactions: [], hidden_spam: 0, chains: [] }),
+  );
+  api = { transactions };
+  render(<PortfolioPage />);
+  click("Filter holdings");
+  click(/^Network/);
+  click("Base");
+  click(/^History/);
+  expect(await screen.findByText("No matching transactions")).toBeTruthy();
+  expect(transactions.mock.lastCall![0]).toMatchObject({
+    chain: "eip155:8453",
+  });
+  click("Clear");
+  expect(await screen.findByText("No transactions yet")).toBeTruthy();
+  expect(transactions.mock.lastCall![0].chain).toBeUndefined();
+  click(/^Tokens/);
+  expect(screen.queryByTestId("portfolio-history")).toBeNull();
+});

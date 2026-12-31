@@ -95,6 +95,49 @@ export type PortfolioQuery = {
   confirmed?: boolean;
 };
 
+/** One transaction from one wallet's side, as the backend decoded it. */
+export type WalletTransaction = Backend["WalletTransaction"];
+export type WalletTransactionKind = Backend["TransactionKind"];
+/** What one asset did in the wallet over the whole transaction. */
+export type WalletTransactionMove = Backend["TransactionMove"];
+export type WalletTransactionApproval = Backend["TransactionApproval"];
+/** One page of history, newest first. */
+export type WalletHistory = Backend["WalletHistory"];
+
+/** What `aomi.portfolio.transactions` takes. */
+export type WalletHistoryQuery = {
+  /** Wallet ids or addresses. */
+  wallets: readonly string[];
+  /** CAIP-2; every indexed network without it. */
+  chain?: string;
+  kind?: WalletTransactionKind;
+  /** A package (`aomi/uniswap`) or an app's name. */
+  app?: string;
+  /** A contract, a ticker or `native`. */
+  token?: string;
+  /** Who sent or received, the contract called or the spender approved. */
+  address?: string;
+  /** What someone typed: an address or token contract, or words in the title,
+   * app, ticker or hash. */
+  q?: string;
+  /** Only what the signed-in account made in Aomi. */
+  aomi?: boolean;
+  /** The last page's `next_until`. */
+  until?: number;
+  /** Check every network now. */
+  fresh?: boolean;
+  limit?: number;
+};
+
+/** What `aomi.portfolio.transaction` takes. */
+export type WalletTransactionQuery = {
+  /** CAIP-2. */
+  chain: string;
+  hash: string;
+  /** Whose side to read it from; its sender's without it. */
+  wallet?: string;
+};
+
 /** What `GET /v1/prices/history` takes. */
 export type PriceHistoryQuery = {
   /** `<caip2>/<address>` or `<caip2>/native`. */

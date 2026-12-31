@@ -396,3 +396,49 @@ describe("refresh", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 });
+
+describe("history", () => {
+  const tx = (time: number) => ({ hash: String(time), time });
+  it("keeps a page of several batches free of gaps", async () => {
+    const answers = [
+      {
+        transactions: [tx(90), tx(50)],
+        next_until: 50,
+        hidden_spam: 1,
+        chains: ["eip155:1"],
+      },
+      {
+        transactions: [tx(80), tx(20)],
+        hidden_spam: 2,
+        chains: ["eip155:1"],
+        failed: [],
+      },
+    ];
+    const fetch = vi.fn(async () => Response.json(answers.shift()));
+    const page = await client(fetch).transactions({
+      wallets: Array.from({ length: 11 }, (_, i) => "w" + i),
+      kind: "swap",
+      aomi: true,
+    });
+    // 20 waits for the page that also holds the first batch's rows near it.
+    expect(page.transactions.map(({ time }) => time)).toEqual([90, 80, 50]);
+    expect(page).toMatchObject({
+      next_until: 50,
+      hidden_spam: 3,
+      chains: ["eip155:1"],
+    });
+    const [url] = fetch.mock.calls[1] as unknown as [string];
+    expect(url).toBe(
+      "https://portal.test/v1/portfolio/transactions?kind=swap&wallets=w10&aomi=1",
+    );
+  });
+
+  it("reads one transaction by chain and hash", async () => {
+    const fetch = vi.fn(async () => Response.json(tx(1)));
+    await client(fetch).transaction({ chain: "eip155:8453", hash: "0xab" });
+    const [url] = fetch.mock.calls[0] as unknown as [string];
+    expect(url).toBe(
+      "https://portal.test/v1/portfolio/transaction?chain=eip155%3A8453&hash=0xab",
+    );
+  });
+});

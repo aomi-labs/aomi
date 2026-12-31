@@ -13,6 +13,10 @@ import type {
   PortfolioUpdate,
   PriceHistoryQuery,
   PriceHistoryResponse,
+  WalletHistory,
+  WalletHistoryQuery,
+  WalletTransaction,
+  WalletTransactionQuery,
 } from "../portfolio";
 import type { AomiRequestOptions } from "../types";
 
@@ -39,6 +43,26 @@ const joinPortfolios = (
   wallets: pages.flatMap((page) => page.wallets),
   revision: pages.map((page) => page.revision).join(","),
 });
+
+/** Pages of several batches as one. A batch that still has older rows bounds
+ * the page: below its edge another batch's rows may be missing neighbours, and
+ * they come again on the next page. */
+const joinHistories = (pages: readonly WalletHistory[]): WalletHistory => {
+  const edges = pages.flatMap((page) => page.next_until ?? []);
+  const edge = edges.length ? Math.max(...edges) : undefined;
+  const searched = pages.flatMap((page) => page.searched_to ?? []);
+  return {
+    transactions: pages
+      .flatMap((page) => page.transactions)
+      .filter((tx) => edge === undefined || (tx.time ?? 0) >= edge)
+      .sort((a, b) => (b.time ?? 0) - (a.time ?? 0)),
+    ...(edge === undefined ? {} : { next_until: edge }),
+    ...(searched.length ? { searched_to: Math.max(...searched) } : {}),
+    hidden_spam: pages.reduce((sum, page) => sum + page.hidden_spam, 0),
+    chains: [...new Set(pages.flatMap((page) => page.chains))],
+    failed: pages.flatMap((page) => page.failed ?? []),
+  };
+};
 
 /** Whether no chain still has a fresh read running. */
 export const portfolioSettled = (response: PortfolioResponse) =>
@@ -256,6 +280,34 @@ export class AomiPortfolio {
       { key, span },
     );
     return details;
+  }
+
+  /** What these wallets did, newest first. Each transaction is complete:
+   * opening one needs no further read. */
+  async transactions(
+    { wallets, aomi, fresh, ...query }: WalletHistoryQuery,
+    options: Opts = {},
+  ): Promise<WalletHistory> {
+    const pages = await Promise.all(
+      walletBatches(wallets).map((batch) =>
+        this.read<WalletHistory>("/v1/portfolio/transactions", options, {
+          ...query,
+          wallets: batch.join(","),
+          ...(aomi ? { aomi: "1" } : {}),
+          ...(fresh ? { fresh: "1" } : {}),
+        }),
+      ),
+    );
+    return pages.length === 1 ? pages[0]! : joinHistories(pages);
+  }
+
+  /** One transaction by hash or signature; 404 while its network does not
+   * have it. */
+  transaction(
+    query: WalletTransactionQuery,
+    options: Opts = {},
+  ): Promise<WalletTransaction> {
+    return this.read("/v1/portfolio/transaction", options, query);
   }
 
   /** One asset's USD price over `span`; 404 when the asset has no price. */

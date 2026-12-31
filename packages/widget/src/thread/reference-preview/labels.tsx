@@ -182,7 +182,7 @@ export function FactLabel({
     label,
     Mark,
     pair ? (
-      <Transfer pair={pair} minimum={pair.minimum} estimate />
+      <Transfer pair={pair} minimum={pair.minimum} />
     ) : (
       <TokenDetail
         symbol={label}
@@ -364,11 +364,11 @@ export function ReplyLink(props: ComponentPropsWithoutRef<"a">) {
   const link = (
     <Preview
       link
+      wide={kind === "tx"}
       card={
         <Transaction
           chain={chain}
-          tools={context.tools}
-          href={href}
+          hash={kind === "tx" ? identifier : undefined}
           identifier={shortAddress(identifier)}
           kind={kind}
           Icon={explorerIcon(explorer)}
