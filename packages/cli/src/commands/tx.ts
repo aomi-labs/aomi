@@ -226,6 +226,8 @@ export async function approve(
         3,
       );
     const card = shown(handle);
+    if (card.owner)
+      throw new CliError(`Your own wallet signs it: ${view.sign_url}`, 3);
     await agreed(flags, "Sign", card);
     await act(aomi, card.view, "approve");
     if (flags.wait === false) return out("Aomi is signing");

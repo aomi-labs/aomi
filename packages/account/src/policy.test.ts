@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import publicApi from "../../../apps/portal/openapi/aomi-agent-v1.json";
-import { authorize, mcpGrantBudget, MCP_TOOL_SCOPES, OWNER_SESSION, PORTAL_SESSION, resourcePolicies, resourcesFor, ROUTES, withScopeLadder } from "./policy";
+import { authorize, mcpGrantBudget, MCP_TOOL_SCOPES, OWNER_SESSION, OWNER_SIGNATURE, PORTAL_SESSION, resourcePolicies, resourcesFor, ROUTES, withScopeLadder } from "./policy";
 
 const resources = resourcesFor("https://aomi.chat", "mcp.aomi.dev");
 const policyFor = (resource: string) =>
@@ -155,7 +155,7 @@ it("lists every route an OAuth login cannot call, with the reason", () => {
   const listed = Object.keys(NO_OAUTH).map((key) => key.split(" ") as [string, string, string]);
   const closed = ROUTES.flatMap((route) =>
     Object.entries(route.methods).flatMap(([method, need]) =>
-      (typeof need === "object" ? !need.oauthScope : need === PORTAL_SESSION || need === OWNER_SESSION)
+      (typeof need === "object" ? !need.oauthScope : need === PORTAL_SESSION || need === OWNER_SESSION || need === OWNER_SIGNATURE)
         ? [{ method, route }]
         : [],
     ),

@@ -82,14 +82,16 @@ the agent wallet there. `aomi.account.protection` reads and changes it:
 
 `prepare` answers a plan: every signature as a step, and in `next` the one thing
 to sign now. `submit` answers the plan with the following `next`. Every
-connection with the wallet reads protection; only the owner's own session
-prepares and submits. The CLI prints the page to sign on.
+connection with the wallet reads protection; only the owner's own session in the
+Portal (`OWNER_SIGNATURE`) prepares and submits. A CLI session gets 403
+`owner_session_required`, and the CLI prints the page to sign on.
 
 - A chain is called protected only when its `state` is `on`, which the server
   says after reading it from the chain. A signed step reads "Waiting for Base",
   and the page reads again until it is live.
 - `usePayloadSigner` signs exactly the payload it got. An EVM wallet is on the
-  payload's chain first; a Solana transaction is signed and not sent.
+  payload's chain first, and typed data that names no chain or another one is
+  refused; a Solana transaction is signed and not sent.
 - `useSigning` asks for at most one signature a click. The sheet opens with a
   `preview`, which leaves nothing open; the first click makes the plan. When what
   it says changed in between, it is shown again and nothing is asked.
@@ -206,7 +208,7 @@ Any other code before the commit ends, or 30 seconds without a signature, shows
 coverage, every reason and, when raising one limit is enough, the
 `aomi rules raise` command for it. `aomi tx approve` asks `Sign once? [y/N]`.
 Outside a terminal it exits 3 with the reasons and signs nothing, even with
-`--yes`.
+`--yes`. For a `verdict` of `owner` it always exits 3 with the page to sign on.
 
 `aomi rules` lists every place with what it used, and has `set`, `raise`,
 `remove`, `protection`, `changes`, `approve` and `decline`. With protection it names the

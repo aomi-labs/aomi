@@ -270,6 +270,35 @@ it("reads the card again when the trade changed, and asks nothing", async () => 
   await waitFor(() => expect(handle.view.version).toBe(5));
 });
 
+it.each([
+  ["no chain", undefined],
+  ["an empty chain", null],
+  ["another chain", 1],
+])("never asks for a message that names %s", async (_, chainId) => {
+  const now = tradePayload(BASE, rabby.address, "cmt:1");
+  if (now.payload.kind !== "evm_typed_data")
+    throw new Error("typed data expected");
+  const { domain, ...typed } = now.payload.typed_data;
+  instead = (path) =>
+    path.endsWith("/owner-sign")
+      ? Response.json({
+          ...now,
+          payload: {
+            kind: "evm_typed_data",
+            typed_data: {
+              ...typed,
+              domain: { ...(domain as object), chainId },
+            },
+          },
+        })
+      : undefined;
+  await open();
+  fireEvent.click(await button("Sign transaction"));
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
+  expect(kit.signTypedData).not.toHaveBeenCalled();
+  expect(posts).toHaveLength(1);
+});
+
 it("takes a second click for a second signature", async () => {
   left = 2;
   await open();

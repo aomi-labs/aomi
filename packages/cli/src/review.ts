@@ -138,6 +138,8 @@ export class Card {
   readonly guard: string;
   /** Why the wallet's rules ask; signing lets it through once. */
   readonly asks: string[];
+  /** Only the owner's own wallet decides it, on its page. */
+  readonly owner: boolean;
   /** How many commits the decision is for. */
   readonly count: number;
   whole = true;
@@ -148,6 +150,7 @@ export class Card {
   ) {
     this.guard = guardLine(review, view.rules);
     this.asks = askLines(view);
+    this.owner = view.rules?.verdict === "owner";
     this.count = view.batch?.ordered_commit_ids.length ?? 1;
     if (this.count > 1) this.lines.push(`Decides all ${this.count}, in order`);
     // A local key signs a batch one by one, at versions and fees not set yet.

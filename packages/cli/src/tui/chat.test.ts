@@ -401,6 +401,24 @@ describe("a commit that waits for you", () => {
     await close();
   });
 
+  it("leaves a trade only the owner's own wallet signs to its page", async () => {
+    const rules = {
+      verdict: "owner",
+      revision: 3,
+      title: "Morpho isn't in your apps",
+      coverage: "full",
+      reasons: [],
+      checks: [],
+    };
+    const { drawn, close } = await open({ ...parked, rules }, hosted(1));
+    expect(drawn()).toContain("Reject");
+    expect(drawn()).toContain("Open sign page");
+    expect(drawn()).not.toContain("Sign once");
+    expect(screen.input!("s")).toBeUndefined();
+    expect(screen.list).toBeUndefined();
+    await close();
+  });
+
   it("offers no signature without a local key", async () => {
     const { close } = await open({}, review(), false);
     expect(screen.input!("s")).toBeUndefined();

@@ -234,6 +234,7 @@ export type Capability =
   | "account" // own profile, identities, wallets, provider links, deactivation
   | "portal_session" // signed-in portal cookie session only: agent-wallet writes, platform links, disconnects
   | "owner_session" // the owner's own sign-in, the portal or a CLI session: wallet rule changes
+  | "owner_signature" // the owner in the Portal: what only their own wallet signs
   | "account_read" // credits and usage statement
   | "payments" // top-ups and payment signatures
   | "settings" // package choices, package secrets, BYOK keys
@@ -267,7 +268,7 @@ const GRANTS: Record<
   { user: readonly Capability[]; guest: readonly Capability[] }
 > = {
   cookie: {
-    user: [...SIGNED_IN, "portal_session", "owner_session"],
+    user: [...SIGNED_IN, "portal_session", "owner_session", "owner_signature"],
     guest: GUEST,
   },
   session_bearer: { user: [...SIGNED_IN, "owner_session"], guest: GUEST },
@@ -336,7 +337,7 @@ export type Denial = {
 
 /** Why an OAuth grant, which holds scopes, is refused a capability. */
 export const grantDenial = (capability: Capability): Denial =>
-  capability === "owner_session"
+  capability === "owner_session" || capability === "owner_signature"
     ? { status: 403, code: "owner_session_required" }
     : { status: 401, code: "invalid_token" };
 
@@ -367,7 +368,8 @@ export function authorize(
             code:
               need.capability === "portal_session"
                 ? "portal_session_required"
-                : need.capability === "owner_session"
+                : need.capability === "owner_session" ||
+                    need.capability === "owner_signature"
                   ? "owner_session_required"
                   : "insufficient_scope",
           },
@@ -407,6 +409,7 @@ export type Requirement =
   | { capability: Capability; anonymous?: true; oauthScope?: string }
   | typeof PORTAL_SESSION
   | typeof OWNER_SESSION
+  | typeof OWNER_SIGNATURE
   | typeof OPERATION_SCOPE
   | "public";
 
@@ -426,6 +429,12 @@ export const PORTAL_SESSION = "portal_session";
  * the backend checks the same thing on the bearer's `auth_source`.
  */
 export const OWNER_SESSION = "owner_session";
+
+/**
+ * The owner's own session in the Portal, where their wallet signs: never a CLI
+ * session, which prints the page to sign on. Refused as `owner_session_required`.
+ */
+export const OWNER_SIGNATURE = "owner_signature";
 
 export type Route = {
   path: RegExp;
@@ -714,18 +723,18 @@ export const ROUTES: readonly Route[] = [
     GET: settings,
     POST: OWNER_SESSION,
   }),
-  // On-chain protection: a connection reads it, only the owner's own session
+  // On-chain protection: a connection reads it, only the owner in the Portal
   // prepares and submits a signature, for a wallet or for one trade.
   protection(/^\/v1\/account\/wallets\/[^/]+\/protection$/, {
     GET: "aomi:read",
   }),
   protection(
     /^\/v1\/account\/wallets\/[^/]+\/protection\/(?:prepare|submit)$/,
-    { POST: OWNER_SESSION },
+    { POST: OWNER_SIGNATURE },
   ),
   protection(
     new RegExp(`^\\/v1\\/account\\/commits\\/${REF}\\/owner-sign(?:\\/submit)?$`),
-    { POST: OWNER_SESSION },
+    { POST: OWNER_SIGNATURE },
   ),
   wallets(/^\/v1\/account\/pause-all$/, { PUT: PORTAL_SESSION }),
   wallets(/^\/v1\/account\/connection-settings\/[^/]+$/, {

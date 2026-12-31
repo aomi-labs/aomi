@@ -461,7 +461,9 @@ export async function runTui(flags: ChatFlags): Promise<void> {
       : key === "r"
         ? "reject"
         : key === "s" && approves
-          ? "approve"
+          ? card.owner
+            ? undefined
+            : "approve"
           : key === "s" && commit.canSign()
             ? "sign"
             : undefined;
@@ -1151,7 +1153,10 @@ function commitBox(card: Card, local: boolean, width: number): string[] {
         ...(!card.whole
           ? []
           : approves
-            ? [key("s", signWords(card)), key("r", "Reject")]
+            ? [
+                ...(card.owner ? [] : [key("s", signWords(card))]),
+                key("r", "Reject"),
+              ]
             : [...(local ? [key("s", "Sign")] : []), key("r", "Reject")]),
         key("o", "Open sign page"),
       ].join("   "),

@@ -1369,6 +1369,33 @@ describe("aomi tx", () => {
     expect(wrote()).toEqual([]);
   });
 
+  it("prints the page for a trade only the owner's own wallet signs", async () => {
+    routes[`GET /v1/commits/${ref}`] = {
+      ...parked,
+      rules: {
+        verdict: "owner",
+        revision: 3,
+        title: "Morpho isn't in your apps",
+        coverage: "full",
+        reasons: [
+          {
+            kind: "list",
+            needs: "owner",
+            text: "Morpho isn't in your apps on Base",
+            chain: "eip155:8453",
+          },
+        ],
+        checks: [],
+      },
+    };
+    const { code, stderr } = await tx("approve", ...yes);
+    expect(code).toBe(3);
+    expect(stderr).toContain("! Morpho isn't in your apps on Base");
+    expect(stderr).toContain(`Your own wallet signs it: ${BASE}/sign/`);
+    expect(stderr).not.toContain("in a terminal");
+    expect(wrote()).toEqual([]);
+  });
+
   describe("an exchange order", () => {
     const order = {
       ...parked,
@@ -2390,6 +2417,16 @@ describe("aomi rules", () => {
       expect(requests.some(({ key }) => /prepare|submit/.test(key))).toBe(
         false,
       );
+    });
+
+    it("prints the page to sign on after a yes to a change a chain checks", async () => {
+      routes[paths.answer] = {
+        ...saved,
+        sign: [{ chain: BASE_ID, part: "spending", text: "Sign Base" }],
+      };
+      const { code, stdout } = await rules("approve", CHANGE);
+      expect(code).toBe(3);
+      expect(stdout).toMatch(/Saved\nSign for Base: \S+\/rules/);
     });
 
     it("says off, or that there is none", async () => {

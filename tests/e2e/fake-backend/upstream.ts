@@ -429,7 +429,7 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
     }
 
     // On-chain protection, and a trade the owner signs: everyone with the
-    // wallet reads it, only the owner's own session prepares and submits.
+    // wallet reads it, only the owner in the Portal prepares and submits.
     const protectionPath =
       /^\/v1\/account\/wallets\/([^/]+)\/protection(?:\/(prepare|submit))?$/.exec(
         url.pathname,
@@ -444,12 +444,8 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
       if (!principal)
         return json(response, 401, { error: { code: "invalid_token" } });
       const reads = method === "GET" && protectionPath && !protectionPath[2];
-      if (
-        !reads &&
-        principal.auth_source !== "session" &&
-        principal.auth_source !== "cli_session"
-      )
-        return json(response, 403, { error: "scope_denied" });
+      if (!reads && principal.auth_source !== "session")
+        return json(response, 403, { error: "owner_session_required" });
       try {
         if (protectionPath) {
           const [, wallet, step] = protectionPath;

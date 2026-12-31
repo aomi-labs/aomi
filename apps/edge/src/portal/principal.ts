@@ -16,6 +16,7 @@ import {
   OPERATION_SCOPE,
   type GrantBudget,
   OWNER_SESSION,
+  OWNER_SIGNATURE,
   PORTAL_SESSION,
   scopesOn as heldScopes,
   type Need,
@@ -416,6 +417,7 @@ export function needOf(
   if (requirement === OPERATION_SCOPE) return { resource: resource!, scopes: [] };
   if (requirement === PORTAL_SESSION) return { capability: "portal_session" };
   if (requirement === OWNER_SESSION) return { capability: "owner_session" };
+  if (requirement === OWNER_SIGNATURE) return { capability: "owner_signature" };
   if (typeof requirement !== "string") {
     // Fuzzer setup accepts Agent grants; browser and widget sessions retain
     // their existing capability policy, including each route's guest access.

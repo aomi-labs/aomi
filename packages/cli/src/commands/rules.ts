@@ -19,6 +19,7 @@ import {
   type AomiRulePer,
   type AomiRules,
   type AomiRulesDraft,
+  type AomiRulesResult,
 } from "@aomi-labs/client";
 import {
   CliError,
@@ -228,6 +229,14 @@ export async function list(flags: Flags): Promise<void> {
 /** Where the owner signs. The CLI never does. */
 const rulesUrl = (flags: ConnectFlags) => `${baseUrlOf(flags)}/rules`;
 
+/** The chains that keep the old rules until the owner signed; waiting exits 3. */
+function toSign({ sign }: Pick<AomiRulesResult, "sign">, flags: ConnectFlags) {
+  const chains = [...new Set(sign.map(({ chain }) => chain))];
+  if (!chains.length) return undefined;
+  process.exitCode = 3;
+  return `Sign for ${chainsOf(chains)}: ${rulesUrl(flags)}`;
+}
+
 /** An older server has no protection; a sign-in that can't read it is told so. */
 async function protectionOf(aomi: Aomi, id: string): Promise<Shown> {
   try {
@@ -333,8 +342,10 @@ const decide =
     await open(aomi, id, flags);
     try {
       const result = await aomi.account.rules.answerChange(id, answer);
+      const signs = toSign(result, flags);
       if (flags.json) return json(result);
       out(done);
+      if (signs) out(signs);
       rulesLines(result.rules).forEach((line) => out(line));
     } catch (error) {
       refusal(error, changeUrl(flags, id));
@@ -377,9 +388,8 @@ async function change(
       return refusal(error, baseUrlOf(flags));
     });
   const filed = result.status === "waiting" ? result.rules.waiting : null;
-  // Saved, but a chain has the old rules until the owner signed.
-  const signs = [...new Set(result.sign.map(({ chain }) => chain))];
-  if (filed || signs.length) process.exitCode = 3;
+  const signs = toSign(result, flags);
+  if (filed) process.exitCode = 3;
   if (flags.json) return json(result);
   if (filed) {
     out("Waiting for you");
@@ -387,7 +397,7 @@ async function change(
     return out(`Save or reject it at ${changeUrl(flags, filed.id)}`);
   }
   out(result.status === "unchanged" ? "No change" : "Saved");
-  if (signs.length) out(`Sign for ${chainsOf(signs)}: ${rulesUrl(flags)}`);
+  if (signs) out(signs);
   rulesLines(result.rules).forEach((line) => out(line));
 }
 

@@ -2154,14 +2154,15 @@ describe("portal surface: on-chain protection", () => {
     expect(seen.map((record) => record.url)).toEqual(Array(4).fill(`${BACKEND}${PROTECTION}`));
   });
 
-  it.each(WRITES)("lets only the owner's own session POST %s", async (path) => {
-    for (const name of ["portal user", "CLI session"]) expect((await call(name, "POST", path)).status).toBe(200);
-    expect(seen.map((record) => record.url)).toEqual(Array(2).fill(`${BACKEND}${path}`));
-    for (const name of ["portal guest", "widget user", "widget guest", "OAuth user"]) {
+  it.each(WRITES)("lets only the owner's session in the Portal POST %s", async (path) => {
+    expect((await call("portal user", "POST", path)).status).toBe(200);
+    expect(seen.map((record) => record.url)).toEqual([`${BACKEND}${path}`]);
+    expect((await upstreamBearer(seen[0]!)).payload).toMatchObject({ auth_source: "session", principal_class: "user" });
+    for (const name of ["CLI session", "portal guest", "widget user", "widget guest", "OAuth user"]) {
       const refused = await call(name, "POST", path);
       expect([name, refused.status, await refused.json()]).toEqual([name, 403, { error: "owner_session_required" }]);
     }
-    expect(seen).toHaveLength(2);
+    expect(seen).toHaveLength(1);
   });
 
   it("answers anything else with 404 before identifying the caller", async () => {

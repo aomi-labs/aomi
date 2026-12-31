@@ -48,11 +48,9 @@ async function signPayload(
   }
   const chainId = Number(chain.slice("eip155:".length));
   const domain = payload.typed_data.domain as { chainId?: unknown } | undefined;
-  // What the wallet shows must be the chain the page names.
-  if (
-    family !== "evm" ||
-    (domain?.chainId !== undefined && Number(domain.chainId) !== chainId)
-  )
+  // The message must name the chain the page names; one without a chain could
+  // hold on any.
+  if (family !== "evm" || Number(domain?.chainId) !== chainId)
     throw new Error("This signature is for another chain.");
   if (identity.chainId !== chainId) {
     const { switchChain } = kit();

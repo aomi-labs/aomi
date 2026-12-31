@@ -9,7 +9,7 @@
  *   - `POST /v1/account/commits/:id/owner-sign/submit`   -> a commit, or the next
  *
  * Every connection with the wallet reads it. Only the owner's own session
- * prepares and submits.
+ * in the Portal prepares and submits.
  *
  * A client shows a chain as protected only for `state: "on"`, signs a payload
  * exactly as it came, and never counts a signature before the server does.

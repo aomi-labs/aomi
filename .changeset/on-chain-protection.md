@@ -14,4 +14,5 @@ itself, and the owner's own wallet signs what it doesn't run.
   Rules page who checks each rule. A trade the chain leaves to the owner, and
   Send from a protected chain, are signed with the owner's wallet.
 - `aomi rules` names the protected chains and who checks each line, and
-  `aomi rules protection` prints the page to sign on.
+  `aomi rules protection` prints the page to sign on. It never signs
+  one: `aomi tx approve` prints the page for a trade only the owner's wallet signs.
