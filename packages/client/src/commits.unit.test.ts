@@ -1881,6 +1881,51 @@ describe("Commit view surfaces", () => {
     controller.close();
   });
 
+  it("shows a stored review that carries fields the contract does not name", async () => {
+    // A scheduled run has no tool result to fall back on. The host seals a
+    // provider's quote into the call it guards, and a follow-up's release.
+    const request = {
+      type: "execute_evm",
+      transactions: [
+        {
+          chain_id: 8453,
+          from: external.signer,
+          to: "0x2222222222222222222222222222222222222222",
+          data: "0x",
+          label: "Swap WETH to USDC",
+          kind: "swap",
+          guard_evidence: { httpRecord: { host: "quotes.example" } },
+          follow_up: { tool: "status", note: "Check it", release: "r1" },
+        },
+      ],
+      simulation: {
+        status: "passed",
+        balanceChanges: [],
+        approvals: [],
+        fees: [],
+        gas: null,
+        guards: [],
+        logs: [],
+        warnings: [],
+      },
+    };
+    const view = {
+      ...external,
+      review: { ...external.review!, request },
+    } as unknown as CommitView;
+    const controller = new CommitController(
+      {
+        requestResponse: vi.fn(async () => Response.json(view)),
+      } as unknown as AomiClient,
+      "",
+      {},
+      "ref",
+    );
+    await controller.refresh(external.commit_id);
+    expect(controller.review(external.commit_id)).toEqual(request);
+    controller.close();
+  });
+
   it("does not expose malformed durable review JSON", () => {
     const controller = new CommitController(
       { request: vi.fn() } as unknown as AomiClient,

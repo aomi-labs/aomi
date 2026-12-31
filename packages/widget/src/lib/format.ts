@@ -106,14 +106,22 @@ function dateOf(at: At): Date | undefined {
   return Number.isNaN(date.getTime()) ? undefined : date;
 }
 
-/** The clock everywhere, 24 hours: `08:56`, or `08:56:07` for a log. */
-export const formatTime = (at: At, seconds = false): string =>
-  dateOf(at)?.toLocaleTimeString("en-US", {
+const clock = (second?: "2-digit") =>
+  new Intl.DateTimeFormat("en-US", {
     hour: "2-digit",
     minute: "2-digit",
-    second: seconds ? "2-digit" : undefined,
+    second,
     hourCycle: "h23",
-  }) ?? NONE;
+  });
+// Built once: every message shows a time, and building one is slow.
+const minutes = clock();
+const withSeconds = clock("2-digit");
+
+/** The clock everywhere, 24 hours: `08:56`, or `08:56:07` for a log. */
+export const formatTime = (at: At, seconds = false): string => {
+  const date = dateOf(at);
+  return date ? (seconds ? withSeconds : minutes).format(date) : NONE;
+};
 
 /** `Dec 24`, with the year when it is not this one. */
 export function formatDate(at: At): string {

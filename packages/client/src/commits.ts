@@ -8,10 +8,7 @@ import { normalizeEvmWalletTarget } from "./wallet/target";
 import type { EvmWallet, Wallets } from "./wallet/types";
 import type { components } from "./generated/agent-v1/types";
 import type { ActionRequest } from "./agent/types";
-import {
-  PipelineSchemaError,
-  validatePipelineArguments,
-} from "./pipeline/schema";
+import { PipelineSchemaError, validateStoredRecord } from "./pipeline/schema";
 import {
   actionRequestSchema,
   agentSchemas,
@@ -369,7 +366,7 @@ function commitReview(value: unknown): CommitReview | undefined {
 }
 
 function assertActionRequest(value: unknown): asserts value is ActionRequest {
-  validatePipelineArguments(value, actionRequestSchema, agentSchemas);
+  validateStoredRecord(value, actionRequestSchema, agentSchemas);
 }
 
 /** Commit Service accepts rejection diagnostics as a complete set or none. */

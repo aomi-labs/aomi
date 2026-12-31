@@ -185,8 +185,16 @@ export function LivingMark({
 }) {
   const mask = `aomi-mark-${useId().replace(/\W/g, "")}`;
   const svg = useRef<SVGSVGElement>(null);
-  // React draws the first shape only; from there the springs do.
-  const [first] = useState(SHAPES[state]);
+  // React draws the first shape only; from there the springs do. Its outlines
+  // are 160 points each, too many to work out again on every render.
+  const [{ first, cut, ring }] = useState(() => {
+    const first = SHAPES[state];
+    return {
+      first,
+      cut: outline({ ...first, gap: 0 }, true),
+      ring: outline(first),
+    };
+  });
   const body = useRef<Body>({
     shape: { ...first },
     speed: { ...ZERO },
@@ -234,7 +242,7 @@ export function LivingMark({
             <g data-part="place" transform={placed(first)}>
               <path
                 data-part="cut"
-                d={outline({ ...first, gap: 0 }, true)}
+                d={cut}
                 fill="black"
                 stroke="black"
                 strokeWidth="51"
@@ -258,11 +266,7 @@ export function LivingMark({
       <g data-mark="ring">
         <g data-part="sway">
           <g data-part="place" transform={placed(first)}>
-            <path
-              data-part="ring"
-              d={outline(first)}
-              transform={grown(1 - first.ask)}
-            />
+            <path data-part="ring" d={ring} transform={grown(1 - first.ask)} />
             <g data-part="ask" transform={grown(first.ask)}>
               <path
                 d="M-46-50A46 46 0 1 1 18-4C2 5 0 14 0 28"

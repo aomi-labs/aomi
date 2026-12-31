@@ -42,11 +42,25 @@ export function validatePipelineArguments(
   validate(value, schema, "$arguments", definitions);
 }
 
+/**
+ * Check a record the host already stored. Everything the schema names must
+ * hold, but a field it does not name is not an error: a newer host may add
+ * one, and that must not hide the record.
+ */
+export function validateStoredRecord(
+  value: unknown,
+  schema: PipelineJsonSchema,
+  definitions?: Record<string, PipelineJsonSchema>,
+): void {
+  validate(value, schema, "$record", definitions, true);
+}
+
 function validate(
   value: unknown,
   schema: PipelineJsonSchema,
   path: string,
   definitions?: Record<string, PipelineJsonSchema>,
+  allowUnnamed = false,
 ) {
   if (schema === true) return;
   if (schema === false) throw new PipelineSchemaError(path, "is not allowed");
@@ -56,13 +70,14 @@ function validate(
     const definition = name ? definitions?.[name] : undefined;
     if (!definition)
       throw new PipelineSchemaError(path, "references an unknown schema");
-    validate(value, definition, path, definitions);
+    validate(value, definition, path, definitions, allowUnnamed);
     return;
   }
 
   if (Array.isArray(schema.allOf)) {
     for (const member of schema.allOf) {
-      if (isSchema(member)) validate(value, member, path, definitions);
+      if (isSchema(member))
+        validate(value, member, path, definitions, allowUnnamed);
     }
   }
 
@@ -71,7 +86,7 @@ function validate(
     const accepted = variants.some((variant) => {
       if (!isSchema(variant)) return false;
       try {
-        validate(value, variant, path, definitions);
+        validate(value, variant, path, definitions, allowUnnamed);
         return true;
       } catch (error) {
         if (error instanceof PipelineSchemaError) return false;
@@ -128,7 +143,7 @@ function validate(
       }
     }
     if (isRecord(schema.properties)) {
-      if (schema.additionalProperties === false) {
+      if (schema.additionalProperties === false && !allowUnnamed) {
         for (const key of Object.keys(value)) {
           if (!(key in schema.properties))
             throw new PipelineSchemaError(
@@ -139,7 +154,13 @@ function validate(
       }
       for (const [key, childSchema] of Object.entries(schema.properties)) {
         if (key in value && isSchema(childSchema)) {
-          validate(value[key], childSchema, `${path}.${key}`, definitions);
+          validate(
+            value[key],
+            childSchema,
+            `${path}.${key}`,
+            definitions,
+            allowUnnamed,
+          );
         }
       }
     }
@@ -158,6 +179,7 @@ function validate(
         schema.items as PipelineJsonSchema,
         `${path}[${index}]`,
         definitions,
+        allowUnnamed,
       ),
     );
   }
