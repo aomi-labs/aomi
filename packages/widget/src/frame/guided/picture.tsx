@@ -16,7 +16,8 @@ export function GuidedPicture({
   // A parent that renders again hands over an equal visual, not the same one.
   const key = JSON.stringify(visual);
   const drawing = useMemo(() => drawingOf(visual), [key]);
-  return question && drawing.name === "pearl" ? null : <Figure {...drawing} />;
+  // Above a question the resting pearl would only take room.
+  return question && !drawing.label ? null : <Figure {...drawing} />;
 }
 
 function Figure({
@@ -55,7 +56,12 @@ function Figure({
         </ul>
       )}
       {reading && (
-        <figcaption className="aomi-guided-in">
+        <figcaption
+          className="aomi-guided-in"
+          style={
+            { "--guided-chars": formatReading(reading).length } as CSSProperties
+          }
+        >
           {ends ? (
             <>{ends.note} · </>
           ) : (
@@ -64,7 +70,9 @@ function Figure({
               <span>{plainTitle(reading)}</span>
             </>
           )}
-          <time dateTime={reading.asOf}>{formatTime(reading.asOf)}</time>
+          {label && (
+            <time dateTime={reading.asOf}>{formatTime(reading.asOf)}</time>
+          )}
         </figcaption>
       )}
     </figure>

@@ -1,7 +1,7 @@
 import { blades } from "../blades";
 import type { Layer } from "../canvas";
 import { circle, smooth, stroke } from "../paint";
-import type { GuidedVisual } from "../series";
+import { readingAt, type GuidedVisual } from "../series";
 import { beam } from "./beam";
 import { fan } from "./fan";
 import { keys } from "./keys";
@@ -51,9 +51,15 @@ const restingPearl: Layer = {
   },
 };
 
-/** If we cannot draw the picture, show the pearl alone. "View readings" keeps
- * the numbers. */
+/** If we cannot draw the picture, show the pearl over the last reading of a
+ * series or the standalone value, or else the pearl alone. */
 export function drawingOf(visual: GuidedVisual | undefined): Drawing {
   const drawing = visual && drawPicture(visual);
-  return drawing ?? { name: "pearl", layer: restingPearl };
+  if (drawing) return drawing;
+  const value =
+    visual?.relation === "series"
+      ? visual.rows.at(-1)?.value
+      : visual && readingAt(visual, "value");
+  const reading = value?.unit === "entity" ? undefined : value;
+  return { name: reading ? "single" : "pearl", layer: restingPearl, reading };
 }

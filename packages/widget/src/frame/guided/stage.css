@@ -363,6 +363,27 @@
   letter-spacing: -0.03em;
   overflow-wrap: anywhere;
 }
+/* A lone number stands under the pearl, as large as a headline. A long one gets
+   smaller to stay on its line. */
+.aomi-guided-picture[data-picture="single"] figcaption {
+  container-type: inline-size;
+  width: 100%;
+  max-width: none;
+}
+.aomi-guided-picture[data-picture="single"] figcaption b {
+  font-family: var(--guided-serif);
+  font-size: clamp(
+    var(--guided-rem) * 1.5,
+    170cqi / var(--guided-chars),
+    var(--guided-rem) * 4.5
+  );
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+.aomi-guided-picture[data-picture="single"] figcaption span {
+  font-size: var(--guided-body);
+}
 /* Two rates keep a column at the right for their names. */
 .aomi-guided-picture[data-picture="fan"] {
   --guided-names: 10rem;
