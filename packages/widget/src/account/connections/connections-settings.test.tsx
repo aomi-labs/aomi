@@ -140,10 +140,8 @@ beforeEach(() => {
         path,
         body: init?.body ? JSON.parse(String(init.body)) : undefined,
       });
-      if (path.startsWith("/v1/account/alerts")) {
+      if (path === "/v1/account/alerts") {
         if (!alerts) return Response.json({}, { status: 404 });
-        if (init?.method === "POST")
-          return Response.json({ url: "https://t.me/aomi_bot?start=a" });
         if (init?.method === "PATCH")
           alerts = { ...alerts, ...JSON.parse(String(init.body)) };
         return Response.json(alerts);
@@ -443,13 +441,11 @@ describe("Connections tab", () => {
 
   it("says when the bot can't reach you and opens it again", async () => {
     alerts = { ...official, reachable: false };
-    const tab = { location: { href: "" }, opener: {}, close: vi.fn() };
-    vi.spyOn(window, "open").mockReturnValue(tab as never);
     const sheet = await openTelegram();
     expect(await sheet.findByText("Can’t reach you")).toBeVisible();
-    await act(async () => fireEvent.click(sheet.getByText("Open Telegram")));
-    expect(tab.location.href).toBe("https://t.me/aomi_bot?start=a");
-    expect(tab.opener).toBeNull();
+    const link = sheet.getByRole("link", { name: "Open Telegram" });
+    expect(link).toHaveAttribute("href", "https://t.me/aomi_bot?start=alerts");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
   });
 
   it("shows what Telegram can approve before connecting, then waits for Start", async () => {
@@ -462,8 +458,6 @@ describe("Connections tab", () => {
         { id: "w2", name: "Browser wallet", approve_in: "aomi" },
       ],
     };
-    const tab = { location: { href: "" }, opener: {}, close: vi.fn() };
-    vi.spyOn(window, "open").mockReturnValue(tab as never);
     const sheet = await openTelegram();
     const line = "Trading asks in Telegram, other wallets in Aomi.";
     expect(await sheet.findByText(line)).toBeVisible();
@@ -480,6 +474,10 @@ describe("Connections tab", () => {
   });
 
   it.each([
+    [
+      "invalid username",
+      { ...official, connected: false, bot_username: "evil?start=other" },
+    ],
     ["no official bot", { ...official, available: false }],
     ["an older server", undefined],
   ])("says nothing of alerts with %s", async (_, state) => {
@@ -509,14 +507,14 @@ describe("Connections tab", () => {
       true,
     ],
     ["In Aomi", { ...official, level: "off" }, false],
-    ["In Aomi · Add Telegram", { ...official, reachable: false }, true],
+    ["In Aomi · Reconnect Telegram", { ...official, reachable: false }, true],
   ])("Review schedule says %s", async (text, state, offered) => {
     alerts = state;
     render(<TellsYou />, { wrapper: AccountOverviewFixture });
     expect(
       (await screen.findByText("Tells you")).parentElement,
     ).toHaveTextContent(new RegExp(`^Tells you\\s*${text}$`));
-    expect(!!screen.queryByText("Add Telegram")).toBe(offered);
+    expect(!!screen.queryByRole("link")).toBe(offered);
   });
 
   it("says that alerts stop with Telegram", async () => {

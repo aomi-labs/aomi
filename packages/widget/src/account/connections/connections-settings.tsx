@@ -324,9 +324,7 @@ export function ConnectionsSettings({ active }: { active: boolean }) {
           telegramInstant
             ? `Instant on ${plural(telegramInstant, "wallet")}`
             : null,
-          alerts?.connected && !alerts.reachable && alerts.level !== "off"
-            ? "alerts can’t reach you"
-            : null,
+          telegramAlerts.lost ? "alerts can’t reach you" : null,
         ]
           .filter(Boolean)
           .join(" · ")}

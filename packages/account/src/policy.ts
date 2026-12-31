@@ -691,7 +691,6 @@ export const ROUTES: readonly Route[] = [
     GET: PORTAL_SESSION,
     PATCH: PORTAL_SESSION,
   }),
-  alerts(/^\/v1\/account\/alerts\/telegram$/, { POST: PORTAL_SESSION }),
   {
     path: /^\/v1\/account\/bearer$/,
     operation: "account.bearer",

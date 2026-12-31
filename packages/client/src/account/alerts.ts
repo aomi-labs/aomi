@@ -4,7 +4,6 @@
  * grants no wallet access.
  */
 import { asRecord, stringValue } from "../internal/record";
-import type { AomiHttpMethod, AomiRequestOptions } from "../types";
 import {
   AomiWalletError,
   walletRequest,
@@ -44,7 +43,9 @@ export class AccountAlertsTransport {
   /** A server without alerts reads as one without an official bot. */
   async get(options: { signal?: AbortSignal } = {}): Promise<AomiAlerts> {
     try {
-      return parseAlerts(await this.request("GET", ALERTS, options));
+      return parseAlerts(
+        await walletRequest(this.requestResponse, "GET", ALERTS, options),
+      );
     } catch (error) {
       if (error instanceof AomiWalletError && error.status === 404)
         return parseAlerts(null);
@@ -54,26 +55,10 @@ export class AccountAlertsTransport {
 
   async setLevel(level: AomiAlertLevel): Promise<AomiAlerts> {
     return parseAlerts(
-      await this.request("PATCH", ALERTS, { body: { level } }),
+      await walletRequest(this.requestResponse, "PATCH", ALERTS, {
+        body: { level },
+      }),
     );
-  }
-
-  /** A link that opens the bot with Start. Read `get` until `connected`. */
-  async connectTelegram(): Promise<{ url: string }> {
-    const url = stringValue(
-      asRecord(await this.request("POST", `${ALERTS}/telegram`))?.url,
-    );
-    if (!url?.startsWith("https://t.me/"))
-      throw new TypeError("Invalid alerts link");
-    return { url };
-  }
-
-  private request(
-    method: AomiHttpMethod,
-    path: string,
-    options?: AomiRequestOptions,
-  ) {
-    return walletRequest(this.requestResponse, method, path, options);
   }
 }
 

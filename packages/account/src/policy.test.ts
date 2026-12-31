@@ -140,7 +140,6 @@ const NO_OAUTH: Record<string, string> = {
   "DELETE account.connection.telegram /v1/account/connections/telegram": "removes a login method",
   "GET proxy.request /v1/account/alerts": "where the owner's alerts go; set in the Portal",
   "PATCH proxy.request /v1/account/alerts": "where the owner's alerts go; set in the Portal",
-  "POST proxy.request /v1/account/alerts/telegram": "starts tying a Telegram login to the account",
   "GET wallet.link /v1/account/wallets/link": "a linked wallet is a login method",
   "POST wallet.link /v1/account/wallets/link": "a linked wallet is a login method",
   "PATCH account.wallet /v1/account/wallets/x": "a linked wallet is a login method",

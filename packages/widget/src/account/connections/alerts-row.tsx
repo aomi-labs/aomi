@@ -1,12 +1,12 @@
 "use client";
 
 import type { AomiAlertLevel } from "@aomi-labs/client";
-import { AomiButton } from "@/ui/aomi/button";
+import { aomiButton } from "@/ui/aomi/button";
 import { Fact } from "@/ui/aomi/fact";
 import { ListGroup, ListRow } from "@/ui/aomi/list-group";
 import { Menu } from "@/ui/aomi/menu";
 import { Notice } from "@/ui/aomi/notice";
-import { alertsOn, approvesWhere, useAlerts } from "./use-alerts";
+import { approvesWhere, useAlerts } from "./use-alerts";
 
 const LEVELS: { id: AomiAlertLevel; label: string; detail: string }[] = [
   { id: "all", label: "All", detail: "Warnings, approvals and results" },
@@ -24,11 +24,11 @@ export function AlertsRow({
   busy,
   error,
   setLevel,
-  connect,
+  link,
+  lost,
 }: ReturnType<typeof useAlerts>) {
-  if (!alerts) return null;
+  if (!alerts || (!alerts.connected && !link)) return null;
   const approves = approvesWhere(alerts);
-  const lost = alerts.connected && !alerts.reachable && alerts.level !== "off";
   return (
     <div className="flex flex-col gap-2">
       {error && <Notice>{error}</Notice>}
@@ -52,20 +52,20 @@ export function AlertsRow({
                 onChange={(level) => void setLevel(level as AomiAlertLevel)}
               />
             ) : (
-              <AomiButton size="sm" busy={busy} onClick={() => void connect()}>
+              <a {...link} className={aomiButton({ size: "sm" })}>
                 Connect
-              </AomiButton>
+              </a>
             )
           }
         />
-        {lost && (
+        {lost && link && (
           <ListRow
             title="Can’t reach you"
             description="Press Start in the Aomi bot"
             trailing={
-              <AomiButton size="sm" busy={busy} onClick={() => void connect()}>
+              <a {...link} className={aomiButton({ size: "sm" })}>
                 Open Telegram
-              </AomiButton>
+              </a>
             }
           />
         )}
@@ -77,36 +77,28 @@ export function AlertsRow({
 
 /** Review schedule's line for where its alerts go. */
 export function TellsYou() {
-  const { alerts, busy, error, connect } = useAlerts();
+  const { alerts, link, active } = useAlerts();
   if (!alerts) return null;
   const approves = approvesWhere(alerts);
   return (
     <Fact label="Tells you">
-      {alertsOn(alerts) ? (
+      {active ? (
         "Telegram"
-      ) : (
+      ) : link ? (
         <span>
-          In Aomi
-          {/* Off is a choice made in Settings. */}
-          {!(alerts.connected && alerts.level === "off") && (
-            <>
-              {" · "}
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void connect()}
-                className="focus-visible:ring-aomi-ring rounded-control font-medium underline underline-offset-4 outline-none focus-visible:ring-2"
-              >
-                {error ? "Couldn’t open it. Try again" : "Add Telegram"}
-              </button>
-              {approves && (
-                <span className="type-meta text-aomi-muted block">
-                  {approves}
-                </span>
-              )}
-            </>
+          In Aomi ·{" "}
+          <a
+            {...link}
+            className="focus-visible:ring-aomi-ring rounded-control font-medium underline underline-offset-4 outline-none focus-visible:ring-2"
+          >
+            {alerts.connected ? "Reconnect Telegram" : "Add Telegram"}
+          </a>
+          {approves && (
+            <span className="type-meta text-aomi-muted block">{approves}</span>
           )}
         </span>
+      ) : (
+        "In Aomi"
       )}
     </Fact>
   );

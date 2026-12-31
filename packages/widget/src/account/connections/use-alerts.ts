@@ -21,7 +21,7 @@ export function useAlerts() {
     ...alertsQuery(aomi),
     enabled: own,
   });
-  const waiting = away && !(data?.connected && data.reachable);
+  const waiting = own && away && !(data?.connected && data.reachable);
   useEffect(() => {
     if (!waiting) return;
     const timer = setInterval(() => {
@@ -29,54 +29,44 @@ export function useAlerts() {
     }, 3_000);
     return () => clearInterval(timer);
   }, [waiting, refetch]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-
-  const run = async (step: () => Promise<unknown>) => {
-    if (busy) return;
-    setBusy(true);
-    setError(undefined);
-    try {
-      await step();
-    } catch {
-      setError("Couldn’t save that. Try again.");
-    } finally {
-      setBusy(false);
-    }
-  };
+  const [save, setSave] = useState<"idle" | "saving" | "failed">("idle");
+  const username = data?.bot_username;
+  const alerts = own && data?.available ? data : undefined;
+  // Navigation only. Telegram Start and account confirmation establish access.
+  const enabled = alerts?.connected && alerts.level !== "off";
+  const lost = enabled && !alerts.reachable;
+  const link =
+    alerts &&
+    (!alerts.connected || lost) &&
+    username &&
+    /^[a-z][a-z0-9_]{4,31}$/i.test(username)
+      ? {
+          href: `https://t.me/${username}?start=alerts`,
+          target: "_blank",
+          rel: "noopener noreferrer",
+          onClick: () => setAway(true),
+        }
+      : undefined;
   return {
-    alerts: own && data?.available ? data : undefined,
-    busy,
-    error,
-    setLevel: (level: AomiAlertLevel) =>
-      run(async () => {
+    alerts,
+    link,
+    lost,
+    active: enabled && alerts.reachable,
+    busy: save === "saving",
+    error: save === "failed" && "Couldn’t save that. Try again.",
+    async setLevel(level: AomiAlertLevel) {
+      if (save === "saving") return;
+      setSave("saving");
+      try {
         await aomi.account.alerts.setLevel(level);
         await refetch();
-      }),
-    /** Opens the bot with Start. */
-    connect: () => {
-      // Opened by the click itself: a browser blocks a tab opened later.
-      const tab = window.open("", "_blank");
-      return run(async () => {
-        try {
-          const { url } = await aomi.account.alerts.connectTelegram();
-          setAway(true);
-          if (!tab) return window.location.assign(url);
-          tab.opener = null;
-          tab.location.href = url;
-        } catch (error) {
-          tab?.close();
-          throw error;
-        }
-      });
+        setSave("idle");
+      } catch {
+        setSave("failed");
+      }
     },
   };
 }
-
-/** Alerts reach the person on Telegram now. */
-export const alertsOn = (
-  alerts: ReturnType<typeof useAlerts>["alerts"],
-): boolean => !!alerts?.connected && alerts.reachable && alerts.level !== "off";
 
 /** What connecting lets the person approve in Telegram, said before they do:
  * with Telegram already linked, Start turns it on with no further page. */

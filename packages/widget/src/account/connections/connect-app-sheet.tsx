@@ -5,9 +5,8 @@ import { SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
 import { useState, type ReactNode } from "react";
 import { ArrowSquareOutIcon } from "@/icons/ui-icons";
 import type { AomiConnectionKind } from "@aomi-labs/client";
-import { AomiButton, aomiButton } from "@/ui/aomi/button";
+import { aomiButton } from "@/ui/aomi/button";
 import { SheetStack } from "@/ui/aomi/sheet-stack";
-import { Notice } from "@/ui/aomi/notice";
 import { ListGroup } from "@/ui/aomi/list-group";
 import { SectionHeader } from "@/ui/aomi/section-header";
 import {
@@ -95,7 +94,7 @@ function GuideLink({ href, children }: { href: string; children: ReactNode }) {
  */
 export function ConnectAppSheet({ onClose }: { onClose: () => void }) {
   const [app, setAgent] = useState<Agent | null>(null);
-  const { alerts, busy, error, connect } = useAlerts();
+  const { alerts, link } = useAlerts();
   const back = (
     <FootnoteLink onClick={() => setAgent(null)}>
       Choose another app
@@ -177,23 +176,16 @@ export function ConnectAppSheet({ onClose }: { onClose: () => void }) {
                   <p className="type-control text-center">
                     The bot sends you a button back here to confirm.
                   </p>
-                  {alerts && !alerts.connected && (
+                  {link && alerts && !alerts.connected && (
                     <>
-                      <AomiButton
-                        size="lg"
-                        className="w-full"
-                        busy={busy}
-                        onClick={() => void connect()}
-                      >
+                      <a {...link} className={aomiButton({ size: "lg" })}>
                         Get alerts from the Aomi bot
-                        <ArrowSquareOutIcon />
-                      </AomiButton>
+                      </a>
                       <p className="type-meta text-aomi-muted text-center empty:hidden">
                         {approvesWhere(alerts)}
                       </p>
                     </>
                   )}
-                  {error && <Notice>{error}</Notice>}
                 </>
               ),
               footnote: back,

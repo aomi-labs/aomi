@@ -168,20 +168,24 @@ describe("TelegramLinkPanel", () => {
     expect(screen.getByRole("button", { name: "Connect" })).toBeTruthy();
   });
 
-  const withWallet = {
+  const walletPreview = (alerts: boolean) => ({
     ...preview,
     identity: {
       ...preview.identity,
-      wallets: [{ id: agentWallet.id, ask_mode: "ask_aomi" }],
+      enable_alerts: alerts,
+      wallets: [
+        { id: agentWallet.id, ask_mode: alerts ? "ask_client" : "ask_aomi" },
+      ],
     },
-  };
-  const alertsPreview = {
-    ...preview,
-    identity: {
-      ...preview.identity,
-      enable_alerts: true,
-      wallets: [{ id: agentWallet.id, ask_mode: "ask_client" }],
-    },
+  });
+  const withWallet = walletPreview(false);
+  const alertsPreview = walletPreview(true);
+  const chooseAomi = async () => {
+    await click("Trading: Ask in Telegram");
+    fireEvent.click(
+      screen.getByRole("button", { name: /You approve each action in Aomi/ }),
+    );
+    await click("Connect");
   };
   const alertsRoutes = {
     preview: () => Response.json(alertsPreview),
@@ -274,13 +278,7 @@ describe("TelegramLinkPanel", () => {
       await screen.findByRole("button", { name: "Other: Instant" }),
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Savings: Ask" })).toBeTruthy();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Trading: Ask in Telegram" }),
-    );
-    fireEvent.click(
-      screen.getByRole("button", { name: /You approve each action in Aomi/ }),
-    );
-    await click("Connect");
+    await chooseAomi();
     expect(calls.at(-1)?.body).toEqual({
       link_code: code,
       enable_alerts: true,
@@ -299,13 +297,7 @@ describe("TelegramLinkPanel", () => {
     "requires review after %s without a second write",
     async (_, confirm) => {
       const calls = await renderPanel({ ...alertsRoutes, confirm });
-      fireEvent.click(
-        await screen.findByRole("button", { name: "Trading: Ask in Telegram" }),
-      );
-      fireEvent.click(
-        screen.getByRole("button", { name: /You approve each action in Aomi/ }),
-      );
-      await click("Connect");
+      await chooseAomi();
       expect(calls.at(-1)?.body).toMatchObject({
         wallet_choices: [{ id: "g-trading", ask_mode: "ask_aomi" }],
       });
@@ -329,11 +321,7 @@ describe("TelegramLinkPanel", () => {
         () => Response.json(linked),
       ],
     });
-    await click("Trading: Ask in Telegram");
-    fireEvent.click(
-      screen.getByRole("button", { name: /You approve each action in Aomi/ }),
-    );
-    await click("Connect");
+    await chooseAomi();
     expect(
       screen.getByText("Review the latest wallet settings before connecting."),
     ).toBeTruthy();
@@ -396,8 +384,6 @@ describe("TelegramLinkPanel", () => {
       ...alertsRoutes,
       preview: () => Response.json(withWallet),
       confirm: () => Response.json(linked),
-      alerts: () =>
-        Response.json({ available: true, bot_username: "hooditbot" }),
     });
     fireEvent.click(
       await screen.findByRole("button", { name: "Trading: Ask" }),

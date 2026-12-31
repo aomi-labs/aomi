@@ -81,7 +81,9 @@ never tokenless requests.
 through the environment's official Aomi bot. It needs a Portal session, never an
 OAuth token. Settings → Connections → Telegram, Review schedule and the
 `/link/telegram` page show it only when the server reports an official bot, and
-never in a white-label widget. Turning alerts off preserves explicit wallet choices.
+never in a white-label widget. The widget uses a validated `bot_username` from GET
+for the public `https://t.me/<username>?start=alerts` link. The link grants no access.
+Turning alerts off preserves explicit wallet choices.
 Only a link preview with `identity.enable_alerts: true` offers the official
 bot's alert defaults. The preview shows effective wallet modes after linking.
 Every confirmation, including an ordinary link or alerts set to Off, requires

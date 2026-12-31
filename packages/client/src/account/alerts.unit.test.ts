@@ -16,7 +16,7 @@ it("offers no alerts where the server has none", async () => {
   await expect(serve({}, 500).alerts.get()).rejects.toThrow();
 });
 
-it("sets the level and opens only a Telegram link", async () => {
+it("sets the level", async () => {
   const state = {
     available: true,
     bot_username: "@aomi_bot",
@@ -37,9 +37,4 @@ it("sets the level and opens only a Telegram link", async () => {
     "/v1/account/alerts",
     expect.objectContaining({ body: { level: "approvals" } }),
   );
-  const url = "https://t.me/aomi_bot?start=alerts_x";
-  expect(await serve({ url }).alerts.connectTelegram()).toEqual({ url });
-  await expect(
-    serve({ url: "https://evil.test" }).alerts.connectTelegram(),
-  ).rejects.toThrow();
 });

@@ -222,7 +222,7 @@ export function TelegramLinkPanel({
     try {
       const result = await client.account.link.confirmLink("telegram", code, {
         enable_alerts: preview.identity.enable_alerts === true,
-        wallet_choices: choices?.update?.wallets ?? [],
+        wallet_choices: choices.update?.wallets ?? [],
       });
       if (mounted.current) setState({ step: "linked", result, preview });
     } catch (error) {
@@ -341,7 +341,6 @@ export function TelegramLinkPanel({
                 {state.preview.identity.linked_from ? (
                   <ConsentWallets
                     client={client}
-                    connectionKey={`telegram:${state.preview.identity.linked_from.bot_id}`}
                     name={
                       state.preview.identity.enable_alerts
                         ? "Telegram"
