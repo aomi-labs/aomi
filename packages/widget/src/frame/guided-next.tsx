@@ -1,12 +1,14 @@
-import { useContext, type ReactNode } from "react";
+import { useContext, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useMessage } from "@assistant-ui/react";
 import { useOptionalAomiRuntime } from "@aomi-labs/react";
 import { useReplySend } from "@/thread/reply-prompts";
 import { AomiButton } from "@/ui/aomi/button";
+import { useIsomorphicLayoutEffect } from "@/ui/aomi/motion";
 import { guidedVisual, type GuidedBlock } from "./guided-evidence";
 import {
   CONTINUE_REQUEST,
+  ShortPageSlot,
   SignInOffer,
   SignInSlot,
   useOnboarding,
@@ -104,7 +106,59 @@ function InSignInSlot({ children }: { children: ReactNode }) {
   return slot && createPortal(children, slot);
 }
 
+/** On a short window a result that is too long for the page hands its next step
+ * to the place above the message box, so there is always one in view. */
+function InView({
+  slot,
+  children,
+}: {
+  slot: HTMLElement;
+  children: ReactNode;
+}) {
+  const place = useRef<HTMLDivElement>(null);
+  // One element that moves, so the step is never mounted, or counted, twice.
+  const [step] = useState(() => {
+    const element = document.createElement("div");
+    element.className = "flex";
+    return element;
+  });
+  useIsomorphicLayoutEffect(() => {
+    const node = place.current!;
+    node.append(step);
+    const page = node.closest<HTMLElement>(".aui-thread-viewport");
+    const words = node.closest(".aui-exchange");
+    if (!page || !words || typeof ResizeObserver === "undefined") return;
+    const fit = () => {
+      // Opening the details is reading: the button stays where it is.
+      if (words.querySelector(".aui-guided-details[open]")) return;
+      const top =
+        node.getBoundingClientRect().top -
+        page.getBoundingClientRect().top +
+        page.scrollTop;
+      // The place above the message box takes its height from the page.
+      const room = page.clientHeight + slot.offsetHeight - top;
+      const long = step.hasChildNodes() && step.offsetHeight > room;
+      const to = long ? slot : node;
+      if (step.parentNode !== to) to.append(step);
+    };
+    fit();
+    const sizes = new ResizeObserver(fit);
+    for (const element of [page, words]) sizes.observe(element);
+    return () => {
+      sizes.disconnect();
+      step.remove();
+    };
+  }, [slot, step]);
+  return <div ref={place}>{createPortal(children, step)}</div>;
+}
+
 export function GuidedNext({ block }: { block: GuidedBlock }) {
+  const slot = useContext(ShortPageSlot);
+  const next = <NextStep block={block} />;
+  return slot ? <InView slot={slot}>{next}</InView> : next;
+}
+
+function NextStep({ block }: { block: GuidedBlock }) {
   const guest = useOnboarding();
   const account = useRuntimeAccount();
   const runtime = useOptionalAomiRuntime();

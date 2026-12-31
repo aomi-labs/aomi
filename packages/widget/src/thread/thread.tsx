@@ -33,6 +33,7 @@ import {
 import type { ComponentProps, FC, FormEvent } from "react";
 import {
   memo,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -135,6 +136,7 @@ import {
 import {
   GuidedQuestionSlot,
   ExploreIdeas,
+  ShortPageSlot,
   SignInSlot,
   useOnboarding,
   type Onboarding,
@@ -278,12 +280,23 @@ function FollowUpGate({ children }: { children: React.ReactNode }) {
   );
 }
 
-// The width where the guided page's own phone styles start.
+// Where the guided page's own styles for a phone and a laptop start.
 const PHONE = "(max-width: 500px)";
-function onPhone(changed: () => void) {
-  const phone = window.matchMedia?.(PHONE);
-  phone?.addEventListener("change", changed);
-  return () => phone?.removeEventListener("change", changed);
+const LAPTOP = "(min-width: 1040px) and (max-height: 59.99rem)";
+function useMedia(query: string) {
+  const subscribe = useCallback(
+    (changed: () => void) => {
+      const media = window.matchMedia?.(query);
+      media?.addEventListener("change", changed);
+      return () => media?.removeEventListener("change", changed);
+    },
+    [query],
+  );
+  return useSyncExternalStore(
+    subscribe,
+    () => Boolean(window.matchMedia?.(query).matches),
+    () => false,
+  );
 }
 
 // Only the visible exchange mounts. MessageById supplies the same native
@@ -300,11 +313,8 @@ function PagedTranscript({
   questionRef: (node: HTMLDivElement | null) => void;
 }) {
   const { onboarding, turned } = useCalmDial(live);
-  const phone = useSyncExternalStore(
-    onPhone,
-    () => Boolean(window.matchMedia?.(PHONE).matches),
-    () => false,
-  );
+  const phone = useMedia(PHONE);
+  const laptop = useMedia(LAPTOP);
   const [signInSlot, setSignInSlot] = useState<HTMLElement | null>(null);
   const { onAdvance } = onboarding;
   const { navigate: goToPage } = useFrameNavigation();
@@ -512,17 +522,19 @@ function PagedTranscript({
                     : null
                 }
               >
-                <SignInSlot.Provider value={phone ? signInSlot : undefined}>
-                  <FollowUpGate>
-                    {page.messages.map((i) => (
-                      <ThreadPrimitive.Unstable_MessageById
-                        key={messages[i]!.id}
-                        messageId={messages[i]!.id}
-                        components={MESSAGE_COMPONENTS}
-                      />
-                    ))}
-                  </FollowUpGate>
-                </SignInSlot.Provider>
+                <ShortPageSlot.Provider value={laptop ? signInSlot : null}>
+                  <SignInSlot.Provider value={phone ? signInSlot : undefined}>
+                    <FollowUpGate>
+                      {page.messages.map((i) => (
+                        <ThreadPrimitive.Unstable_MessageById
+                          key={messages[i]!.id}
+                          messageId={messages[i]!.id}
+                          components={MESSAGE_COMPONENTS}
+                        />
+                      ))}
+                    </FollowUpGate>
+                  </SignInSlot.Provider>
+                </ShortPageSlot.Provider>
               </ExploreIdeas.Provider>
               {request && (
                 <div className="mx-auto w-full max-w-[var(--thread-max-width)] py-4">

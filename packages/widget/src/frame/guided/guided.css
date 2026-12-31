@@ -235,12 +235,13 @@
   .aui-more-ideas {
   display: none;
 }
-/* On a phone the way to sign in stays above the message box. */
+/* On a phone the way to sign in stays above the message box. On a laptop so
+   does the next step of a result that is too long for the window. */
 .aui-sign-in-slot:not(:empty) {
   flex: none;
   padding: 0.75rem var(--guided-side);
 }
-.aui-sign-in-slot > .aui-guest-invite {
+.aui-sign-in-slot .aui-guest-invite {
   margin-top: 0;
 }
 

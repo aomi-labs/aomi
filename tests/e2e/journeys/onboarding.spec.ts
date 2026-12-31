@@ -1263,6 +1263,103 @@ test("guided result and guest exit", async ({ widget, agent, page }, info) => {
   expect(agent.starts().map((s) => s.message)).toEqual([question]);
 });
 
+test("a result's next step is in view on a laptop", async ({
+  widget,
+  agent,
+  page,
+}, info) => {
+  test.skip(info.project.name === "mobile", "Laptop windows only.");
+  const question = "Where will BTC's price go after the ETF outflows?";
+  const story = {
+    ...suggestions[0]!,
+    label: "Bitcoin (BTC) ETF Outflows Hit $7.3B in 2026, a First Losing Year",
+    prompt: question + " Ask my view first, then help me decide.",
+    // [wallets] holds the fake turn open for appendTurnEvents.
+    url: "https://news.example/btc#[wallets]",
+    askView: true,
+  };
+  await showStory(widget, story);
+  await button(page, story.label + ". " + question).click();
+  await button(page, "Bullish").click();
+  await expect(widget.stop).toBeVisible();
+  const answer = (headline: string, facts: string[]) =>
+    agent.appendTurnEvents(agent.sessions()[0]!.id, [
+      { ...holdingsRead, type: "tool_complete", result: {} },
+      {
+        type: "message",
+        sender: "agent",
+        message_key: "laptop-answer",
+        content: "Source and time for this example.",
+        onboarding: {
+          facts: facts.map((text) => ({ text })),
+          result: {
+            status: "found",
+            headline,
+            action: {
+              kind: "explore",
+              target: "conversation",
+              gate: "guest",
+              label: "Explore alternatives",
+            },
+          },
+          visual: { relation: "single", refs: { value: "price" } },
+          evidence: {
+            price: {
+              subject: "coingecko:bitcoin",
+              metric: "price",
+              value: "50961",
+              unit: "usd",
+              basis: "read",
+              source: "defillama_prices",
+              asOf: "2026-12-31T08:58:07.000Z",
+            },
+          },
+        },
+      },
+      { type: "turn_state_changed", state: "complete" },
+    ]);
+  answer("Cautiously bullish on Bitcoin, with fund flows still a risk", [
+    "Recent price strength contrasts with a difficult year for ETF flows.",
+    "Improving flows could support a recovery, but they do not guarantee one.",
+  ]);
+  const next = button(page, "Explore alternatives");
+  const headline = page.locator(".aomi-guided-headline");
+  const slot = page.locator(".aui-sign-in-slot");
+  await expect(next).toBeVisible();
+  for (const [width, height] of [
+    [1366, 768],
+    [1280, 720],
+    [1440, 780],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(page.locator(".aui-question-note")).toHaveCount(3);
+    expect(
+      await headline.evaluate((node) =>
+        Math.round(
+          node.getBoundingClientRect().height /
+            parseFloat(getComputedStyle(node).lineHeight),
+        ),
+      ),
+    ).toBe(3);
+    // Under its own words, with no scrolling first.
+    await expect(slot).toBeEmpty();
+    await expect(next).toBeInViewport({ ratio: 1 });
+    const box = await page.getByTestId("aomi-composer").boundingBox();
+    const placed = await next.boundingBox();
+    expect(placed!.y + placed!.height).toBeLessThanOrEqual(box!.y);
+  }
+  // A window too short for this result: the step moves above the message box.
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await expect(slot.getByRole("button")).toHaveText("Explore alternatives");
+  await expect(next).toBeInViewport({ ratio: 1 });
+  const words = await widget.messageList.boundingBox();
+  expect((await next.boundingBox())!.y).toBeGreaterThanOrEqual(
+    words!.y + words!.height,
+  );
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await expect(slot).toBeEmpty();
+});
+
 test("the opening scene moves with the guest's motion preference", async ({
   widget,
   page,
