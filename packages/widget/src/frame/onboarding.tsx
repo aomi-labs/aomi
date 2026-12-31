@@ -1,4 +1,10 @@
-import { createContext, useContext, useEffect, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
 import { useChatViewFlag, useUser } from "@aomi-labs/react";
 import { useWalletPicker } from "@/wallet/picker/wallet-picker-context";
 import { AomiButton } from "@/ui/aomi/button";
@@ -12,6 +18,12 @@ import {
 
 // Navigation is local to the current transcript and never posts a chat turn.
 export const GuidedQuestionSlot = createContext<HTMLElement | null>(null);
+/** Where a phone keeps a result's sign-in button: above the message box, so a
+ * long answer can't push it out of view. Undefined when it stays in the answer,
+ * null until the place is on the page. */
+export const SignInSlot = createContext<HTMLElement | null | undefined>(
+  undefined,
+);
 export const ExploreIdeas = createContext<(() => void) | null>(null);
 
 export type Onboarding = {
@@ -38,6 +50,45 @@ export const OnboardingContext = createContext<Onboarding | undefined>(
   undefined,
 );
 export const useOnboarding = () => useContext(OnboardingContext);
+
+/** Stories have been loading for so long that the page says so. */
+const StoriesSlow = createContext(false);
+const SLOW_MS = 15_000;
+
+export function OnboardingProvider({
+  onboarding,
+  children,
+}: {
+  onboarding?: Onboarding;
+  children: ReactNode;
+}) {
+  const [slow, setSlow] = useState(false);
+  const waiting = Boolean(
+    onboarding?.loading && !onboarding.suggestions.length,
+  );
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setTimeout(() => setSlow(true), SLOW_MS);
+    return () => {
+      clearTimeout(timer);
+      setSlow(false);
+    };
+  }, [waiting]);
+  return (
+    <OnboardingContext.Provider value={onboarding}>
+      <StoriesSlow.Provider value={slow}>{children}</StoriesSlow.Provider>
+    </OnboardingContext.Provider>
+  );
+}
+
+/** Why there are no stories for now. */
+export function StoriesNote({ loading }: { loading?: boolean }) {
+  const slow = useContext(StoriesSlow);
+  if (!loading) return "Today’s stories didn’t load.";
+  return slow
+    ? "Today’s stories are taking a while."
+    : "Reading today’s markets.";
+}
 
 /** What tapping an idea sends: everything its card shows and nothing else. */
 export function ideaMessage({

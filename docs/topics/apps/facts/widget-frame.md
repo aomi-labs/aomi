@@ -388,8 +388,10 @@ with that revision and reappear on its history page. The result page reads
 the optional `onboarding` block from the completed assistant message. Both
 paths resolve evidence within their own block. Only complete role sets drive a
 relationship, with single readings or the pearl as fallbacks. Readings keep
-their original units, times and sources in a disclosure. An invalid summary
-leaves the ordinary answer available. Messages without a block keep their
+their original units, times and sources in a disclosure. On a phone the
+sign-in button of a result stays above the composer. A result has up
+to two facts, and with none its headline, picture and button stay. An invalid
+summary leaves the ordinary answer available. Messages without a block keep their
 ordinary Markdown and the `{{offer_sign_in}}` invitation.
 
 A structured result has one primary action. A guest action sends a fixed
@@ -429,8 +431,9 @@ batch arrives by itself when the old one ends. It waits until the visitor has st
 dial, and takes the same places. A card links to its story. The panel also lists editable starters for
 perpetuals, prediction markets, lending and spot. While stories load or after they
 fail, the same dial holds the starters under one title, with a short line on how
-the stories are doing and “Try again” once they have failed. Selecting a starter
-fills the composer without sending a request.
+the stories are doing and “Try again” once they have failed. After 15 seconds it
+says that a try failed, or that the stories are taking a while. Trying goes on.
+Selecting a starter fills the composer without sending a request.
 
 For a neutral price direction question the opening agent can request a local
 first question with `askView: true`. Edge appends “Ask my view first, then help me
