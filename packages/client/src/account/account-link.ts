@@ -54,6 +54,8 @@ export type TelegramLinkIdentity = {
   bots: LinkBot[];
   /** The bot that issued the code. */
   linked_from: LinkBot | null;
+  /** The server validated this code for enabling official bot alerts. */
+  enable_alerts?: boolean;
 };
 
 type LinkPreviewShared = {
@@ -217,6 +219,7 @@ function parsePreview(value: unknown): LinkPreview {
       username: stringValue(identity.username) ?? null,
       bots: list(identity.bots).flatMap((entry) => bot(entry) ?? []),
       linked_from: bot(identity.linked_from),
+      enable_alerts: identity.enable_alerts === true,
     },
     account: {
       label: stringValue(asRecord(record.account)?.label) ?? "",

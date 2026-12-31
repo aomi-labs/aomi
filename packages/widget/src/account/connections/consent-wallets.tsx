@@ -91,11 +91,18 @@ export function ConsentWallets({
   const state = useMemo<ConsentWalletsState>(() => {
     if (failed) return { ready: !agent && !askOnly, update: null };
     if (!agents || !known) return { ready: false, update: null };
-    const wallets = agents.map((wallet) => ({
-      id: wallet.id,
-      ask_mode: askOnly ? "ask_aomi" : (askModes[wallet.id] ?? "ask_aomi"),
-    }));
-    const changed = wallets.some((entry) => entry.ask_mode !== known[entry.id]);
+    // Telegram defaults follow the bot and alert level. Only a deliberate
+    // choice should survive turning alerts off.
+    const telegram = connectionKey?.startsWith("telegram:");
+    const wallets = agents
+      .filter(({ id }) => !telegram || picked[id])
+      .map((wallet) => ({
+        id: wallet.id,
+        ask_mode: askOnly ? "ask_aomi" : (askModes[wallet.id] ?? "ask_aomi"),
+      }));
+    const changed = telegram
+      ? wallets.length > 0
+      : wallets.some((entry) => entry.ask_mode !== known[entry.id]);
     if (!changed && !agent && !askOnly) return { ready: true, update: null };
     return {
       ready: true,
@@ -122,7 +129,17 @@ export function ConsentWallets({
         ...(askOnly ? { ask_only: true } : {}),
       },
     };
-  }, [agents, agent, askOnly, failed, known, askModes, pending]);
+  }, [
+    agents,
+    agent,
+    askOnly,
+    failed,
+    known,
+    askModes,
+    pending,
+    connectionKey,
+    picked,
+  ]);
   useEffect(() => onChange(state), [onChange, state]);
 
   if (failed && (agent || askOnly))

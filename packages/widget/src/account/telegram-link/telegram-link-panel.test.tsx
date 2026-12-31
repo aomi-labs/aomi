@@ -72,6 +72,12 @@ type Route = () => Response | Promise<Response>;
 const walletRoutes: Record<string, Route> = {
   "agent-wallets": () => Response.json({ pause_all: false, wallets: [] }),
   wallets: () => Response.json({ wallets: [] }),
+  connections: () =>
+    Response.json({
+      connections: [
+        { kind: "telegram", key: "telegram:7712345678", wallets: [] },
+      ],
+    }),
 };
 
 /** The link flow's own requests, without the wallet view's. */
@@ -161,50 +167,123 @@ describe("TelegramLinkPanel", () => {
     expect(screen.getByRole("button", { name: "Connect" })).toBeTruthy();
   });
 
-  it("connects Aomi's own bot to approve in Telegram by default", async () => {
-    const calls = await renderPanel({
-      preview: () => Response.json(preview),
-      confirm: () => Response.json(linked),
+  const alertsPreview = {
+    ...preview,
+    identity: { ...preview.identity, enable_alerts: true },
+  };
+  const alertsRoutes = {
+    preview: () => Response.json(alertsPreview),
+    confirm: () => Response.json(linked),
+    "agent-wallets": () =>
+      Response.json({ pause_all: false, wallets: [agentWallet] }),
+  };
+
+  it.each([false, undefined, "true"])(
+    "does not infer alerts from the official username (enable_alerts=%s)",
+    async (enable_alerts) => {
+      const calls = await renderPanel({
+        ...alertsRoutes,
+        preview: () =>
+          Response.json({
+            ...preview,
+            identity: { ...preview.identity, enable_alerts },
+          }),
+        alerts: () =>
+          Response.json({ available: true, bot_username: "hooditbot" }),
+      });
+      expect(
+        await screen.findByRole("button", { name: "Trading: Ask" }),
+      ).toBeTruthy();
+      await click("Connect");
+      expect(
+        calls.some(
+          ({ path }) =>
+            path.includes("/alerts") || path.includes("/connections/"),
+        ),
+      ).toBe(false);
+    },
+  );
+
+  it("leaves no Telegram approval override behind when alerts turn off", async () => {
+    const { client, calls } = backend({
+      ...alertsRoutes,
       alerts: () =>
-        Response.json({ available: true, bot_username: "hooditbot" }),
-      "agent-wallets": () =>
-        Response.json({ pause_all: false, wallets: [agentWallet] }),
+        Response.json({ available: true, connected: true, level: "off" }),
     });
+    render(<TelegramLinkPanel client={client} code={code} onClose={onClose} />);
+    expect(
+      await screen.findByRole("button", { name: "Trading: Ask in Telegram" }),
+    ).toBeTruthy();
     expect(
       screen.getByText(
         "The Aomi bot will send your alerts and approval requests.",
       ),
     ).toBeTruthy();
-    expect(
+    await click("Connect");
+    await client.account.alerts.setLevel("off");
+    expect(calls.at(-1)?.body).toEqual({ level: "off" });
+    expect(calls.some(({ path }) => path.includes("/connections/"))).toBe(
+      false,
+    );
+  });
+
+  it("saves a deliberate choice alongside existing overrides without copying inherited modes", async () => {
+    const key = "telegram:7712345678";
+    const calls = await renderPanel({
+      ...alertsRoutes,
+      "agent-wallets": () =>
+        Response.json({
+          pause_all: false,
+          wallets: [
+            agentWallet,
+            {
+              ...agentWallet,
+              id: "other",
+              name: "Other",
+              connections: [{ key, ask_mode: "ask_client" }],
+            },
+          ],
+        }),
+      connections: () =>
+        Response.json({
+          connections: [
+            {
+              key,
+              kind: "telegram",
+              wallets: [{ id: "saved", ask_mode: "ask_aomi", archived: true }],
+            },
+          ],
+        }),
+    });
+    fireEvent.click(
       await screen.findByRole("button", { name: "Trading: Ask in Telegram" }),
-    ).toBeTruthy();
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: /You approve each action in Aomi/ }),
+    );
     await click("Connect");
     expect(calls.at(-1)?.body).toEqual({
-      wallets: [{ id: "g-trading", ask_mode: "ask_client" }],
+      wallets: [
+        { id: "g-trading", ask_mode: "ask_aomi" },
+        { id: "saved", ask_mode: "ask_aomi" },
+      ],
     });
   });
 
-  it("keeps approval in Aomi when the connected official bot is off", async () => {
+  it("never replaces unreadable bot overrides with one choice", async () => {
     const calls = await renderPanel({
-      preview: () => Response.json(preview),
-      confirm: () => Response.json(linked),
-      alerts: () =>
-        Response.json({
-          available: true,
-          bot_username: "hooditbot",
-          connected: true,
-          level: "off",
-        }),
-      "agent-wallets": () =>
-        Response.json({ pause_all: false, wallets: [agentWallet] }),
+      ...alertsRoutes,
+      connections: () => Response.json({ connections: [] }),
     });
-    expect(
-      await screen.findByRole("button", { name: "Trading: Ask" }),
-    ).toBeTruthy();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Trading: Ask in Telegram" }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: /You approve each action in Aomi/ }),
+    );
     await click("Connect");
-    expect(calls.at(-1)?.body).toEqual({
-      wallets: [{ id: "g-trading", ask_mode: "ask_aomi" }],
-    });
+    expect(screen.getByText(/Wallet settings weren’t saved/)).toBeTruthy();
+    expect(calls.at(-1)?.path).toBe("/v1/account/connections");
   });
 
   it("leaves out lines that change nothing", async () => {

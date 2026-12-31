@@ -45,16 +45,13 @@ type Failure = {
   retry?: "preview" | "confirm";
 };
 
-/** The official bot enables alerts on first connection. Respect an existing Off choice. */
-type Preview = TelegramLinkPreview & { enableAlerts?: boolean };
-
 type PanelState =
   | { step: "loading" }
-  | { step: "preview"; preview: Preview }
-  | { step: "linking"; preview: Preview }
-  | { step: "linked"; result: TelegramLinkResult; preview: Preview }
+  | { step: "preview"; preview: TelegramLinkPreview }
+  | { step: "linking"; preview: TelegramLinkPreview }
+  | { step: "linked"; result: TelegramLinkResult; preview: TelegramLinkPreview }
   | { step: "cancelled" }
-  | { step: "error"; failure: Failure; preview?: Preview };
+  | { step: "error"; failure: Failure; preview?: TelegramLinkPreview };
 
 const INVALID = "This link was already used or isn't valid.";
 const IN_PROGRESS = "Already connecting.";
@@ -156,6 +153,7 @@ export function TelegramLinkPanel({
       ? { step: "loading" }
       : { step: "error", failure: { message: INVALID } },
   );
+  const [saveFailed, setSaveFailed] = useState(false);
   const [slow, setSlow] = useState(false);
   // The bot's ask modes on this account's wallets, written once the link lands.
   const askModes = useConsentAskModes(client);
@@ -172,27 +170,12 @@ export function TelegramLinkPanel({
     if (!code) return () => undefined;
     let stale = false;
     setState({ step: "loading" });
-    Promise.all([
-      client.account.link.previewLink("telegram", code),
-      // Only decides the words and the default. Without it, any bot's.
-      client.account.alerts.get().catch(() => undefined),
-    ]).then(
-      ([preview, alerts]) => {
+    client.account.link.previewLink("telegram", code).then(
+      (preview) => {
         if (stale) return;
         setState(
           preview.provider === "telegram"
-            ? {
-                step: "preview",
-                preview: {
-                  ...preview,
-                  enableAlerts:
-                    !!alerts?.available &&
-                    !(alerts.connected && alerts.level === "off") &&
-                    !!alerts.bot_username &&
-                    botOf(preview)?.slice(1).toLowerCase() ===
-                      alerts.bot_username.toLowerCase(),
-                },
-              }
+            ? { step: "preview", preview }
             : { step: "error", failure: { message: INVALID } },
         );
       },
@@ -210,7 +193,7 @@ export function TelegramLinkPanel({
   }, [client, code]);
   useEffect(load, [load]);
 
-  const confirm = async (preview: Preview | undefined) => {
+  const confirm = async (preview: TelegramLinkPreview | undefined) => {
     if (!code || !preview) return;
     setState({ step: "linking", preview });
     setSlow(false);
@@ -218,7 +201,8 @@ export function TelegramLinkPanel({
     try {
       const result = await client.account.link.confirmLink("telegram", code);
       const bot = preview.identity.linked_from;
-      if (bot) await askModes.save(`telegram:${bot.bot_id}`);
+      if (bot && !(await askModes.save(`telegram:${bot.bot_id}`)).saved)
+        setSaveFailed(true);
       if (mounted.current) setState({ step: "linked", result, preview });
     } catch (error) {
       if (mounted.current)
@@ -276,14 +260,16 @@ export function TelegramLinkPanel({
       : pending
         ? {
             title: `Connect Telegram${handle ? ` ${handle}` : ""}?`,
-            description: preview?.enableAlerts
+            description: preview?.identity.enable_alerts
               ? "The Aomi bot will send your alerts and approval requests."
               : "Aomi bots will use this account and its agent wallet.",
           }
         : state.step === "linked"
           ? {
               title: "Connected",
-              description: `${bot ?? "Your Telegram bots"} now ${bot ? "uses" : "use"} this account.`,
+              description: saveFailed
+                ? "Wallet settings weren’t saved. Check them in Connections."
+                : `${bot ?? "Your Telegram bots"} now ${bot ? "uses" : "use"} this account.`,
             }
           : state.step === "cancelled"
             ? { title: "Not connected", description: "You can close this tab." }
@@ -331,12 +317,14 @@ export function TelegramLinkPanel({
                     client={client}
                     connectionKey={`telegram:${state.preview.identity.linked_from.bot_id}`}
                     name={
-                      state.preview.enableAlerts
+                      state.preview.identity.enable_alerts
                         ? "Telegram"
                         : state.preview.identity.linked_from.label
                     }
                     startAskMode={
-                      state.preview.enableAlerts ? "ask_client" : undefined
+                      state.preview.identity.enable_alerts
+                        ? "ask_client"
+                        : undefined
                     }
                     onChange={askModes.onChange}
                   />

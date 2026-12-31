@@ -639,7 +639,10 @@ describe("Telegram link", () => {
         Response.json({ cancelled: true }),
     });
     const link = client.account.link;
-    expect(await link.previewLink("telegram", code)).toEqual(preview);
+    expect(await link.previewLink("telegram", code)).toEqual({
+      ...preview,
+      identity: { ...preview.identity, enable_alerts: false },
+    });
     expect(await link.confirmLink("telegram", code)).toEqual(result);
     await link.cancelLink("telegram", code);
     expect(calls.map((call) => [call.path, call.body])).toEqual([

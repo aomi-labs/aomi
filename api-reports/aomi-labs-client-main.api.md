@@ -4889,6 +4889,7 @@ export type TelegramLinkIdentity = {
     username: string | null;
     bots: LinkBot[];
     linked_from: LinkBot | null;
+    enable_alerts?: boolean;
 };
 
 // @public (undocumented)
