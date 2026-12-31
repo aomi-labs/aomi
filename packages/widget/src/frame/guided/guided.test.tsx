@@ -27,7 +27,6 @@ const funding = (readings: Reading[]) =>
   ({
     relation: "series",
     event: "funding",
-    caption: "Each blade is eight hours.",
     rows: readings.map((value) => ({ role: "point", value })),
   }) as GuidedVisual;
 
@@ -214,16 +213,12 @@ it("draws no series from mixed units or readings out of order", () => {
   expect(seriesOf([reading("1"), reading("", 8)])).toBeUndefined();
 });
 
-it("falls back to one reading without the caption, then to the pearl", () => {
+it("falls back to one reading, then to the pearl", () => {
   const good = funding([reading("0.01"), reading("-0.02", 8)]);
-  expect(drawingOf(good)).toMatchObject({
-    name: "blades",
-    caption: "Each blade is eight hours.",
-  });
+  expect(drawingOf(good).name).toBe("blades");
   const latest = reading("-0.02", 8, "usd");
   const mixed = drawingOf(funding([reading("0.01"), latest]));
   expect(mixed).toMatchObject({ name: "single", reading: latest });
-  expect(mixed.caption).toBeUndefined();
   expect(
     drawingOf({ ...good, event: undefined } as GuidedVisual),
   ).toMatchObject({ name: "single", reading: good.rows[1]!.value });

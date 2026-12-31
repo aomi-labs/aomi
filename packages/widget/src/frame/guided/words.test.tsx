@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { GuidedEvidence, type GuidedBlock } from "../guided-evidence";
-import { drawPicture } from "./pictures";
+import { drawingOf, drawPicture } from "./pictures";
 import { formatReading, type GuidedVisual, type Reading } from "./series";
 import { plainTitle } from "./words";
 
@@ -62,6 +62,18 @@ it("names both ends of the fan, the higher rate on top", () => {
     ],
     note: "USDC on Base · yearly rate",
   });
+});
+
+it("draws no fan when a rate has no name", () => {
+  const unnamed = drawingOf({
+    relation: "comparison",
+    event: "rates",
+    rows: [
+      { role: "chosen", value: compound },
+      { role: "other", value: reading({ subject: "eip155:1/0xdAC1/0xbEef" }) },
+    ],
+  } as GuidedVisual);
+  expect(unnamed).toMatchObject({ name: "pearl", reading: undefined });
 });
 
 it("lists readings in plain words", () => {

@@ -409,7 +409,7 @@ function QuestionList({
       <div>
         {!stories && (
           <p role="status">
-            <StoriesNote loading={onboarding.loading} />
+            <StoriesNote {...onboarding} />
           </p>
         )}
         {questions.slice(0, count).map((question) => (

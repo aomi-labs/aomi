@@ -7,32 +7,21 @@ type Evidence = NonNullable<GuidedBlock["evidence"]>[string];
 type Visual = NonNullable<GuidedBlock["visual"]>;
 
 const pairs = {
-  peg: ["current", "target"],
-  yield_curve: ["short", "long"],
   rates: ["chosen", "other"],
-  loan: ["current", "limit"],
   odds: ["yes", "no"],
-  record: ["current", "record"],
 };
 
-function roles({ relation, event, refs }: Visual): string[] | undefined {
+function roles({ relation, event }: Visual): string[] | undefined {
   switch (relation) {
     case "share":
       return ["part", "whole"];
-    case "flow":
-      return ["from", "to", "amount"];
     case "range":
       return ["low", "high", "current"];
     case "single":
       return ["value"];
-    case "comparison": {
+    case "comparison":
       if (event && Object.hasOwn(pairs, event))
         return pairs[event as keyof typeof pairs];
-      const keys = Object.keys(refs).filter(
-        (key) => key !== "value" && key !== "estimate",
-      );
-      if (keys.length === 2) return keys;
-    }
   }
 }
 
@@ -78,17 +67,16 @@ export function guidedFacts(block: GuidedBlock) {
 }
 
 // Resolve roles within this block only. The host owns financial semantics and
-// arithmetic. A partial diagram must lose its caption as well as its shape.
+// arithmetic.
 export function guidedVisual(block: GuidedBlock) {
   const visual = block.visual;
   if (!visual?.refs) return;
-  const { refs, relation, event, caption } = visual;
+  const { refs, relation, event } = visual;
   const single = (value = evidenceAt(block, refs.value)) =>
     value && value.unit !== "entity"
       ? {
           relation: "single" as const,
           event: undefined,
-          caption: undefined,
           rows: [{ role: "value", value }],
         }
       : undefined;
@@ -103,7 +91,7 @@ export function guidedVisual(block: GuidedBlock) {
       last = Date.parse(point.asOf);
       rows.push({ role: "point", value: point });
     }
-    return { relation, event, caption, rows };
+    return { relation, event, rows };
   }
   const required = roles(visual);
   if (!required) return relation === "comparison" ? single() : undefined;
@@ -116,12 +104,7 @@ export function guidedVisual(block: GuidedBlock) {
       return single();
     rows.push({ role, value });
   }
-  if (event === "odds" && refs.estimate) {
-    const estimate = evidenceAt(block, refs.estimate);
-    if (estimate?.basis === "estimate")
-      rows.push({ role: "estimate", value: estimate });
-  }
-  return { relation, event, caption, rows };
+  return { relation, event, rows };
 }
 
 /** Roles that say nothing to a guest. */
@@ -164,7 +147,6 @@ export function GuidedEvidence({ block }: { block: GuidedBlock }) {
       data-event={visual?.event}
     >
       <summary>View readings</summary>
-      {visual?.caption && <p>{visual.caption}</p>}
       <ul className="flex max-h-40 flex-col gap-3 overflow-auto [overflow-wrap:anywhere]">
         {[...rows, ...rest].map(({ role, value }, index) => (
           <li key={index} data-role={role}>

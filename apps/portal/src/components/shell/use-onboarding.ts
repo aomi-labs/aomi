@@ -200,6 +200,7 @@ export function usePortalOnboarding(enabled: boolean, signedIn: boolean) {
             headline: opening?.headline,
             suggestions: opening?.suggestions ?? empty,
             loading: !opening && !(late && failed),
+            slow: late,
             refresh: () => {
               trackOnboarding("refresh");
               batches.current?.refresh();

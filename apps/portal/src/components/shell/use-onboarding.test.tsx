@@ -124,7 +124,10 @@ it("says after 15 seconds that stories failed, and goes on trying", async () => 
     act(() => hook.result.current?.refresh());
     expect(await after(0)).toBe(true);
     // That one is only slow. Nothing has failed since.
-    expect(await after(60_000)).toBe(true);
+    expect(await after(14_900)).toBe(true);
+    expect(hook.result.current?.slow).toBe(false);
+    expect(await after(45_100)).toBe(true);
+    expect(hook.result.current?.slow).toBe(true);
     expect(fetch).toHaveBeenCalledTimes(2);
     const suggestions = [{ label: "News", prompt: "Which way?" }];
     answer(
@@ -321,8 +324,10 @@ describe("a batch that ended before the visit", () => {
     const page = open();
     await page.answer(pending());
     await page.wait(19_900);
-    // The widget says "taking a while" for as long as this is true.
-    expect(page.loading()).toBe(true);
+    expect(page.hook.result.current).toMatchObject({
+      loading: true,
+      slow: true,
+    });
     expect(page.asked()).toHaveLength(1);
     await page.wait(100);
     expect(page.asked()).toEqual([STALE, PLAIN]);

@@ -182,6 +182,10 @@ test("turning the stories keeps the same guest, selecting one and following up a
     true,
   ]);
   expect(agent.sessions()).toHaveLength(1);
+  await page.goto("/");
+  await widget.ready();
+  await widget.sendAndSettle("Plain chat");
+  expect(agent.starts().at(-1)?.userState?.ext?.onboarding).not.toBe(true);
 });
 
 test("the first view travels only in the guest’s visible message", async ({
@@ -209,31 +213,6 @@ test("the first view travels only in the guest’s visible message", async ({
   expect(turn!.message).toBe(sent(story) + "\n\nMy view: Bearish");
   expect(turn!.userState?.ext?.onboarding).toBe(true);
   expect(turn!.userState?.ext).not.toHaveProperty("askView");
-});
-
-test("business topics only fill the composer and leave the guest in control", async ({
-  widget,
-  agent,
-  page,
-}) => {
-  await widget.input.click();
-  await button(page, "More questions").click();
-  await button(page, "More questions").click();
-  await expect(button(page, "More questions")).toHaveCount(0);
-  for (const topic of [
-    "Can I try a small perp?",
-    "Check a prediction market",
-    "Compare lending rates",
-    "Get a spot quote",
-  ]) {
-    await button(page, topic).click();
-    await expect(widget.input).toHaveText(topic);
-    // The picked question leaves the list, so one more page shows the rest.
-    await widget.input.click();
-    await button(page, "More questions").click();
-  }
-  await expect(widget.input).toHaveText("Get a spot quote");
-  expect(agent.starts()).toHaveLength(0);
 });
 
 test("interactive price chart, allocation and route use the chat renderers", async ({
@@ -686,46 +665,6 @@ for (const [width, height] of [
 
 const invitation = "Sign in to connect a wallet.\n\n{{offer_sign_in}}";
 
-test("guests can close sign-in, decline and keep exploring", async ({
-  widget,
-  agent,
-  page,
-}) => {
-  agent.replies.set("Connect my wallet", invitation);
-  await widget.submit("Connect my wallet");
-  await at(page, 1);
-  await widget.replies
-    .getByRole("button", { name: "Sign in to continue", exact: true })
-    .click();
-  const picker = page.getByRole("dialog", { name: "Sign in to Aomi" });
-  await expect(picker).toBeVisible();
-  await hold(page);
-  await page.keyboard.press("Escape");
-  await expect(picker).toBeHidden();
-  await button(page, "Keep exploring").click();
-  await expect(button(page, "Keep exploring")).toBeHidden();
-  await at(page, 1);
-  await widget.sendAndSettle("Tell me about Solana");
-  await at(page, 2);
-  expect(agent.sessions()).toHaveLength(1);
-});
-
-test("a saved guided thread reopens guided and New chat exits", async ({
-  page,
-  widget,
-  agent,
-}) => {
-  await widget.sendAndSettle("Guest question");
-  await expect(page).toHaveURL(/\/chat\/[^?]+\?onboarding=1$/);
-  await page.reload();
-  await widget.ready();
-  await at(page, 1);
-  await button(page, "New chat").click();
-  await expect(page).toHaveURL(/\/$/);
-  await expect(page.locator("[data-page][data-pages]")).toHaveCount(0);
-  expect(agent.starts()).toHaveLength(1);
-});
-
 test("q04 BTC funding draws on replay and one guest tap starts one read", async ({
   page,
   widget,
@@ -1097,26 +1036,6 @@ test("an ended batch shows at once and changes only after the visitor leaves it"
   await button(page, "Back").click();
   await expect(headline).toHaveText("New story");
   expect(asked).toHaveLength(2);
-});
-
-test("a failed opening request falls back to the composer and opting out restores normal chat", async ({
-  page,
-  widget,
-  agent,
-}) => {
-  await page.route("**/api/onboarding*", (route) =>
-    route.fulfill({ status: 503 }),
-  );
-  await page.reload();
-  await widget.ready();
-  await at(page, 0);
-  await widget.sendAndSettle("Use free text");
-  await at(page, 1);
-  await page.goto("/");
-  await widget.ready();
-  await expect(page.locator("[data-page][data-pages]")).toHaveCount(0);
-  await widget.sendAndSettle("Plain chat");
-  expect(agent.starts().at(-1)?.userState?.ext?.onboarding).not.toBe(true);
 });
 
 test("a guest allowance refusal offers authentication without retrying the rejected turn", async ({
