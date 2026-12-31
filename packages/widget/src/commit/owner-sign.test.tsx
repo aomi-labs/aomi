@@ -1,0 +1,303 @@
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { privateKeyToAccount } from "viem/accounts";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import {
+  AomiClient,
+  AomiCommits,
+  type AomiSignResult,
+  type CommitHandle,
+  type CommitView,
+} from "@aomi-labs/client";
+import {
+  signed,
+  tradePayload,
+} from "../../../../tests/e2e/fake-backend/protection";
+import { fixtureKeys } from "../../../../tests/e2e/fixture-wallets";
+import { CommitApprovePanel } from "./approval";
+
+const BASE = "eip155:8453";
+const AGENT = "0x1111111111111111111111111111111111111111";
+const rabby = privateKeyToAccount(fixtureKeys.evm[0]!);
+const other = privateKeyToAccount(fixtureKeys.evm[1]!);
+const row = (address: string, brand: string) => ({
+  key: `evm:${address.toLowerCase()}`,
+  family: "evm",
+  address,
+  brand,
+  label: brand,
+  kind: "external",
+  linked: true,
+  state: "ready",
+  connectionId: brand,
+});
+const kit = vi.hoisted(() => ({
+  isReady: true,
+  identity: {} as { address?: string; chainId?: number },
+  wallets: [] as unknown[],
+  accounts: [],
+  supportedChains: [],
+  switchChain: vi.fn(),
+  activateWallet: vi.fn(async () => undefined),
+  signTypedData: vi.fn(),
+}));
+vi.mock("@/wallet/context", () => ({ useAomiWalletKit: () => kit }));
+
+const TEXT = "Morpho isn't in your apps on Base";
+const commit = (extra: Partial<CommitView> = {}) =>
+  ({
+    version: 2,
+    commit_id: "cmt_owner",
+    thread_id: "t",
+    stage_id: "direct:a:0",
+    chain_family: "evm",
+    chain_ref: "8453",
+    signer: AGENT,
+    signing_mode: "auto",
+    broadcaster: "hosted",
+    state: "awaiting_approval",
+    transaction_id: null,
+    failure_code: null,
+    batch: null,
+    wallet_attempt: null,
+    action: null,
+    can_approve: true,
+    origin: "portal",
+    initiator: "portal",
+    notify: "portal",
+    created_at: 1,
+    review: {
+      version: 2,
+      revision: 1,
+      digest: "d",
+      legs: [],
+      request: {
+        type: "execute_evm",
+        transactions: [
+          {
+            chain_id: 8453,
+            from: AGENT,
+            to: "0x2222222222222222222222222222222222222222",
+            data: "0x",
+            label: "Supply",
+            kind: "transaction",
+          },
+        ],
+        simulation: {
+          status: "passed",
+          balanceChanges: [],
+          approvals: [],
+          warnings: [],
+          fees: [],
+          guards: [],
+          gas: null,
+          logs: [],
+        },
+      },
+    },
+    approval: {
+      state: "pending",
+      client: "portal",
+      expires_at: Math.floor(Date.now() / 1000) + 600,
+      approved_at: null,
+      approved_by: null,
+    },
+    rules: {
+      verdict: "owner",
+      revision: 7,
+      title: "Morpho isn't in your apps",
+      coverage: "full",
+      reasons: [{ kind: "list", needs: "owner", text: TEXT, chain: BASE }],
+      checks: [
+        {
+          limit: "chain-usdc",
+          name: "Base",
+          token: "usdc",
+          symbol: "USDC",
+          amount: "200",
+          used: "50",
+          asked: "40",
+          over: false,
+          on_chain: true,
+        },
+      ],
+    },
+    owner_sign: {
+      signer: rabby.address,
+      name: "Rabby",
+      chain: BASE,
+      text: TEXT,
+    },
+    ...extra,
+  }) as unknown as CommitView;
+
+let held: CommitView;
+let left: number;
+let posts: {
+  path: string;
+  body: { version: number; result?: AomiSignResult };
+}[];
+let instead: (path: string) => Response | "lost" | undefined;
+let handle: CommitHandle;
+const serve = async (input: RequestInfo | URL, init?: RequestInit) => {
+  const { pathname: path } = new URL(String(input), "https://portal.test");
+  if (init?.method !== "POST")
+    return path.includes("cmt_owner")
+      ? Response.json(held)
+      : Response.json({ wallets: [] });
+  const body = JSON.parse(String(init.body));
+  posts.push({ path, body });
+  const given = instead(path);
+  if (given === "lost") throw new TypeError("Failed to fetch");
+  if (given) return given;
+  if (body.version !== held.version)
+    return Response.json(
+      { code: "commit_version_conflict", status: 409 },
+      { status: 409 },
+    );
+  const now = tradePayload(BASE, rabby.address, `cmt:${left}`);
+  if (path.endsWith("/owner-sign")) return Response.json(now);
+  if (body.result.kind === "rejected") return Response.json(held);
+  if (!(await signed(now.payload, rabby.address, body.result)))
+    return Response.json(
+      { error: "protection_signature_invalid" },
+      { status: 422 },
+    );
+  if (--left)
+    return Response.json(tradePayload(BASE, rabby.address, `cmt:${left}`));
+  held = { ...held, version: 3, state: "confirmed", owner_sign: undefined };
+  return Response.json(held);
+};
+
+beforeEach(async () => {
+  held = commit();
+  left = 1;
+  posts = [];
+  instead = () => undefined;
+  kit.identity = { address: rabby.address, chainId: 8453 };
+  kit.wallets = [row(rabby.address, "Rabby"), row(other.address, "MetaMask")];
+  kit.signTypedData.mockReset().mockImplementation(async ({ typed_data }) => ({
+    signature: await rabby.signTypedData(typed_data),
+  }));
+  kit.activateWallet.mockClear();
+  vi.stubGlobal("fetch", vi.fn(serve));
+});
+afterEach(() => {
+  handle?.close();
+  cleanup();
+  vi.unstubAllGlobals();
+});
+const open = async () => {
+  handle = await new AomiCommits(
+    new AomiClient({
+      baseUrl: "https://portal.test",
+      guest: false,
+      fetch: serve as typeof fetch,
+    }),
+  ).get("cmt_owner");
+  const { rerender } = render(<CommitApprovePanel handle={handle} />);
+  handle.subscribe(() => rerender(<CommitApprovePanel handle={handle} />));
+};
+const button = (name: string) => screen.findByRole("button", { name });
+
+it("asks the owner's wallet for exactly this trade, never for a tap", async () => {
+  await open();
+  const sign = await button("Sign transaction");
+  expect(sign.querySelector("[data-wallet-brand]")).toHaveAttribute(
+    "data-wallet-brand",
+    "rabby",
+  );
+  expect(screen.getByRole("list", { name: "Rules" })).toHaveTextContent(TEXT);
+  expect(posts).toHaveLength(0);
+  await act(async () => {
+    sign.click();
+    sign.click();
+  });
+  await waitFor(() => expect(held.state).toBe("confirmed"));
+  expect(kit.signTypedData).toHaveBeenCalledTimes(1);
+  expect(posts.map(({ path }) => path.split("cmt_owner")[1])).toEqual([
+    "/owner-sign",
+    "/owner-sign/submit",
+  ]);
+});
+
+it("switches to the owner's wallet before it can be signed", async () => {
+  kit.identity = { address: other.address, chainId: 8453 };
+  await open();
+  fireEvent.click(await button("Switch to Rabby"));
+  expect(kit.activateWallet).toHaveBeenCalledWith(
+    `evm:${rabby.address.toLowerCase()}`,
+  );
+  expect(screen.queryByRole("button", { name: /^Sign/ })).toBeNull();
+  expect(posts).toHaveLength(0);
+});
+
+it("says switch account within the same wallet", async () => {
+  kit.identity = { address: other.address, chainId: 8453 };
+  kit.wallets = [row(rabby.address, "Rabby"), row(other.address, "Rabby")];
+  await open();
+  expect(await button("Switch account")).toBeEnabled();
+});
+
+it("keeps the trade waiting after a no in the wallet", async () => {
+  await open();
+  kit.signTypedData.mockRejectedValueOnce(
+    Object.assign(new Error("User rejected the request."), { code: 4001 }),
+  );
+  fireEvent.click(await button("Sign transaction"));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "You rejected it in Rabby. Nothing was sent.",
+  );
+  expect(posts.at(-1)!.body.result).toEqual({ kind: "rejected" });
+  expect(held.state).toBe("awaiting_approval");
+  expect(await button("Sign transaction")).toBeEnabled();
+});
+
+it("reads the card again when the trade changed, and asks nothing", async () => {
+  await open();
+  held = commit({ version: 5 });
+  fireEvent.click(await button("Sign transaction"));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "This request changed. Review it again.",
+  );
+  expect(kit.signTypedData).not.toHaveBeenCalled();
+  await waitFor(() => expect(handle.view.version).toBe(5));
+});
+
+it("takes a second click for a second signature", async () => {
+  left = 2;
+  await open();
+  fireEvent.click(await button("Sign transaction"));
+  const second = await button("Sign 2 of 2");
+  expect(kit.signTypedData).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(second).toBeEnabled());
+  fireEvent.click(second);
+  await waitFor(() => expect(held.state).toBe("confirmed"));
+  expect(kit.signTypedData).toHaveBeenCalledTimes(2);
+});
+
+it("sends a signature Aomi never got again without another question", async () => {
+  await open();
+  let lost = 1;
+  instead = (path) =>
+    path.endsWith("/submit") && lost-- > 0 ? "lost" : undefined;
+  fireEvent.click(await button("Sign transaction"));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "you don’t sign twice",
+  );
+  fireEvent.click(await button("Sign transaction"));
+  await waitFor(() => expect(held.state).toBe("confirmed"));
+  expect(kit.signTypedData).toHaveBeenCalledTimes(1);
+});
+
+it("offers no tap when only the owner can decide and there is nothing to sign", async () => {
+  held = commit({ owner_sign: undefined });
+  await open();
+  expect(await button("Sign transaction")).toBeDisabled();
+});

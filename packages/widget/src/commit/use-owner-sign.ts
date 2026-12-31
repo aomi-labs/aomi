@@ -5,6 +5,7 @@ import {
   AomiApiError,
   type AomiSignResult,
   type AomiToSignNow,
+  type CommitHandle,
   type CommitView,
 } from "@aomi-labs/client";
 import {
@@ -21,6 +22,17 @@ const MARGIN = 10;
 /** What to sign is no longer what the card shows. */
 class Moved extends Error {}
 type Kept = { commit: string; version: number; result: AomiSignResult };
+
+/** The commit of a batch the owner signs now, and where it is among them. */
+export function ownerLeg({ batch }: Pick<CommitHandle, "batch">) {
+  const at = batch.findIndex(
+    ({ state, owner_sign }) => state === "awaiting_approval" && owner_sign,
+  );
+  return {
+    commit: batch[at] as CommitView | undefined,
+    label: batch.length > 1 ? `Sign ${at + 1} of ${batch.length}` : undefined,
+  };
+}
 
 /**
  * A trade the chain wants the owner's own signature for (`owner_sign`). Aomi

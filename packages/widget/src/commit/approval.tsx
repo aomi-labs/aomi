@@ -31,7 +31,7 @@ import { ClockIcon, KeyIcon, WarningCircleIcon } from "@/icons/ui-icons";
 import { useApprovalAuthority } from "./approval-authority";
 import { useGas } from "./gas";
 import { useSignHref, useSignUrl } from "./sign-href";
-import { useOwnerSign } from "./use-owner-sign";
+import { ownerLeg, useOwnerSign } from "./use-owner-sign";
 
 function approvalError(error: unknown): string {
   if (error instanceof CommitStaleError)
@@ -350,7 +350,8 @@ export function CommitApprovePanel({
   const wallet = useSignerWallet(view);
   const raise = useRaise(view, wallet, () => handle.refresh());
   const gas = useGas(view, review, wallet);
-  const owner = useOwnerSign(view, () => handle.refresh());
+  const leg = ownerLeg(handle);
+  const owner = useOwnerSign(leg.commit, () => handle.refresh());
   if (!view.can_approve && !signing)
     return (
       <p role="status" className="type-meta text-aomi-muted mt-3">
@@ -392,7 +393,7 @@ export function CommitApprovePanel({
         }}
         supportedChains={supportedChains}
         approving={busy || signing || owner?.signing}
-        approveLabel={owner?.label}
+        approveLabel={owner && (owner.label ?? leg.label)}
         approveDisabled={needsOwner(view, owner) || Boolean(owner?.note)}
         pendingLabel={pendingLabel}
         signWith={owner?.brand}

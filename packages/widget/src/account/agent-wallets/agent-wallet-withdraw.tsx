@@ -17,7 +17,6 @@ import {
   type AomiAgentWalletBalances,
   type AomiAgentWalletNetwork,
   type CommitHandle,
-  type CommitView,
 } from "@aomi-labs/client";
 import { SheetStack } from "@/ui/aomi/sheet-stack";
 import { RowCaret } from "@/ui/aomi/action-row";
@@ -34,7 +33,7 @@ import {
   protectedChains,
 } from "@/account/protection/protection-model";
 import { useProtection } from "@/account/protection/use-protection";
-import { useOwnerSign } from "@/commit/use-owner-sign";
+import { ownerLeg, useOwnerSign } from "@/commit/use-owner-sign";
 import { useShellAomi } from "@/account/transport";
 import { BrandMark } from "@/account/account-management/controls";
 import {
@@ -484,12 +483,13 @@ function Destination({
         ? chain === `eip155:${network.chain_id}`
         : familyOf(chain) === "svm",
     );
-  const [toSign, setToSign] = useState<CommitView>();
-  const owner = useOwnerSign(toSign, async () => {
+  const [toSign, setToSign] = useState<ReturnType<typeof ownerLeg>>();
+  const owner = useOwnerSign(toSign?.commit, async () => {
     const current = handle.current;
     if (!current) return;
-    const view = await current.refresh();
-    if (view.state === "awaiting_approval") setToSign(view);
+    await current.refresh();
+    const leg = ownerLeg(current);
+    if (leg.commit) setToSign(leg);
     else done(current);
   });
   const chosen = picks.filter((pick) => pick.checked);
@@ -527,10 +527,8 @@ function Destination({
       handle.current ??= await aomi.commits.get(id);
       const current = handle.current;
       if (current.view.state === "awaiting_approval") {
-        if (current.view.owner_sign) {
-          setToSign(current.view);
-          return;
-        }
+        const leg = ownerLeg(current);
+        if (leg.commit) return setToSign(leg);
         await current.approve();
       }
       done(current);
@@ -652,7 +650,7 @@ function Destination({
               <SignerLogo brand={owner.brand} />
               {owner.signing
                 ? STATES.signing.label
-                : (owner.label ?? "Sign transaction")}
+                : (owner.label ?? toSign?.label ?? "Sign transaction")}
             </AomiButton>
           )}
         </SheetFooter>

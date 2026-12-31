@@ -30,6 +30,9 @@ const commit = vi.hoisted(() => ({
   state: "awaiting_approval",
   /** A second transfer in the batch, or null for a single commit. */
   second: null as string | null,
+  /** The chain takes it from this wallet only. */
+  owner: null as object | null,
+  reject: vi.fn(async () => undefined),
   listeners: new Set<() => void>(),
 }));
 /** A fake commit handle: `aomi.commits.get(ref)` answers it in place of GET /v1/commits/:ref. */
@@ -39,6 +42,8 @@ async function fakeCommit(ref: string) {
     commit_id,
     state,
     transaction_url: `https://basescan.org/tx/${commit_id}`,
+    version: 1,
+    ...(commit.owner ? { owner_sign: commit.owner } : {}),
   });
   const batch = () => [
     member(ref, commit.state),
@@ -52,6 +57,7 @@ async function fakeCommit(ref: string) {
       await commit.approve();
       commit.state = "confirmed";
     },
+    reject: commit.reject,
     refresh: async () => batch()[0],
     subscribe: (listener: () => void) => {
       commit.listeners.add(listener);
@@ -186,6 +192,8 @@ beforeEach(() => {
   calls = [];
   commit.state = "awaiting_approval";
   commit.second = null;
+  commit.owner = null;
+  commit.reject.mockClear();
   commit.listeners.clear();
   commit.refs = [];
   commit.approve.mockReset();
@@ -988,6 +996,96 @@ describe("Agent wallets band", () => {
     });
     expect(await screen.findByText("Confirmed")).toBeInTheDocument();
     expect(screen.getByText("View transfer 2 on explorer")).toBeInTheDocument();
+  });
+
+  it("sends from a protected chain with the owner's signature, and takes it back on Cancel", async () => {
+    const own = {
+      ...rows[0]!,
+      key: "evm:0x80c4",
+      kind: "external",
+      address: "0x80c400000000000000000000000000000000293a",
+      label: undefined,
+      brand: "MetaMask",
+      linkedWalletId: "9",
+    } as WalletRow;
+    commit.owner = {
+      signer: own.address,
+      name: "MetaMask",
+      chain: "eip155:8453",
+      text: "You own this wallet",
+    };
+    respond = (_method, path) =>
+      path.endsWith("/protection")
+        ? Response.json({
+            wallet: { id: "g-trading", name: "Trading", standing: "active" },
+            revision: 1,
+            text: "Protected",
+            owners: {
+              evm: { address: own.address, name: "MetaMask" },
+              solana: null,
+            },
+            chains: [
+              {
+                chain: "eip155:8453",
+                state: "on",
+                text: "Protected",
+                offered: true,
+                why_not: null,
+                read_at: 1,
+                parts: [],
+              },
+            ],
+            open: null,
+          })
+        : path.endsWith("/balances")
+          ? Response.json({
+              networks: [
+                {
+                  chain_id: 8453,
+                  name: "Base",
+                  assets: [
+                    {
+                      token: "0xusdc",
+                      symbol: "USDC",
+                      decimals: 6,
+                      amount: "312.40",
+                      usd: "312.40",
+                    },
+                  ],
+                },
+              ],
+            })
+          : path.endsWith("/withdraw")
+            ? Response.json({ ref: "c_9" })
+            : undefined;
+    await act(async () => {
+      render(<AgentWalletsSection rows={[...rows, own]} pending={null} />, {
+        wrapper: AccountOverviewFixture,
+      });
+    });
+    await screen.findByRole("button", { name: /^Manage Trading/ });
+    fireEvent.click(
+      within(await manage("Trading")).getByRole("button", { name: "Send" }),
+    );
+    const sheet = await screen.findByRole("dialog");
+    fireEvent.click(await within(sheet).findByText("Base"));
+    fireEvent.click(within(sheet).getByRole("checkbox", { name: "Send USDC" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Max" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Next" }));
+    fireEvent.click(
+      await within(sheet).findByRole("button", { name: "Continue" }),
+    );
+    const sign = await within(sheet).findByRole("button", {
+      name: /^(Sign transaction|Switch to MetaMask)$/,
+    });
+    expect(sign.querySelector("[data-wallet-brand]")).toHaveAttribute(
+      "data-wallet-brand",
+      "metamask",
+    );
+    // A tap is never enough here.
+    expect(commit.approve).not.toHaveBeenCalled();
+    fireEvent.click(within(sheet).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(commit.reject).toHaveBeenCalledOnce());
   });
 
   it("after an ambiguous failure, retries the same withdrawal and never posts another", async () => {
