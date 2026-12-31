@@ -311,7 +311,7 @@ export function CommitSignPanel({
         {review && !unavailable ? (
           <>
             <SectionHeader
-              title={STATES.toSign.label}
+              title={checking ? "Wallet status" : STATES.toSign.label}
               count={toSign.length}
               className="mb-2.5"
             />

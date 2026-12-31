@@ -759,9 +759,13 @@ describe("CommitSignPanel · sequential batch", () => {
           String(input).includes(tx.ref),
         )?.ref;
         if (!id) return Response.json({ connections: [] });
+        const label =
+          id === asked ? "Add 144 USDC margin" : "Add 120 USDC margin";
+        const tx = { ...request.transactions[0]!, label };
         return Response.json(
           view({
             commit_id: id,
+            review: { ...review, request: { ...request, transactions: [tx] } },
             wallet_attempt: id === asked ? pendingAttempt : null,
           }),
         );
@@ -777,6 +781,11 @@ describe("CommitSignPanel · sequential batch", () => {
       expect(
         await screen.findByRole("button", { name: "Check status" }),
       ).toBeEnabled();
+      expect(
+        screen.getByRole("heading", { name: /Wallet status/ }),
+      ).toBeVisible();
+      expect(screen.getByText("Add 144 USDC margin")).toBeVisible();
+      expect(await screen.findByText("Add 120 USDC margin")).toBeVisible();
       expect(await screen.findByText("Request expired.")).toBeVisible();
       expect(screen.queryByRole("button", { name: SEND })).toBeNull();
       expect(onExpiry).toHaveBeenLastCalledWith("check_wallet");

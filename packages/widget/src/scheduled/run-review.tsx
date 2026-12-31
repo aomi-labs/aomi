@@ -10,6 +10,7 @@ import {
   type WorkflowRun,
 } from "@aomi-labs/client";
 import { useShellAomi } from "@/account/transport";
+import { commitTransactions } from "@/commit/commit-transactions";
 import { CommitSignPanel } from "@/commit/commit-sign-panel";
 import { AomiButton } from "@/ui/aomi/button";
 import { ReviewLoading } from "./run-details";
@@ -176,6 +177,14 @@ function Batch({
     return <Notice onRetry={retry}>Couldn’t verify this request.</Notice>;
   }
   if (!handle) return <ReviewLoading />;
+  const review = expiry === "expired" && handle.view.review?.request;
+  const expiredLabel =
+    review && (review.type === "execute_evm" || review.type === "execute_svm")
+      ? commitTransactions(handle.view, review)
+          .map((tx) => tx.label?.trim())
+          .filter(Boolean)
+          .join(" · ")
+      : undefined;
   const panel = (
     <div
       inert={syncing}
@@ -217,7 +226,7 @@ function Batch({
       {/* Expiry blocks this batch even if another still needs a status check. */}
       {!settled &&
         (expiry === "expired" ? (
-          <Statement>Request expired.</Statement>
+          <Statement detail={expiredLabel}>Request expired.</Statement>
         ) : (
           panel
         ))}
