@@ -346,7 +346,11 @@ export function Receipt({
   const partial = run?.status === "partial";
   const expired = lapsed || run?.status === "expired";
   const renewable =
-    request && !request.check_wallet && (lapsed || request.can_renew);
+    run?.job_id &&
+    run.thread_id &&
+    request &&
+    !request.check_wallet &&
+    (lapsed || request.can_renew);
   // Its card says it all, unless a wallet may have sent something.
   const closed = !!request && !pending && declined && !request.check_wallet;
   const main = run && !live && !failed;

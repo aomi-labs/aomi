@@ -2337,7 +2337,10 @@ it("says an expired request still holds and swaps it for one at a new price", as
   aomi.workflows.runs.get.mockResolvedValue(next);
   fireEvent.click(screen.getByText("Get a new price"));
   expect(await screen.findByText(/^New price at \d\d:\d\d\.$/)).toBeVisible();
-  expect(aomi.workflows.schedules.renew).toHaveBeenCalledWith("job");
+  expect(aomi.workflows.schedules.renew).toHaveBeenCalledWith(
+    "job",
+    old.thread_id,
+  );
   const rows = within(screen.getByRole("table")).getAllByRole("row");
   expect(rows[1]).toHaveTextContent(
     "ReadingSOL 66.10, 7.8% from liquidationSOL 66.80, 6.7% from liquidation",
@@ -2401,13 +2404,41 @@ it.each([
   },
 );
 
+it.each([
+  ["renew", "Get a new price"],
+  ["dismiss", "Reject"],
+] as const)(
+  "does not %s a replacement that expired while the old receipt was open",
+  async (action, label) => {
+    const old = openRequest({});
+    await openRun();
+    const button = await screen.findByText(label);
+    const next = { ...old, thread_id: "child-2", started_at: unix(-1) };
+    aomi.workflows.schedules.list.mockResolvedValue([
+      { ...guard, last_run: next },
+    ]);
+    const send = aomi.workflows.schedules[action];
+    send.mockRejectedValueOnce(new AomiApiError(409, "nothing_to_renew", ""));
+    fireEvent.click(button);
+    expect(
+      await screen.findByText("A newer request replaced this"),
+    ).toBeVisible();
+    expect(send.mock.calls).toEqual([["job", old.thread_id]]);
+    expect(screen.queryByText("Reject")).toBeNull();
+    expect(screen.queryByText("Get a new price")).toBeNull();
+  },
+);
+
 it("rejects an expired request", async () => {
   openRequest({});
   aomi.workflows.schedules.dismiss.mockResolvedValue({ id: "child" });
   await openRun();
   fireEvent.click(await screen.findByText("Reject"));
   await waitFor(() =>
-    expect(aomi.workflows.schedules.dismiss).toHaveBeenCalledWith("job"),
+    expect(aomi.workflows.schedules.dismiss).toHaveBeenCalledWith(
+      "job",
+      "child",
+    ),
   );
 });
 

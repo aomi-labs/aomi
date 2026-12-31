@@ -679,7 +679,15 @@ export const ROUTES: readonly Route[] = [
     GET: workflowRead,
     DELETE: workflowAct,
   }),
-  schedules(/^\/v1\/account\/schedules\/[^/]+\/(?:pause|renew|dismiss)$/, {
+  {
+    ...backend(/^\/v1\/account\/schedules\/[^/]+\/requests\/[^/]+\/(?:renew|dismiss)$/, {
+      POST: workflowAct,
+    }),
+    on: "agentRest",
+  },
+  // Reject unbound actions here instead of passing them to the Portal app.
+  backend(/^\/v1\/account\/schedules\/[^/]+\/(?:requests\/\/)?(?:renew|dismiss)$/, {}),
+  schedules(/^\/v1\/account\/schedules\/[^/]+\/pause$/, {
     POST: workflowAct,
   }),
   {

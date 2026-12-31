@@ -83,10 +83,11 @@ export function useRenewal(
     setBusy(action);
     setError(undefined);
     try {
-      const { id } = await schedules[action](run.job_id);
+      const { id } = await schedules[action](run.job_id, run.thread_id);
       if (id !== run.thread_id) renewed(id);
       else reload();
     } catch (e) {
+      reload();
       setError(
         (e instanceof AomiApiError && REFUSALS[e.code]) ||
           "Couldn’t complete the request. Try again.",

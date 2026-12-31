@@ -2354,7 +2354,7 @@ export class AomiWorkflowSchedules {
     create(workflowId: string, schedule: WorkflowSchedule): Promise<{
         id: string;
     }>;
-    dismiss(id: string): Promise<{
+    dismiss(id: string, runId: string): Promise<{
         id: string;
     }>;
     // (undocumented)
@@ -2367,7 +2367,7 @@ export class AomiWorkflowSchedules {
     remove(id: string): Promise<{
         deleted: boolean;
     }>;
-    renew(id: string): Promise<{
+    renew(id: string, runId: string): Promise<{
         id: string;
     }>;
     // (undocumented)

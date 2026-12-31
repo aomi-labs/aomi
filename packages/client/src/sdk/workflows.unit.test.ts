@@ -50,8 +50,8 @@ it("calls every workflow and schedule route with the account's session", async (
   expect(await workflows.schedules.runs("job/1")).toEqual(["r"]);
   expect(await workflows.schedules.pause("job/1")).toBeUndefined();
   expect(await workflows.schedules.resume("job/1")).toBeUndefined();
-  await workflows.schedules.renew("job/1");
-  await workflows.schedules.dismiss("job/1");
+  await workflows.schedules.renew("job/1", "run/1?#");
+  await workflows.schedules.dismiss("job/1", "run/1?#");
   await workflows.schedules.remove("job/1");
   expect(
     fetch.mock.calls.map(([url, init]) => {
@@ -80,11 +80,23 @@ it("calls every workflow and schedule route with the account's session", async (
     ["GET", "schedules/job%2F1/runs"],
     ["POST", "schedules/job%2F1/pause", { paused: true }],
     ["POST", "schedules/job%2F1/pause", { paused: false }],
-    ["POST", "schedules/job%2F1/renew"],
-    ["POST", "schedules/job%2F1/dismiss"],
+    ["POST", "schedules/job%2F1/requests/run%2F1%3F%23/renew"],
+    ["POST", "schedules/job%2F1/requests/run%2F1%3F%23/dismiss"],
     ["DELETE", "schedules/job%2F1"],
   ]);
 });
+
+it.each(["renew", "dismiss"] as const)(
+  "never sends %s without a valid run segment",
+  async (action) => {
+    const fetch = vi.fn();
+    const schedules = sdk(fetch).schedules;
+    for (const runId of [undefined, "", " ", ".", ".."]) {
+      await expect(schedules[action]("job", runId!)).rejects.toThrow(TypeError);
+    }
+    expect(fetch).not.toHaveBeenCalled();
+  },
+);
 
 it("tells moving runs from runs that wait for a signature", () => {
   const is = (test: typeof runActive) =>
