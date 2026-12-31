@@ -859,7 +859,6 @@ function reviewChecks(
     return { parts: [part], layers };
   return {
     parts: [
-      part,
       passed
         ? {
             full: simulation ? "Simulation passed" : "Check passed",
@@ -871,6 +870,7 @@ function reviewChecks(
             short: "Unavailable",
             tone: "muted",
           },
+      part,
     ],
     layers,
   };

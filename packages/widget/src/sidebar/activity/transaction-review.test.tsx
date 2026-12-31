@@ -411,7 +411,7 @@ describe("TransactionReview labels", () => {
       ),
     );
     expect(
-      screen.getByRole("button", { name: "Full coverage · Simulation passed" }),
+      screen.getByRole("button", { name: "Simulation passed · Full coverage" }),
     ).toHaveAttribute("aria-expanded", "false");
     // A step no guard put into words is still covered: it says no more.
     expect(rows()).toEqual(["ApproveExact amount, only Aave", "Supply"]);
@@ -433,7 +433,7 @@ describe("TransactionReview labels", () => {
       ),
     );
     screen.getByRole("button", {
-      name: "Partial coverage · Simulation passed",
+      name: "Simulation passed · Partial coverage",
     });
     expect(rows()).toEqual(["SendGoes to an address that is not this wallet"]);
     cleanup();
@@ -454,7 +454,7 @@ describe("TransactionReview labels", () => {
         }),
       ),
     );
-    screen.getByRole("button", { name: "No coverage · Simulation passed" });
+    screen.getByRole("button", { name: "Simulation passed · No coverage" });
     expect(rows()).toEqual(["ContractNo package knows it"]);
     expect(
       screen.getByRole("button", { name: "Sign transaction" }),
@@ -684,9 +684,9 @@ describe("TransactionReview labels stay on one line", () => {
   it("names the checks in full and shows the short form when narrow", () => {
     show(transactions(1));
     const checks = screen.getByRole("button", {
-      name: "No coverage · Simulation passed",
+      name: "Simulation passed · No coverage",
     });
-    expect(checks).toHaveAttribute("title", "No coverage · Simulation passed");
+    expect(checks).toHaveAttribute("title", "Simulation passed · No coverage");
     expect(checks.className).toMatch(/\bwhitespace-nowrap\b/);
     expect(within(checks).getByText("Passed")).toHaveAttribute(
       "aria-hidden",

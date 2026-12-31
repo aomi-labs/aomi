@@ -97,7 +97,7 @@ judgement's `title` ("Over your Aave limit"). It opens to a list: every reason
 that is not already a limit below, then each limit the trade counts toward with
 used and allowed, the ones it goes over first. The guards' steps and gas follow
 in Pro, or when coverage is partial. Without an agent wallet's rules the line is
-what the guards cover, from `assessment.coverage`, and "Simulation passed".
+"Simulation passed" and what the guards cover, from `assessment.coverage`.
 
 The primary button says Sign and what gets signed: Sign transaction, Sign 3
 transactions, Sign message. It carries the logo of the wallet that signs. When
