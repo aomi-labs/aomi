@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="robots" content="noindex" />
+    <!-- Nothing from anywhere else; wallets bring their own icons as data. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; base-uri 'none'; form-action 'none'"
+    />
+    <title>Your agent wallet</title>
+    <link rel="stylesheet" href="./page.css" />
+    <script defer src="./page.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Your agent wallet</h1>
+        <p class="quiet">
+          This page works without Aomi. You sign with the owner.
+        </p>
+      </header>
+
+      <section aria-labelledby="owner">
+        <h2 id="owner">Owner</h2>
+        <ul id="wallets" class="card"></ul>
+        <p id="said" role="status" class="quiet"></p>
+      </section>
+
+      <section aria-labelledby="held">
+        <h2 id="held">In the wallet</h2>
+        <ul class="card">
+          <li class="quiet">Not read yet.</li>
+        </ul>
+      </section>
+
+      <section class="card end" aria-labelledby="end">
+        <div>
+          <h2 id="end">End Aomi’s access</h2>
+          <p class="quiet">
+            Its key can’t use this wallet anymore. 1 signature for each chain.
+          </p>
+        </div>
+        <button id="end-access" class="danger" type="button" disabled>
+          End access
+        </button>
+      </section>
+
+      <footer class="quiet">
+        Reads the chains through public servers.
+        <button id="own-server" class="link" type="button" disabled>
+          Use my own
+        </button>
+      </footer>
+    </main>
+    <noscript>This page needs JavaScript to reach your wallet.</noscript>
+  </body>
+</html>
