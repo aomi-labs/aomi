@@ -61,7 +61,11 @@ const networkOf = (chain: string) =>
   chain.startsWith("solana")
     ? "Solana"
     : (CHAIN_NAMES[Number(chain.replace(/^eip155:/, ""))] ??
-      chain[0]!.toUpperCase() + chain.slice(1));
+      (chain.includes(":")
+        ? undefined
+        : chain[0]!.toUpperCase() + chain.slice(1)));
+const on = (name: string, network?: string) =>
+  network ? `${name} on ${network}` : name;
 
 /** The token in a subject that has only ids: "token:<chain>/<address>", or the
  * asset of "eip155:<chain>/<asset>/<vault or pool>". */
@@ -81,11 +85,14 @@ export function withSymbol(reading: Reading, symbol?: string): Reading {
   const token = tokenIn(reading.subject);
   if (!token || !symbol || /[\s/]/.test(symbol)) return reading;
   const network = networkOf(token.chain);
+  if (token.lent && !network) return reading;
   return {
     ...reading,
     subject: token.lent
       ? `${network} ${symbol}/${venueOf(reading)}`
-      : `${symbol} on ${network}`,
+      : plainMetric(reading.metric) === "price"
+        ? symbol
+        : on(symbol, network),
   };
 }
 
@@ -102,7 +109,7 @@ function marketOf(reading: Reading): Market | undefined {
     : undefined;
 }
 const whereOf = ({ asset, network }: Market) =>
-  asset ? `${asset} on ${network}` : network;
+  asset ? on(asset, network) : network;
 
 /** "wrapped-bitcoin" reads as a name. "usd-coin" and "avalanche-2" do not. */
 const isName = (slug: string) =>
@@ -114,7 +121,9 @@ export function plainSubject(reading: Reading) {
   const { subject } = reading;
   const market = marketOf(reading);
   if (market)
-    return `${market.venue}${market.asset ? "," : " on"} ${whereOf(market)}`;
+    return market.asset
+      ? `${market.venue}, ${whereOf(market)}`
+      : on(market.venue, market.network);
   const [, kind, name] = /^(coingecko|kalshi):(.+)$/.exec(subject) ?? [];
   if (kind === "kalshi") return `Kalshi market ${name}`;
   if (name)
@@ -127,7 +136,10 @@ export function plainSubject(reading: Reading) {
       : "Coin";
   const token = tokenIn(subject);
   if (!token) return subject;
-  return `${token.address === "native" ? "Network coin" : "Token"} on ${networkOf(token.chain)}`;
+  return on(
+    token.address === "native" ? "Network coin" : "Token",
+    networkOf(token.chain),
+  );
 }
 
 /** What was read: "Bitcoin price", or "Aave, USDC on Base · yearly rate". Under

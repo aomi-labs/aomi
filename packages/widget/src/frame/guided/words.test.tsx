@@ -109,9 +109,14 @@ it("rounds percentages and estimates, and no other reading", () => {
   expect(funding("-0.00221")).toBe("−0.00221%");
   expect(funding("0.0012500000000000002")).toBe("0.00125%");
   expect(funding("6.312345")).toBe("6.31%");
-  expect(formatReading(reading({ unit: "usd", value: "0.123456" }))).toBe(
-    "$0.123456",
-  );
+  const price = (value: string) =>
+    formatReading(reading({ metric: "price", unit: "usd", value }));
+  expect(price("1633.0504810221935")).toBe("$1,633.05");
+  expect(price("2.5")).toBe("$2.50");
+  expect(price("50961")).toBe("$50,961");
+  expect(price("0.99961234")).toBe("$0.9996");
+  expect(price("0.013954321")).toBe("$0.01395");
+  expect(price("0.0000123456")).toBe("$0.00001235");
 });
 
 it("puts the higher rate on top, whichever was chosen", () => {
@@ -196,7 +201,7 @@ it("takes a token's name only from an exact match in the token list", async () =
   await waitFor(() =>
     expect(rows[0]).toHaveTextContent("Morpho, USDT on Ethereum · yearly rate"),
   );
-  expect(rows[1]).toHaveTextContent("USDT on Ethereum · price");
+  expect(rows[1]).toHaveTextContent("USDT price");
   expect(rows[2]).toHaveTextContent("Token on Ethereum · price");
   expect(screen.getByRole("list").textContent).not.toMatch(/0x|SCAM/);
 });
@@ -225,5 +230,33 @@ it("captions a vault by its token and venue, without addresses", async () => {
     expect(caption).toHaveTextContent(
       "1.91%USDT on Morpho · yearly rateDec 30, 8:05 PM UTC",
     ),
+  );
+});
+
+it.each([
+  ["token:eip155:1/native", "ETH price"],
+  ["token:eip155:8453/native", "ETH price"],
+  ["token:solana:mainnet-beta/native", "SOL price"],
+  ["token:eip155:999999/native", "Network coin price"],
+])("names the coin of the chain in %s", (subject, title) => {
+  searchTokens.mockResolvedValue({ results: [] });
+  const price = reading({
+    subject,
+    metric: "price",
+    unit: "usd",
+    value: "1633.0504810221935",
+  });
+  render(
+    <GuidedPicture
+      visual={{
+        relation: "single",
+        event: undefined,
+        caption: undefined,
+        rows: [{ role: "value", value: price }],
+      }}
+    />,
+  );
+  expect(screen.getByText("$1,633.05").parentElement).toHaveTextContent(
+    `$1,633.05${title}Dec 30, 8:05 PM UTC`,
   );
 });

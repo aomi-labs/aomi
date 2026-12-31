@@ -16,17 +16,26 @@ export const numberOf = (reading: Reading | undefined) => {
 
 const isPercent = (unit: string) => /(^|_)(pct|percent)$|^%$/i.test(unit);
 
-/** Percentages get two decimals. One below 0.1, such as a funding rate, and an
- * estimated amount get three digits instead. Every other reading keeps each
- * digit as it came. */
+/** Percentages and dollars get two decimals. A percentage below 0.1, such as a
+ * funding rate, and an estimated amount get three digits instead, and a price
+ * below a dollar gets four. Every other reading keeps each digit as it came. */
 function roundedValue({ value, unit, metric }: Reading) {
   const number = Number(value);
   const estimate = metric === "estimated_output";
-  if (!number || !Number.isFinite(number) || (!estimate && !isPercent(unit)))
+  const dollars = /^usd$/i.test(unit);
+  if (
+    !number ||
+    !Number.isFinite(number) ||
+    (!estimate && !dollars && !isPercent(unit))
+  )
     return value;
   const size = Math.abs(number);
-  const digits = estimate || size < 0.1 ? 2 - Math.floor(Math.log10(size)) : 2;
-  const text = number.toFixed(Math.min(100, Math.max(0, digits)));
+  const digits = (count: number) => count - 1 - Math.floor(Math.log10(size));
+  let places = 2;
+  if (estimate || (!dollars && size < 0.1)) places = digits(3);
+  else if (dollars && size < 1) places = digits(4);
+  const text = number.toFixed(Math.min(100, Math.max(0, places)));
+  if (dollars && size >= 1) return text.replace(/\.00$/, "");
   return text.includes(".") ? text.replace(/\.?0+$/, "") : text;
 }
 

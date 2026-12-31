@@ -410,8 +410,10 @@ answer has active actions. Signing in never changes market limits.
 Pictures and readings use plain words, never ids (`frame/guided/words.ts`).
 A token or vault that arrives as an address takes its symbol from the token
 search, on an exact match only. Without one it reads as a neutral phrase such
-as "Token on Base". Percentages show two decimals. Those below 0.1 and estimated
-amounts show three digits. Two rates carry their names and values beside the ends of the fan.
+as "Token on Base". A chain's own coin is named from the chain's data.
+Percentages and prices show two decimals. Percentages below 0.1 and estimated
+amounts show three digits, and prices below a dollar show four. Two rates carry
+their names and values beside the ends of the fan.
 
 Portal fetches public ideas from `GET /api/onboarding` without credentials.
 When no batch is cached, Edge signs in its own guest and sends one ordinary
