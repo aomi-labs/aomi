@@ -18,7 +18,7 @@ import { AomiRuntimeApiProvider, type AomiRuntimeApi } from "@aomi-labs/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 import { AomiFrame } from "@/frame/aomi-frame";
-import { OnboardingProvider, type Onboarding } from "@/frame/onboarding";
+import { OnboardingContext, type Onboarding } from "@/frame/onboarding";
 import { testIds } from "@/test-ids";
 import { GuestRights } from "./guest-questions";
 import type { QuestionReply } from "./question/question-dock";
@@ -176,13 +176,13 @@ function Fixture({ runtime, messages = [], onboarding }: Scene) {
           ...onboarding,
         } as Onboarding);
   return (
-    <OnboardingProvider onboarding={guest}>
+    <OnboardingContext.Provider value={guest}>
       <AomiRuntimeApiProvider value={api}>
         <AssistantRuntimeProvider runtime={native}>
           {composer}
         </AssistantRuntimeProvider>
       </AomiRuntimeApiProvider>
-    </OnboardingProvider>
+    </OnboardingContext.Provider>
   );
 }
 function open(scene: Scene = {}) {
@@ -555,23 +555,18 @@ describe("the list", () => {
   });
 
   it("says when stories take long, without calling it a failure", async () => {
-    vi.useFakeTimers();
-    try {
-      const view = open({ onboarding: { suggestions: [], loading: true } });
-      fireEvent.click(input());
-      act(() => vi.advanceTimersByTime(14_900));
-      expect(list()).toHaveTextContent("Reading today’s markets.");
-      act(() => vi.advanceTimersByTime(200));
-      expect(
-        screen.getAllByText("Today’s stories are taking a while."),
-      ).toHaveLength(2);
-      expect(screen.queryByText("Try again")).toBeNull();
-      expect(listed()).toContain("Compare lending rates");
-      view.rerender(<Fixture />);
-      expect(screen.queryByText(/Today’s stories/)).toBeNull();
-    } finally {
-      vi.useRealTimers();
-    }
+    const loading = { suggestions: [], loading: true };
+    const view = open({ onboarding: loading });
+    fireEvent.click(input());
+    expect(list()).toHaveTextContent("Reading today’s markets.");
+    await view.show({ onboarding: { ...loading, slow: true } });
+    expect(
+      screen.getAllByText("Today’s stories are taking a while."),
+    ).toHaveLength(2);
+    expect(screen.queryByText("Try again")).toBeNull();
+    expect(listed()).toContain("Compare lending rates");
+    await view.show({});
+    expect(screen.queryByText(/Today’s stories/)).toBeNull();
   });
 
   it("opens for a click or Tab, not for focus the page moves", async () => {
