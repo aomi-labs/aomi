@@ -111,6 +111,8 @@ try {
   });
   try {
     const context = await browser.newContext();
+    // A new browser would get onboarding instead of the ordinary home.
+    await context.addCookies([{ name: "aomi-seen", value: "1", url: origin }]);
     await context.addInitScript(() =>
       localStorage.setItem("aomi-cookie-consent", "declined"),
     );

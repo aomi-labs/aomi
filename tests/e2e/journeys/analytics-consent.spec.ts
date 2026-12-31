@@ -62,7 +62,7 @@ const serverConsent = async (page: Page) =>
 
 /** A visitor with no session, as an ad click arrives. */
 async function visit(page: Page, search: string) {
-  await page.context().clearCookies();
+  await page.context().clearCookies({ name: /^(?!aomi-seen)/ });
   await page.goto(`/${search}`);
   const widget = new WidgetPage(page);
   await widget.ready();
