@@ -1,0 +1,17 @@
+---
+"@aomi-labs/client": patch
+"@aomi-labs/account": patch
+"@aomi-labs/cli": patch
+"@aomi-labs/widget": patch
+---
+
+On-chain protection for agent wallets: a chain can check the wallet's rules
+itself, and the owner's own wallet signs what it doesn't run.
+
+- `aomi.account.protection` reads it, and prepares and submits each signature. A
+  commit with `owner_sign` takes `prepareCommit` and `submitCommit`.
+- The widget sets it up, asks for one signature after another, and says on the
+  Rules page who checks each rule. A trade the chain leaves to the owner, and
+  Send from a protected chain, are signed with the owner's wallet.
+- `aomi rules` names the protected chains and who checks each line, and
+  `aomi rules protection` prints the page to sign on.

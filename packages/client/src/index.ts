@@ -565,6 +565,7 @@ export type {
   AomiRuleCoverage,
   AomiRuleEntry,
   AomiRuleLimit,
+  AomiRuleChainUse,
   AomiRuleLimitCover,
   AomiRuleLimitDraft,
   AomiRulePer,

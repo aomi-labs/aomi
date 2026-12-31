@@ -273,27 +273,25 @@ describe("TransactionReview labels", () => {
 
   it("says a safety finding and the same simulation warning once", () => {
     const request = transactions(1);
-    show(
-      {
-        ...request,
-        transactionSafety: {
-          assessment: {
-            coverage: "generic",
-            findings: [
-              {
-                id: "f1",
-                severity: "warning",
-                message: "This contract is new.",
-              },
-            ],
-            limitations: [],
-          },
-          decision: { eligibility: "asks", reasonCode: "over_rule" },
-          authority: { eligibility: "eligible", reasonCode: "authority_valid" },
+    show({
+      ...request,
+      simulation: { ...simulation(), warnings: ["This contract is new."] },
+      transactionSafety: {
+        assessment: {
+          coverage: "generic",
+          findings: [
+            {
+              id: "f1",
+              severity: "warning",
+              message: "This contract is new.",
+            },
+          ],
+          limitations: [],
         },
-      } as unknown as WalletActionRequest,
-      { notices: ["This contract is new."] },
-    );
+        decision: { eligibility: "asks", reasonCode: "over_rule" },
+        authority: { eligibility: "eligible", reasonCode: "authority_valid" },
+      },
+    } as unknown as WalletActionRequest);
     expect(screen.getAllByText("This contract is new.")).toHaveLength(1);
     expect(
       screen.getByRole("button", { name: "Sign transaction" }),

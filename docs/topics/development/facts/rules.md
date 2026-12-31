@@ -6,6 +6,7 @@ area: development
 review_after_days: 30
 sources_of_truth:
   - packages/client/src/account/rules.ts
+  - packages/client/src/account/protection.ts
   - packages/client/src/commit-lifecycle.ts
   - packages/widget/src/account/rules/rules-page.tsx
   - packages/widget/src/account/rules/rule-change-card.tsx
@@ -16,6 +17,11 @@ sources_of_truth:
   - packages/widget/src/sidebar/activity/rules-check.tsx
   - packages/widget/src/commit/approval.tsx
   - packages/widget/src/commit/gas.tsx
+  - packages/widget/src/commit/use-owner-sign.ts
+  - packages/widget/src/account/protection/use-protection-flow.tsx
+  - packages/widget/src/account/protection/use-signing.ts
+  - packages/widget/src/account/protection/use-payload-signer.ts
+  - apps/owner-page/page.js
   - packages/cli/src/commands/rules.ts
 ---
 
@@ -57,8 +63,52 @@ Only the owner's own session (the Portal or a key-signed CLI session,
 `OWNER_SESSION` in `packages/account/src/policy.ts`) saves them. An OAuth
 `aomi:act` client, `aomi login` included, proposes a change instead: new rules, `instant_here` (Instant
 for itself, which always waits for the owner) or both. It reads its own request
-with `getChange`, and `ask_mode` on the rules is its own on that wallet. `on_chain`, `waiting`, `you_sign`
-and `sign` are part of the types and nothing in the clients shows them.
+with `getChange`, and `ask_mode` on the rules is its own on that wallet. In a `coverage`,
+`on_chain` names the chains that check that line themselves, `waiting` the ones
+the owner still has to sign for, and `you_sign` the ones where the owner signs
+every trade. A saved or previewed change lists the signatures it needs in `sign`.
+`per_chain` has what each chain counted itself; a chain that wasn't read is missing.
+
+## On-chain protection
+
+With protection a chain checks the rules itself and the owner's own wallet owns
+the agent wallet there. `aomi.account.protection` reads and changes it:
+
+| Call                            | Route                                              |
+| ------------------------------- | -------------------------------------------------- |
+| `get`                           | `GET /v1/account/wallets/:id/protection`           |
+| `prepare`, `submit`             | `POST …/protection/prepare`, `…/submit`            |
+| `prepareCommit`, `submitCommit` | `POST /v1/account/commits/:id/owner-sign[/submit]` |
+
+`prepare` answers a plan: every signature as a step, and in `next` the one thing
+to sign now. `submit` answers the plan with the following `next`. Every
+connection with the wallet reads protection; only the owner's own session
+prepares and submits. The CLI prints the page to sign on.
+
+- A chain is called protected only when its `state` is `on`, which the server
+  says after reading it from the chain. A signed step reads "Waiting for Base",
+  and the page reads again until it is live.
+- `usePayloadSigner` signs exactly the payload it got. An EVM wallet is on the
+  payload's chain first; a Solana transaction is signed and not sent.
+- `useSigning` asks for at most one signature a click. The sheet opens with a
+  `preview`, which leaves nothing open; the first click makes the plan. When what
+  it says changed in between, it is shown again and nothing is asked.
+- After a no in the wallet the step is red, the button is the same, and the line
+  above it is the server's `text`: what is true now.
+- A signature that never reached Aomi is kept and sent again on the next click.
+  An expired payload is prepared again with `continue`.
+- The owner picker leaves smart contract wallets out on EVM and says so.
+
+The Rules page has one line above Everywhere: off with Turn on, what waits for a
+signature with Continue, a chain that can't be read with Try again, or
+"Protected by on-chain rules on" with the chains and Manage. While protection is
+on, each rule says "On chain", "Aomi only" or which chains to sign for, and the
+other answer to "Runs without asking" is "You sign". A form says "Continue · 2
+signatures" when a chain checks the edit, and "Only Aomi checks this now" while
+protection is off. A server without the route shows none of this.
+
+`apps/owner-page` is a static folder an owner can open without Aomi. It lists the
+browser's wallets and asks for their address. It reads no chain and signs nothing.
 
 ## Rule changes
 
@@ -116,6 +166,13 @@ another wallet is active it is "Switch to Rabby", "Switch wallet" for a name ove
 12 characters, or "Switch account" within the same wallet. A rule change says
 Save. A `verdict` of `refuse` leaves only Reject request.
 
+A `verdict` of `owner` needs the owner's own wallet. The commit's `owner_sign`
+names it, and the button has its logo. A click prepares what is signed for that
+version of the commit; a commit that moved is read again and nothing is asked. A
+second signature takes a second click. Without `owner_sign` the button is off,
+because a tap never stands for the owner. Send from a protected chain works the
+same, and Cancel rejects the unsigned send.
+
 A trade over a limit says Sign once, split with Raise limit when its reasons
 carry a `raise`: raising that one limit is enough. Signing once lets this commit through and changes no rule. Raise
 limit opens that limit's form with the needed amount filled in; saving it changes
@@ -151,8 +208,9 @@ Outside a terminal it exits 3 with the reasons and signs nothing, even with
 `--yes`.
 
 `aomi rules` lists every place with what it used, and has `set`, `raise`,
-`remove`, `changes`, `approve` and `decline`. With the owner's own key a change
-is saved. Another sign-in files it, prints its page and exits 3.
+`remove`, `protection`, `changes`, `approve` and `decline`. With protection it names the
+chains and who checks each line. With the owner's own key a change
+is saved; when a chain checks it, the CLI prints the page to sign on and exits 3. Another sign-in files it, prints its page and exits 3.
 
 ## Commits and reviews
 

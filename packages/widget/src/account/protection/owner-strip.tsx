@@ -22,7 +22,7 @@ import { ownerWallets } from "./protection-model";
 const SEARCH_FROM = 6;
 const AOMI = "aomi";
 const slot =
-  "type-meta text-aomi-muted flex h-11 w-full min-w-0 items-center gap-3 px-4 text-left outline-none";
+  "type-meta text-aomi-muted flex h-11 w-full min-w-0 items-center gap-2 px-3 text-left outline-none";
 
 /** Who owns the agent wallet on each family; nothing there is Aomi. */
 export type Owners = Partial<Record<WalletFamily, AomiProtectionOwner>>;
@@ -154,7 +154,7 @@ function OwnerSlot({
   );
 }
 
-/** Both owners on one line. The one owner control: setup, Manage and the
+/** Both owners on one line, or two where a name would be cut. The one owner control: setup, Manage and the
  * wallet's settings all use it. */
 export function OwnerStrip({
   owners,
@@ -170,20 +170,20 @@ export function OwnerStrip({
   onPick?: PickOwner;
 }) {
   return (
-    <div
-      className={cn(
-        "divide-aomi-border grid divide-x",
-        families.length > 1 && "grid-cols-2",
-      )}
-    >
+    <div className="flex flex-wrap overflow-hidden">
       {families.map((family) => (
-        <OwnerSlot
+        // Each draws its left and top line; the outer ones are cut off.
+        <div
           key={family}
-          family={family}
-          owner={owners[family]}
-          signed={signed}
-          onPick={onPick}
-        />
+          className="border-aomi-border -mt-px -ml-px min-w-42 flex-1 border-t border-l"
+        >
+          <OwnerSlot
+            family={family}
+            owner={owners[family]}
+            signed={signed}
+            onPick={onPick}
+          />
+        </div>
       ))}
     </div>
   );

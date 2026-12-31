@@ -113,6 +113,17 @@ export type AomiRuleLimitCover = {
   left?: string;
   on_chain: string[];
   waiting: string[];
+  /** What each chain counted itself, read there. A chain that wasn't read is
+   * missing. */
+  per_chain?: AomiRuleChainUse[];
+};
+
+export type AomiRuleChainUse = {
+  chain: string;
+  used: string;
+  left: string;
+  /** When the chain was read (Unix seconds). */
+  read_at: number;
 };
 
 type RuleRowCover = {
@@ -434,6 +445,19 @@ function parseLimitCover(value: unknown): AomiRuleLimitCover {
     ...(left === undefined ? {} : { left }),
     on_chain: strings(cover.on_chain, "limit.on_chain"),
     waiting: strings(cover.waiting, "limit.waiting"),
+    ...(cover.per_chain == null
+      ? {}
+      : {
+          per_chain: list(cover.per_chain, "limit.per_chain").map((value) => {
+            const use = record(value, "limit.per_chain");
+            return {
+              chain: text(use.chain, "limit.per_chain.chain"),
+              used: text(use.used, "limit.per_chain.used"),
+              left: text(use.left, "limit.per_chain.left"),
+              read_at: Number(use.read_at),
+            };
+          }),
+        }),
   };
 }
 

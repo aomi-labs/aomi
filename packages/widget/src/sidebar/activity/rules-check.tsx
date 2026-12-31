@@ -38,11 +38,12 @@ export function RulesDetail({
   /** Where it runs: a limit of that chain has its logo. */
   chain?: string;
 }) {
-  const { reasons, checks } = rules;
+  const { title, reasons, checks } = rules;
   // Only it knows a token's logo.
   const catalog = useDisplayQuery(ruleCatalogQuery(useShellAomi())).data;
-  // A limit it is over shows its numbers, which say more than the sentence.
-  const said = ({ limit }: AomiRuleReason) =>
+  // The line above says it already, or a limit it is over shows its numbers.
+  const said = ({ limit, text }: AomiRuleReason) =>
+    text === title ||
     checks.some((check) => check.over && check.limit === limit);
   const over = checks.filter((check) => check.over);
   const within = checks.filter((check) => !check.over);

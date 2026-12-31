@@ -5,6 +5,7 @@
 import { chromium } from "@playwright/test";
 import { join } from "node:path";
 import { createHosts, required, root } from "./browser-hosts.mjs";
+import { protectionScreens } from "./protection-screens.mjs";
 import { walletScreens } from "./wallet-screens.mjs";
 
 const ports = { portal: 3460, upstream: 3462, portalUpstream: 3463 };
@@ -347,6 +348,14 @@ async function shoot(page, owner, wallet) {
     await settle(900);
   };
 
+  const wallets = walletScreens({
+    page,
+    portal,
+    owner,
+    post,
+    settle,
+    databaseUrl,
+  });
   const screens = {
     "page-empty": () => rulesWith(NONE),
     every: async () => {
@@ -605,13 +614,22 @@ async function shoot(page, owner, wallet) {
       await settle();
     },
     "trade-other-wallet": async () => signPage(await trade(ownTrade(TARGET))),
-    ...walletScreens({
+    ...wallets.screens,
+    ...protectionScreens({
+      ...wallets,
       page,
-      portal,
       owner,
+      evmOwner: fixtureKeys.evmAddress,
+      wallet,
       post,
       settle,
       databaseUrl,
+      sets: { NONE, SET, MANY },
+      save,
+      rulesPage,
+      trade,
+      spend,
+      signPage,
     }),
     // Last: from here on the browser's wallet is on its second account.
     "trade-switch": async () => {
@@ -719,6 +737,7 @@ try {
     pageOrigin: portal,
     challengeOrigin: portal,
     privateKeys: fixtureKeys.evm,
+    fakeProtection: true,
   }).catch(async (error) => {
     await page.screenshot({ path: join(output, "sign-in-failed.png") });
     throw error;

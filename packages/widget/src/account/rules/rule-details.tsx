@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import {
   limitUse,
   perWords,
@@ -15,7 +15,11 @@ import { AomiButton } from "@/ui/aomi/button";
 import { Fact, Facts } from "@/ui/aomi/fact";
 import { ScrollRows } from "@/ui/aomi/scroll-rows";
 import { useProtected } from "@/account/protection/protection-context";
-import { Held, type Cover } from "@/account/protection/protection-marks";
+import {
+  Held,
+  Shield,
+  type Cover,
+} from "@/account/protection/protection-marks";
 import { ChainMark, PlaceMark, RuleTokenMark } from "./rule-marks";
 import {
   chainNames,
@@ -165,7 +169,31 @@ const sameCover = (limits: readonly LimitView[]): Cover => ({
   waiting: [...new Set(limits.flatMap(({ cover }) => cover.waiting))],
 });
 
-const Chains = ({ chains }: { chains: readonly string[] }) => (
+/** A limit's chains, with what each one counted itself. */
+const EachChain = ({ view: { limit, cover } }: { view: LimitView }) => (
+  <Chains
+    chains={[...cover.on_chain, ...cover.waiting]}
+    aside={(chain) => {
+      const use = cover.per_chain?.find((one) => one.chain === chain);
+      return use ? (
+        <>
+          <span className="type-meta text-aomi-muted tabular-nums">
+            {grouped(use.used)} of {grouped(limit.amount)}
+          </span>
+          <UseBar use={limitUse(limit, use) ?? 0} className="w-16" />
+        </>
+      ) : null;
+    }}
+  />
+);
+
+const Chains = ({
+  chains,
+  aside,
+}: {
+  chains: readonly string[];
+  aside?: (chain: string) => ReactNode;
+}) => (
   <ScrollRows rows={4} label="Chains">
     {chains.map((chain) => (
       <div
@@ -173,7 +201,10 @@ const Chains = ({ chains }: { chains: readonly string[] }) => (
         className="type-row flex min-h-10 items-center gap-2 font-normal"
       >
         <ChainMark chain={chain} />
-        {tokenChainLabel(chain)}
+        <span className="min-w-0 flex-1 truncate">
+          {tokenChainLabel(chain)}
+        </span>
+        {aside?.(chain)}
       </div>
     ))}
   </ScrollRows>
@@ -233,7 +264,7 @@ export function LimitDetail({
             title={chains.length > 1 ? "On each chain" : "On chain"}
             side={side(view.cover)}
           >
-            <Chains chains={[...chains, ...view.cover.waiting]} />
+            <EachChain view={view} />
           </DetailSection>
         ) : null}
       </Columns>
@@ -302,7 +333,7 @@ export function EntryDetail({
 /** The Everywhere limits this row's tokens count toward; all of them for a
  * row without a limit of its own. */
 function EverywhereLeft({
-  view: { kind, limits },
+  view: { kind, entry, limits },
   rules,
   catalog,
 }: {
@@ -326,19 +357,30 @@ function EverywhereLeft({
         {shown.map(({ limit, cover }) => {
           const twice =
             shown.filter((one) => one.limit.token === limit.token).length > 1;
+          const symbol = tokenLabel(limit.token, catalog);
+          const per = twice ? ` ${perWords(limit.per)}` : null;
+          const here = cover.per_chain?.filter(({ chain }) =>
+            entry.chains.includes(chain),
+          );
           return (
-            <Fact
-              key={limit.id}
-              label={
-                cover.left === undefined ? "At most" : "Left on all chains"
-              }
-            >
-              {grouped(cover.left ?? limit.amount)}{" "}
-              {tokenLabel(limit.token, catalog)}
-              {twice || cover.left === undefined
-                ? ` ${perWords(limit.per)}`
-                : null}
-            </Fact>
+            <Fragment key={limit.id}>
+              <Fact
+                label={
+                  cover.left === undefined ? "At most" : "Left on all chains"
+                }
+              >
+                {grouped(cover.left ?? limit.amount)} {symbol}
+                {cover.left === undefined ? ` ${perWords(limit.per)}` : per}
+              </Fact>
+              {here?.map(({ chain, left }) => (
+                <Fact key={chain} label={`Left on ${tokenChainLabel(chain)}`}>
+                  <span className="inline-flex items-center gap-1.5">
+                    {grouped(left)} {symbol}
+                    {per} <Shield is="on" />
+                  </span>
+                </Fact>
+              ))}
+            </Fragment>
           );
         })}
       </Facts>

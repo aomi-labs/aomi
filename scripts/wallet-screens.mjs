@@ -159,7 +159,8 @@ export function walletScreens({
     await page.route("**/v1/account/connections", (route) =>
       route.fulfill({ json: { connections: CONNECTIONS } }),
     );
-    await store({ wallets: [trading], balances: BALANCES, ...seed });
+    // Null: as they are.
+    if (seed) await store({ wallets: [trading], balances: BALANCES, ...seed });
     await page.goto(`${portal}/?settings=account`);
     await page.getByText("Agent wallets", { exact: true }).waitFor();
     await button(/^Manage Trading/).waitFor();
@@ -214,7 +215,7 @@ export function walletScreens({
     ],
     pending: ["svm"],
   };
-  return {
+  const screens = {
     wallets: () => account(),
     "wallets-making": () =>
       account({ wallets: [trading, fresh], makingMs: NEVER }),
@@ -289,4 +290,5 @@ export function walletScreens({
       await settle(600);
     },
   };
+  return { screens, store, trading, balances: BALANCES, manage };
 }

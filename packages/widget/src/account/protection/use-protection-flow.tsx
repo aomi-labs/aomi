@@ -115,7 +115,11 @@ export function useProtectionFlow({
     signing.clear();
     setView(next);
   };
-  const close = () => show(null);
+  const close = () => {
+    // Stopped halfway: the page says which rules still wait.
+    if (view?.at === "sign") void read().catch(() => undefined);
+    show(null);
+  };
   /** Shows what an action takes. Nothing is made before the first signature. */
   const start = async (
     action: ProtectionAction,

@@ -277,19 +277,18 @@ export class FakeWalletRules {
       revision: this.revision,
       rules: this.rules,
       coverage: {
-        everywhere: everywhere.map((limit) =>
-          cover(
-            limit,
-            limit.per === "transaction"
-              ? undefined
-              : chain?.cover(
-                  chain.all.filter((one) =>
-                    tokenChains(limit.token).includes(one),
-                  ),
-                  (held) => chain.limitHeld(held, limit),
-                ),
-          ),
-        ),
+        everywhere: everywhere.map((limit) => {
+          if (!chain || limit.per === "transaction") return cover(limit);
+          const held = chain.cover(
+            chain.all.filter((one) => tokenChains(limit.token).includes(one)),
+            (held) => chain.limitHeld(held, limit),
+          );
+          const per_chain = chain.perChain(held.on_chain, limit);
+          return {
+            ...cover(limit, held),
+            ...(per_chain.length ? { per_chain } : {}),
+          };
+        }),
         apps: apps.map((entry) => ({
           app: entry.who,
           name: nameOf("app", entry),
@@ -380,6 +379,35 @@ export class FakeWalletRules {
       rules: this.read(),
       sign: waits ? [] : preview.sign,
     };
+  }
+
+  /** A change that is not one of the rules: protection on or off. */
+  tell(title: string, place: string, to: string) {
+    const now = seconds();
+    const change: AomiRuleChange = {
+      id: `${this.prefix}${String(this.log.length + 1).padStart(12, "0")}`,
+      wallet: this.wallet,
+      state: "applied",
+      by: { kind: "owner", name: "You" },
+      note: null,
+      base: this.revision,
+      made_at: now,
+      expires_at: null,
+      decided_at: now,
+      lines: [
+        {
+          text: `${title}: ${to}, ${place}`,
+          looser: false,
+          title,
+          place,
+          from: null,
+          to,
+          mark: {},
+        },
+      ],
+      sign: [],
+    };
+    this.log.push({ change, next: this.rules });
   }
 
   /** A connection's request: new rules, Instant for itself, or both. */

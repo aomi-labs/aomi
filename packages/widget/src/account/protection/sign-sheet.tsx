@@ -68,7 +68,7 @@ function StepRow({
   const Icon = PART_ICONS[step.part] ?? ShieldCheckIcon;
   const chain = tokenChainLabel(step.chain);
   const live = done || step.state === "active" || step.state === "ended";
-  const signed = step.state === "signed" || step.state === "sent";
+  const signed = !live && (step.state === "signed" || step.state === "sent");
   return (
     <div
       data-step={step.id}
@@ -90,7 +90,7 @@ function StepRow({
         phases={PHASES}
         at={live || signed ? 2 : current ? 1 : 0}
         // Signed is not active: it still waits for the chain.
-        moving={signed || (current && step.state !== "rejected")}
+        moving={signed || (!live && current && step.state !== "rejected")}
         wrong={step.state === "rejected"}
       />
     </div>

@@ -183,6 +183,27 @@ describe("reading rules", () => {
     expect(parseRules(RULES)).not.toHaveProperty("ask_mode");
   });
 
+  it("reads what each chain counted, and leaves a chain nobody read out", () => {
+    const chained = structuredClone(RULES);
+    const use = {
+      chain: "eip155:8453",
+      used: "50",
+      left: "150",
+      read_at: 1_700_000_000,
+    };
+    Object.assign(chained.coverage.everywhere[0]!, { per_chain: [use] });
+    expect(parseRules(chained).coverage.everywhere[0]!.per_chain).toEqual([
+      use,
+    ]);
+    expect(parseRules(RULES).coverage.everywhere[0]).not.toHaveProperty(
+      "per_chain",
+    );
+    Object.assign(chained.coverage.everywhere[0]!, {
+      per_chain: [{ chain: "eip155:8453" }],
+    });
+    expect(() => parseRules(chained)).toThrow("limit.per_chain.used");
+  });
+
   it("keeps a word it does not know, and its text", () => {
     const newer = structuredClone(RULES);
     newer.rules.apps[0]!.access = "sometimes";

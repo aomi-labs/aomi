@@ -374,6 +374,17 @@ describe("turning protection on", () => {
     expect(asked).toHaveLength(2);
   });
 
+  it("closed halfway, says which rules still need a signature", async () => {
+    await setUp();
+    await press("Sign 1 of 2");
+    await screen.findByRole("button", { name: "Sign 2 of 2" });
+    await press("Cancel");
+    expect(await line()).toHaveTextContent("to finish protection");
+    const everywhere = screen.getByRole("region", { name: "Everywhere" });
+    await waitFor(() => expect(everywhere).toHaveTextContent("Sign Base"));
+    expect(everywhere).not.toHaveTextContent("On Base");
+  });
+
   it("switches the account first and signs on the next click", async () => {
     await setUp();
     act(() => setKit({ identity: { ...identity(), address: second.address } }));
@@ -468,6 +479,21 @@ describe("turning protection on", () => {
 });
 
 describe("a protected wallet", () => {
+  it("says what each chain counted itself, and leaves out one it can’t read", async () => {
+    on([BASE, ARBITRUM]);
+    protection.count(BASE, "usdc", 60);
+    protection.seed({ unread: [ARBITRUM] });
+    page();
+    const everywhere = await screen.findByRole("region", {
+      name: "Everywhere",
+    });
+    await waitFor(() => expect(everywhere).toHaveTextContent("On each chain"));
+    fireEvent.click(within(everywhere).getByRole("button", { name: /USDC/ }));
+    const chains = await screen.findByRole("region", { name: "On each chain" });
+    expect(chains).toHaveTextContent("Base60 of 200");
+    expect(chains).toHaveTextContent(/Arbitrum(?!\d)/);
+  });
+
   it("changes a limit with one signature a chain", async () => {
     on([BASE, ARBITRUM]);
     page();

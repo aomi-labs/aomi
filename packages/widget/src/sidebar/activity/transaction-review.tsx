@@ -165,7 +165,6 @@ export function TransactionReview({
   approveHref,
   connect,
   note,
-  notices = [],
   rejectDisabled = false,
   onDismiss,
   status,
@@ -196,8 +195,6 @@ export function TransactionReview({
   connect?: ConnectAction;
   /** One line above the actions, e.g. who signs after approval. */
   note?: string;
-  /** Warnings the commit itself carries, shown with the simulation's. */
-  notices?: readonly string[];
   rejectDisabled?: boolean;
   onDismiss?: () => void;
   status?: string;
@@ -283,7 +280,6 @@ export function TransactionReview({
             ? finding.message
             : [],
       ),
-      ...notices,
       ...(serviceAction === null && eligibility?.reason
         ? [eligibility.reason]
         : []),

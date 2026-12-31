@@ -26,7 +26,7 @@ the edge (`aomi-edge-dev-1`) and the portal BFF (`aomi-bff-dev-1`,
 
 `pnpm run screens:rules` (with the two database variables above) starts the
 fake upstream, a production Portal and the edge Worker, signs in, and shoots
-every rules and agent wallet screen in light, dark and phone width into
+every rules, protection and agent wallet screen in light, dark and phone width into
 `output/playwright/rules-screens/`. Name screens to shoot only those
 (`pnpm run screens:rules changes ask`), add `--no-build` to reuse the Portal
 build and `--keep` to leave the servers up. `AOMI_CHROMIUM_PATH` picks another

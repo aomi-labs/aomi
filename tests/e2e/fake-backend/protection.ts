@@ -290,6 +290,21 @@ export class FakeProtection {
       },
     };
   }
+  /** What each of `among` counted itself for `limit`. One that can't be read
+   * is left out. */
+  perChain(among: string[], limit: AomiRuleLimitDraft) {
+    return among.flatMap((chain) => {
+      const live = this.on(chain);
+      if (!live || this.unread.includes(chain)) return [];
+      const used = live.used.get(limit.token) ?? 0;
+      return {
+        chain,
+        used: String(used),
+        left: String(Math.max(0, Number(limit.amount) - used)),
+        read_at: live.readAt,
+      };
+    });
+  }
   count(chain: string, token: string, amount: number) {
     const live = this.on(chain);
     if (live) live.used.set(token, (live.used.get(token) ?? 0) + amount);
@@ -474,8 +489,19 @@ export class FakeProtection {
         readAt: seconds(),
       });
     }
-    if (this.plan?.steps.every(({ state }) => state === "active"))
+    if (this.plan?.steps.every(({ state }) => state === "active")) {
+      const { action, steps } = this.plan;
+      const place = names([...new Set(steps.map(({ chain }) => chain))]);
       this.plan = null;
+      if (action.kind === "owner")
+        this.rules.tell("Owner", place, "Another wallet");
+      else if (action.kind !== "rules")
+        this.rules.tell(
+          "On-chain protection",
+          place,
+          action.kind === "on" ? "On" : "Off",
+        );
+    }
   }
 
   private ownerFor(owners: AomiProtectionOwners, chain: string) {
