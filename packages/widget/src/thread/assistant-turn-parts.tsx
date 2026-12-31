@@ -9,7 +9,6 @@ import {
 } from "@assistant-ui/react";
 import {
   selectTaskRuns,
-  useChatViewFlag,
   useOptionalAomiRuntime,
   useThreadTaskRuns,
   walletContinuationPending,
@@ -45,7 +44,6 @@ import {
   onlyExplores,
   validNext,
 } from "@/frame/guided-next";
-import { OFFER_SIGN_IN } from "./reply-markdown";
 import { ReplyPromptsEnabled, ReplySendBlocked } from "./reply-prompts";
 import { ScheduledCard } from "@/scheduled/cards";
 import { parseToolResultRecord } from "./tool-result";
@@ -681,7 +679,6 @@ function GuestAnswer({
   block?: GuidedBlock | null;
 }) {
   const guest = useOnboarding();
-  const [dismissed] = useChatViewFlag("guest-invite-dismissed", false);
   const explore = useContext(ExploreIdeas);
   const enabled = useContext(ReplyPromptsEnabled);
   const blocked = useContext(ReplySendBlocked);
@@ -696,20 +693,13 @@ function GuestAnswer({
       Back to home
     </AomiButton>
   );
-  // The answer's own closing invitation, unless the guest put it away.
-  const invited =
-    !block &&
-    !dismissed &&
-    OFFER_SIGN_IN.test(
-      text
-        .trim()
-        .split(/\n\s*\n/)
-        .at(-1)!,
-    );
+  // A plain answer may bring its own invitation.
   const signUp = guest &&
     enabled &&
     !blocked &&
-    (block && result ? onlyExplores(result.action, block) : !invited) && (
+    (block
+      ? !result || onlyExplores(result.action, block)
+      : !text.includes("{{offer_sign_in")) && (
       <Invite onInvite={guest.onInvite}>{exit}</Invite>
     );
   if (!block || !result)

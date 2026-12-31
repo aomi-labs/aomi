@@ -582,7 +582,7 @@ test("a guest can explore a card, ask for help and open sign-in from a plain rep
   await expect(widget.messageList).toContainText(reply);
   await expect(button(page, "Sign up to continue")).toHaveCount(1);
   await button(page, "Keep exploring").click();
-  await expect(button(page, "Sign up to continue")).toBeVisible();
+  await expect(button(page, "Back to home")).toBeVisible();
   expect(agent.requestsSince(before, "chat.start")).toHaveLength(0);
   expect(agent.requestsSince(before, "chat.action")).toHaveLength(0);
   expect(agent.sessions().map(({ id }) => id)).toEqual([thread]);
