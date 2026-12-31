@@ -642,6 +642,12 @@ const commands = {
         ],
         rules.remove,
       ),
+      protection: command(
+        "Which chains check the rules, and where you sign for them",
+        rulesFlags,
+        [],
+        rules.protection,
+      ),
       changes: command(
         "What changed, and who changed it",
         rulesFlags,

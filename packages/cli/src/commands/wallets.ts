@@ -75,7 +75,7 @@ export async function list(flags: Flags): Promise<void> {
   const [wallets, agent] = await Promise.all([
     aomi.account.wallets.list(),
     aomi.auth.mode === "guest"
-      ? { pause_all: false, wallets: [] }
+      ? { pause_all: false, wallets: [], deposits_stopped: [] as AomiWalletFamily[] }
       : aomi.account.wallets.agentWallets({ includeDelegations: true }),
   ]);
   const keys = agent.wallets.filter((wallet) => wallet.delegation);

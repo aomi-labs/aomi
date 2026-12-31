@@ -131,6 +131,7 @@ export async function signInThroughUi(
     rabbyPrivateKey?: string;
     svmSecretKey?: string;
     rejectSignatures?: boolean;
+    fakeProtection?: boolean;
     navigate?: boolean;
     /** Page to open first; the portal root unless set. */
     path?: string;
@@ -145,6 +146,7 @@ export async function signInThroughUi(
     rabbyPrivateKey: input.rabbyPrivateKey,
     svmSecretKey: input.svmSecretKey,
     rejectSignatures: input.rejectSignatures,
+    fakeProtection: input.fakeProtection,
   });
   if (input.navigate !== false) {
     await page.goto(`${input.pageOrigin}${input.path ?? ""}`, {

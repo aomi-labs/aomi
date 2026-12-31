@@ -9,6 +9,7 @@ import {
   tokenChainLabel,
   type Aomi,
   type AomiAgentWallet,
+  type AomiProtection,
   type AomiRuleAction,
   type AomiRuleCatalog,
   type AomiRuleChange,
@@ -58,31 +59,118 @@ const changeLines = (change: Pick<AomiRuleChange, "lines">) =>
 const chainsOf = (chains: readonly string[]) =>
   chains.map(tokenChainLabel).join(", ");
 
+/** The wallet's protection as the CLI shows it. `null`: there is none to show. */
+type Shown = AomiProtection | "unread" | null;
+
+const chainsIn = (
+  protection: Shown,
+  has: (state: AomiProtection["chains"][number]["state"]) => boolean,
+) =>
+  protection && protection !== "unread"
+    ? protection.chains.filter(({ state }) => has(state))
+    : [];
+/** Only a chain that was read counts as protected. */
+const protectedOn = (protection: Shown) =>
+  chainsIn(protection, (state) => state === "on").map(({ chain }) => chain);
+
+/** What is true of the protection, one line each; nothing while it is off. */
+export function protectionLines(protection: Shown, url: string): string[] {
+  if (!protection) return [];
+  if (protection === "unread")
+    return [`This sign-in can't read on-chain protection: ${url}`];
+  const steps = protection.open?.steps ?? [];
+  const chains = (...states: string[]) => [
+    ...new Set(
+      steps
+        .filter(({ state }) => states.includes(state))
+        .map(({ chain }) => chain),
+    ),
+  ];
+  const unsigned = chains("todo", "asked", "rejected");
+  const sent = chains("signed", "sent");
+  return [
+    ...chainsIn(protection, (state) => state === "unread").map(
+      ({ text }) => text,
+    ),
+    ...(unsigned.length ? [`Sign for ${chainsOf(unsigned)}: ${url}`] : []),
+    ...(!unsigned.length && sent.length
+      ? [`Waiting for ${chainsOf(sent)}`]
+      : []),
+  ];
+}
+
+/** Who checks a line, once protection is on somewhere. */
+const checkedBy = (
+  { on_chain, waiting }: { on_chain: string[]; waiting: string[] },
+  all = "on chain",
+) =>
+  waiting.length
+    ? `sign for ${chainsOf(waiting)}`
+    : on_chain.length
+      ? all
+      : "Aomi only";
+
 /** Every place with what runs there, its limits and what they used. */
-export function rulesLines(rules: AomiRules): string[] {
+export function rulesLines(
+  rules: AomiRules,
+  protection: Shown = null,
+  url = "",
+): string[] {
   const { everywhere, apps, addresses, other_apps } = rules.coverage;
+  const on = protectedOn(protection);
+  const shown =
+    chainsIn(protection, (state) => state !== "off" && state !== "unread")
+      .length > 0;
   const rows: string[][] = [];
   const add = (
     place: string,
     access: string | undefined,
     limits: readonly AomiRuleLimitCover[],
+    by?: Parameters<typeof checkedBy>[0],
+    each?: string,
   ) => {
     const lines = [
-      ...(access ? [[access, ""]] : []),
-      ...limits.map(({ text, used }) => [text, used ? `${used} used` : ""]),
+      ...(access ? [[access, "", by ? checkedBy(by) : ""]] : []),
+      ...limits.map((limit) => [
+        limit.text,
+        limit.used ? `${limit.used} used` : "",
+        checkedBy(limit, each),
+      ]),
     ];
-    lines.forEach((line, at) => rows.push([at ? "" : place, ...line]));
+    lines.forEach((line, at) =>
+      rows.push([at ? "" : place, ...line.slice(0, shown ? 3 : 2)]),
+    );
   };
-  add("Everywhere", everywhere.length ? undefined : "No limit", everywhere);
+  add(
+    "Everywhere",
+    everywhere.length ? undefined : "No limit",
+    everywhere,
+    undefined,
+    on.length > 1 ? "on chain, each chain" : undefined,
+  );
   for (const { name, access, chains, limits } of apps)
-    add(name, `${access.text} · ${chainsOf(chains)}`, limits);
+    add(name, `${access.text} · ${chainsOf(chains)}`, limits, access);
   add("Other apps", other_apps.text, []);
   for (const { address, name, access, chains, limits } of addresses)
-    add(name ?? address, `${access.text} · ${chainsOf(chains)}`, limits);
-  add("New addresses", "Asks you first", []);
+    add(
+      name ?? address,
+      `${access.text} · ${chainsOf(chains)}`,
+      limits,
+      access,
+    );
+  add(
+    "New addresses",
+    on.length ? `You sign on ${chainsOf(on)}` : "Asks you first",
+    [],
+  );
   const { waiting, wallet } = rules;
   return [
-    `${wallet.name}${wallet.standing === "active" ? "" : ` · ${wallet.standing}`}`,
+    [
+      wallet.name,
+      ...(wallet.standing === "active" ? [] : [wallet.standing]),
+      ...(on.length ? [`protected on ${chainsOf(on)}`] : []),
+    ].join(" · "),
+    ...protectionLines(protection, url).map((line) => `  ${line}`),
     ...table(rows).map((row) => `  ${row}`),
     ...(waiting?.expires_at
       ? [
@@ -131,8 +219,38 @@ export async function list(flags: Flags): Promise<void> {
       continue;
     }
     if (index) out();
-    rulesLines(rules).forEach((line) => out(line));
+    rulesLines(rules, await protectionOf(aomi, id), rulesUrl(flags)).forEach(
+      (line) => out(line),
+    );
   }
+}
+
+/** Where the owner signs. The CLI never does. */
+const rulesUrl = (flags: ConnectFlags) => `${baseUrlOf(flags)}/rules`;
+
+/** An older server has no protection; a sign-in that can't read it is told so. */
+async function protectionOf(aomi: Aomi, id: string): Promise<Shown> {
+  try {
+    return await aomi.account.protection.get(id);
+  } catch (error) {
+    if (error instanceof AomiApiError && error.status === 404) return null;
+    if (notOwner(error)) return "unread";
+    throw error;
+  }
+}
+
+/** `aomi rules protection`: which chains check the rules, and where to sign. */
+export async function protection(flags: Flags): Promise<void> {
+  const aomi = await connect(flags);
+  const held = await protectionOf(aomi, await walletOf(aomi, flags));
+  if (flags.json) return json(held);
+  const on = protectedOn(held);
+  const lines = protectionLines(held, rulesUrl(flags));
+  if (on.length) out(`Protected on ${chainsOf(on)}`);
+  else if (!lines.length)
+    out(held ? "On-chain protection is off" : "No on-chain protection here");
+  lines.forEach((line) => out(plain(line)));
+  if (held && held !== "unread") out(`Change it at ${rulesUrl(flags)}`);
 }
 
 /** `aomi rules changes`: what changed, and who did it. */
@@ -259,7 +377,9 @@ async function change(
       return refusal(error, baseUrlOf(flags));
     });
   const filed = result.status === "waiting" ? result.rules.waiting : null;
-  if (filed) process.exitCode = 3;
+  // Saved, but a chain has the old rules until the owner signed.
+  const signs = [...new Set(result.sign.map(({ chain }) => chain))];
+  if (filed || signs.length) process.exitCode = 3;
   if (flags.json) return json(result);
   if (filed) {
     out("Waiting for you");
@@ -267,6 +387,7 @@ async function change(
     return out(`Save or reject it at ${changeUrl(flags, filed.id)}`);
   }
   out(result.status === "unchanged" ? "No change" : "Saved");
+  if (signs.length) out(`Sign for ${chainsOf(signs)}: ${rulesUrl(flags)}`);
   rulesLines(result.rules).forEach((line) => out(line));
 }
 

@@ -2204,6 +2204,7 @@ describe("aomi rules", () => {
   const paths = {
     wallets: "GET /v1/account/agent-wallets",
     rules: `GET ${at}`,
+    protection: `GET /v1/account/wallets/${WALLET}/protection`,
     write: `POST ${at}`,
     propose: `POST ${at}/propose`,
     changes: `GET ${at}/changes`,
@@ -2244,6 +2245,8 @@ describe("aomi rules", () => {
       wallets: [wallet(WALLET, "Trading", null), wallet("archived", "Old", 5)],
     };
     routes[paths.rules] = body;
+    // An older server.
+    routes[paths.protection] = fail(404, "not_found");
     routes[paths.write] = saved;
     routes[paths.catalog] = catalog;
     routes[paths.change] = change;
@@ -2269,6 +2272,138 @@ describe("aomi rules", () => {
       "",
     ]);
     expect(requests.some((r) => r.key.includes("archived"))).toBe(false);
+  });
+
+  describe("with on-chain protection", () => {
+    const chain = (id: string, state: string, text = "") => ({
+      chain: id,
+      state,
+      text,
+      offered: true,
+      why_not: null,
+      read_at: 1,
+      parts: [],
+    });
+    const protection = (extra: object = {}) => ({
+      wallet: body.wallet,
+      revision: 3,
+      text: "",
+      owners: {
+        evm: { address: `0x${"7a".repeat(20)}`, name: "Rabby" },
+        solana: null,
+      },
+      chains: [chain(BASE_ID, "on"), chain(SOLANA_ID, "off")],
+      open: null,
+      ...extra,
+    });
+    const covered = {
+      ...body,
+      coverage: {
+        ...body.coverage,
+        everywhere: [{ ...body.coverage.everywhere[0]!, on_chain: [BASE_ID] }],
+        apps: [
+          {
+            ...body.coverage.apps[0]!,
+            access: { ...access("run"), on_chain: [BASE_ID] },
+          },
+        ],
+      },
+    };
+    const open = (state: string) => ({
+      id: "p1",
+      kind: "on",
+      revision: 3,
+      lines: [],
+      notes: [],
+      steps: [
+        {
+          id: "s1",
+          chain: SOLANA_ID,
+          part: "roles",
+          title: "Spending and apps",
+          text: "",
+          lines: [],
+          state,
+          signer: SOLANA_ID,
+          error: null,
+        },
+      ],
+      next: null,
+      done: false,
+      text: "",
+    });
+
+    it("says where it is on, and who checks each line", async () => {
+      routes[paths.rules] = covered;
+      routes[paths.protection] = protection();
+      const { stdout } = await rules();
+      expect(stdout.split("\n").slice(0, 6)).toEqual([
+        "Trading · protected on Base",
+        "  Everywhere     Spend 200 USDC a week       85 used  on chain",
+        "  Aave           Runs without asking · Base           on chain",
+        "                 Spend 100 USDC a week       40 used  Aomi only",
+        "  Other apps     Runs without asking",
+        "  New addresses  You sign on Base",
+      ]);
+    });
+
+    it.each([
+      ["todo", /Sign for Solana: \S+\/rules/],
+      ["sent", /Waiting for Solana/],
+    ])("never calls a chain protected that is %s", async (state, says) => {
+      routes[paths.protection] = protection({
+        chains: [chain(BASE_ID, "off"), chain(SOLANA_ID, "waiting")],
+        open: open(state),
+      });
+      const { stdout } = await rules();
+      expect(stdout).toMatch(says);
+      expect(stdout).not.toMatch(/protected on/i);
+      expect((await rules("protection")).stdout).toMatch(says);
+    });
+
+    it("says when a chain or all of it can't be read", async () => {
+      routes[paths.protection] = protection({
+        chains: [chain(BASE_ID, "unread", "Can't check Base right now")],
+      });
+      expect((await rules()).stdout).toContain("Can't check Base right now");
+      routes[paths.protection] = fail(403, "scope_denied");
+      const { code, stdout } = await rules();
+      expect(code).toBe(0);
+      expect(stdout).toContain("This sign-in can't read on-chain protection");
+      expect(stdout).toContain("Runs without asking");
+    });
+
+    it("prints the page to sign on after an edit a chain checks, and never signs", async () => {
+      routes[paths.write] = {
+        ...saved,
+        sign: [{ chain: BASE_ID, part: "spending", text: "Sign Base" }],
+      };
+      const { code, stdout } = await rules(
+        "set",
+        "everywhere",
+        "300",
+        "usdc",
+        "week",
+      );
+      expect(code).toBe(3);
+      expect(stdout).toMatch(/Saved\nSign for Base: \S+\/rules/);
+      expect(requests.some(({ key }) => /prepare|submit/.test(key))).toBe(
+        false,
+      );
+    });
+
+    it("says off, or that there is none", async () => {
+      routes[paths.protection] = protection({
+        chains: [chain(BASE_ID, "off")],
+      });
+      expect((await rules("protection")).stdout).toMatch(
+        /On-chain protection is off\nChange it at \S+\/rules/,
+      );
+      routes[paths.protection] = fail(404, "not_found");
+      expect((await rules("protection")).stdout).toBe(
+        "No on-chain protection here\n",
+      );
+    });
   });
 
   it.each<[string, string[], object]>([

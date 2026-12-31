@@ -1,5 +1,6 @@
 import { createRequire } from "node:module";
 import type { Page } from "@playwright/test";
+import type { TypedDataDefinition } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 
 const portalRequire = createRequire(
@@ -109,6 +110,9 @@ export async function installHostedWallet(
   });
 }
 
+const isLoopback = (origin: string) =>
+  ["127.0.0.1", "localhost"].includes(new URL(origin).hostname);
+
 type BrowserWallet = Awaited<ReturnType<typeof installWallet>>;
 
 /** Pages that already carry a fixture wallet; a page installs one only once. */
@@ -141,9 +145,14 @@ async function installWallet(
     rabbyPrivateKey?: string;
     svmSecretKey?: string;
     rejectSignatures?: boolean;
+    /** Against the fake backend only: the EVM wallet switches chains, and signs
+     * the messages that backend makes up for on-chain protection. */
+    fakeProtection?: boolean;
   },
 ) {
   const family = options.family;
+  if (options.fakeProtection && !isLoopback(options.pageOrigin))
+    throw new Error("Only a local Portal may ask for protection signatures");
   const chainId = options.chainId ?? 84532;
   const accounts =
     family === "evm"
@@ -157,14 +166,16 @@ async function installWallet(
       : undefined;
   const blocked: string[] = [];
   let signatures = 0;
+  let rejects = 0;
 
   await page.exposeBinding(
     "__aomiHostedWallet",
     async (
       { frame },
       request: {
-        kind: "evm-sign" | "svm-sign" | "blocked";
+        kind: "evm-sign" | "evm-typed" | "svm-sign" | "blocked";
         message?: string;
+        signer?: string;
         method?: string;
       },
     ) => {
@@ -178,6 +189,25 @@ async function installWallet(
         );
       }
       const message = request.message ?? "";
+      if (request.kind === "evm-typed") {
+        const typed = JSON.parse(message) as TypedDataDefinition;
+        const signer = [...accounts, ...(rabby ? [rabby] : [])].find(
+          ({ address }) =>
+            address.toLowerCase() === request.signer?.toLowerCase(),
+        );
+        if (
+          !options.fakeProtection ||
+          typed.domain?.name !== "Fake protection" ||
+          !signer
+        )
+          throw new Error("Only the fake backend's own messages may be signed");
+        if (rejects > 0) {
+          rejects--;
+          throw new Error("User rejected the request.");
+        }
+        signatures++;
+        return (signer as ReturnType<typeof evmAccount>).signTypedData(typed);
+      }
       if (options.rejectSignatures) {
         throw new Error("User rejected the wallet signature");
       }
@@ -224,12 +254,15 @@ async function installWallet(
   );
 
   await page.addInitScript(
-    ({ family, addresses: own, rabbyAddress, chainId }) => {
+    ({ family, addresses: own, rabbyAddress, chainId: first, local }) => {
       type WalletBridge = (request: {
         kind: string;
         message?: string;
+        signer?: string;
         method?: string;
       }) => Promise<unknown>;
+      // Pinned, unless the page is a local one with the fake backend.
+      let chainId = first;
       const bridge = (window as unknown as { __aomiHostedWallet: WalletBridge })
         .__aomiHostedWallet;
       const memory = (key: string) => {
@@ -304,6 +337,18 @@ async function installWallet(
             )
               return [{ parentCapability: "eth_accounts", caveats: [] }];
             if (method === "wallet_getCapabilities") return {};
+            if (method === "wallet_switchEthereumChain" && local) {
+              const next = (params?.[0] as { chainId: string }).chainId;
+              chainId = Number(next);
+              emit("chainChanged", next);
+              return null;
+            }
+            if (method === "eth_signTypedData_v4" && local)
+              return bridge({
+                kind: "evm-typed",
+                signer: String(params?.[0]),
+                message: String(params?.[1]),
+              });
             if (method === "wallet_switchEthereumChain") {
               if (
                 (params?.[0] as { chainId?: string })?.chainId !==
@@ -485,6 +530,7 @@ async function installWallet(
       addresses: accounts.map((account) => account.address),
       rabbyAddress: rabby?.address,
       chainId,
+      local: options.fakeProtection ?? false,
     },
   );
 
@@ -492,6 +538,10 @@ async function installWallet(
     address,
     addresses: accounts.map((account) => account.address),
     blocked,
+    /** The next protection signature is refused in the wallet. */
+    rejectNext: () => {
+      rejects++;
+    },
     switchAccount: async (index: number) => {
       await page.evaluate((nextIndex) => {
         (
