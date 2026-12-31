@@ -9,6 +9,7 @@ export type PerfSummary = {
   sidebarMutations: number;
   rootReplacements: number;
   chatReplacements: number;
+  historyRewrites: number;
   layoutShift: number;
   layoutShifts: unknown[];
   composerVisibleAt: number | null;
@@ -17,8 +18,8 @@ export type PerfSummary = {
 };
 
 /**
- * In-page recorder for long tasks, frames, layout shift, widget remounts and
- * sidebar DOM writes. Install it with addInitScript (from page load) or
+ * In-page recorder for long tasks, frames, layout shift, widget remounts,
+ * sidebar DOM writes and nodes replaced in messages above the last reply. Install it with addInitScript (from page load) or
  * page.evaluate (from now); `startPerfWindow` restarts the counted window.
  * It stays a plain string: Playwright serializes it into the page, where
  * tsx's helper functions do not exist.
@@ -30,12 +31,15 @@ export const perfObserverScript = `(() => {
     chat: '[data-testid="aomi-message-list"]',
     composer: '[data-testid="aomi-composer-input"]',
     send: '[data-testid="aomi-send"]',
+    message: '[data-testid="aomi-message-list"] [data-role]',
     sidebar: '[data-testid="aomi-sidebar"], [data-testid="aomi-mobile-sheet"]',
   };
   let since = 0;
   let tasks = [];
   let frames = [];
-  let counts = { sidebarMutations: 0, rootReplacements: 0, chatReplacements: 0 };
+  const zero = () => ({ sidebarMutations: 0, rootReplacements: 0, chatReplacements: 0, historyRewrites: 0 });
+  let counts = zero();
+  let history = new Set();
   const shifts = { total: 0, entries: [] };
   const ready = { composerVisibleAt: null, draftInputAt: null, sendReadyAt: null };
   const collectTasks = (entries) => {
@@ -78,8 +82,11 @@ export const perfObserverScript = `(() => {
     if (chat && nextChat && chat !== nextChat) counts.chatReplacements++;
     root = nextRoot ?? root;
     chat = nextChat ?? chat;
-    for (const record of records)
+    for (const record of records) {
       if (record.target.closest?.(ids.sidebar)) counts.sidebarMutations++;
+      if (record.type === "childList" && history.has(record.target.closest?.(ids.message)))
+        counts.historyRewrites++;
+    }
   };
   const mutations = new MutationObserver(collectMutations);
   mutations.observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
@@ -95,7 +102,9 @@ export const perfObserverScript = `(() => {
       since = performance.now();
       frames = [];
       last = since;
-      counts = { sidebarMutations: 0, rootReplacements: 0, chatReplacements: 0 };
+      counts = zero();
+      // The last reply may still change: it hands its place to the next one.
+      history = new Set([...document.querySelectorAll(ids.message)].slice(0, -1));
     },
     summary() {
       collectTasks(taskObserver.takeRecords());
