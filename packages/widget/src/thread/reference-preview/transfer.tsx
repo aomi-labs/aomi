@@ -1,16 +1,13 @@
-import { useOptionalAomiRuntime } from "@aomi-labs/react";
-import type { TraceToolPart } from "@aomi-labs/client/trace";
-import { type ReactNode } from "react";
+import type { WalletTransaction } from "@aomi-labs/client";
+import { useEffect, useState, type ReactNode } from "react";
 import { ArrowRightIcon, CheckCircleIcon } from "@/icons/ui-icons";
-import {
-  tokenMark,
-  useRegistryToken,
-} from "@/composer/capability-composer/tokens";
+import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
+import { TransactionCard } from "@/portfolio/transaction";
+import { LoadingLine } from "@/ui/aomi/loading-pane";
 import { traceIcon } from "../trace-icons";
 import { grouped } from "../reply-flow";
 import { Header, Network, Row, Rows, type Mark } from "./card";
-import { NetworkFee } from "./network-fee";
-import { linkedReceipt, type Pair, type receipt } from "./movement";
+import type { Pair } from "./movement";
 
 const status = (
   <span className="text-aomi-success flex items-center gap-1">
@@ -46,39 +43,22 @@ function Amount({
   );
 }
 
-export function Transfer({
-  pair,
-  Icon,
-  estimate = false,
-  minimum,
-  fee,
-  at,
-}: {
-  pair: Pair;
-  Icon?: Mark;
-  estimate?: boolean;
-  minimum?: string;
-  fee?: string;
-  at?: number;
-}) {
+/** A quoted swap or bridge, from the route's own facts. */
+export function Transfer({ pair, minimum }: { pair: Pair; minimum?: string }) {
   const { sent, received } = pair;
   const bridge = sent.chain !== received.chain;
   const Output = traceIcon(received.icon, undefined, {
     symbol: received.symbol,
     badge: received.badge,
   });
-  const title = estimate ? (bridge ? "Bridge quote" : "Swap quote") : "Swap";
+  const title = bridge ? "Bridge quote" : "Swap quote";
   return (
     <>
-      <Header
-        Icon={Icon ?? traceIcon("glyph:quote")}
-        title={title}
-        detail={estimate ? "Estimate" : status}
-      />
+      <Header Icon={traceIcon("glyph:quote")} title={title} detail="Estimate" />
       <div className="my-3.5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 [&>:last-child]:justify-self-end">
-        <Amount token={sent} caption={estimate ? "in" : "sent"} />
+        <Amount token={sent} caption="in" />
         <ArrowRightIcon className="text-aomi-muted size-4 shrink-0" />
-        <Amount token={received} caption={estimate ? "out" : "received"} />
+        <Amount token={received} caption="out" />
       </div>
       <Rows>
         {bridge ? (
@@ -105,114 +85,74 @@ export function Transfer({
             )}
           </Row>
         )}
-        {fee && <NetworkFee chain={sent.chain} fee={fee} at={at} />}
       </Rows>
     </>
   );
 }
 
-type Evidence = NonNullable<ReturnType<typeof receipt>>;
-function Approval({
-  approval,
-  chain,
-  Icon,
-}: {
-  approval: NonNullable<Evidence["approval"]>;
-  chain: string;
-  Icon: Mark;
-}) {
-  const row = useRegistryToken("", { chain, address: approval.address });
-  const Coin = tokenMark(row?.icon ?? null, row?.symbol ?? "");
-  return (
-    <>
-      <Header
-        Icon={Icon}
-        title={row ? row.symbol + " approval" : "Token approval"}
-        detail={status}
-      />
-      {row ? (
-        <div
-          className="type-title-page mt-3 flex items-center gap-1.5 font-medium tabular-nums tracking-tight"
-          title={approval.whole}
-        >
-          {grouped(approval.whole)} <Coin className="size-[1em] shrink-0" />{" "}
-          {row.symbol}
-        </div>
-      ) : (
-        <div className="text-aomi-muted mt-2">{approval.address}</div>
-      )}
-    </>
-  );
-}
-
+/** A transaction, block or address link. A transaction is read from its
+ * network by the backend; until it answers, and when its network does not have
+ * it yet, the card says what the link itself does. */
 export function Transaction({
-  href,
-  tools,
-  commitId,
+  hash,
+  wallet,
   confirmed,
   chain,
   Icon,
   identifier,
   kind,
 }: {
-  href: string;
-  tools?: readonly TraceToolPart[];
-  commitId?: string;
+  /** The whole hash or signature of a `tx`. */
+  hash?: string;
+  /** Whose side to read it from; its sender's without it. */
+  wallet?: string;
   confirmed?: boolean;
   chain: string;
   Icon: Mark;
   identifier: string;
   kind: string;
 }) {
-  const runtime = useOptionalAomiRuntime();
-  const events = runtime?.events ?? [];
-  const evidence =
-    kind !== "tx"
-      ? undefined
-      : tools
-        ? linkedReceipt(events, href, chain, { tools })
-        : confirmed && commitId
-          ? linkedReceipt(
-              runtime?.retainedEvents?.length
-                ? [...runtime.retainedEvents, ...events]
-                : events,
-              href,
-              chain,
-              { commitId },
-            )
-          : undefined;
-  if (evidence?.swap)
-    return (
-      <Transfer
-        pair={evidence.swap}
-        Icon={Icon}
-        fee={evidence.fee}
-        at={evidence.at}
-      />
+  const portfolio = useOptionalPortfolio();
+  const read = portfolio?.transaction;
+  const asked = kind === "tx" && !!hash && !!read;
+  const [answer, setAnswer] = useState<WalletTransaction | "none">();
+  useEffect(() => {
+    if (!asked) return;
+    let active = true;
+    read({ chain, hash, wallet }).then(
+      (tx) => {
+        if (active) setAnswer(tx);
+      },
+      () => {
+        if (active) setAnswer("none");
+      },
     );
+    return () => {
+      active = false;
+    };
+  }, [asked, read, chain, hash, wallet]);
+  if (portfolio && answer && answer !== "none")
+    return <TransactionCard tx={answer} wallets={portfolio.wallets} />;
   const name =
     kind === "tx" ? "Transaction" : kind === "block" ? "Block" : "Address";
   return (
     <>
-      {evidence?.approval ? (
-        <Approval approval={evidence.approval} chain={chain} Icon={Icon} />
-      ) : (
-        <Header
-          Icon={Icon}
-          title={name}
-          detail={(evidence || confirmed) && status}
-        />
+      <Header Icon={Icon} title={name} detail={confirmed && status} />
+      {asked && !answer && (
+        <div
+          role="status"
+          aria-label="Reading the transaction"
+          className="mt-3 flex h-10 items-center justify-between"
+        >
+          <LoadingLine className="w-28" />
+          <LoadingLine className="w-16" />
+        </div>
       )}
       <Rows>
         <Row label="Network">
           <Network chain={chain} />
         </Row>
-        {!evidence?.approval && (
-          <Row label={kind === "tx" ? "ID" : name}>{identifier}</Row>
-        )}
-        {evidence?.fee && (
-          <NetworkFee chain={chain} fee={evidence.fee} at={evidence.at} />
-        )}
+        <Row label={kind === "tx" ? "ID" : name}>{identifier}</Row>
       </Rows>
     </>
   );

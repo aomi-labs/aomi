@@ -10,6 +10,7 @@ sources_of_truth:
   - packages/widget/src/thread/thread.tsx
   - packages/widget/src/sidebar/thread-list-sidebar.tsx
   - packages/widget/src/portfolio/portfolio-context.tsx
+  - packages/widget/src/portfolio/history.tsx
   - packages/widget/src/controls/index.tsx
   - packages/widget/src/host-composition.ts
   - apps/portal/src/components/shell/portal-aomi-frame.tsx
@@ -202,6 +203,18 @@ React chat widget and for first-party host composition.
   requests `GET /v1/prices/history` on first opening. The day's change in
   dollars comes from the value and its percentage. The 30-day low, high and
   distance below the high always come from the 30-day history.
+- History lists what the wallets in view did, newest first, from
+  `GET /v1/portfolio/transactions`. It reads when the tab opens and again when
+  a portfolio refresh ends. The type, "Made in Aomi", wallet,
+  network and search filters run on the backend. A row opens a sheet without
+  another read: what moved, how that compares with the review for a
+  transaction made in Aomi (more than 1% apart is pointed out), and the
+  technical facts under Details. "Open chat" goes to the chat that made it,
+  "Ask Aomi" starts one about it.
+- A transaction link in a reply or an Activity row shows the same decoded
+  transaction on hover, from `GET /v1/portfolio/transaction`. The widget
+  decodes no receipts itself. While the network does not have the transaction,
+  the card shows only its network and ID.
 - Cards and Ledger combine matching lending markets, vaults, pool shares,
   receipts and stakes across wallets on the same chain. Requests, NFTs and
   trades stay separate. Pool fees appear as claimable amounts and count in

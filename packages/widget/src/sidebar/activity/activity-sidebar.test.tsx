@@ -1277,37 +1277,16 @@ describe("unified live transaction review", () => {
     // The first part is signed and confirmed, but its partner still waits.
     expect(screen.getAllByTestId("activity-transaction")).toHaveLength(2);
     expect(screen.queryByTestId("activity-history-row")).toBeNull();
-    const url = "https://basescan.org/tx/0x" + "1".repeat(64);
-    runtime.events = [
-      ...runtime.events,
-      {
-        type: "tool_complete",
-        tool_name: "evm_commit_txs",
-        id: "callback",
-        event_id: "approval",
-        sequence: 3,
-        occurred_at: 3,
-        turn_id: "turn-1",
-        result: {
-          transaction_url: url,
-          commit_id: "commit-1",
-          status: "success",
-          chain_ref: "8453",
-          effects: {
-            approvals: [{ asset: "0x" + "7".repeat(40), amount: "22" }],
-          },
-        },
-      } as Event,
-    ];
     runtime.commits = [commit(1, "confirmed"), commit(2, "confirmed")];
     view.rerender(<ActivitySidebar />);
     expect(screen.getAllByTestId("activity-history-row")).toHaveLength(2);
     const link = screen.getByRole("link", { name: /Approve USDC/ });
-    expect(link).toHaveAttribute("href", url);
-    fireEvent.pointerEnter(link, { pointerType: "mouse" });
-    expect(await screen.findByRole("dialog")).toHaveTextContent(
-      "Token approval",
+    expect(link).toHaveAttribute(
+      "href",
+      "https://basescan.org/tx/0x" + "1".repeat(64),
     );
+    fireEvent.pointerEnter(link, { pointerType: "mouse" });
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Confirmed");
   });
   it("lists all of it and distinguishes pending from finalized without Review labels", () => {
     const items = Array.from({ length: 5 }, (_, i) => ({
