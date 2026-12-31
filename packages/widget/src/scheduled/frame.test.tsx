@@ -2424,7 +2424,10 @@ it.each([
       request: { check_wallet: true, can_renew: false, next_request_at: null },
     });
     await openRun();
-    expect(await screen.findByText("Check your wallet.")).toBeVisible();
+    expect(await screen.findByText("Outcome unconfirmed.")).toBeVisible();
+    expect(
+      within(screen.getByRole("dialog")).getByText("Check your wallet"),
+    ).toBeVisible();
     expect(
       screen.getByText(/pause the schedule and then resume/),
     ).toBeVisible();
@@ -2530,7 +2533,7 @@ it("keeps a newly reported unknown outcome out of renewal", async () => {
     },
   });
   await openRun();
-  expect(await screen.findByText("Check your wallet.")).toBeVisible();
+  expect(await screen.findByText("Outcome unconfirmed.")).toBeVisible();
   expect(screen.queryByText(/nothing was sent/i)).toBeNull();
   expect(screen.queryByText("Reject")).toBeNull();
   expect(screen.queryByText("Get a new price")).toBeNull();

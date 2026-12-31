@@ -14,7 +14,7 @@ import { CommitSignPanel } from "@/commit/commit-sign-panel";
 import { AomiButton } from "@/ui/aomi/button";
 import { ReviewLoading } from "./run-details";
 import { usePassed } from "@/commit/use-expiry";
-import { noTokensMoved, Settlement } from "@/commit/settlement";
+import { noTokensMoved, Settlement, walletAsked } from "@/commit/settlement";
 import { Statement } from "./dialog";
 import { runResult, sentence } from "./model";
 
@@ -76,6 +76,7 @@ function Batch({
   multiple,
   at,
   hidden,
+  checkWallet,
   onSettled,
   onLapsed,
 }: {
@@ -86,6 +87,7 @@ function Batch({
   at: number;
   /** The whole request lapsed, so nothing here can be signed. */
   hidden: boolean;
+  checkWallet: boolean;
   onSettled: (moved: boolean) => void;
   onLapsed: (lapsed: boolean) => void;
 }) {
@@ -144,15 +146,17 @@ function Batch({
   const waiting = requests.every(
     (tx) => tx.state === "needs_signature" || tx.state === "awaiting_approval",
   );
-  const asked = handle?.members.some(
-    ({ view, submissionPhase }) =>
+  const asked = handle?.members.some((member) => {
+    const { view, submissionPhase } = member;
+    return (
       submissionPhase ||
-      view.wallet_attempt ||
+      walletAsked(member) ||
       view.approval?.state === "approved" ||
       (view.state !== "needs_signature" &&
         view.state !== "awaiting_approval" &&
-        view.state !== "expired"),
-  );
+        view.state !== "expired")
+    );
+  });
   const passed = usePassed(Math.min(...requests.map((tx) => tx.expires_at)));
   const lapsed = state === "ready" && waiting && passed && !asked;
   const reportLapsed = useRef(onLapsed);
@@ -171,6 +175,7 @@ function Batch({
     >
       <CommitSignPanel
         embedded
+        checkWallet={checkWallet}
         syncing={syncing}
         handle={handle}
         onClose={close}
@@ -208,9 +213,11 @@ function Batch({
 export function RunReview({
   run,
   close,
+  checkWallet = !!run.request?.check_wallet,
   onLapsed,
 }: {
   run: WorkflowRun;
+  checkWallet?: boolean;
   close: () => void;
   /** Set where an expired request can be renewed. It then replaces the review
    * as soon as its time passes, before the server closes it. */
@@ -234,7 +241,8 @@ export function RunReview({
       {(run.status === "partial" || run.status === "failed") && (
         <Statement>
           {sentence(runResult(run) ?? "Transaction failed")}
-          {[...batches.keys()].every((key) => moved[key] === false) &&
+          {!checkWallet &&
+            [...batches.keys()].every((key) => moved[key] === false) &&
             " No tokens moved."}
         </Statement>
       )}
@@ -247,6 +255,7 @@ export function RunReview({
           multiple={batches.size > 1}
           at={run.last_active_at}
           hidden={lapsed}
+          checkWallet={checkWallet}
           onLapsed={(value) =>
             setLapses((all) =>
               !!all[key] === value ? all : { ...all, [key]: value },

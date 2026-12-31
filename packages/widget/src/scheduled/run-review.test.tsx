@@ -1,6 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { WorkflowRun } from "@aomi-labs/client";
+import type { CommitHandle, WorkflowRun } from "@aomi-labs/client";
 import { RunReview } from "./run-review";
 
 const get = vi.hoisted(() => vi.fn());
@@ -49,9 +49,14 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-async function review(view = commit, onLapsed?: (lapsed: boolean) => void) {
+async function review(
+  view = commit,
+  onLapsed?: (lapsed: boolean) => void,
+  recoveryRecord?: CommitHandle["recoveryRecord"],
+) {
   const handle = {
     ref: "c1",
+    recoveryRecord,
     view,
     batch: [view],
     settlement: { done: false },
@@ -98,3 +103,22 @@ it("leaves a request that cannot be renewed as it is", async () => {
   await review();
   expect(screen.getByText("Approve")).toBeVisible();
 });
+
+it.each([
+  [{ clientRequestId: "request" }, true],
+  [{ clientRequestId: "request", attemptId: "attempt" }, false],
+  [
+    { clientRequestId: "request", attemptId: "attempt", transactionId: "hash" },
+    false,
+  ],
+  [{ clientRequestId: "request", transactionId: "hash" }, false],
+  [{ clientRequestId: "request", callsId: "bundle" }, false],
+] as const)(
+  "checks local recovery before expiring a lagging receipt %j",
+  async (record, lapsed) => {
+    const onLapsed = vi.fn();
+    await review(commit, onLapsed, record);
+    expect(onLapsed).toHaveBeenLastCalledWith(lapsed);
+    expect(!!screen.queryByText("Approve")).toBe(!lapsed);
+  },
+);

@@ -218,12 +218,12 @@ export function RequestCard({
   let facts: ReactNode;
 
   if (request.check_wallet) {
-    title = "Check your wallet.";
-    detail = "Verify what went through in your wallet and the service.";
+    title = "Outcome unconfirmed.";
+    detail = "Verify the outcome in your wallet and the service.";
     if (recovery)
       detail += recovery.paused
         ? " Resume the schedule only if you want another request."
-        : " For a new request, pause the schedule and then resume it.";
+        : " Only if nothing went through, pause the schedule and then resume it.";
   } else if (request.waiting) {
     if (!previous) return null;
     title = fresh

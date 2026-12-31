@@ -396,6 +396,39 @@ describe("CommitSignPanel", () => {
     expect(signTransaction).not.toHaveBeenCalled();
   });
 
+  it("only refreshes a local attempt missing from the service snapshot", async () => {
+    const { handle, writes } = await open(view({ broadcaster: "wallet" }));
+    Object.defineProperty(handle, "recoveryRecord", {
+      value: {
+        clientRequestId: "req",
+        attemptId: "attempt",
+        transactionId: "hash",
+      },
+    });
+    const refresh = vi.spyOn(handle, "refresh");
+    render(<CommitSignPanel handle={handle} onClose={vi.fn()} embedded />);
+    fireEvent.click(screen.getByRole("button", { name: "Check status" }));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(writes).toEqual([]);
+    expect(signTransaction).not.toHaveBeenCalled();
+  });
+
+  it("labels expired history as uncertain when the schedule says to check", async () => {
+    const { handle } = await open(
+      view({ state: "expired", failure_code: "commit_expired", action: null }),
+    );
+    render(
+      <CommitSignPanel
+        handle={handle}
+        onClose={vi.fn()}
+        embedded
+        checkWallet
+      />,
+    );
+    expect(screen.getByText("Check your wallet")).toBeVisible();
+    expect(screen.queryByText("Expired")).toBeNull();
+  });
+
   it("never says nothing was signed once the wallet was asked", async () => {
     const { handle } = await open(
       view({

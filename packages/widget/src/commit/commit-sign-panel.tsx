@@ -47,7 +47,13 @@ import {
 } from "@/sidebar/activity/presentation";
 import { StatusPill } from "@/ui/aomi/status-pill";
 import { CommitTransactions, commitTransactions } from "./commit-transactions";
-import { networkFee, noTokensMoved, reverted, Settlement } from "./settlement";
+import {
+  networkFee,
+  noTokensMoved,
+  reverted,
+  Settlement,
+  walletAsked,
+} from "./settlement";
 import { sharedNetwork } from "@/sidebar/activity/transactions";
 import { SectionHeader } from "@/ui/aomi/section-header";
 import { ago, plural } from "@/lib/format";
@@ -118,8 +124,13 @@ export function CommitSignPanel({
   handle,
   onClose,
   embedded,
+  checkWallet = false,
   syncing = false,
-}: CommitSignPanelProps & { embedded?: boolean; syncing?: boolean }) {
+}: CommitSignPanelProps & {
+  embedded?: boolean;
+  checkWallet?: boolean;
+  syncing?: boolean;
+}) {
   const [, rerender] = useReducer((count: number) => count + 1, 0);
   useEffect(() => handle.subscribe(rerender), [handle]);
   const wallet = useAomiWalletKit();
@@ -185,11 +196,15 @@ export function CommitSignPanel({
     );
   const awaitingWallet = Boolean(view.action) && !terminal && !parkedOrSigning;
   const canSign = connected && leg.canSign(capabilities);
-  const checking = lifecycle.phase === "checking_submission";
+  const recovering = checkWallet || walletAsked(leg);
+  const checking =
+    lifecycle.phase === "checking_submission" ||
+    (view.state === "needs_signature" && !view.wallet_attempt && recovering);
   const unavailable =
     !parkedOrSigning &&
     !terminal &&
     view.state === "needs_signature" &&
+    !checking &&
     !view.action &&
     !view.review &&
     lifecycle.phase === "unavailable";
@@ -373,19 +388,19 @@ export function CommitSignPanel({
             // As the panel: only outcomes that need attention get a line.
             status={
               error ??
-              (checking ||
-              lifecycle.phase === "failed" ||
-              lifecycle.phase === "unavailable"
-                ? lifecycle.label
-                : undefined)
+              (checking && lifecycle.phase !== "checking_submission"
+                ? "Check your wallet before taking any further action."
+                : checking ||
+                    lifecycle.phase === "failed" ||
+                    lifecycle.phase === "unavailable"
+                  ? lifecycle.label
+                  : undefined)
             }
             statusIsError={Boolean(error) || lifecycle.phase === "failed"}
             statusAction={olderReviewLink(
               olderRef && `/sign/${encodeURIComponent(olderRef)}`,
             )}
-            recoveringExistingAttempt={Boolean(
-              view.wallet_attempt || leg.recoveryRecord?.attemptId,
-            )}
+            recoveringExistingAttempt={recovering}
             onApprove={approve}
             rejecting={pending === "reject"}
             onReject={() => void run(() => leg.reject(), "reject")}
@@ -424,6 +439,7 @@ export function CommitSignPanel({
               handle={handle}
               review={review}
               history={terminal}
+              checkWallet={checkWallet}
               network={message}
             />
           )}
@@ -525,8 +541,8 @@ export function CommitSignPanel({
       true,
     );
   // The wallet was asked: what it did may still land.
-  const asked = members.some(
-    (member) => member.state === "expired" && member.wallet_attempt,
+  const asked = handle.members.some(
+    (member) => member.view.state === "expired" && walletAsked(member),
   );
   if (
     terminal &&

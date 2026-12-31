@@ -4,6 +4,7 @@ import {
   isTerminalCommit,
   shortAddress,
   type CommitView,
+  type CommitHandle,
 } from "@aomi-labs/client";
 import { NetworkFeeValue } from "@/thread/reference-preview/network-fee";
 import { cn } from "@/lib/cn";
@@ -18,6 +19,19 @@ import {
 } from "@/composer/capability-composer/tokens";
 import { refusedSigned } from "@/sidebar/activity/presentation";
 import { SignerLabel } from "@/scheduled/run-details";
+
+/** The wallet can return before its report reaches the service. A client
+ * request ID alone is allocated before the wallet is asked. */
+export function walletAsked({ view, recoveryRecord: local }: CommitHandle) {
+  return Boolean(
+    view.wallet_attempt ||
+    view.transaction_id ||
+    local?.attemptId ||
+    local?.callsId ||
+    local?.transactionId ||
+    local?.transactionIds?.length,
+  );
+}
 
 const decimal = (n: unknown): n is string =>
   typeof n === "string" && /^\d+(?:\.\d+)?$/.test(n);

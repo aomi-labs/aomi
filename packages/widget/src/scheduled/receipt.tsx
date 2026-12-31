@@ -373,7 +373,13 @@ export function Receipt({
       description={
         run && (
           <span className="flex flex-wrap items-center gap-x-2">
-            <State {...(request?.lapsed ? STATES.expired : runState(run))} />
+            <State
+              {...(request?.check_wallet
+                ? STATES.unknown
+                : request?.lapsed
+                  ? STATES.expired
+                  : runState(run))}
+            />
             {waiting ? (
               <ReviewCaption run={run} />
             ) : canBrowse ? (
@@ -496,6 +502,7 @@ export function Receipt({
               <RunReview
                 run={run}
                 close={close}
+                checkWallet={request?.check_wallet}
                 onLapsed={
                   request && !request.check_wallet ? setPassed : undefined
                 }
