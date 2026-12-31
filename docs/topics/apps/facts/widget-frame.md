@@ -388,7 +388,7 @@ question can carry facts and readings on its user-input request. They stay
 with that revision and reappear on its history page. The result page reads
 the optional `onboarding` block from the completed assistant message. Both
 paths resolve evidence within their own block. Only complete role sets drive a
-relationship, with the pearl alone as fallback. Readings keep
+relationship. An answer falls back to the pearl alone, a question to no picture. Readings keep
 their units, times and sources in a disclosure, in plain words
 (`frame/guided/words.ts`). The backend names each subject. A raw id is left out,
 and two rates get no picture unless both have a name.
@@ -501,6 +501,8 @@ answers the pending question or follows up on the running turn.
 The line under the pill is the copyright notice. Its year comes from the
 visitor’s clock, so server HTML leaves the text out. It is small and
 grey on the first page’s pearl and pale on the blue pages, quiet on purpose, and hides on screens under 34rem high.
+The host can put a line of its own there (`notice`), at full strength and also
+over the keys. Portal asks about cookies in it.
 
 An arrow named “Back” sits above the words, on their left edge, on every page
 after the first and on an opened story. It goes one page back and sends nothing.

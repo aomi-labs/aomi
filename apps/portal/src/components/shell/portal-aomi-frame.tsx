@@ -10,7 +10,7 @@ import {
 import { useHydrated } from "@tanstack/react-router";
 import type { AomiRoutingConfig } from "@aomi-labs/widget";
 import { AomiFrame } from "@aomi-labs/widget/frame";
-import { CookieConsent } from "@/components/analytics/analytics";
+import { CookieConsent, CookieLine } from "@/components/analytics/analytics";
 import { TopNotice } from "@/components/shell/top-notice";
 import { usePortalOnboarding } from "./use-onboarding";
 import {
@@ -29,7 +29,10 @@ import {
   type WalletAccountMenuOptions,
   AomiButton,
 } from "@aomi-labs/widget/host-composition";
-import { identifyAccount } from "@aomi-labs/app-kit/analytics";
+import {
+  identifyAccount,
+  useCookieConsent,
+} from "@aomi-labs/app-kit/analytics";
 import { useAomiRuntime } from "@aomi-labs/react";
 import { OverlayPortal } from "@/components/shell/overlay-portal";
 import {
@@ -214,6 +217,8 @@ function PortalFrameContents({
   return <ChatUrl {...chat} />;
 }
 
+const cookieLine = <CookieLine />;
+
 export function PortalAomiFrame() {
   const { accountStatus, refreshAccount, accountGuestAccountId } =
     useAomiWalletKit();
@@ -260,9 +265,11 @@ export function PortalAomiFrame() {
     !taggedAgent &&
     (start || (!!page.thread && params.get("onboarding") === "1")) &&
     (eligible || identity.kind === "resolving" || forced);
+  const { showBanner } = useCookieConsent();
   const onboarding = usePortalOnboarding(
     guided && identity.kind !== "resolving",
     identity.kind === "user",
+    showBanner ? cookieLine : undefined,
   );
   const lockedTarget = useMemo(
     () => (lockedAgent ? { agent: lockedAgent } : undefined),
@@ -514,10 +521,8 @@ export function PortalAomiFrame() {
             opening={opening}
           />
           {/* Below the composer, so it covers neither Send nor the sidebar.
-            Onboarding's ambient page is --aomi-g0; the strip continues it. */}
-          <CookieConsent
-            className={onboarding ? "bg-(--aomi-g0)" : undefined}
-          />
+            Onboarding has its own line. */}
+          {!guided && <CookieConsent />}
           <SvmWalletBindingGate />
           {/* Inside the frame so they see the Aomi runtime (the settings
             account tab needs the live thread id); portalled to <body> so one

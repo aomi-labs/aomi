@@ -47,10 +47,14 @@ const runtimeState = vi.hoisted(() => ({
     events: [],
   },
 }));
-const analytics = vi.hoisted(() => ({ identifyAccount: vi.fn() }));
+const analytics = vi.hoisted(() => ({
+  identifyAccount: vi.fn(),
+  useCookieConsent: () => ({ showBanner: false }),
+}));
 vi.mock("@aomi-labs/app-kit/analytics", () => analytics);
 vi.mock("@/components/analytics/analytics", () => ({
   CookieConsent: () => null,
+  CookieLine: () => null,
 }));
 const settingsOpenRequest = vi.hoisted(() => ({
   current: undefined as undefined | ((tab: string) => void),
