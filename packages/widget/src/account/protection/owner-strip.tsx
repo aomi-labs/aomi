@@ -175,7 +175,7 @@ export function OwnerStrip({
         // Each draws its left and top line; the outer ones are cut off.
         <div
           key={family}
-          className="border-aomi-border -mt-px -ml-px min-w-42 flex-1 border-t border-l"
+          className="border-aomi-border -mt-px -ml-px min-w-46 flex-1 border-t border-l"
         >
           <OwnerSlot
             family={family}

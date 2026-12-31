@@ -85,12 +85,17 @@ export function standingOf(
       .map(({ chain }) => chain)
       .filter((chain) => !unsigned.includes(chain)),
   );
-  // Saved rules a chain doesn't have yet, also when nobody asked for a plan.
-  const behind = rules
-    ? waitingOf(rules).filter(
-        (chain) => !underway.includes(chain) && !unsigned.includes(chain),
+  // Saved rules a chain doesn't have yet, also when nobody asked for a plan. A
+  // rule that was removed has no row to say so: the chain's own parts do.
+  const behind = unique([
+    ...(rules ? waitingOf(rules) : []),
+    ...chains
+      .filter(
+        ({ state, parts }) =>
+          state === "on" && parts.some((part) => part.state === "asked"),
       )
-    : [];
+      .map(({ chain }) => chain),
+  ]).filter((chain) => !underway.includes(chain) && !unsigned.includes(chain));
   if (unsigned.length)
     return {
       is: "sign",

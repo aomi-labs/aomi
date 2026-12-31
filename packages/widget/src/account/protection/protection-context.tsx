@@ -10,12 +10,19 @@ export type Protected = {
   shown: boolean;
   /** Read from the chain. */
   chains: readonly string[];
+  /** Not on yet: a signature is missing, or the chain has not said so. */
+  waiting: readonly string[];
   /** On everywhere it can be. */
   everywhere: boolean;
   /** It is off and can be turned on. */
   turnOn?: () => void;
 };
-const NONE: Protected = { shown: false, chains: [], everywhere: false };
+const NONE: Protected = {
+  shown: false,
+  chains: [],
+  waiting: [],
+  everywhere: false,
+};
 
 export const ProtectedContext = createContext<Protected>(NONE);
 export const useProtected = () => useContext(ProtectedContext);
@@ -29,6 +36,9 @@ export function protectedBy(
   return {
     shown: protection.chains.some(({ state }) => state !== "off"),
     chains: protectedChains(protection),
+    waiting: protection.chains
+      .filter(({ state }) => state === "waiting")
+      .map(({ chain }) => chain),
     everywhere: !more.length,
     turnOn:
       standing.is === "off" && more.length && !readOnly

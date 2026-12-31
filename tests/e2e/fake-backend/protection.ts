@@ -366,13 +366,22 @@ export class FakeProtection {
           offered,
           why_not: offered ? null : "Not offered on Ethereum yet",
           read_at: this.chains.get(chain)?.readAt ?? null,
-          parts: steps
-            .filter(({ part }) => part !== "owner" && part !== "end")
-            .map(({ part, state, text }) => ({
-              part: part as "spending" | "apps" | "roles",
-              state: state === "todo" ? "asked" : state,
-              text,
-            })),
+          // Saved rules the chain does not have yet are asked for too, with no
+          // plan made for them.
+          parts:
+            live && !steps.length
+              ? this.stale(this.rules.now, chain).map((part) => ({
+                  part: familyOf(chain) === "solana" ? "roles" : part,
+                  state: "asked",
+                  text: `Sign ${chainName(chain)}`,
+                }))
+              : steps
+                  .filter(({ part }) => part !== "owner" && part !== "end")
+                  .map(({ part, state, text }) => ({
+                    part: part as "spending" | "apps" | "roles",
+                    state: state === "todo" ? "asked" : state,
+                    text,
+                  })),
         };
       }),
       open: plan ? this.shown(plan) : null,

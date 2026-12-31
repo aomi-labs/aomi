@@ -541,6 +541,20 @@ describe("a protected wallet", () => {
     );
   });
 
+  it("says a removed app still runs on the chain until it is signed", async () => {
+    on([BASE]);
+    const { revision, rules: held } = rules.read();
+    rules.save(
+      { revision, rules: { ...held, apps: [] } },
+      { kind: "owner", name: "You" },
+    );
+    page();
+    expect(await line()).toHaveTextContent(
+      "Sign for Base to finish your change",
+    );
+    expect(screen.queryByText(/Protected by/)).toBeNull();
+  });
+
   it("turns off with one signature a chain by the owner", async () => {
     on([BASE, SOLANA]);
     page();
