@@ -58,6 +58,8 @@ describe("what keeps an approved commit from going out", () => {
     ["unsignable", "needs_signature", "commit_invalid_payload"],
     ["no_key", "failed", "commit_wallet_key_missing"],
     ["no_gas", "failed", "commit_send_insufficient_funds"],
+    ["no_sol", "failed", "commit_wallet_needs_sol"],
+    [undefined, "failed", "commit_sol_too_little"],
     [undefined, "failed", "execution_reverted"],
   ] as const)("is %s when %s with %s", (trouble, state, failure_code) => {
     expect(signingTrouble(approved(100, { state, failure_code }), 110)).toBe(

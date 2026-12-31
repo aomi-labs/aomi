@@ -279,6 +279,10 @@ export function formatFeeSummary([first, ...others]: Simulation["fees"]):
 const REFUSED_SIGNED: Record<string, string> = {
   commit_send_insufficient_funds:
     "The wallet can’t pay the network fee. Add gas and ask again.",
+  commit_wallet_needs_sol:
+    "This wallet has too little SOL. Send it about 0.005 SOL and ask again.",
+  commit_sol_too_little:
+    "The address would hold too little SOL. Send it at least 0.001 SOL.",
   commit_wallet_key_missing:
     "Aomi has no key for this wallet. Use another wallet.",
   commit_signed_out_of_compute: "Wallet checks timed out. Nothing was sent.",

@@ -492,6 +492,11 @@ describe("card headings from the host's display", () => {
     expect(screen.getByText("No gas")).toHaveClass("text-aomi-danger");
     cleanup();
     render(
+      batchLeg({ state: "failed", failure_code: "commit_wallet_needs_sol" }),
+    );
+    expect(screen.getByText("Low SOL")).toHaveClass("text-aomi-danger");
+    cleanup();
+    render(
       batchLeg({ state: "failed", failure_code: "commit_dependency_failed" }),
     );
     expect(screen.queryByText("No gas")).toBeNull();

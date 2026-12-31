@@ -262,7 +262,9 @@ export function StoppedReview({
           detail:
             reason === "no_key" ? `${unsent} Use another wallet.` : unsent,
         }}
-        connect={reason === "no_gas" ? gas.add : undefined}
+        connect={
+          reason === "no_gas" || reason === "no_sol" ? gas.add : undefined
+        }
         status={error}
         statusIsError={Boolean(error)}
         approving={busy}

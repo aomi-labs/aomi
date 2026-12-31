@@ -6,7 +6,15 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import {
   AomiClient,
   AomiCommits,
@@ -161,6 +169,11 @@ async function open(
   return { handle, writes };
 }
 
+// The panel loads its card on demand; the first test shouldn't time that.
+beforeAll(async () => {
+  await import("./approval");
+});
+
 /** The page's own read: the account's connections. */
 beforeEach(() => {
   vi.stubGlobal(
@@ -215,7 +228,10 @@ describe("CommitSignPanel", () => {
       "metamask",
     );
     act(() => setDetailLevel("pro"));
-    fireEvent.click(screen.getByRole("button", { name: "Order details" }));
+    // The card may not listen to the level yet: it catches up once it does.
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Order details" }),
+    );
     expect(screen.getByText("Agent key").nextSibling).toHaveTextContent(signer);
     expect(line).not.toHaveTextContent("Aomi");
     expect(screen.queryByRole("button", { name: "Connect wallet" })).toBeNull();

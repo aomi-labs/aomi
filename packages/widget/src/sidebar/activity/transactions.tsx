@@ -384,11 +384,13 @@ export function TransactionCard({
     tx.kind === "message" ? "Check" : "Simulate",
     trouble === "no_gas"
       ? "No gas"
-      : trouble === "no_key"
-        ? "No key"
-        : queued
-          ? "Queued"
-          : "Commit",
+      : trouble === "no_sol"
+        ? "Low SOL"
+        : trouble === "no_key"
+          ? "No key"
+          : queued
+            ? "Queued"
+            : "Commit",
     "Signed",
   ]
     .map((name, index) => ({

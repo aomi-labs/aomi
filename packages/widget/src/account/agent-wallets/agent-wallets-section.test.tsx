@@ -1088,6 +1088,63 @@ describe("Agent wallets band", () => {
     await waitFor(() => expect(commit.reject).toHaveBeenCalledOnce());
   });
 
+  it.each([
+    ["needs_sol_for_rent", "This wallet needs a little more SOL first."],
+    ["leaves_too_little_sol", "Send a bit less SOL, or use Max."],
+    ["too_little_sol", "A new address needs more SOL than that."],
+  ])("says what to do about %s", async (code, words) => {
+    respond = (method, path) =>
+      path.endsWith("/balances")
+        ? Response.json({
+            networks: [
+              {
+                chain_id: "solana",
+                name: "Solana",
+                usd_total: "5.00",
+                assets: [
+                  {
+                    token: "native",
+                    symbol: "SOL",
+                    decimals: 9,
+                    amount: "0.03",
+                    usd: "5.00",
+                  },
+                ],
+              },
+            ],
+          })
+        : path.endsWith("/withdraw")
+          ? Response.json({ code, error: code }, { status: 422 })
+          : undefined;
+    await renderSection();
+    fireEvent.click(
+      within(await manage("Trading")).getByRole("button", {
+        name: "Send",
+      }),
+    );
+    const sheet = await screen.findByRole("dialog");
+    fireEvent.click(within(sheet).getByRole("radio", { name: "SVM" }));
+    fireEvent.click(
+      await within(sheet).findByRole("button", { name: /Solana.*1 asset/ }),
+    );
+    fireEvent.click(within(sheet).getByRole("checkbox", { name: "Send SOL" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Max" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Next" }));
+    fireEvent.change(
+      within(sheet).getByRole("textbox", { name: "Destination address" }),
+      { target: { value: SVM } },
+    );
+    await act(async () =>
+      fireEvent.click(
+        within(sheet).getByRole("button", { name: "Sign transaction" }),
+      ),
+    );
+    expect(
+      await within(sheet).findByText(`Nothing was sent. ${words}`),
+    ).toBeVisible();
+    expect(commit.approve).not.toHaveBeenCalled();
+  });
+
   it("after an ambiguous failure, retries the same withdrawal and never posts another", async () => {
     respond = (method, path) =>
       path.endsWith("/balances")

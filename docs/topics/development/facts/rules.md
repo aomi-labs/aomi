@@ -195,6 +195,7 @@ or a new turn starts:
 | `failure_code`                   | The card                                        |
 | -------------------------------- | ----------------------------------------------- |
 | `commit_send_insufficient_funds` | "Test has no ETH on Base", with Add ETH         |
+| `commit_wallet_needs_sol`        | "Test needs more SOL on Solana", with Add SOL   |
 | `commit_wallet_key_missing`      | "Test's key is missing"; Dismiss rejects it     |
 | `commit_invalid_payload`         | "Aomi can't sign with Test right now", as above |
 

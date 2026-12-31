@@ -71,9 +71,18 @@ const ADDRESS: Record<WalletFamily, RegExp> = {
   svm: /^[1-9A-HJ-NP-Za-km-z]{32,44}$/,
 };
 
+/** A Solana address always keeps a little SOL, and so does a token account. */
+const TOO_LITTLE_SOL: Record<string, string> = {
+  needs_sol_for_rent: "This wallet needs a little more SOL first.",
+  leaves_too_little_sol: "Send a bit less SOL, or use Max.",
+  too_little_sol: "A new address needs more SOL than that.",
+};
+
 /** Why a send did not go out, in words the owner can act on. */
 function withdrawError(cause: unknown): string {
   const code = (cause as { code?: string } | null)?.code;
+  if (code && Object.hasOwn(TOO_LITTLE_SOL, code))
+    return `Nothing was sent. ${TOO_LITTLE_SOL[code]}`;
   if (code === "insufficient_balance")
     return "Nothing was sent. The wallet holds less than that now.";
   if (code === "invalid_amount")

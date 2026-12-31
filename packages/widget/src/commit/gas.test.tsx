@@ -13,6 +13,7 @@ import { runtime, simulation } from "@/sidebar/activity/test-fixtures";
 import { ActivitySidebar } from "@/sidebar/activity/activity-sidebar";
 
 const signer = "0x1111111111111111111111111111111111111111";
+const solana = "3vYpTzQ8mJkN2rLw5sXhBfGd7cVaRe9uKxPqWyZt4nPE";
 const review = {
   type: "execute_evm" as const,
   transactions: [
@@ -93,7 +94,10 @@ beforeEach(() => {
             {
               id: "g-1",
               name: "Test",
-              addresses: [{ family: "evm", address: signer, wallet_id: "w_1" }],
+              addresses: [
+                { family: "evm", address: signer, wallet_id: "w_1" },
+                { family: "svm", address: solana, wallet_id: "w_2" },
+              ],
               connections: [],
             },
           ],
@@ -198,6 +202,50 @@ describe("an approved request that was not sent", () => {
     state: "approved",
     approved_at: Math.floor(Date.now() / 1000),
   } as CommitView["approval"];
+
+  it("offers the address when it holds too little SOL", async () => {
+    runtime.events = [
+      event(1, { type: "message", sender: "user", content: "Send" }),
+      event(2, {
+        type: "message",
+        sender: "agent",
+        content: "",
+        tool_name: "svm_stage_ix",
+        tool_result: [
+          "svm_stage_ix",
+          JSON.stringify({
+            ix_ids: [1],
+            instructions: [
+              {
+                payer: solana,
+                cluster: "mainnet-beta",
+                description: "Transfer SOL",
+                pending_ix_id: 1,
+                current_lifecycle: "queued",
+              },
+            ],
+          }),
+        ],
+      }),
+    ];
+    runtime.commits = [
+      commit({
+        chain_family: "svm",
+        chain_ref: "mainnet-beta",
+        stage_id: "svm:1",
+        signer: solana,
+        state: "failed",
+        failure_code: "commit_wallet_needs_sol",
+        approval,
+      }),
+    ];
+    render(<ActivitySidebar />);
+    expect(
+      await screen.findByText("Test needs more SOL on Solana"),
+    ).toBeVisible();
+    fireEvent.click(await screen.findByRole("button", { name: "Add SOL" }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent(/3vYpT/);
+  });
 
   it("stays under Not sent with the reason until dismissed", async () => {
     runtime.commits = [
