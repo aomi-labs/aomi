@@ -442,6 +442,22 @@ export function positionState(
   return null;
 }
 
+/** The state shown beside a group's value: none across wallets, and none that
+ * only repeats a value of "Not priced". */
+export function groupState(
+  group: PositionGroup,
+): ReturnType<typeof positionState> {
+  if (group.wallets.length > 1) return null;
+  const { position } = group.wallets[0];
+  if (
+    group.usd === null &&
+    position.usd === null &&
+    !missingDebtPrice(position)
+  )
+    return null;
+  return positionState(position);
+}
+
 /** A claim's legs that can be claimed now, and those still waiting. */
 export function claimLegs(legs: readonly PortfolioLeg[]) {
   const held = legs.filter((leg) => leg.raw !== "0");
@@ -548,8 +564,13 @@ const NEEDS: Partial<Record<Verb, string>> = {
 export function positionVerbs({ kind, legs }: PortfolioPosition): Verb[] {
   const verbs = knownKind(kind) ? KINDS[kind].verbs : [];
   return verbs.filter((verb) => {
-    const role =
-      verb === "Claim" && kind === "claim" ? "claimable" : NEEDS[verb];
+    if (verb === "Claim" && kind === "claim")
+      return legs.some(
+        (leg) =>
+          (leg.role === "claimable" || leg.role === "reward") &&
+          leg.raw !== "0",
+      );
+    const role = NEEDS[verb];
     return !role || legs.some((leg) => leg.role === role && leg.raw !== "0");
   });
 }
