@@ -609,6 +609,23 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
+/* Advice takes less room here. Opened, it scrolls, so the keys stay in view. */
+.aomi-guided-stage:has([data-kind="keypad"]) .aui-exchange .aomi-guided-advice {
+  max-width: none;
+  margin-top: 0;
+  line-height: 1.4;
+}
+.aomi-guided-stage:has([data-kind="keypad"])
+  .aomi-guided-advice[data-open]
+  > div {
+  max-height: calc(var(--guided-h) * 0.155);
+  overflow-y: auto;
+}
+.aomi-guided-stage:has([data-kind="keypad"])
+  .aomi-guided-advice
+  > .aomi-guided-link {
+  min-height: calc(var(--guided-rem) * 1.875);
+}
 /* The message box is away until the guest wants to write. */
 .aui-guest-composer:not(:has(form)) {
   display: none;
@@ -617,6 +634,7 @@
 @container (max-width: 1039.98px) {
   .aui-paged:has([data-kind="keypad"]) {
     position: relative;
+    padding-top: 2.5rem;
   }
   .aui-paged:has([data-kind="keypad"]) .aui-question-slot,
   .aui-guided-form:has([data-kind="keypad"]) {
@@ -650,18 +668,14 @@
     font-size: calc(var(--guided-rem) * 1.0625);
   }
   .aui-guided-form:has([data-kind="keypad"]) > .aui-guided-actions {
-    order: -1;
-    justify-content: flex-end;
-    width: 100%;
-    padding-inline: calc(var(--guided-pad) - 1rem);
+    position: absolute;
+    top: 0;
+    right: calc(var(--guided-pad) - 1rem);
   }
   /* A phone on its side has room for them beside the question. */
   @container (min-width: 640px) {
-    .aui-guided-form:has([data-shape="plain"]) > .aui-guided-actions {
-      position: absolute;
-      top: 0;
-      right: 0;
-      width: auto;
+    .aui-paged:has([data-shape="plain"]) {
+      padding-top: 0;
     }
     .aomi-guided[data-shape="plain"] .aomi-guided-title {
       max-width: calc(100% - 27rem);
@@ -682,12 +696,21 @@
   }
   /* A low window keeps its height for the keys. */
   @media (max-height: 47.5rem) {
-    .aui-paged:has([data-kind="keypad"]) .aui-exchange:not(:focus-within) {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
+    .aomi-guided-stage:has([data-kind="keypad"]) .aomi-guided-advice {
+      --guided-lines: 2;
+    }
+    .aomi-guided-stage:has(.aomi-guided-title[data-length])
+      .aui-exchange
+      .aomi-guided-advice {
+      --guided-lines: 1;
+    }
+    .aomi-guided-stage:has([data-kind="keypad"])
+      .aomi-guided-advice[data-open]
+      > div {
+      max-height: 4.2em;
+    }
+    .aomi-guided-stage:has([data-kind="keypad"]) .aui-guest-rights {
+      display: none;
     }
     .aomi-guided-stage .aui-guided-form > .aomi-guided[data-kind="keypad"] {
       padding-top: 0;
@@ -697,8 +720,37 @@
       ~ .aomi-guided-typed {
       --guided-tall: calc(min(var(--guided-w), var(--guided-h)) * 0.14);
     }
+    .aomi-guided-stage:has(.aomi-guided-advice)
+      .aomi-guided[data-kind="keypad"]
+      > .aomi-guided-typed {
+      --guided-tall: calc(min(var(--guided-w), var(--guided-h)) * 0.14);
+    }
     [data-shape="tall"] > .aomi-guided-pad {
       flex-basis: 19.5rem;
+    }
+    /* On its side a phone has room for one line beside the links. */
+    @container (min-width: 640px) {
+      .aomi-guided-stage:has([data-shape="plain"])
+        .aui-exchange
+        .aomi-guided-advice {
+        --guided-lines: 1;
+        max-width: calc(100% - 13rem);
+      }
+      .aomi-guided-stage:has([data-shape="plain"])
+        .aomi-guided-advice[data-open]
+        > div {
+        max-height: 4.2em;
+      }
+      .aomi-guided-stage:has([data-shape="plain"])
+        .aomi-guided-advice
+        > .aomi-guided-link {
+        min-height: 1.5rem;
+      }
+      .aomi-guided-stage:has(.aomi-guided-advice)
+        .aomi-guided[data-shape="plain"]
+        .aomi-guided-title {
+        max-width: none;
+      }
     }
   }
   @media (min-width: 768px) {

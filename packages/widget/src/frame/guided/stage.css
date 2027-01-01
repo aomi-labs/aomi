@@ -958,7 +958,7 @@
     --guided-lead: 0px;
   }
   .aomi-guided-stage:has([data-kind="keypad"]) .aui-exchange {
-    width: calc(var(--guided-w) * 0.27);
+    width: calc(var(--guided-w) * 0.255);
   }
   .aomi-guided-stage:has([data-kind="keypad"]) .aui-exchange > * {
     padding-right: 0;
