@@ -191,6 +191,7 @@ export function AomiRuntimeCore({
     getClientId: () => getControlState().clientId ?? undefined,
     getActions: () => actionCapabilities,
     getCommits: () => commitCapabilities,
+    isGuest: () => account?.kind === "guest",
     onGuestExpired: forgetConversations,
     onGuestRetryFailed: (threadId, draft) => {
       if (threadContextRef.current.currentThreadId === threadId)

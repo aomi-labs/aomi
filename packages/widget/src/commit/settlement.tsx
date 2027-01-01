@@ -5,7 +5,7 @@ import {
   shortAddress,
   type CommitView,
 } from "@aomi-labs/client";
-import { NetworkFeeValue } from "@/thread/reference-preview/network-fee";
+import { NetworkFeeValue } from "./network-fee";
 import { cn } from "@/lib/cn";
 import { Fact, Facts } from "@/ui/aomi/fact";
 import { Network } from "@/thread/reference-preview/card";

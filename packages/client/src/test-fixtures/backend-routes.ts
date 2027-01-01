@@ -535,6 +535,16 @@ export const AOMI_BACKEND_ENDPOINTS = [
   },
   {
     method: "GET",
+    path: "/v1/portfolio/transaction",
+    auth: ["optional_account"],
+  },
+  {
+    method: "GET",
+    path: "/v1/portfolio/transactions",
+    auth: ["optional_account"],
+  },
+  {
+    method: "GET",
     path: "/v1/prices/history",
     auth: [],
   },

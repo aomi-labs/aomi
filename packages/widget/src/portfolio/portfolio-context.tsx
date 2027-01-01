@@ -12,6 +12,7 @@ import {
 } from "react";
 import {
   chainService,
+  tokenChainLabel,
   type Event,
   type PortfolioDetails,
   type PortfolioResponse,
@@ -21,6 +22,10 @@ import {
   type PortfolioToken,
   type PriceHistoryResponse,
   type PriceHistorySpan,
+  type WalletHistory,
+  type WalletHistoryQuery,
+  type WalletTransaction,
+  type WalletTransactionQuery,
 } from "@aomi-labs/client";
 import { useAomiDisplayCache, useOptionalAomiRuntime } from "@aomi-labs/react";
 import { useFrameNavigation } from "@/frame/navigation";
@@ -102,22 +107,31 @@ export type PortfolioContextValue = {
     asset: string,
     span: PriceHistorySpan,
   ) => Promise<PriceHistoryResponse>;
+  /** One page of what the wallets did. */
+  transactions: (
+    query: WalletHistoryQuery,
+    signal: AbortSignal,
+  ) => Promise<WalletHistory>;
+  /** One transaction, decoded; rejects while its network does not have it. */
+  transaction: (query: WalletTransactionQuery) => Promise<WalletTransaction>;
+  /** Opens the chat that made it, or a new one about it. */
+  openChat: (tx: WalletTransaction) => Promise<void>;
   /** The slower facts of one position, by its key. */
   details: (key: string, span: PriceHistorySpan) => Promise<PortfolioDetails>;
 };
 
 /** Shares in-flight reads, limits how many are kept and rereads stale ones. */
-function sharedReads<T>(
-  fetch: (id: string, span: PriceHistorySpan) => Promise<T>,
+function sharedReads<A extends (string | undefined)[], T>(
+  fetch: (...args: A) => Promise<T>,
 ) {
   const reads = new Map<string, { read: Promise<T>; until: number }>();
-  return (id: string, span: PriceHistorySpan) => {
-    const key = id + "|" + span;
+  return (...args: A) => {
+    const key = args.join("|");
     const cached = reads.get(key);
     if (cached && cached.until > Date.now()) return cached.read;
     reads.delete(key);
     if (reads.size >= 32) reads.delete(reads.keys().next().value!);
-    const read = fetch(id, span);
+    const read = fetch(...args);
     const entry = { read, until: Infinity };
     reads.set(key, entry);
     read.then(
@@ -396,15 +410,75 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   );
   const history = useMemo(
     () =>
-      sharedReads((asset, span) =>
+      sharedReads((asset: string, span: PriceHistorySpan) =>
         aomi.portfolio.priceHistory({ asset, span }),
       ),
     [aomi],
   );
   const details = useMemo(
     () =>
-      sharedReads((key, span) => aomi.portfolio.positionDetails({ key, span })),
+      sharedReads((key: string, span: PriceHistorySpan) =>
+        aomi.portfolio.positionDetails({ key, span }),
+      ),
     [aomi],
+  );
+  const transactions = useCallback(
+    (query: WalletHistoryQuery, signal: AbortSignal) =>
+      aomi.portfolio.transactions(query, { signal }),
+    [aomi],
+  );
+  // An account sees its own chats on it, so each account reads its own copy.
+  const transaction = useMemo(() => {
+    const read = sharedReads(
+      async (_scope: string, chain: string, hash: string, wallet?: string) => {
+        const tx = await aomi.portfolio.transaction({ chain, hash, wallet });
+        // Not final yet: the next look asks again.
+        if (tx.status === "pending") throw new Error("transaction_pending");
+        return tx;
+      },
+    );
+    return ({ chain, hash, wallet }: WalletTransactionQuery) =>
+      read(scope, chain, hash, wallet);
+  }, [aomi, scope]);
+  const openChat = useCallback(
+    async (tx: WalletTransaction) => {
+      if (!runtime) return;
+      // A deleted chat, or one not listed yet, cannot be opened: ask anew.
+      if (tx.aomi && runtime.getThreadMetadata(tx.aomi.thread_id)) {
+        runtime.selectThread(tx.aomi.thread_id);
+        navigate({ name: "chat" });
+        return;
+      }
+      const id = tx.chain.startsWith("solana") ? "solana:mainnet" : tx.chain;
+      const label = tokenChainLabel(tx.chain);
+      const [family, reference] = tx.chain.split(":");
+      const tag: PickerItem = {
+        key: "chain:" + id,
+        kind: "chain",
+        id,
+        label,
+        searchText: label,
+        chainTarget:
+          family === "eip155"
+            ? { family: "evm", chainId: Number(reference) }
+            : { family: "svm", networkId: "mainnet" },
+        Icon: traceIcon("chain:" + tx.chain),
+      };
+      const thread = await runtime.createThread();
+      navigate({ name: "chat" });
+      requestCapabilityMention(
+        {
+          kind: tag.kind,
+          id: tag.id,
+          tags: [tag],
+          text: `Explain transaction ${tx.hash} on`,
+          thread,
+          replace: true,
+        },
+        frame,
+      );
+    },
+    [frame, navigate, runtime],
   );
 
   const saveWatches = useCallback(
@@ -463,11 +537,17 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       chooseToken: storage ? chooseToken : null,
       ask,
       history,
+      transactions,
+      transaction,
+      openChat,
       details,
     }),
     [
       ask,
       history,
+      transactions,
+      transaction,
+      openChat,
       details,
       canRefresh,
       all,

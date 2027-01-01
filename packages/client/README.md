@@ -311,6 +311,21 @@ const { points } = await aomi.portfolio.priceHistory(eth);
 
 `refresh` yields snapshots as holdings land; the last one is the result.
 
+What a wallet did, newest first, and one transaction by its hash:
+
+```ts
+const page = await aomi.portfolio.transactions({
+  wallets: [address],
+  kind: "swap",
+});
+const older = await aomi.portfolio.transactions({
+  wallets: [address],
+  kind: "swap",
+  until: page.next_until,
+});
+const tx = await aomi.portfolio.transaction({ chain: "eip155:8453", hash });
+```
+
 For event-driven Agent integrations, retain the run object:
 
 ```ts

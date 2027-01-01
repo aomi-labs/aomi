@@ -115,6 +115,12 @@ import {
 import { HiddenTokensSheet, type HiddenTab } from "./hidden-tokens-sheet";
 import { MarketSheet } from "./position-sheet";
 import { TokenSheet } from "./token-sheet";
+import {
+  allHistory,
+  History,
+  HistoryTools,
+  type HistoryChoices,
+} from "./history";
 import { ago, formatAmount, formatCount } from "@/lib/format";
 import { Disclosure } from "@/ui/aomi/fold";
 import { FadeNext } from "@/ui/aomi/motion";
@@ -122,7 +128,7 @@ import { RollingNumber } from "@/ui/aomi/rolling-number";
 import { toneText } from "@/ui/aomi/status-pill";
 
 type Layout = "cards" | "ledger";
-type Section = "All" | "Tokens" | "Positions";
+type Section = "All" | "Tokens" | "Positions" | "History";
 
 const PAGE_LAYOUT =
   "mx-auto flex w-full max-w-[60rem] flex-col gap-6 px-4 pb-16 pt-6 md:px-8 md:pt-8";
@@ -160,6 +166,7 @@ function PortfolioContents() {
   const [query, setQuery] = useState("");
   const [layout, setLayout] = useState<Layout>("cards");
   const [section, setSection] = useState<Section>("All");
+  const [choices, setChoices] = useState<HistoryChoices>(allHistory);
   const [opened, setOpened] = useState<string | null>(null);
   const [openedToken, setOpenedToken] = useState<string | null>(null);
   const [hiddenTab, setHiddenTab] = useState<HiddenTab | null>(null);
@@ -211,7 +218,8 @@ function PortfolioContents() {
   const showHidden = hiddenStart ? () => setHiddenTab(hiddenStart) : undefined;
   const onFilter = (next: Filters) => {
     setFilter(next);
-    setSection("All");
+    // History answers the wallet and network filters itself.
+    if (section !== "History") setSection("All");
   };
   const words = query.trim().toLowerCase();
   const says = (...texts: (string | null | undefined)[]) =>
@@ -256,6 +264,14 @@ function PortfolioContents() {
     return usd === null ? "Not priced" : formatUsd(usd);
   };
   const listKey = JSON.stringify(filter);
+  const history = section === "History";
+  const historyNarrowed =
+    !!words || choices.kind !== "all" || choices.aomi || filter.chain !== "all";
+  const clear = () => {
+    setQuery("");
+    setChoices(allHistory);
+    onFilter(allHoldings);
+  };
 
   return (
     <div
@@ -277,27 +293,36 @@ function PortfolioContents() {
         (view.tokens.length ||
           view.positions.length ||
           narrowed ||
+          history ||
+          scopedWallets.length > 0 ||
           filter.chain !== "all" ||
           filter.wallet !== "all") ? (
           <ViewBar
             query={query}
             onQuery={setQuery}
             onClear={
-              narrowed || filter.wallet !== "all" || filter.chain !== "all"
-                ? () => {
-                    setQuery("");
-                    onFilter(allHoldings);
-                  }
+              (history ? historyNarrowed : narrowed) ||
+              filter.wallet !== "all" ||
+              filter.chain !== "all"
+                ? clear
                 : undefined
             }
             filters={
-              <HoldingsFilter
-                options={options}
-                wallets={shownWallets}
-                chains={chains}
-                value={filter}
-                onChange={onFilter}
-              />
+              history ? (
+                <HistoryTools
+                  value={choices}
+                  onChange={setChoices}
+                  account={!!portfolio.chooseToken}
+                />
+              ) : (
+                <HoldingsFilter
+                  options={options}
+                  wallets={shownWallets}
+                  chains={chains}
+                  value={filter}
+                  onChange={onFilter}
+                />
+              )
             }
             tokenCount={matchingTokens.length}
             positionCount={matchingMarkets.length}
@@ -308,7 +333,16 @@ function PortfolioContents() {
             onHidden={showHidden}
           />
         ) : null}
-        {status === "failed" && !data ? (
+        {history ? (
+          <History
+            wallets={scopedWallets}
+            chain={filter.chain}
+            choices={choices}
+            query={query}
+            narrowed={historyNarrowed}
+            onClear={clear}
+          />
+        ) : status === "failed" && !data ? (
           <EmptyState
             icon={<WarningCircleIcon />}
             title="Couldn't read your portfolio"
@@ -441,7 +475,7 @@ function PortfolioContents() {
             ) : null}
           </>
         )}
-        {showHidden && (
+        {showHidden && !history && (
           <button
             type="button"
             onClick={showHidden}
@@ -1045,8 +1079,8 @@ function ViewBar({
     <PageBar
       tabs={
         <SectionTabs
-          label="Holdings"
-          items={["All", "Tokens", "Positions"]}
+          label="Portfolio"
+          items={["All", "Tokens", "Positions", "History"]}
           value={section}
           counts={counts}
           onChange={onSection}
@@ -1054,48 +1088,58 @@ function ViewBar({
       }
     >
       <PageTools
-        search={{ label: "Search holdings", query, onChange: onQuery }}
+        search={{
+          label: section === "History" ? "Search history" : "Search holdings",
+          query,
+          onChange: onQuery,
+        }}
         onClear={onClear}
         view={
-          <Menu
-            label="Portfolio settings"
-            align="end"
-            value={layout}
-            groups={[
-              {
-                options: [
-                  { id: "cards", label: "Cards", leading: <SquaresFourIcon /> },
-                  {
-                    id: "ledger",
-                    label: "Ledger",
-                    leading: <ListBulletsIcon />,
-                  },
-                ],
-              },
-              {
-                options: onHidden
-                  ? [
-                      {
-                        id: "hidden",
-                        label: "Hidden tokens",
-                        leading: <EyeSlashIcon />,
-                        onSelect: onHidden,
-                      },
-                    ]
-                  : [],
-              },
-            ]}
-            onChange={(id) => onLayout(id as Layout)}
-          >
-            <AomiButton
-              variant="ghost"
-              size="icon"
-              aria-label="Portfolio settings"
-              title="Portfolio settings"
+          section === "History" ? undefined : (
+            <Menu
+              label="Portfolio settings"
+              align="end"
+              value={layout}
+              groups={[
+                {
+                  options: [
+                    {
+                      id: "cards",
+                      label: "Cards",
+                      leading: <SquaresFourIcon />,
+                    },
+                    {
+                      id: "ledger",
+                      label: "Ledger",
+                      leading: <ListBulletsIcon />,
+                    },
+                  ],
+                },
+                {
+                  options: onHidden
+                    ? [
+                        {
+                          id: "hidden",
+                          label: "Hidden tokens",
+                          leading: <EyeSlashIcon />,
+                          onSelect: onHidden,
+                        },
+                      ]
+                    : [],
+                },
+              ]}
+              onChange={(id) => onLayout(id as Layout)}
             >
-              <SlidersHorizontalIcon className="size-4" />
-            </AomiButton>
-          </Menu>
+              <AomiButton
+                variant="ghost"
+                size="icon"
+                aria-label="Portfolio settings"
+                title="Portfolio settings"
+              >
+                <SlidersHorizontalIcon className="size-4" />
+              </AomiButton>
+            </Menu>
+          )
         }
       >
         {filters}

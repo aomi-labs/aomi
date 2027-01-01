@@ -42,6 +42,8 @@ describe("portfolio inventory", () => {
       "portfolio/position",
       "portfolio/position/details",
       "portfolio/tokens",
+      "portfolio/transactions",
+      "portfolio/transaction",
       "prices/history",
     ])
       expect(methods(`/v1/${path}`)).toEqual(read);
