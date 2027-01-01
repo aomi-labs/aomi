@@ -520,6 +520,7 @@ test("a portal session approves a parked agent-wallet commit on its sign page", 
     transaction_id: null,
     failure_code: null,
     batch: null,
+    max_network_fee: { amount: "0", payer: "sponsor" },
     wallet_attempt: null,
     action: null,
     approval: {

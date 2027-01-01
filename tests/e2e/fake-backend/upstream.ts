@@ -193,7 +193,9 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
         scenario: (message) =>
           message === "prepare the deterministic wallet review"
             ? "tx"
-            : "reply",
+            : message.startsWith("[tool]")
+              ? "tool"
+              : "reply",
         transactionFrom: options.transactionFrom,
         transactionText:
           "Review the simulated transfer before handing it to your wallet.",

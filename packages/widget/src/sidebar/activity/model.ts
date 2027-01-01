@@ -10,6 +10,7 @@ import type {
   Event,
 } from "@aomi-labs/client";
 import {
+  isAomiSigning,
   isMessageReview,
   parseChainId,
   serviceAnswer,
@@ -47,6 +48,17 @@ export type ActivityTransaction = {
   commit?: CommitView;
   bridge?: BridgeStatus | "unverified";
 };
+
+/** Where a commit Aomi signs and sends stands, in the word the chat and the
+ * panel both use. Nothing for one that the person signs, or that is over in
+ * a way its own record tells best. */
+export function aomiSignedState(commit: CommitView): StateLabel | undefined {
+  const trouble = signingTrouble(commit);
+  if (trouble === "retrying") return STATES.retrying;
+  // It ended, or never goes on, without having been sent.
+  if (trouble && trouble !== "slow") return STATES.notSent;
+  return isAomiSigning(commit) ? STATES.signing : undefined;
+}
 
 /** Commits awaiting the wallet or the user's approval, in signing order:
  * whole groups in the order they were committed, each by its own leg index.

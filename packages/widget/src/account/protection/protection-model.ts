@@ -5,7 +5,9 @@ import {
   type AomiProtection,
   type AomiProtectionChain,
   type AomiProtectionPlan,
+  type AomiProtectionPlanLine,
   type AomiProtectionStep,
+  type AomiRuleCatalog,
   type AomiRules,
 } from "@aomi-labs/client";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
@@ -203,3 +205,12 @@ const FAILURES: Record<string, string> = {
 /** What a refused protection request means for the person on the page. */
 export const protectionFailure = (error: unknown) =>
   FAILURES[protectionCode(error) ?? ""] ?? "Couldn’t do that. Try again.";
+
+/** Where a line's token is: a limit on SOL says nothing about Base. */
+export function chainsWithIt(
+  { chains, mark }: AomiProtectionPlanLine,
+  catalog: AomiRuleCatalog | null,
+) {
+  const token = catalog?.tokens.find(({ id }) => id === mark.token);
+  return token ? chains.filter((id) => token.chains.includes(id)) : chains;
+}

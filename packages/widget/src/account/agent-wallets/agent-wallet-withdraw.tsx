@@ -654,6 +654,7 @@ function Destination({
               variant="primary"
               disabled={owner.switchTo.disabled}
               onClick={owner.switchTo.onClick}
+              title={owner.switchTo.title}
             >
               {owner.switchTo.label}
             </AomiButton>

@@ -198,6 +198,9 @@ export class FakeWallets {
       transaction_id: null,
       failure_code: null,
       batch: null,
+      ...(input.family === "evm" && {
+        max_network_fee: { amount: "0", payer: "sponsor" },
+      }),
       wallet_attempt: null,
       action: null,
       approval: { state: "pending", client: "portal", expires_at: now + 3600 },

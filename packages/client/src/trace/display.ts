@@ -20,6 +20,41 @@ export function stepOutcome(
     : "success";
 }
 
+/** The rule tools in words: a host without its own for them only takes the
+ * tool's name apart ("Rules propose"). */
+const RULE_TOOLS: Readonly<Record<string, [string, string, string]>> = {
+  rules_get: ["Reading the rules", "Read the rules", "Couldn’t read the rules"],
+  rules_propose: [
+    "Suggesting a rule",
+    "Suggested a rule",
+    "Couldn’t suggest a rule",
+  ],
+  rules_tighten: [
+    "Making a rule stricter",
+    "Made a rule stricter",
+    "Couldn’t make the rule stricter",
+  ],
+  rules_pause: [
+    "Pausing the wallet",
+    "Paused the wallet",
+    "Couldn’t pause the wallet",
+  ],
+};
+/** The display with a title a person would use. */
+export function namedDisplay(
+  tool: string,
+  display: Display,
+  failed = false,
+): Display {
+  const words = Object.hasOwn(RULE_TOOLS, tool) ? RULE_TOOLS[tool] : undefined;
+  if (!words || !/^rules /i.test(display.title.done)) return display;
+  const [running, done, not] = words;
+  return {
+    ...display,
+    title: { ...display.title, running, done: failed ? not : done },
+  };
+}
+
 const NO_ANSWER = "Aomi’s transaction service didn’t answer";
 const REFUSED = "Aomi’s transaction service refused it";
 const CHECK_FAILED = "The transaction failed its last check";

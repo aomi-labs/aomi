@@ -6511,7 +6511,7 @@
             "$ref": "#/components/schemas/CommitNetworkFee"
           },
           "max_network_fee": {
-            "description": "The most an agent wallet's trade may take from it for the network; amount 0 and payer sponsor where Aomi pays. Known before anyone approves.",
+            "description": "The most an agent wallet's trade may take from it for the network; amount 0 and payer sponsor where Aomi pays. Nobody can approve before it is known; left out until then. When it grew since the card was shown, approving answers 409 and the card has the new one.",
             "allOf": [
               {
                 "$ref": "#/components/schemas/CommitNetworkFee"
@@ -10931,6 +10931,42 @@
             "items": {
               "$ref": "#/components/schemas/CommitRuleCheck"
             }
+          },
+          "loans": {
+            "type": "array",
+            "description": "What it borrows and pays back in the same transaction. No limit counts it. Left out when there is none.",
+            "items": {
+              "$ref": "#/components/schemas/CommitRuleLoan"
+            }
+          }
+        }
+      },
+      "CommitRuleLoan": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["chain", "token", "symbol", "amount", "from", "text"],
+        "properties": {
+          "chain": {
+            "type": "string",
+            "description": "CAIP-2."
+          },
+          "token": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string",
+            "description": "In token units."
+          },
+          "from": {
+            "type": "string",
+            "description": "`Morpho`."
+          },
+          "text": {
+            "type": "string",
+            "description": "`Borrowed for a moment: 450 USDC from Morpho`."
           }
         }
       },
@@ -11965,7 +12001,7 @@
             "$ref": "#/components/schemas/CommitNetworkFee"
           },
           "max_network_fee": {
-            "description": "The most an agent wallet's trade may take from it for the network; amount 0 and payer sponsor where Aomi pays. Known before anyone approves.",
+            "description": "The most an agent wallet's trade may take from it for the network; amount 0 and payer sponsor where Aomi pays. Nobody can approve before it is known; left out until then. When it grew since the card was shown, approving answers 409 and the card has the new one.",
             "allOf": [
               {
                 "$ref": "#/components/schemas/CommitNetworkFee"

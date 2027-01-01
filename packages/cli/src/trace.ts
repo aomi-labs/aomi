@@ -1,5 +1,6 @@
 import type { ToolStep } from "@aomi-labs/client";
 import {
+  namedDisplay,
   stepOutcome,
   unopenedWallet,
   type StepOutcome,
@@ -54,7 +55,16 @@ const unopened = ({ display, result }: ToolStep) =>
 
 /** The host's title for a finished step, else its tool name. */
 export const titleOf = (step: ToolStep) =>
-  plain(unopened(step)?.title ?? step.display?.title.done ?? step.name);
+  plain(
+    unopened(step)?.title ??
+      (step.display &&
+        namedDisplay(
+          step.name,
+          step.display,
+          stepOutcome(step.display, step.result) === "failed",
+        ).title.done) ??
+      step.name,
+  );
 
 export const iconOf = (step: ToolStep) => step.display?.icon ?? "glyph:tool";
 

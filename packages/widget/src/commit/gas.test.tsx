@@ -263,6 +263,8 @@ describe("an approved request that was not sent", () => {
       screen.getByText("Nothing was sent. Your USDC is still in the wallet."),
     ).toBeVisible();
     expect(screen.getByRole("heading", { name: /Not sent/ })).toBeVisible();
+    // Nothing changed hands, so there is no change to show.
+    expect(screen.queryByTestId("asset-effect")).toBeNull();
     expect(screen.getByRole("button", { name: "Add ETH" })).toBeEnabled();
     fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
     await waitFor(() =>

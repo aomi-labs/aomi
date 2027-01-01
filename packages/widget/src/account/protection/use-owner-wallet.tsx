@@ -39,6 +39,7 @@ export function useOwnerWallet(
       switchTo: {
         variant: "primary",
         label: <SwitchTo row={row} />,
+        title: row.address,
         disabled: reaching,
         onClick: () => {
           setReaching(true);

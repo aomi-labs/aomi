@@ -6,6 +6,7 @@ import {
   type Event,
 } from "@aomi-labs/client";
 import {
+  aomiSignedState,
   selectActivity,
   selectLegacyReviewAction,
   selectRuleChangeIds,
@@ -1183,6 +1184,38 @@ describe("discarded staged transactions", () => {
       "turn-1:evm:1",
       "turn-1:evm:3",
     ]);
+  });
+});
+
+describe("aomiSignedState", () => {
+  const word = (extra: Partial<CommitView>) =>
+    aomiSignedState({ signing_mode: "auto", ...extra } as CommitView)?.label;
+  const failure_code = "commit_send_insufficient_funds";
+
+  it("has one word for what Aomi signs and sends", () => {
+    expect(word({ state: "needs_signature" })).toBe("Signing…");
+    expect(word({ state: "awaiting_broadcast" })).toBe("Signing…");
+    expect(word({ state: "awaiting_broadcast", failure_code })).toBe(
+      "Trying again",
+    );
+    expect(
+      word({ state: "failed", failure_code, transaction_id: "0xmade" }),
+    ).toBe("Not sent");
+  });
+
+  it("leaves the rest to their own record", () => {
+    for (const state of [
+      "awaiting_approval",
+      "submitted",
+      "confirmed",
+    ] as const)
+      expect(word({ state })).toBeUndefined();
+    expect(
+      word({ state: "failed", failure_code: "commit_chain_reverted" }),
+    ).toBeUndefined();
+    expect(
+      word({ state: "needs_signature", signing_mode: undefined }),
+    ).toBeUndefined();
   });
 });
 

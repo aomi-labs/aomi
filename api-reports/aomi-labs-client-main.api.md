@@ -315,7 +315,10 @@ export class AccountProtectionTransport {
     // (undocumented)
     get(walletId: string, options?: Signal$1): Promise<AomiProtection>;
     prepare(walletId: string, body: AomiProtectionPrepare, options?: Signal$1): Promise<AomiProtectionPlan>;
-    prepareCommit(commitId: string, version: number): Promise<AomiToSignNow>;
+    prepareCommit(commitId: string, version: number,
+    options?: {
+        canSignV1Transaction?: boolean;
+    }): Promise<AomiToSignNow>;
     submit(walletId: string, body: AomiProtectionSubmit): Promise<AomiProtectionPlan>;
     submitCommit(commitId: string, version: number, result: AomiSignResult): Promise<AomiOwnerSignAnswer>;
 }

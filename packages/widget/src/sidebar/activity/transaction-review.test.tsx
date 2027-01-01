@@ -527,6 +527,49 @@ describe("TransactionReview labels", () => {
     expect(screen.getByText("To Test, your agent wallet")).toBeInTheDocument();
   });
 
+  it("names who a plain send pays, and nobody for a trade", () => {
+    const sends = (incoming: boolean) => {
+      const request = transactions(1);
+      const change = {
+        account: request.transactions[0]!.from,
+        asset: "native",
+        amount: "1",
+        symbol: "ETH",
+        decimals: 18,
+      };
+      (request.simulation as { balanceChanges: unknown[] }).balanceChanges = [
+        { ...change, direction: "out" },
+        ...(incoming
+          ? [{ ...change, asset: SPENDER, symbol: "USDC", direction: "in" }]
+          : []),
+      ];
+      show(request, {
+        review: {
+          id: "review",
+          revision: 1,
+          request,
+          details: [
+            {
+              label: "Recipient",
+              chip: {
+                kind: "address",
+                chain: "eip155:8453",
+                address: SPENDER,
+                label: "0x2222…2222",
+              },
+            },
+          ] as never,
+        },
+      });
+    };
+    sends(false);
+    expect(screen.getByText("To 0x2222…2222")).toBeVisible();
+    cleanup();
+    // Its own wrapped coin's account, say: nobody it pays.
+    sends(true);
+    expect(screen.queryByText(/^To /)).toBeNull();
+  });
+
   const aave = (asked: string, over: boolean) => ({
     limit: "aave",
     name: "Aave today",

@@ -14,6 +14,7 @@ import {
   commitReason,
   commitRefusal,
   CommitStaleError,
+  isMessageCommit,
   signingTrouble,
   type AomiAgentWallet,
   type CommitHandle,
@@ -33,7 +34,7 @@ import { STATES } from "@/ui/aomi/states";
 import { useApprovalAuthority } from "./approval-authority";
 import { useGas } from "./gas";
 import { useSignHref, useSignUrl } from "./sign-href";
-import { ownerLeg, useOwnerSign } from "./use-owner-sign";
+import { ownerLeg, useOwnerSign, whatMoved } from "./use-owner-sign";
 
 function approvalError(error: unknown): string {
   if (error instanceof CommitStaleError)
@@ -58,7 +59,10 @@ export function useApprovalStep() {
   const [error, setError] = useState<string>();
   const run = async (
     step: () => Promise<unknown>,
-    onError?: (caught: unknown) => boolean | void,
+    /** True when it is dealt with, or its own words for it. */
+    onError?: (
+      caught: unknown,
+    ) => boolean | string | void | Promise<boolean | string | void>,
   ) => {
     if (busy) return;
     setBusy(true);
@@ -66,8 +70,9 @@ export function useApprovalStep() {
     try {
       await step();
     } catch (caught) {
-      if (onError?.(caught)) return;
-      setError(approvalError(caught));
+      const said = await onError?.(caught);
+      if (said === true) return;
+      setError(said || approvalError(caught));
     } finally {
       setBusy(false);
     }
@@ -114,6 +119,16 @@ function useRaise(
   };
 }
 
+/** The most the network may take, or `null` while that waits to be measured.
+ * Only an EVM wallet's trade has one; a message costs nothing. */
+const shownMaxFee = (commit: CommitView) =>
+  commit.max_network_fee ??
+  (commit.state === "awaiting_approval" &&
+  commit.chain_family === "evm" &&
+  !isMessageCommit(commit)
+    ? null
+    : undefined);
+
 /** Nothing in the rules stops it: only Ask makes it wait for a tap. */
 const askedByChoice = ({ rules, state }: CommitView) =>
   state === "awaiting_approval" && rules?.verdict === "go";
@@ -145,13 +160,16 @@ export function ParkedReview({ commit }: { commit: CommitView }) {
       expectedVersion: commit.version,
       expectedReviewDigest: commit.review?.digest ?? "",
     });
-  const onApproveError = (caught: unknown) => {
+  const onApproveError = async (caught: unknown) => {
     if (caught instanceof CommitApprovalForbiddenError) {
       setForbidden(true);
       return true;
     }
     if (caught instanceof CommitStaleError)
-      void commitController?.refresh(id).catch(() => undefined);
+      return whatMoved(
+        commit,
+        await commitController?.refresh(id).catch(() => undefined),
+      );
   };
   const wallet = useSignerWallet(commit);
   const raise = useRaise(commit, wallet, async () =>
@@ -197,7 +215,7 @@ export function ParkedReview({ commit }: { commit: CommitView }) {
         statusIsError={Boolean(owner?.error ?? error)}
         rules={commit.rules}
         asked={askedByChoice(commit)}
-        maxFee={commit.max_network_fee}
+        maxFee={shownMaxFee(commit)}
         agent={wallet?.name}
         onRaise={linkOnly ? undefined : raise.open}
         trouble={gas.trouble}
@@ -241,8 +259,8 @@ function stopped(
 }
 
 /**
- * An approved commit that came to nothing: what it would have changed, why it
- * was not sent, and what fixes that. Dismiss drops one still being tried.
+ * An approved commit that came to nothing: why it was not sent, and what fixes
+ * that. What it would have changed is not shown: nothing did. Dismiss drops one still being tried.
  */
 export function StoppedReview({
   commit,
@@ -291,6 +309,7 @@ export function StoppedReview({
         supportedChains={supportedChains}
         // It ended: neither its quote nor its check decides anything now.
         recoveringExistingAttempt
+        unsent
         rules={commit.rules}
         maxFee={commit.max_network_fee}
         agent={wallet?.name}
@@ -428,12 +447,16 @@ export function CommitApprovePanel({
         onReject={() => handle.reject()}
       />
     );
-  const refresh = (caught: unknown) => {
+  const refresh = async (caught: unknown) => {
     if (
-      caught instanceof CommitStaleError ||
-      caught instanceof CommitExpiredError
+      !(caught instanceof CommitStaleError) &&
+      !(caught instanceof CommitExpiredError)
     )
-      void handle.refresh().catch(() => undefined);
+      return undefined;
+    await handle.refresh().catch(() => undefined);
+    return caught instanceof CommitStaleError
+      ? whatMoved(view, handle.view)
+      : undefined;
   };
   return (
     <>
@@ -462,7 +485,7 @@ export function CommitApprovePanel({
         statusIsError={Boolean(owner?.error ?? error)}
         rules={view.rules}
         asked={askedByChoice(view)}
-        maxFee={view.max_network_fee}
+        maxFee={shownMaxFee(view)}
         agent={wallet?.name}
         onRaise={raise.open}
         trouble={gas.trouble}

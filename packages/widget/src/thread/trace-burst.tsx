@@ -28,7 +28,12 @@ import {
   useTraceAttribution,
   type TraceAttribution,
 } from "./trace-attribution";
-import { type activityItems, stepView, traceArgs } from "./trace-display";
+import {
+  type activityItems,
+  stepView,
+  traceArgs,
+  withCommitState,
+} from "./trace-display";
 import { Arrive, Grow, StepWindow } from "./trace-motion";
 import { Fold } from "@/ui/aomi/fold";
 import { useOnboarding } from "@/frame/onboarding";
@@ -57,12 +62,13 @@ type Step = {
 function toStep(
   item: Step["item"],
   wallets: TraceAttribution["wallets"],
+  commits: TraceAttribution["commits"] = [],
 ): Step {
   switch (item.kind) {
     case "tool": {
       const { tool } = item;
       const done = isFinished(tool);
-      const view = stepView(
+      const said = stepView(
         tool.toolName,
         !done && tool.toolName === "portfolio_read"
           ? portfolioReadScope(tool.display, tool.args, wallets)
@@ -72,6 +78,7 @@ function toStep(
         wallets,
         tool.args,
       );
+      const view = done ? withCommitState(said, tool.result, commits) : said;
       const reads = item.reads && readOutputDetail(item.reads);
       if (reads && view.display?.details?.length) {
         view.display = {
@@ -140,10 +147,11 @@ const stepsOf = (
   items: readonly Step["item"][],
   wallets: TraceAttribution["wallets"],
   state?: Parameters<typeof settleFailures>[1],
+  commits?: TraceAttribution["commits"],
 ) =>
   placeMoves(
     settleFailures(
-      items.map((item) => toStep(item, wallets)),
+      items.map((item) => toStep(item, wallets, commits)),
       state,
     ),
   );
@@ -164,6 +172,7 @@ export function activityRows(
   wallets: TraceAttribution["wallets"],
   scope: string,
   running = false,
+  commits?: TraceAttribution["commits"],
 ) {
   const scoped = items.flatMap((item): Step["item"][] => {
     const key = `${scope}:${item.key}`;
@@ -174,6 +183,7 @@ export function activityRows(
     scoped.filter((item) => item.kind !== "note"),
     wallets,
     { running },
+    commits,
   );
   const rows: (
     | { key: string; row: TraceRow<Step> }
@@ -306,18 +316,23 @@ export const TraceBurst: FC<{
   /** The bursts after it: what they did can make up for a failure in this. */
   later?: readonly (readonly BurstItem[])[];
 }> = ({ viewKey, items, above, live, animate, later }) => {
-  const { wallets } = useTraceAttribution();
+  const { wallets, commits } = useTraceAttribution();
   const steps = useMemo(() => {
     const after = items.some((item) => item.kind === "tool" && didFail(item))
       ? (later ?? []).flat()
       : [];
-    return stepsOf(items, wallets, {
-      running: animate,
-      newest: live,
-      recovered: after.some(hasWorked),
-      later: after.map((item) => toStep(item, wallets).view),
-    });
-  }, [items, wallets, animate, live, later]);
+    return stepsOf(
+      items,
+      wallets,
+      {
+        running: animate,
+        newest: live,
+        recovered: after.some(hasWorked),
+        later: after.map((item) => toStep(item, wallets, commits).view),
+      },
+      commits,
+    );
+  }, [items, wallets, commits, animate, live, later]);
   const said = useMemo(
     () =>
       (above ?? []).flatMap(

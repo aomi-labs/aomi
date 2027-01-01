@@ -408,6 +408,7 @@ export function SignSheet({
                 className={wide}
                 disabled={switchTo.disabled}
                 onClick={switchTo.onClick}
+                title={switchTo.title}
               >
                 {switchTo.label}
               </AomiButton>

@@ -35,6 +35,7 @@ import type { WalletRow } from "@/wallet/composer/wallet-state";
 import { OwnerStrip, type Owners } from "./owner-strip";
 import { OnChain, Shield } from "./protection-marks";
 import {
+  chainsWithIt,
   chainWords,
   familyOf,
   openChains,
@@ -115,7 +116,7 @@ function KindRow({
                 {line.text}
               </span>
               <span className="text-aomi-muted ml-auto shrink-0">
-                {chainWords(line.chains)}
+                {chainWords(chainsWithIt(line, catalog))}
               </span>
             </div>
           ))}

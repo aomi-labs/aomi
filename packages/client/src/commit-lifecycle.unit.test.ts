@@ -84,6 +84,23 @@ describe("what keeps an approved commit from going out", () => {
     });
   });
 
+  it.each([
+    auto({ state: "awaiting_broadcast" }),
+    approved(100, { state: "awaiting_broadcast" }),
+  ])("says it is tried again when the network didn't take it yet", (view) => {
+    expect(signingTrouble(view)).toBeUndefined();
+    expect(projectCommitLifecycle(view)).toMatchObject({ label: "Signing…" });
+    const refused = {
+      ...view,
+      failure_code: "commit_send_insufficient_funds",
+    };
+    expect(signingTrouble(refused)).toBe("retrying");
+    expect(projectCommitLifecycle(refused)).toMatchObject({
+      phase: "signing",
+      label: "Trying again",
+    });
+  });
+
   it.each(["failed", "expired"] as const)(
     "names why Aomi did not send one that %s",
     (state) => {

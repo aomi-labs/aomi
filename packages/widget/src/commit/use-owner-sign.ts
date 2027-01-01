@@ -20,6 +20,7 @@ import {
   refusedSigned,
   reviewErrorTitle,
 } from "@/sidebar/activity/presentation";
+import { useAomiWalletKit } from "@/wallet/context";
 import { walletKey } from "@/wallet/wallet-utils";
 
 /** A signature takes a moment: one this close to its end is made again. */
@@ -33,8 +34,21 @@ type Kept = Asked & { until: number; result: AomiSignResult };
 
 const live = (until: number) => until > Date.now() / 1000;
 /** What the owner says yes to, beside the trade itself, which never changes. */
-const saidBy = ({ rules, owner_sign }: CommitView) =>
-  JSON.stringify([rules, owner_sign]);
+const saidBy = ({ rules, owner_sign, max_network_fee }: CommitView) =>
+  JSON.stringify([rules, owner_sign, max_network_fee]);
+
+/** What the network fee did while the card was open, where that says more than
+ * the card alone: one that went down stops nobody. */
+function feeMoved(
+  { max_network_fee: before }: CommitView,
+  { max_network_fee: after }: CommitView,
+) {
+  if (!after) return undefined;
+  if (!before) return "The network fee is known now";
+  return Number(after.amount) > Number(before.amount)
+    ? "The network fee went up"
+    : undefined;
+}
 
 /**
  * The commit of a batch the owner signs now, and where it is among them. An EVM
@@ -57,7 +71,10 @@ export function ownerLeg({ batch }: { batch: readonly CommitView[] }) {
 }
 
 /** What moved while the card was open, in the words the card has for it. */
-function moved(before: CommitView, after: CommitView | undefined) {
+export function whatMoved(
+  before: CommitView,
+  after: CommitView | undefined,
+): string | undefined {
   if (!after || after.state !== "awaiting_approval") return undefined;
   const what =
     after.rules?.revision !== before.rules?.revision
@@ -66,12 +83,19 @@ function moved(before: CommitView, after: CommitView | undefined) {
         ? after.rules?.title
         : after.owner_sign?.text !== before.owner_sign?.text
           ? after.owner_sign?.text
-          : undefined;
-  return what
-    ? `${what}. Review it again.`
-    : saidBy(before) === saidBy(after)
+          : feeMoved(before, after);
+  return what && `${what}. Review it again.`;
+}
+
+/** The same, and something where the card itself is as it was. */
+function moved(before: CommitView, after: CommitView | undefined) {
+  if (!after || after.state !== "awaiting_approval") return undefined;
+  return (
+    whatMoved(before, after) ??
+    (saidBy(before) === saidBy(after)
       ? "The wallet moved since. Sign it again."
-      : "This request changed. Review it again.";
+      : "This request changed. Review it again.")
+  );
 }
 
 /** Why the server did not take it, when that says something to the owner. */
@@ -102,6 +126,9 @@ export function useOwnerSign(
 ) {
   const aomi = useShellAomi();
   const ask = usePayloadSigner();
+  // The owner's wallet is the active one by the time it can be clicked.
+  const { canSignV1Transaction } =
+    useAomiWalletKit().identity.svmCapabilities ?? {};
   const owner =
     commit?.state === "awaiting_approval" ? commit.owner_sign : undefined;
   const wallet = useOwnerWallet(
@@ -142,7 +169,13 @@ export function useOwnerSign(
         const { version } = next ?? commit;
         const now =
           next?.ask ??
-          (await aomi.account.protection.prepareCommit(id, version));
+          (await aomi.account.protection.prepareCommit(
+            id,
+            version,
+            owner.chain.startsWith("solana:")
+              ? { canSignV1Transaction }
+              : undefined,
+          ));
         const key = (address: string) =>
           walletKey(owner.chain.startsWith("eip155:") ? "evm" : "svm", address);
         if (now.chain !== owner.chain || key(now.signer) !== key(owner.signer))

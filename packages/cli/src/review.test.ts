@@ -374,6 +374,16 @@ it("shows what the rules ask, and what a debt grows by", () => {
           },
         ],
         checks: [],
+        loans: [
+          {
+            chain: "eip155:8453",
+            token: "usdc",
+            symbol: "USDC",
+            amount: "450",
+            from: "Morpho",
+            text: "Borrowed for a moment: 450 USDC from Morpho",
+          },
+        ],
       },
     }),
     evm([leg(transfer)], {
@@ -401,6 +411,8 @@ it("shows what the rules ask, and what a debt grows by", () => {
   const text = card.lines.join("\n");
   expect(text).toContain("! Over the limit: 80 USDC left");
   expect(text).toContain("! Aave asks you first on Base");
+  // No limit counts it, and nothing asks because of it.
+  expect(card.lines).toContain("Borrowed for a moment: 450 USDC from Morpho");
   expect(text).toContain("Raise limit  aomi rules raise b 270");
   expect(text).toContain("debt USDC borrowed: +5 USDC");
 });

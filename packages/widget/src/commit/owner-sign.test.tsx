@@ -68,6 +68,8 @@ const commit = (extra: Partial<CommitView> = {}) =>
     failure_code: null,
     batch: null,
     wallet_attempt: null,
+    // Aomi pays there.
+    max_network_fee: { amount: "0", payer: "sponsor" },
     action: null,
     // Nobody approves what only the owner's wallet can sign.
     can_approve: false,
@@ -279,7 +281,13 @@ it("says switch account within the same wallet", async () => {
   kit.identity = { address: other.address, chainId: 8453 };
   kit.wallets = [row(rabby.address, "Rabby"), row(other.address, "Rabby")];
   await open();
-  expect(await button("Switch account")).toBeEnabled();
+  const change = await button("Switch account");
+  expect(change).toBeEnabled();
+  // Which one: short on the button, whole behind it.
+  expect(change).toHaveTextContent(
+    `${rabby.address.slice(0, 6)}…${rabby.address.slice(-4)}`,
+  );
+  expect(change).toHaveAccessibleDescription(rabby.address);
 });
 
 it("keeps the trade waiting after a no in the wallet", async () => {
@@ -311,6 +319,11 @@ it.each([
     () => otherRules({ title: "Over what the chain still allows" }),
     "Over what the chain still allows. Review it again.",
   ],
+  [
+    "the network fee",
+    () => commit({ max_network_fee: { amount: "0.002", payer: "wallet" } }),
+    "The network fee went up. Review it again.",
+  ],
   ["only the wallet", () => commit(), "The wallet moved since. Sign it again."],
 ])("reads the card again when %s changed, and says so", async (_, to, said) => {
   await open();
@@ -323,6 +336,83 @@ it.each([
   fireEvent.click(await button("Sign transaction"));
   await waitFor(() => expect(held.state).toBe("confirmed"));
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("never sends a signature made for a lower network fee", async () => {
+  await open();
+  instead = (path) => (path.endsWith("/submit") ? "lost" : undefined);
+  fireEvent.click(await button("Sign transaction"));
+  await screen.findByText(/didn’t get your signature/);
+  instead = () => undefined;
+  // The card was read again in the meantime.
+  change(commit({ max_network_fee: { amount: "0.002", payer: "wallet" } }));
+  await act(async () => void (await handle.refresh()));
+  expect(await screen.findByText("Up to 0.002 ETH")).toBeVisible();
+  fireEvent.click(await button("Sign transaction"));
+  await waitFor(() => expect(held.state).toBe("confirmed"));
+  expect(kit.signTypedData).toHaveBeenCalledTimes(2);
+});
+
+it("says what a tap was refused for when the network fee went up", async () => {
+  const { rules } = commit();
+  const tap = (amount?: string) =>
+    commit({
+      owner_sign: undefined,
+      can_approve: true,
+      rules: { ...rules!, verdict: "go", reasons: [] },
+      max_network_fee: amount ? { amount, payer: "wallet" } : undefined,
+    });
+  held = tap();
+  instead = (path) => {
+    if (!path.endsWith("/approve")) return undefined;
+    change(tap(held.max_network_fee ? "0.003" : "0.002"));
+    return Response.json({ code: "commit_version_conflict" }, { status: 409 });
+  };
+  await open();
+  fireEvent.click(await button("Sign transaction"));
+  await screen.findByText("The network fee is known now. Review it again.");
+  expect(screen.getByText("Up to 0.002 ETH")).toBeVisible();
+  fireEvent.click(await button("Sign transaction"));
+  await screen.findByText("The network fee went up. Review it again.");
+  expect(screen.getByText("Up to 0.003 ETH")).toBeVisible();
+});
+
+it("says what it borrows for a moment, away from the limits", async () => {
+  const text = "Borrowed for a moment: 450 USDC from Morpho";
+  held = commit({
+    rules: {
+      ...commit().rules!,
+      loans: [
+        {
+          chain: BASE,
+          token: "usdc",
+          symbol: "USDC",
+          amount: "450",
+          from: "Morpho",
+          text,
+        },
+      ],
+    },
+  });
+  await open();
+  expect(screen.getByText(text)).toBeVisible();
+  expect(screen.getByRole("list", { name: "Rules" })).not.toHaveTextContent(
+    text,
+  );
+});
+
+it("says that a signature came too late for exactly the server's answer", async () => {
+  await open();
+  instead = (path) =>
+    path.endsWith("/submit")
+      ? Response.json(
+          { error: "commit_owner_signature_expired" },
+          { status: 409 },
+        )
+      : undefined;
+  fireEvent.click(await button("Sign transaction"));
+  await screen.findByText("Your signature came too late. Sign it again.");
+  expect(screen.queryByText(/Couldn’t do that/)).toBeNull();
 });
 
 it("says why when the card changed while the wallet was open", async () => {
@@ -485,8 +575,18 @@ it("shows the same network fee as any trade of this wallet", async () => {
   };
   await open();
   expect(screen.getByText("Network fee").parentElement).toHaveTextContent(
-    "< $0.01",
+    "Free",
   );
+});
+
+it("says that nobody knows the network fee yet, and names no amount", async () => {
+  held = commit({ max_network_fee: undefined });
+  held.review!.request.simulation!.networkFeeUsd = "< $0.01";
+  held.review!.request.simulation!.networkFee = "0.0000014 ETH";
+  await open();
+  expect(screen.getByText("Can’t tell the network fee yet")).toBeVisible();
+  expect(screen.queryByText("Network fee")).toBeNull();
+  expect(screen.queryByText(/< \$0\.01|^Free$/)).toBeNull();
 });
 
 it("takes a second click for a second signature", async () => {

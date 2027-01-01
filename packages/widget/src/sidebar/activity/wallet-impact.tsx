@@ -114,6 +114,7 @@ export function ImpactPanel({
   balanceChanges,
   approvals: allowed,
   positions = [],
+  recipient: paid,
   details,
   chips,
   message,
@@ -126,8 +127,9 @@ export function ImpactPanel({
   approvals: Simulation["approvals"];
   /** Positions the request changes. */
   positions?: readonly AomiPositionChange[];
-  /** The commit card's decoded details, which name approved spenders and a
-   * plain send's recipient. */
+  /** Who a plain send pays. */
+  recipient?: DisplayChip;
+  /** The commit card's decoded details, which name approved spenders. */
   details?: Display["details"];
   /** The commit card's pills, which carry each reviewed asset's mark. */
   chips?: Display["chips"];
@@ -199,9 +201,7 @@ export function ImpactPanel({
             : "Wallet changes";
   // The review already says it would fail; there is nothing to list.
   if (failed && !entries.length) return null;
-  const recipient = action
-    ? undefined
-    : details?.find(({ label }) => label === "Recipient")?.chip;
+  const recipient = action ? undefined : paid;
   const move = (direction: -1 | 1) =>
     setPage((current) => (current + direction + pages) % pages);
 

@@ -403,6 +403,28 @@ describe("turning protection on", () => {
     expect(await line()).toHaveTextContent("On-chain protection is off");
   });
 
+  it("names a limit's chains only where its token is", async () => {
+    const sol = {
+      group: "all_chains" as const,
+      text: "1 SOL a day",
+      mark: { token: "sol" },
+      // As the service counts them: every chosen chain that leaves it to Aomi.
+      chains: [BASE],
+      on_chain: false,
+    };
+    const prepare = protection.prepare.bind(protection);
+    protection.prepare = (body) => ({ ...prepare(body), lines: [sol] });
+    page();
+    fireEvent.click(
+      within(await line()).getByRole("button", { name: "Turn on" }),
+    );
+    const kinds = (await screen.findByText("Only Aomi checks these"))
+      .parentElement!.parentElement!;
+    fireEvent.click(within(kinds).getByRole("button"));
+    expect(kinds).toHaveTextContent("SOL");
+    expect(kinds).not.toHaveTextContent("Base");
+  });
+
   it("asks once for two quick clicks", async () => {
     await setUp();
     const button = await screen.findByRole("button", { name: "Sign 1 of 2" });

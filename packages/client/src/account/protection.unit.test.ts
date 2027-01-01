@@ -198,6 +198,16 @@ describe("the calls", () => {
     ]);
   });
 
+  it("says that a Solana wallet takes v1, and nothing where it doesn't", async () => {
+    const { protection, send } = calls(NEXT, NEXT);
+    await protection.prepareCommit("c1", 4, { canSignV1Transaction: true });
+    await protection.prepareCommit("c1", 4, { canSignV1Transaction: false });
+    expect(sent(send).map(([, , body]) => body)).toEqual([
+      { version: 4, can_sign_v1_transaction: true },
+      { version: 4 },
+    ]);
+  });
+
   it("signs one trade as the owner", async () => {
     const first = calls(NEXT);
     expect(await first.protection.prepareCommit("c1", 4)).toEqual(NEXT);

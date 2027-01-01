@@ -32,6 +32,10 @@ type Asset = {
 export const askLines = (view: Pick<CommitRefView, "rules">): string[] =>
   (view.rules?.reasons ?? []).map(({ text }) => plain(text));
 
+/** What it borrows and pays back at once, which no limit counts. */
+const loanLines = (view: Pick<CommitRefView, "rules">): string[] =>
+  (view.rules?.loans ?? []).map(({ text }) => plain(text));
+
 /** How the wallet's rules judged the request and whether everything was
  * checked; without rules, whether guards cover it, and why not. */
 export function guardLine(
@@ -165,6 +169,7 @@ export class Card {
     for (const finding of review?.transactionSafety?.assessment.findings ?? [])
       if (finding.severity !== "info") this.lines.push(`! ${finding.message}`);
     this.lines.push(...this.asks.map((line) => `! ${line}`));
+    this.lines.push(...loanLines(view));
     const raise = view.rules?.reasons.find((reason) => reason.raise)?.raise;
     if (raise)
       this.lines.push(

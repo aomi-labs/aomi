@@ -28,6 +28,7 @@ const commit = (ref: string, amount: string) => ({
   transaction_id: null,
   failure_code: null,
   batch: null,
+  max_network_fee: { amount: "0", payer: "sponsor" },
   wallet_attempt: null,
   action: null,
   approval: { state: "pending", client: "portal", expires_at: 1_900_000_000 },

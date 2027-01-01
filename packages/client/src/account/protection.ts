@@ -471,9 +471,15 @@ export class AccountProtectionTransport {
   async prepareCommit(
     commitId: string,
     version: number,
+    /** The Solana wallet that signs takes v1 transactions. Only it knows. */
+    options: { canSignV1Transaction?: boolean } = {},
   ): Promise<AomiToSignNow> {
+    const body = {
+      version,
+      ...(options.canSignV1Transaction && { can_sign_v1_transaction: true }),
+    };
     return parseToSignNow(
-      await this.request("POST", commitPath(commitId), { body: { version } }),
+      await this.request("POST", commitPath(commitId), { body }),
     );
   }
 

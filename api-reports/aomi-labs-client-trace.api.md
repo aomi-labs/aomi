@@ -338,6 +338,9 @@ export const mergeTracePart: (previous: TracePart | undefined, part: TracePart) 
 // @public
 export type Metric = "usd" | "pct" | "apy";
 
+// @public
+export function namedDisplay(tool: string, display: Display, failed?: boolean): Display;
+
 // @public (undocumented)
 export const NATIVE = "native";
 

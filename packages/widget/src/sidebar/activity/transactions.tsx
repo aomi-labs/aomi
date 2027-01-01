@@ -39,7 +39,12 @@ import { explorerUrl } from "@/thread/explorer-links";
 import { useTraceAttribution } from "@/thread/trace-attribution";
 import { traceIcon } from "@/thread/trace-icons";
 import { ServiceMark } from "@/icons/service-mark";
-import { faceOf, receiptStatus, type ActivityTransaction } from "./model";
+import {
+  aomiSignedState,
+  faceOf,
+  receiptStatus,
+  type ActivityTransaction,
+} from "./model";
 import { PhaseBar } from "./phase-bar";
 import { commitSent, focusRing } from "./presentation";
 import { tokenChainLabel } from "@/lib/format";
@@ -118,12 +123,10 @@ export function signingState(
   transactions: readonly Pick<ActivityTransaction, "commit">[],
 ): StateLabel {
   const at = transactions.flatMap(({ commit }) =>
-    commit && isAomiSigning(commit) ? commit : [],
+    commit && isAomiSigning(commit) ? aomiSignedState(commit)! : [],
   );
   if (!at.length) return STATES.confirming;
-  return at.some((commit) => signingTrouble(commit) === "retrying")
-    ? STATES.retrying
-    : STATES.signing;
+  return at.includes(STATES.retrying) ? STATES.retrying : STATES.signing;
 }
 
 /** A To sign row's height (`TransactionCard` animates to it). */
@@ -507,7 +510,10 @@ export function HistoryRow({
     (rejected
       ? STATES.rejected
       : failed
-        ? { ...STATES.failed, detail: commitReason(tx.commit?.failure_code) }
+        ? {
+            ...((tx.commit && aomiSignedState(tx.commit)) ?? STATES.failed),
+            detail: commitReason(tx.commit?.failure_code),
+          }
         : confirmed
           ? tx.kind === "message"
             ? { ...STATES.confirmed, label: "Signed" }
@@ -519,7 +525,8 @@ export function HistoryRow({
             : unresolved
               ? STATES.unknown
               : {
-                  ...STATES.expired,
+                  ...((tx.commit && aomiSignedState(tx.commit)) ??
+                    STATES.expired),
                   detail: commitReason(tx.commit?.failure_code),
                 });
   const hash = tx.commit

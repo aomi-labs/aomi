@@ -227,11 +227,30 @@ second signature takes a second click. An EVM batch is one operation and takes o
 signature; a Solana batch takes one for each transaction, each once the one before
 it is confirmed. Without `owner_sign`
 the button is off, because a tap never stands for the owner. Send from a protected chain works the
-same, and Cancel rejects the unsigned send.
+same, and Cancel rejects the unsigned send. A Solana wallet that signs v1
+transactions says so when it prepares (`can_sign_v1_transaction`).
 
-A commit Aomi signs by itself is in nobody's queue. In `needs_signature` with a
-`failure_code` the server tries it again and it says "Trying again". One that
-ended unsent says why, from `commitReason`.
+A switch button also has the short address of the account it asks for.
+
+An agent wallet's EVM trade carries `max_network_fee`, the most the network may
+take. Without one the card says "Can’t tell the network fee yet" and shows no
+estimate; it can still be signed. The server prices the trade again when it is
+approved or prepared. Where the fee went up, or is known only now, it answers 409
+`commit_version_conflict`, and the card says which before it is signed again. A
+signature is only reused for the same rules, owner and maximum fee.
+
+`rules.loans` is what a trade borrows and pays back at once. Each has its own
+line with the server's `text`, outside the limits, because none counts it.
+
+A recipient is named only for a send. Where something comes back it is a trade,
+and the address is one the trade goes through.
+
+A commit Aomi signs by itself is in nobody's queue. In `needs_signature` or
+`awaiting_broadcast` with a `failure_code` the server tries it again and it says
+"Trying again". One that ended unsent says "Not sent" and why, from
+`commitReason`, and shows no balance changes. `aomiSignedState` is that word for
+the panel, History and the step in the chat: a step whose result names such a
+commit shows it in place of the status its own display was written with.
 
 A trade over a limit says Sign once, split with Raise limit when its reasons
 carry a `raise`: raising that one limit is enough. Signing once lets this commit through and changes no rule. Raise

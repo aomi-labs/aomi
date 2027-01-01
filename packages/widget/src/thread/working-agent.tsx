@@ -448,7 +448,7 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
   active,
   animate,
 }) => {
-  const { wallets } = useTraceAttribution();
+  const { wallets, commits } = useTraceAttribution();
   const fallback = useMemo(
     () => transcriptAgent(agentId, tool, run),
     [agentId, tool, run],
@@ -478,6 +478,7 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
         wallets,
         `${viewKey}:${attempt.callId}`,
         attempt.status === "running",
+        commits,
       );
       // References are local to the attempt, even if a retry reuses IDs.
       const tools = steps.flatMap(({ item }) =>
@@ -497,7 +498,7 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
       steps: attempts.flatMap((attempt) => attempt.steps),
       current,
     };
-  }, [run, wallets, fallback, workflow, viewKey]);
+  }, [run, wallets, commits, fallback, workflow, viewKey]);
   const expandable = live || rows.length > 0 || !!review;
   const [expanded, setOpen] = useChatViewFlag(`child:${viewKey}`, false);
   const open = expandable && expanded;

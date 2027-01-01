@@ -297,9 +297,9 @@ const NO_SOL = "commit_wallet_needs_sol";
 const NO_KEY = "commit_wallet_key_missing";
 const UNSIGNABLE = "commit_invalid_payload";
 
-/** Aomi's own key signs it: it runs by itself, or was approved. */
+/** Aomi's own key signs and sends it: it runs by itself, or was approved. */
 export const isAomiSigning = (view: CommitView): boolean =>
-  view.state === "needs_signature" &&
+  (view.state === "needs_signature" || view.state === "awaiting_broadcast") &&
   (view.signing_mode === "auto" || view.approval?.state === "approved");
 
 /** How long signing after an approval may take before the UI says so. */
@@ -309,8 +309,8 @@ const SLOW_SIGNING_SECONDS = 30;
  * What keeps a commit Aomi signs from going out. `no_gas`, `no_sol` and
  * `refused`, whose `commitReason` says why, ended it. `no_key` and `unsignable`
  * never end well, so the UI stops waiting there and offers to drop it.
- * `retrying` runs by itself, was refused and is tried again; `slow` is an
- * approved one that is still being tried.
+ * `retrying` runs by itself or is signed, was refused and is tried again;
+ * `slow` is an approved one that is still being signed.
  */
 export type SigningTrouble =
   | "no_gas"
@@ -342,11 +342,9 @@ export function signingTrouble(
     return auto && !view.transaction_id && commitReason(code)
       ? "refused"
       : undefined;
-  if (
-    view.state !== "needs_signature" ||
-    (!auto && view.approval?.state !== "approved")
-  )
-    return undefined;
+  if (!isAomiSigning(view)) return undefined;
+  // Signed already; what didn't take it may still.
+  if (view.state === "awaiting_broadcast") return code ? "retrying" : undefined;
   // What nobody approved, the service ends by itself when it can't work.
   if (view.approval?.state === "approved") {
     if (code === NO_KEY) return "no_key";
@@ -499,7 +497,10 @@ export function projectCommitLifecycle(
   // Aomi signs with the agent wallet; nothing for the browser to do.
   if (signingTrouble(view) === "retrying")
     return { phase: "signing", label: "Trying again" };
-  if (view.approval?.state === "approved" && view.state === "needs_signature")
+  if (
+    isAomiSigning(view) &&
+    (view.approval?.state === "approved" || view.state === "awaiting_broadcast")
+  )
     return { phase: "signing", label: "Signing…" };
   // The service only admits reviews carrying the guard scope (v3+).
   // Older reviews cannot unlock after a predecessor confirms.

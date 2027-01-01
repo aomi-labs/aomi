@@ -34,7 +34,16 @@ export function SwitchTo({ row }: { row: WalletRow }) {
     <>
       <SignerLogo brand={name} />
       {/* The same app on another account is not another wallet. */}
-      {switchLabel(name, Boolean(name) && held?.brand === name)}
+      <span className="min-w-0 truncate">
+        {switchLabel(name, Boolean(name) && held?.brand === name)}
+      </span>
+      <span
+        // The button's title has all of it.
+        aria-hidden
+        className="type-figure shrink-0 opacity-70 @max-[17.5rem]/review:hidden"
+      >
+        {shortAddress(row.address)}
+      </span>
     </>
   );
 }
@@ -75,6 +84,7 @@ export function useSignerSwitch(
       variant: "primary",
       disabled: busy,
       label: <SwitchTo row={row} />,
+      title: row.address,
       onClick: () => {
         setBusy(true);
         setError(undefined);

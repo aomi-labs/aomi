@@ -5,7 +5,9 @@ import {
   CommitNotFoundError,
   CommitStaleError,
   commitReason,
+  isAomiSigning,
   isTerminalCommit,
+  signingTrouble,
   type Aomi,
   type CommitHandle,
   type CommitRefView,
@@ -57,10 +59,12 @@ export function outcome(view: CommitRefView): string {
       : `Confirmed · ${view.transaction_url ?? view.transaction_id ?? ""}${fee(view)}`;
   if (isTerminalCommit(view)) {
     const code = view.failure_code ?? "no failure code";
-    const why = !view.transaction_id && commitReason(view.failure_code);
+    const why =
+      (!view.transaction_id || signingTrouble(view)) &&
+      commitReason(view.failure_code);
     return `${view.state} · ${why ? `${why} (${code})` : code}${fee(view)}`;
   }
-  if (view.state === "needs_signature" && view.signing_mode === "auto")
+  if (isAomiSigning(view))
     return `${view.failure_code ? "Trying again" : "Aomi is signing"}; aomi tx review ${view.commit_id}`;
   return `Still ${view.state}; aomi tx review ${view.commit_id}`;
 }

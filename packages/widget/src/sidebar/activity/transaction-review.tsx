@@ -32,6 +32,7 @@ import {
   ArrowSquareOutIcon,
   GasPumpIcon,
   GaugeIcon,
+  HandCoinsIcon,
   ShieldWarningIcon,
   WalletIcon,
 } from "@/icons/ui-icons";
@@ -115,6 +116,8 @@ type SecondHalf = {
 /** Something comes before signing (another wallet, gas): the primary action does it. */
 export type ConnectAction = {
   label: ReactNode;
+  /** More about it, on hover and for a screen reader: which account. */
+  title?: string;
   onClick: () => void;
   disabled?: boolean;
   variant?: "primary" | "secondary";
@@ -128,6 +131,9 @@ export type TransactionReviewData = Pick<Action, "id" | "revision"> & {
   /** The commit card's pills: its wallet pill names the signer. */
   chips?: Display["chips"];
 };
+
+/** `null`: an agent wallet pays it, and nobody knows yet how much. */
+export type MaxFee = CommitView["max_network_fee"] | null;
 
 type WalletChip = Extract<Display["chips"][number], { kind: "wallet" }>;
 
@@ -182,6 +188,7 @@ export function TransactionReview({
   rules,
   asked = false,
   maxFee,
+  unsent = false,
   agent,
   signWith,
   onRaise,
@@ -218,8 +225,11 @@ export function TransactionReview({
   rules?: AomiCommitRules;
   /** Its rules would let it run: it waits because this wallet is on Ask. */
   asked?: boolean;
-  /** What the agent wallet pays the network at most, or that Aomi pays. */
-  maxFee?: CommitView["max_network_fee"];
+  /** What the agent wallet pays the network at most, or that Aomi pays.
+   * `null` while nobody knows it yet. */
+  maxFee?: MaxFee;
+  /** Nothing of it was sent, so nothing changes. */
+  unsent?: boolean;
   /** The agent wallet that signs, by name. */
   agent?: string;
   /** Another wallet signs than the one that sends: its owner's, by brand. */
@@ -378,6 +388,13 @@ export function TransactionReview({
       !change.account ||
       signers.some((signer) => signer && sameAccount(signer, change.account!)),
   );
+  // Who a plain send pays. Where something comes back it is a trade, and the
+  // address one the trade goes through, such as the wallet's own wrapped SOL.
+  const recipient = ownChanges.some(
+    ({ direction, debt }) => direction === "in" && !debt,
+  )
+    ? undefined
+    : review.details?.find(({ label }) => label === "Recipient")?.chip;
   return (
     <section
       ref={reviewRef}
@@ -401,19 +418,22 @@ export function TransactionReview({
           </Notice>
         ) : null}
         <div className="space-y-2">
-          <ImpactPanel
-            key={`${review.id}-${review.revision}`}
-            request={request}
-            balanceChanges={ownChanges}
-            approvals={simulation?.approvals ?? []}
-            positions={simulation?.positions}
-            details={review.details}
-            chips={review.chips}
-            message={serviceAction === null ? undefined : messageReview}
-            action={serviceAction ?? undefined}
-            supportedChains={supportedChains}
-            failed={simulationFailed ?? false}
-          />
+          {unsent && request.type !== "sign" ? null : (
+            <ImpactPanel
+              key={`${review.id}-${review.revision}`}
+              request={request}
+              balanceChanges={ownChanges}
+              approvals={simulation?.approvals ?? []}
+              positions={simulation?.positions}
+              recipient={recipient}
+              details={review.details}
+              chips={review.chips}
+              message={serviceAction === null ? undefined : messageReview}
+              action={serviceAction ?? undefined}
+              supportedChains={supportedChains}
+              failed={simulationFailed ?? false}
+            />
+          )}
           {request.type === "sign" && !serviceAction ? (
             <SigningRequestMetadata request={request} />
           ) : null}
@@ -423,9 +443,7 @@ export function TransactionReview({
               action={serviceAction}
               signers={[...new Set(signers)].filter(Boolean) as string[]}
               wallets={chips}
-              recipient={
-                review.details?.find(({ label }) => label === "Recipient")?.chip
-              }
+              recipient={recipient}
               simulation={simulation}
               rules={simulationFailed ? undefined : rules}
               asked={asked && !simulationFailed}
@@ -572,6 +590,7 @@ export function TransactionReview({
                 size="lg"
                 className={reviewButtonClass}
                 onClick={connect.onClick}
+                title={connect.title}
                 disabled={approving || connect.disabled}
               >
                 {connect.label}
@@ -928,8 +947,10 @@ function bound(amount: string) {
 function shownFee(
   request: ReviewedRequest,
   simulation: Simulation | undefined,
-  maxFee: CommitView["max_network_fee"],
+  maxFee: MaxFee | undefined,
 ): { text: string; title: string } | undefined {
+  // Said on its own line: an estimate here would read like the most it takes.
+  if (maxFee === null) return undefined;
   if (maxFee?.payer === "wallet") {
     const coin = gasToken(requestChain(request) ?? "") ?? "gas";
     return {
@@ -947,6 +968,24 @@ function shownFee(
     title: `Network fee ≈ ${networkFee}${networkFeeUsd ? ` (${networkFeeUsd})` : ""}`,
   };
 }
+
+/** One more thing to know about it, in line with the two above. */
+const FactLine = ({
+  icon: Icon,
+  children,
+}: {
+  icon: typeof GasPumpIcon;
+  children: ReactNode;
+}) => (
+  <p className="flex min-h-7 min-w-0 items-center gap-3">
+    <span className={factIcon}>
+      <Icon aria-hidden className="text-aomi-muted size-4" />
+    </span>
+    <span className="text-aomi-fg min-w-0 py-1 [overflow-wrap:anywhere]">
+      {children}
+    </span>
+  </p>
+);
 
 /**
  * The facts under the balance changes, in two lines. Line 1: the signing
@@ -977,7 +1016,7 @@ function ReviewFacts({
   simulation?: Simulation;
   rules?: AomiCommitRules;
   asked: boolean;
-  maxFee?: CommitView["max_network_fee"];
+  maxFee?: MaxFee;
   agent?: string;
   /** What stands between the request and the network, under the facts. */
   trouble?: Trouble;
@@ -1049,6 +1088,14 @@ function ReviewFacts({
           controls={detailsId}
         />
       ) : null}
+      {maxFee === null ? (
+        <FactLine icon={GasPumpIcon}>Can’t tell the network fee yet</FactLine>
+      ) : null}
+      {rules?.loans?.map(({ chain, token, text }, index) => (
+        <FactLine key={`${chain}:${token}:${index}`} icon={HandCoinsIcon}>
+          {text}
+        </FactLine>
+      ))}
       {asked ? (
         <p className="text-aomi-muted pb-1 pl-9">
           Aomi asks you before every trade.

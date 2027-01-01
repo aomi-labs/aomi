@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Display } from "@aomi-labs/client";
+import type { CommitView, Display } from "@aomi-labs/client";
 
 import {
   chipExact,
@@ -14,7 +14,13 @@ import {
   withoutRepeats,
 } from "@aomi-labs/client/trace";
 import { activityRows } from "./trace-burst";
-import { activityItems, chipIcon, chipMark, stepView } from "./trace-display";
+import {
+  activityItems,
+  chipIcon,
+  chipMark,
+  stepView,
+  withCommitState,
+} from "./trace-display";
 import {
   allowance,
   amount,
@@ -806,5 +812,51 @@ describe("chips and plain rows", () => {
     expect(stepView("t", display, true).title).toBe(
       "Checked Aave USDC position",
     );
+  });
+});
+
+describe("a step that asked Aomi to sign", () => {
+  const view = (status: string, label: string, outcome: StepView["outcome"]) =>
+    ({
+      icon: "glyph:sign",
+      title: "Supplied USDC",
+      quiet: false,
+      done: true,
+      outcome,
+      chips: [{ kind: "status", status, label }],
+    }) as StepView;
+  const commit = (extra: Partial<CommitView>) =>
+    ({ commit_id: "c1", signing_mode: "auto", ...extra }) as CommitView;
+  const result = JSON.stringify({ commits: [{ commit_id: "c1" }] });
+  const failure_code = "commit_send_insufficient_funds";
+
+  it("doesn't wait for anybody while Aomi sends it", () => {
+    const asked = view("awaiting_signature", "Awaiting signature", "waiting");
+    const at = (extra: Partial<CommitView>) =>
+      withCommitState(asked, result, [commit(extra)]);
+    expect(at({ state: "needs_signature" })).toMatchObject({
+      outcome: "success",
+      chips: [{ status: "pending", label: "Signing…" }],
+    });
+    expect(at({ state: "awaiting_broadcast", failure_code })).toMatchObject({
+      chips: [{ status: "pending", label: "Trying again" }],
+    });
+    // The person's own signature, and somebody else's commit.
+    expect(at({ state: "needs_signature", signing_mode: undefined })).toBe(
+      asked,
+    );
+    expect(at({ commit_id: "c2", state: "needs_signature" })).toBe(asked);
+  });
+
+  it("says Not sent for one that never went out, and Reverted for one that did", () => {
+    const over = view("failed", "Reverted", "failed");
+    const at = (code: string) =>
+      withCommitState(over, result, [
+        commit({ state: "failed", transaction_id: "0xa", failure_code: code }),
+      ]);
+    expect(at(failure_code).chips).toEqual([
+      expect.objectContaining({ status: "failed", label: "Not sent" }),
+    ]);
+    expect(at("commit_chain_reverted")).toBe(over);
   });
 });

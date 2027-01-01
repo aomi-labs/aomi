@@ -206,6 +206,8 @@ function view(ref, { labels = ["Supply 80 USDC"], simulation, ...more } = {}) {
       client: "portal",
       expires_at: now + 23.5 * 3600,
     },
+    // Aomi pays there; `undefined` is a fee nobody knows yet.
+    max_network_fee: { amount: "0", payer: "sponsor" },
     review: reviewOf(labels, simulation, more.signer ?? AGENT),
     origin: "portal",
     origin_agent_id: null,
@@ -219,6 +221,7 @@ function view(ref, { labels = ["Supply 80 USDC"], simulation, ...more } = {}) {
 /** A trade the owner's own wallet signs. */
 const ownTrade = (signer) => ({
   signer,
+  max_network_fee: undefined,
   broadcaster: "wallet",
   state: "needs_signature",
   signing_mode: undefined,
@@ -326,12 +329,15 @@ async function shoot(page, owner, wallet) {
   };
 
   // A trade the agent made in the chat: its card in the sidebar.
-  const chat = async (more, rules) => {
+  const chat = async (more, rules, step) => {
     const ref = `5f0c2a1e-8d4b-4c3a-9e7f-${String(++commits).padStart(12, "0")}`;
     let made;
     await page.route("**/v1/agent/chat", async (route) => {
       const response = await route.fetch();
       const events = await response.json();
+      if (step)
+        for (const event of events.events)
+          if (event.type.startsWith("tool_")) Object.assign(event, step(ref));
       made = {
         ...view(ref, more),
         thread_id: route.request().postDataJSON().sessionId,
@@ -345,11 +351,29 @@ async function shoot(page, owner, wallet) {
     );
     await page.goto(portal);
     const input = page.getByRole("textbox", { name: "Message input" });
-    await input.fill("Supply 80 USDC to Aave");
+    await input.fill(step ? "[tool] Supply" : "Supply 80 USDC to Aave");
     await input.press("Enter");
-    await page.getByTestId("aomi-tx-review").waitFor();
+    if (step) await page.getByRole("button", { name: /^Worked for/ }).click();
+    else await page.getByTestId("aomi-tx-review").waitFor();
     await settle(900);
   };
+  /** The step that had Aomi sign, as its own display left it. */
+  const chatStep = (more, chip) =>
+    chat({ approval: null, ...more }, WITHIN, (ref) => ({
+      tool_name: "evm_commit",
+      result: { commits: [{ commit_id: ref, state: more.state }] },
+      display: {
+        title: {
+          running: "Supplying USDC",
+          done: "Supply 80 USDC",
+          source: "host",
+        },
+        icon: "glyph:sign",
+        chips: [chip],
+        details: [],
+        refs: [],
+      },
+    }));
 
   const wallets = walletScreens({
     page,
@@ -564,6 +588,52 @@ async function shoot(page, owner, wallet) {
         failure_code: "commit_rpc_unavailable",
       },
     ),
+    "trade-sending": judged(
+      {},
+      {
+        state: "awaiting_broadcast",
+        approval: null,
+        transaction_id: `0x${"ab".repeat(32)}`,
+        failure_code: "commit_send_insufficient_funds",
+      },
+    ),
+    "trade-fee-unknown": judged({}, { max_network_fee: undefined }),
+    "trade-fee-up": async () => {
+      const { ref } = await trade({
+        rules: WITHIN,
+        max_network_fee: { amount: "0.002", payer: "wallet" },
+      });
+      await page.route(`**/commits/${ref}*/approve`, async (route) => {
+        await seedCommit(
+          ref,
+          owner,
+          view(ref, {
+            version: 3,
+            rules: WITHIN,
+            max_network_fee: { amount: "0.003", payer: "wallet" },
+          }),
+        );
+        await route.fulfill({
+          status: 409,
+          json: { code: "commit_version_conflict" },
+        });
+      });
+      await signPage({ ref });
+      await button("Sign transaction").click();
+      await settle(900);
+    },
+    "trade-loan": judged({
+      loans: [
+        {
+          chain: BASE,
+          token: "usdc",
+          symbol: "USDC",
+          amount: "450",
+          from: "Morpho",
+          text: "Borrowed for a moment: 450 USDC from Morpho",
+        },
+      ],
+    }),
     "trade-not-sent": async () => {
       const { ref } = await trade({
         rules: WITHIN,
@@ -614,6 +684,33 @@ async function shoot(page, owner, wallet) {
               over: true,
             },
           ],
+        },
+      ),
+    "chat-sending": () =>
+      chatStep(
+        {
+          state: "awaiting_broadcast",
+          failure_code: "commit_send_insufficient_funds",
+        },
+        {
+          kind: "status",
+          status: "awaiting_signature",
+          label: "Awaiting signature",
+          icon: "glyph:pending",
+        },
+      ),
+    "chat-not-sent": () =>
+      chatStep(
+        {
+          state: "failed",
+          transaction_id: `0x${"ab".repeat(32)}`,
+          failure_code: "commit_send_insufficient_funds",
+        },
+        {
+          kind: "status",
+          status: "failed",
+          label: "Reverted",
+          icon: "glyph:x",
         },
       ),
     "chat-own": () => chat(ownTrade(fixtureKeys.evmAddress)),

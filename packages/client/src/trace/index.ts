@@ -18,7 +18,12 @@ export {
   contextStepDetail,
   type ContextStep,
 } from "./context";
-export { stepOutcome, unopenedWallet, type StepOutcome } from "./display";
+export {
+  namedDisplay,
+  stepOutcome,
+  unopenedWallet,
+  type StepOutcome,
+} from "./display";
 export { readOutputDetail } from "./read-output";
 export type {
   Display,
