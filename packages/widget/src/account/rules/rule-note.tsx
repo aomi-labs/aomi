@@ -10,10 +10,13 @@ const record = (value: unknown) =>
     : undefined;
 
 /** Under an answer: the rules the agent just changed by itself, to open. A
- * change that waits for the owner has its own card. */
+ * change that waits for the owner has its own card, so the note says which of
+ * the two it is. */
 export function RuleNote({
+  tool,
   result,
 }: {
+  tool: string;
   result: Record<string, unknown> | null;
 }) {
   const { navigate } = useFrameNavigation();
@@ -28,7 +31,7 @@ export function RuleNote({
       </span>
       <span className="min-w-0 flex-1">
         <span className="type-control block truncate font-medium">
-          Rules changed
+          {tool === "rules_tighten" ? "Made stricter" : "Rules changed"}
         </span>
         {typeof wallet.name === "string" ? (
           <span className="type-meta text-aomi-muted block truncate">

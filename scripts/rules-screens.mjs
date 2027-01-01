@@ -415,12 +415,13 @@ async function shoot(page, owner, wallet) {
         for (const event of events.events)
           if (event.type.startsWith("tool_")) Object.assign(event, step(ref));
       made = {
-        ...view(ref, more),
+        ...view(ref, more ?? {}),
         thread_id: route.request().postDataJSON().sessionId,
         can_approve: true,
         ...(rules ? { rules } : {}),
       };
-      await route.fulfill({ response, json: { ...events, commits: [made] } });
+      const commits = more ? [made] : [];
+      await route.fulfill({ response, json: { ...events, commits } });
     });
     await page.route(`**/commits/${ref}*`, (route) =>
       route.fulfill({ json: made }),
@@ -804,6 +805,19 @@ async function shoot(page, owner, wallet) {
           },
         },
       ),
+    "chat-rules": async () => {
+      const { revision } = await read();
+      const proposal = { revision, rules: { ...SET, other_apps: "ask" } };
+      const filed = await post("/__rules", { owner, proposal });
+      await chat(null, null, () => ({
+        tool_name: "rules_propose",
+        result: { status: "waiting", rules: filed.rules ?? filed },
+      }));
+      // Its buttons and time are below the fold.
+      await page
+        .locator(".aui-activity-sidebar")
+        .evaluate((panel) => panel.scrollTo(0, panel.scrollHeight));
+    },
     "chat-own": () => chat(ownTrade(fixtureKeys.evmAddress)),
     "page-paused": async () => {
       await save(SET);

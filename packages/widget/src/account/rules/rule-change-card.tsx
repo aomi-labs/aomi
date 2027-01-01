@@ -95,10 +95,7 @@ function ChangeBody({
     ?.addresses[0]?.address;
   const catalog = useDisplayQuery(ruleCatalogQuery(client)).data ?? null;
   const [only] = change.lines;
-  const title =
-    only && change.lines.length === 1
-      ? only.title
-      : `${change.lines.length} rule changes`;
+  const title = only && change.lines.length === 1 ? only.title : "Rule change";
   return (
     <>
       <ToSignWell>

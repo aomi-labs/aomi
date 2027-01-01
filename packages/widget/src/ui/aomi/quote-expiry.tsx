@@ -25,7 +25,7 @@ export function QuoteExpiry({
   return (
     <p
       className={cn(
-        "type-meta mt-2.5 -mb-1 flex items-center justify-center gap-1.5",
+        "type-meta mt-2.5 flex items-center justify-center gap-1.5",
         expired
           ? "text-aomi-danger"
           : seconds < 60
