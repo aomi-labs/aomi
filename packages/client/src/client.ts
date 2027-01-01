@@ -356,16 +356,6 @@ export function absoluteBase(baseUrl: string): string {
 // AomiClient
 // =============================================================================
 
-/** Best-effort `{ error }` body reader for user-facing failure messages. */
-async function readErrorDetail(response: Response): Promise<string | null> {
-  try {
-    const body = (await response.json()) as { error?: unknown };
-    return typeof body?.error === "string" ? body.error : null;
-  } catch {
-    return null;
-  }
-}
-
 export function secretNamesFrom(response: AomiListSecretsResponse): string[] {
   return response.names ?? [];
 }

@@ -31,7 +31,6 @@ export type EdgeTopologyName = import("@aomi-labs/service-identity").Tier;
  */
 export interface EdgeEnv {
   AI?: { run(model: string, input: { messages: { role: string; content: string }[]; max_tokens: number }): Promise<{response: string}> };
-  OPENING_LIMIT?: RateLimiter;
   /** Comma-separated backend fleet, in rollout order. */
   BACKEND_ORIGINS?: string;
   /** The API Server origin; only its admitted public routes are exposed. */
@@ -45,7 +44,7 @@ export interface EdgeEnv {
   RUN_LIMIT_ANONYMOUS?: RateLimiter;
   /** Fleet-wide `run_code` admission per signed-in caller (kernel/run-limit.ts); unbound admits all. */
   RUN_LIMIT_SIGNED_IN?: RateLimiter;
-  /** KV namespace for short-lived caches. */
+  /** KV namespace for the onboarding stories and short-lived caches. */
   EDGE_CACHE?: EdgeCache;
   /** Which committed topology the edge mints as; unset is the dev topology. */
   EDGE_TOPOLOGY?: EdgeTopologyName;

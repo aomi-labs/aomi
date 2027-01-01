@@ -101,6 +101,11 @@ describe("workflows and schedules", () => {
   ])("%s /v1/account/schedules%s", (method, path, need) => {
     expect(served(method, `/v1/account/schedules${path}`)).toEqual(["agentRest", `/api/account/scheduled-intents${path}`, need]);
   });
+  it.each(["renew", "dismiss"])("requires a run ID to %s a request", (action) => {
+    expect(served("POST", `/v1/account/schedules/s%2F1/requests/r%2F1/${action}`)).toEqual(["agentRest", undefined, act]);
+    expect(served("POST", `/v1/account/schedules/s1/${action}`)).toBeUndefined();
+    expect(served("POST", `/v1/account/schedules/s1/requests//${action}`)).toBeUndefined();
+  });
   it("no longer answers under the backend's names", () => {
     for (const path of ["workflows", "workflows/w1/run", "scheduled-intents", "scheduled-intents/s1", "transaction-safety"])
       expect(served("GET", `/api/account/${path}`)).toBeUndefined();

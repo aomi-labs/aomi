@@ -128,8 +128,11 @@ function Rings({ share }: { share: number }) {
 type Picture = "rates" | "keys" | "list";
 
 /** The data that came with the choices decides the picture. Nothing is guessed
- * from the words. */
-function pictureFor(choices: readonly GuidedChoiceOption[]): Picture {
+ * from the words. A fifth key needs a roomy page. */
+function pictureFor(
+  choices: readonly GuidedChoiceOption[],
+  roomy: boolean,
+): Picture {
   const few = choices.length > 1 && choices.length < 5;
   if (few && choices.every(({ rate }) => isRate(rate) && rate >= 0))
     return "rates";
@@ -138,7 +141,8 @@ function pictureFor(choices: readonly GuidedChoiceOption[]): Picture {
       ? label.length < 31 && description.length < 45
       : label.length < 53,
   );
-  return choices.length > 0 && choices.length < 5 && fits ? "keys" : "list";
+  const most = roomy ? 5 : 4;
+  return choices.length > 0 && choices.length <= most && fits ? "keys" : "list";
 }
 
 /** Short answers sit around the pearl. Longer ones get a long key each, and the
@@ -146,6 +150,7 @@ function pictureFor(choices: readonly GuidedChoiceOption[]): Picture {
 function keysFor(choices: readonly GuidedChoiceOption[]) {
   const short =
     choices.length > 1 &&
+    choices.length < 5 &&
     choices.every(
       ({ label, description = "", rate }) =>
         label.length < 9 && description.length < 11 && !(description && rate),
@@ -169,6 +174,23 @@ function keysFor(choices: readonly GuidedChoiceOption[]) {
     return { i: j / 2, j, wide: true };
   });
   return { gap: { i: keys[0]!.i + 2, j: keys[0]!.j }, keys };
+}
+
+/** Whether five keys fit beside the words with text that is easy to read. The
+ * width is where stage.css puts the choices beside the words. */
+function useRoomy(group: RefObject<HTMLElement | null>) {
+  const [roomy, setRoomy] = useState(false);
+  useLayoutEffect(() => {
+    const page = group.current!.closest(".aomi-guided-page");
+    if (!page || typeof ResizeObserver === "undefined") return;
+    const measure = () =>
+      setRoomy(page.clientWidth >= 1040 && page.clientHeight >= 700);
+    measure();
+    const resized = new ResizeObserver(measure);
+    resized.observe(page);
+    return () => resized.disconnect();
+  }, [group]);
+  return roomy;
 }
 
 /** In one column the choices take the height that is left between the question
@@ -222,10 +244,11 @@ export function GuidedChoice({
   const id = useId();
   const group = useRef<HTMLDivElement>(null);
   useRoomLeft(group);
+  const roomy = useRoomy(group);
   const [hovered, setHovered] = useState(-1);
   const active =
     hovered < 0 ? choices.findIndex(({ id }) => id === selected) : hovered;
-  const picture = pictureFor(choices);
+  const picture = pictureFor(choices, roomy);
   const highest = Math.max(...choices.map(({ rate }) => rate ?? 0));
   const board = picture === "keys" ? keysFor(choices) : undefined;
   return (

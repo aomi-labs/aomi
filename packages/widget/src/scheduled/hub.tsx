@@ -46,12 +46,11 @@ import {
 } from "./model";
 import { Mark } from "./mark";
 import { NotificationToggle } from "./notifications";
-import { Receipt } from "./receipt";
+import { Receipt, RunTime } from "./receipt";
 import { NewWorkflow, Saved } from "./saved";
 import { ScheduleDetail } from "./schedule-detail";
 import { ScheduleList } from "./schedules";
 import { useWorkflows } from "./use-workflows";
-import { When } from "./when";
 
 const TABS = { saved: "Saved", schedules: "Scheduled", runs: "Runs" } as const;
 const tabs = Object.values(TABS);
@@ -110,12 +109,13 @@ export function Hub({
 }) {
   const { tasks, refresh, count } = useContext(ScheduledContext)!;
   const open = useOpenWorkflows();
-  /** A run just launched: its job id, then its own id once it starts. */
-  const [pending, setPending] = useState<{
-    job: string;
-    name: string;
-    run?: string;
-  }>();
+  // A launch starts with a job ID. A renewal already has its own run ID.
+  const [pending, setPending] = useState<
+    { name: string } & (
+      | { job: string; run?: string }
+      | { run: string; job?: never }
+    )
+  >();
   const runId = pending?.job ?? (tab === "runs" ? id : undefined);
   const { data, isError, refetch } = useWorkflows(owner, { active: !runId });
   // The list rests while a run is open. Leaving it, with Back too, catches up.
@@ -143,7 +143,7 @@ export function Hub({
   const runs = data?.runs ?? [];
   const waiting = runs.filter(needsYou);
   const receipt = runs.find((r) =>
-    pending ? r.job_id === pending.job : r.thread_id === runId,
+    pending?.job ? r.job_id === pending.job : r.thread_id === runId,
   );
   // A workflow just saved opens before the list has it.
   const [saved, setSaved] = useState<Workflow>();
@@ -226,6 +226,11 @@ export function Hub({
         id={runId}
         initial={receipt}
         launching={!!pending}
+        fresh={!!pending && !pending.job}
+        renewed={(run, name) => {
+          setPending({ run, name });
+          open("runs", run);
+        }}
         started={(run) => {
           setPending((launch) => launch && { ...launch, run });
           open("runs", run);
@@ -374,7 +379,7 @@ export function Hub({
               id: r.thread_id,
               name: runTitle(r.name, r.workflow_run, item),
               mark: <Mark workflow={item} kind={r.kind} />,
-              description: <When at={r.started_at} />,
+              description: <RunTime run={r} />,
               source,
               icon: <Icon size={16} />,
               detail:

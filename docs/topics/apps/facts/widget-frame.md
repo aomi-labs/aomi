@@ -121,6 +121,19 @@ React chat widget and for first-party host composition.
   it sits in a closed row named for that. Steps and run details follow. The
   full list is not polled while a receipt is open. Known wallet references display their
   wallet names.
+- A condition's run that asks for approval carries a `request`
+  (`scheduled/request.tsx`). A renewed one shows the old and new reading and
+  trade above the review. When its price expires, "Get a new price" takes
+  Approve's place and opens the replacement in the same popup, so the numbers
+  under a button never change. A wallet that was already asked keeps its
+  review. Renewal stays disabled until the server allows it. For an unknown
+  wallet or service outcome, the owner can check activity and open the schedule
+  to pause and resume it explicitly before another request. A closed request says whether its condition still holds, from a later
+  reading and never from the simulation. A run list shows one row per danger,
+  with "updated N times". Without `request` a run reads as any other.
+- A condition's value shows the time it was read (`last_reading_at`), not the
+  time of a later failed check. After five minutes of failed checks the
+  schedule says it couldn't read it.
 - Each workflow wallet input has its own picker. Read-only and Ask first
   runs can also work without wallet inputs. Automatic script schedules
   name an `automatic_signer`, a wallet with Instant access for Portal.
@@ -434,8 +447,10 @@ thread, even when the agent omitted follow-ups. Only the newest completed
 answer can send or sign in. Signing in never changes market limits.
 
 Portal fetches public ideas from `GET /api/onboarding` without credentials.
-When no batch is cached, Edge signs in its own guest and sends one ordinary
-turn to `aomi/main` through `/v1/agent/chat`. The agent words a
+It returns the stored batch and starts no research. A cron on the Edge Worker
+(`triggers` in `apps/edge/wrangler.jsonc`) runs every 20 minutes and researches a
+batch when the stored one is at least 50 minutes old. It signs in its own guest
+and sends one ordinary turn to `aomi/main` through `/v1/agent/chat`. The agent words a
 question and points at a story, a tool, an asset and a field. Edge prints the
 story's own headline and the figure (`apps/edge/src/portal/opening-cards.ts`). It takes the value, unit,
 source and time from the one record that names the asset, in a successful
@@ -445,16 +460,14 @@ shown as the host printed it, with its sign, precision and period, or not at all
 The time is the source's own. A result without one backs no card. The story must be a search result from the last two days
 about the same asset. A card that fails any of this is dropped.
 
-A batch stays fresh per location for up to 30 minutes, until its oldest
-figure turns one hour old or its oldest story turns 48 hours old.
-`GET /api/onboarding?allowStale=1` prefers fresh ideas and uses `no-store`.
-Only a fallback carries `X-Aomi-Stale: 1`. It keeps each card until six hours
-after its original reading or 48 hours after publication, whichever comes
-first. Source times stay unchanged and `expiresAt` marks the first remaining
-expiry. A plain GET refreshes the batch. If another request is researching
-it, Edge returns 503 with `Retry-After: 20` and `X-Aomi-Pending: 1`. Failures,
-their cooldown (up to five minutes) and rate limits omit the pending header.
-`OPENING_LIMIT` bounds starts. The dial shows the whole batch, with one of the
+One batch per environment is stored in the `EDGE_CACHE` KV namespace, and a
+successful run replaces it. A failed run leaves it in place. Edge leaves out each
+card six hours after its original reading or 48 hours after publication,
+whichever comes first. Source times stay unchanged and `expiresAt` marks the
+first remaining expiry. With no card left, or no namespace bound, Edge returns 503. `EDGE_CACHE_ID` names the namespace at deploy. Without it the deploy warns
+and turns the cron off. Responses use `no-store`.
+
+The dial shows the whole batch, with one of the
 Portal's fixed questions after each story (`QUESTIONS` in
 `apps/portal/src/components/shell/use-onboarding.ts`). A fixed question has a
 headline but no figure or source, and a tap sends only the question. A new
@@ -465,10 +478,8 @@ perpetuals, prediction markets, lending and spot. While stories load or after th
 fail, the dial holds the fixed questions alone, with a short line on how
 the stories are doing and “Try again” once they have failed. A host without
 questions of its own shows the starters there, under one title. After 15 seconds it
-says that a try failed, or that the stories are taking a while. Trying goes on.
-The first request accepts an ended batch (`allowStale=1`). The Portal shows it at
-once and asks for a new one. That one waits until the visitor asks for new ideas,
-sends a question or the old batch ends.
+says that loading failed, or that the stories are taking a while. The Portal
+tries once more by itself, after 10 seconds.
 Selecting a starter fills the composer without sending a request.
 
 For a neutral price direction question the opening agent can request a local
@@ -565,9 +576,11 @@ moves to the line, which opens the trace again. For a guest a step opens
 only to fields the host decoded, never to raw arguments or results.
 
 On a wide page a pending question goes on in the words column, with its hint and
-buttons, and the choices stand where an answer has its picture. On a narrow page
-they share one column and `useRoomLeft` (`frame/guided/index.tsx`) sizes the
-choices to the height above the message box. If the smallest still do not fit,
+buttons, and the choices stand where an answer has its picture. Up to four
+choices with short words are keys on a keyboard. Five are keys only on a page at
+least 1040px wide and 700px high (`useRoomy`). Without rates, other choices are
+a list. On a narrow page they share one column and `useRoomLeft`
+(`frame/guided/index.tsx`) sizes the choices to the height above the message box. If the smallest still do not fit,
 the page starts scrolled to the choices and buttons. The pearl among the keys
 fades before it reaches the message box, and the copyright line is hidden while
 keys are drawn.

@@ -1,5 +1,6 @@
 "use client";
 
+import { walletAsked } from "./settlement";
 import { LazyMotion, domMax } from "motion/react";
 import type { CommitHandle, CommitReview, CommitView } from "@aomi-labs/client";
 import { isMessageReview, projectCommitLifecycle } from "@aomi-labs/client";
@@ -69,11 +70,13 @@ export function CommitTransactions({
   handle,
   review,
   history = false,
+  checkWallet = false,
   network = true,
 }: {
   handle: CommitHandle;
   review: CommitReview;
   history?: boolean;
+  checkWallet?: boolean;
   /** Off where the sheet itself names the network. */
   network?: boolean;
 }) {
@@ -94,10 +97,14 @@ export function CommitTransactions({
         aria-label="Transactions"
         className="divide-aomi-border-soft w-full divide-y"
       >
-        {transactions.map(({ tx }) => (
+        {transactions.map(({ tx, member }) => (
           // Its own radius would bend the rule between two rows.
           <div key={tx.id}>
-            <HistoryRow transaction={tx} network={network} />
+            <HistoryRow
+              transaction={tx}
+              network={network}
+              checkWallet={checkWallet || walletAsked(member)}
+            />
           </div>
         ))}
       </section>

@@ -1,26 +1,24 @@
-# Golden image for /build sandbox runners (ship plan Phase 3).
+# Golden image for the Build runner (apps/build-runner).
 #
-# One sandbox per build run boots from this image and executes
+# One Cloudflare Container per build run boots from this image and executes
 #   bun packages/smither/dist/cli.js run-plan --plan-b64 … --run-id …
-# writing run state to SQLite (Container) or shared Postgres (Vercel Sandbox).
+# writing run state to a local SQLite file.
 #
 # Everything slow is baked here so runs start in seconds: Rust toolchain,
 # Bun + Node, the claude CLI, a pinned aomi-sdk checkout with prebuilt
 # aomi-openapi and aomi-build-core release binaries and warm cargo caches, and the built
 # @aomi-labs/smither package with its node_modules.
 #
-# Build (see README.md for the VCR push flow):
+# Build:
 #   docker build -t build-runner \
 #     --build-arg AOMI_SDK_REF=<host pin, product-mono aomi/Cargo.toml> \
 #     --build-arg AOMI_REF=<aomi repo sha> \
 #     --secret id=gh_token,env=GH_TOKEN \
 #     infra/build-runner
 #
-# Runtime env injected per sandbox by the BFF (never baked):
-#   SMITHER_DATABASE_URL, AOMI_BUILDER_API_KEY, AOMI_ALLOW_STALE_SDK=1
+# Runtime env is injected per run by apps/build-runner/index.js (never baked).
 
-# Sandbox custom images are plain OCI images (linux/amd64) — no base-OS
-# requirement, so use Debian slim for smaller layers and apt tooling.
+# A plain linux/amd64 OCI image: Debian slim for smaller layers and apt tooling.
 FROM debian:bookworm-slim AS build-runner-runtime
 
 # Match the Rust version required by the pinned SDK workspace.
@@ -56,7 +54,7 @@ WORKDIR /workspace
 
 # Pinned aomi-sdk checkout with prebuilt release binaries + warm caches.
 # The gh_token secret is only needed while the repos are private.
-# VCR rejects compressed layers over 500 MB, so the full target dir can't
+# Compressed layers stay under 500 MB, so the full target dir can't
 # ship: keep both executables under target/release plus the crate download
 # cache, and drop the rest
 # of the build artifacts inside this same RUN so the layer stays small.
@@ -113,9 +111,6 @@ RUN bun /workspace/aomi/packages/smither/dist/cli.js --help >/dev/null \
     && /workspace/aomi-sdk/target/release/aomi-openapi --version \
     && /workspace/aomi-sdk/target/release/aomi-build-core --version
 
-# Live-files sidecar: serves packages/<name> on the exposed sandbox port so the
-# BFF can show Files/file contents mid-run (dispatch launches it detached).
-COPY sidecar.ts /workspace/sidecar.ts
 COPY compile.ts /workspace/compile.ts
 COPY compile.test.ts /workspace/compile.test.ts
 ENV AOMI_SDK_ROOT=/workspace/aomi-sdk
