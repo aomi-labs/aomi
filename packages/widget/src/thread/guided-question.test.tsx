@@ -146,6 +146,15 @@ it("sends everything an idea's card shows, and only that", () => {
     ].join("\n\n"),
   );
   expect(ideaMessage({ label: "A headline", prompt: "How?" })).toBe("How?");
+  // A topic is only shown, and its source with it.
+  expect(
+    ideaMessage({
+      label: "A headline",
+      prompt: "How?",
+      topic: "$1B in open bets",
+      source: "Venue",
+    }),
+  ).toBe("How?");
 });
 
 it("puts the story and its figure under the question", () => {

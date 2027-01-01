@@ -17,6 +17,7 @@ import { startTrace } from "./kernel/trace";
 import { handleLandingRequest, isLandingHost } from "./landing";
 import { portalContext, type PortalContext } from "./portal/context";
 import { refreshOpening } from "./portal/opening";
+import { refreshFigures } from "./portal/opening-figures";
 import { handlePortalRequest } from "./portal/routes";
 
 export type { EdgeEnv } from "./env";
@@ -102,7 +103,9 @@ export async function handleRequest(
   return withSecurityHeaders(response);
 }
 
-/** The cron: refresh the stories every Portal visitor reads (portal/opening.ts). */
+/** The cron: refresh the stories and the figures every Portal visitor reads
+ * (portal/opening.ts, portal/opening-figures.ts). Neither waits for the other or
+ * stops it, and the run fails when one of them does. */
 export async function handleScheduled(
   env: EdgeEnv,
   waitUntil: (promise: Promise<unknown>) => void,
@@ -111,10 +114,16 @@ export async function handleScheduled(
   const portal =
     env.BETTER_AUTH_URL &&
     portalContext(new Request(env.BETTER_AUTH_URL), env, (input, init) => fetch(input, init));
-  if (!portal || !database) return;
-  await withDatabase(
-    database,
-    () => refreshOpening(portal, (own) => handlePortalRequest(own, portal)),
-    waitUntil,
-  );
+  if (!portal) return;
+  const runs = await Promise.allSettled([
+    refreshFigures(portal),
+    database &&
+      withDatabase(
+        database,
+        () => refreshOpening(portal, (own) => handlePortalRequest(own, portal)),
+        waitUntil,
+      ),
+  ]);
+  const errors = runs.flatMap((run) => (run.status === "rejected" ? [run.reason] : []));
+  if (errors.length) throw new AggregateError(errors, errors.map(String).join("; "));
 }

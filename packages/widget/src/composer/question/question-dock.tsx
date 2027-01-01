@@ -23,7 +23,7 @@ import {
 } from "@aomi-labs/client/viem";
 import { QuestionContext, guidedVisual } from "@/frame/guided-evidence";
 import { guidedRates, HELP, isHelp } from "@/frame/guided-rates";
-import { GuidedChoice, GuidedAmount } from "@/frame/guided";
+import { GuidedChoice, GuidedKeypad } from "@/frame/guided";
 import { GuidedQuestionSlot, useOnboarding } from "@/frame/onboarding";
 import { guidedKeys, useChoices } from "./options";
 import { QuestionField } from "./field";
@@ -107,6 +107,8 @@ function Question({
   }
   const [error, setError] = useState<string>();
   const [sending, setSending] = useState(false);
+  // The keypad has the page to itself until the guest asks for words.
+  const [writing, setWriting] = useState(false);
   const fields = fieldsFor(action);
   const [drafts, setDrafts] = useState(() => fields.map(initialAnswer));
   const field = fields[step];
@@ -253,12 +255,14 @@ function Question({
       guidedRates(choices, runtime.events ?? [], action.turn_id, Date.now());
     const problem =
       amount && amountDraft(String(drafts[step] ?? ""), amount).hint;
+    const failure = error && <p role="alert">{error}</p>;
+    const submit = busy ? "Sending…" : "Continue";
     const notes = (
       <>
         <QuestionContext block={context} />
         {problem && <p role="alert">{problem}</p>}
         {field.description && <p>{field.description}</p>}
-        {error && <p role="alert">{error}</p>}
+        {failure}
       </>
     );
     return (
@@ -266,28 +270,24 @@ function Question({
         {createPortal(
           <div className="aui-guided-form">
             {amount ? (
-              <>
-                <GuidedAmount
-                  visual={visual}
-                  question={field.label}
-                  value={value}
-                  unit={amount.token}
-                  min={amount.min ?? "0"}
-                  max={amount.max!}
-                  decimals={amount.decimals}
-                  disabled={busy}
-                  onChange={update}
-                />
-                <label>
-                  Exact amount ({amount.token}){" "}
-                  <input
-                    inputMode="decimal"
-                    disabled={busy}
-                    value={String(drafts[step] ?? "")}
-                    onChange={(e) => update(e.target.value)}
-                  />
-                </label>
-              </>
+              <GuidedKeypad
+                question={field.label}
+                value={String(drafts[step] ?? "")}
+                unit={amount.token}
+                min={amount.min ?? "0"}
+                max={amount.max!}
+                decimals={amount.decimals}
+                problem={problem}
+                hint={field.description}
+                disabled={busy}
+                canSubmit={!busy && !invalid}
+                submit={submit}
+                onChange={update}
+                onSubmit={() => void send(false)}
+              >
+                <QuestionContext block={context} />
+                {failure}
+              </GuidedKeypad>
             ) : (
               <GuidedChoice
                 visual={visual}
@@ -305,7 +305,6 @@ function Question({
                 {notes}
               </GuidedChoice>
             )}
-            {amount && notes}
             <div className="aui-guided-actions flex flex-wrap justify-center gap-2">
               {rates && helpChoice && (
                 <AomiButton
@@ -318,6 +317,23 @@ function Question({
                 </AomiButton>
               )}
               {askForHelp}
+              {amount && reply && (
+                <AomiButton
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => {
+                    setWriting(!writing);
+                    // Words in a hidden box would go out with the amount.
+                    reply.setText("");
+                    if (writing)
+                      slot
+                        .querySelector<HTMLElement>('[role="group"]')
+                        ?.focus();
+                  }}
+                >
+                  {writing ? "Use the keys" : "Write instead"}
+                </AomiButton>
+              )}
               <AomiButton
                 variant="ghost"
                 disabled={busy}
@@ -325,18 +341,23 @@ function Question({
               >
                 Skip
               </AomiButton>
-              <AomiButton
-                variant="primary"
-                disabled={busy || invalid}
-                onClick={() => void send(false)}
-              >
-                {busy ? "Sending…" : "Continue"}
-              </AomiButton>
+              {!amount && (
+                <AomiButton
+                  variant="primary"
+                  disabled={busy || invalid}
+                  onClick={() => void send(false)}
+                >
+                  {submit}
+                </AomiButton>
+              )}
             </div>
           </div>,
           fullPage,
         )}
-        {composer?.(reply && { ...reply, isDisabled: busy })}
+        {(!amount || writing) &&
+          composer?.(
+            reply && { ...reply, typed: typed || writing, isDisabled: busy },
+          )}
       </>
     );
   }

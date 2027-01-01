@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { placeOf, turnTo } from "./dial";
+import { clampHeadline, placeOf, turnTo } from "./dial";
+import { grownBy } from "./keypad";
 import { drawingOf } from "./pictures";
 import {
   GuidedChoice,
@@ -125,6 +126,39 @@ it("holds one title and a note over questions that are not news", () => {
   );
   expect(screen.getByText("Reading")).toBeVisible();
   expect(screen.getByRole("button", { name: "First question?" })).toBeVisible();
+});
+
+it("keeps the figure under a long headline, which is cut at a whole word", () => {
+  const label =
+    "Ethereum ETF outflows hit $2 billion in 2026 as staking climbs, key protocol change set for January";
+  render(
+    <GuidedStories
+      stories={[
+        stories[0]!,
+        { label, prompt: "How?", context: "ETH $1,619.70" },
+      ]}
+      index={0}
+      onIndex={vi.fn()}
+      onPick={vi.fn()}
+      disabled={false}
+    />,
+  );
+  const card = screen.getByRole("button", { name: `${label} ETH $1,619.70` });
+  expect(card.querySelector("b")).toHaveTextContent("ETH $1,619.70");
+  // 22 letters to a line of 20px.
+  const line = card.querySelector("em")!;
+  line.style.lineHeight = "20px";
+  let wide = 22;
+  Object.defineProperty(line, "offsetHeight", {
+    get: () => Math.ceil(line.textContent!.length / wide) * 20,
+  });
+  clampHeadline(line);
+  expect(line.textContent).toBe(
+    "Ethereum ETF outflows hit $2 billion in 2026 as staking climbs…",
+  );
+  wide = 40;
+  clampHeadline(line);
+  expect(line.textContent).toBe(label);
 });
 
 it("goes the short way round, and seats two stories on one side each", () => {
@@ -286,4 +320,13 @@ it("draws five choices as keys only on a wide, tall page", () => {
   expect(pictureOn(390, 844)).toBe("list");
   expect(pictureOn(1440, 900, 6)).toBe("list");
   expect(pictureOn(390, 844, 4)).toBe("keys");
+});
+
+it("grows the pearl's area with the amount, up to the limit", () => {
+  const sizes = ["", ".", "25", "250", "1000", "2500"].map((value) =>
+    grownBy(value, "1000"),
+  );
+  expect(sizes.map((size) => size ** 2)).toEqual(
+    [0, 0, 0.025, 0.25, 1, 1].map((area) => expect.closeTo(area)),
+  );
 });
