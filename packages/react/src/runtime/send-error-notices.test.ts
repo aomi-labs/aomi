@@ -35,6 +35,16 @@ describe("send failure notices", () => {
       duration: Infinity,
     });
   });
+  it("keeps saying that another open question held the message back", () => {
+    expect(
+      describeSendFailure(apiError(409, "session_busy"), false).notice,
+    ).toMatchObject({
+      message: expect.stringMatching(
+        /not sent.*another question is still open/,
+      ),
+      duration: Infinity,
+    });
+  });
   it("explains a thread that belongs to another agent", () => {
     const failure = describeSendFailure(
       apiError(409, "thread_agent_mismatch"),

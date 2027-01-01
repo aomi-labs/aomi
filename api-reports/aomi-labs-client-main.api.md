@@ -2066,6 +2066,8 @@ export class AomiPortfolio {
         confirmed?: boolean;
     }): AsyncGenerator<PortfolioResponse>;
     tokens(query: PortfolioInventoryQuery, options?: Opts$1): Promise<PortfolioInventory>;
+    transaction(query: WalletTransactionQuery, options?: Opts$1): Promise<WalletTransaction>;
+    transactions(input: WalletHistoryQuery, options?: Opts$1): Promise<WalletHistory>;
 }
 
 // @public
@@ -5262,6 +5264,24 @@ export type WalletEip712Payload = {
 };
 
 // @public
+export type WalletHistory = Backend["WalletHistory"];
+
+// @public
+export type WalletHistoryQuery = {
+    wallets: readonly string[];
+    chain?: string;
+    kind?: WalletTransactionKind;
+    app?: string;
+    token?: string;
+    address?: string;
+    q?: string;
+    aomi?: boolean;
+    until?: number;
+    fresh?: boolean;
+    limit?: number;
+};
+
+// @public
 export function walletRef(publicKeyId: string | number): string;
 
 // @public (undocumented)
@@ -5295,6 +5315,25 @@ export type WalletSolanaSignPayload = {
         unsignedTx: string;
         description?: string;
     }>;
+};
+
+// @public
+export type WalletTransaction = Backend["WalletTransaction"];
+
+// @public (undocumented)
+export type WalletTransactionApproval = Backend["TransactionApproval"];
+
+// @public (undocumented)
+export type WalletTransactionKind = Backend["TransactionKind"];
+
+// @public
+export type WalletTransactionMove = Backend["TransactionMove"];
+
+// @public
+export type WalletTransactionQuery = {
+    chain: string;
+    hash: string;
+    wallet?: string;
 };
 
 // @public (undocumented)

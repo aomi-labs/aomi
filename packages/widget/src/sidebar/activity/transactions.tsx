@@ -622,14 +622,15 @@ export function HistoryRow({
       <Preview
         link
         block
+        wide
         card={
           <Transaction
             kind="tx"
             identifier={shortAddress(hash)}
             Icon={explorerIcon(explorer)}
             chain={typeof chain === "number" ? "eip155:" + chain : chain}
-            href={href}
-            commitId={tx.commit?.commit_id}
+            hash={hash}
+            wallet={tx.commit?.signer}
             confirmed={confirmed}
           />
         }

@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BackendError, DeployError } from "@aomi-labs/deploy";
-import { RequiredSecretsCheckError } from "@aomi-labs/internal";
 
 import { createFailurePipeline } from "./pipeline";
 import { getAppRelease } from "./route";
@@ -233,27 +232,6 @@ describe("three-layer failure pipeline", () => {
       retryable: false,
       deployError: publicDeployError,
     });
-  });
-
-  it("recognizes required-secret failures across deploy package entrypoints", () => {
-    const error = new RequiredSecretsCheckError({
-      upstream: "github",
-      upstreamStatus: 503,
-    });
-    const result = createFailurePipeline("portal").handle({
-      source: "launch",
-      error,
-      context,
-    });
-
-    expect(result).toMatchObject({
-      action: "log",
-      upstream: "github",
-      upstreamStatus: 503,
-      responseStatus: 503,
-      responseError: "Unable to verify required secrets. Try again.",
-    });
-    expect(logged("app.upstream_failure")).toHaveLength(1);
   });
 
   it("prints the original Issue and safe context in development", () => {

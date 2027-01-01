@@ -31,22 +31,10 @@
   padding: 152px 0 56px;
   border-bottom: 1px solid var(--ink);
 }
-.masthead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  color: var(--muted);
-  font-family: var(--font-geist-mono), monospace;
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
 /* The lockup is the bubble mark plus a lowercase serif wordmark. It sits inside
    uppercase mono furniture (masthead, byline) that the wordmark would otherwise
    inherit, which renders the brand as "AOMI" — reset the casing and let the mark
    and wordmark scale together from one font-size per placement. */
-.logo,
 .footerLogo,
 .figureLogo {
   width: auto;
@@ -58,7 +46,6 @@
    `span` outranks inheritance and captures it — .aomiBoundary span did exactly
    that, rendering the brand as 9px uppercase mono. Restate it from the lockup,
    which outranks a single-descendant selector. */
-.logo > span,
 .footerLogo > span,
 .figureLogo > span {
   display: inline;
@@ -67,15 +54,8 @@
   letter-spacing: -0.025em;
   text-transform: none;
 }
-.logo {
-  font-size: 21px;
-}
 .footerLogo {
   font-size: 17px;
-}
-.logoMark {
-  width: 22px;
-  height: 22px;
 }
 .footerMark {
   width: 18px;
@@ -416,34 +396,6 @@
   color: var(--muted);
   font-family: var(--font-geist-mono), monospace;
   font-size: 11px;
-}
-
-.dataNote {
-  display: flex;
-  align-items: center;
-  gap: 30px;
-  max-width: 760px;
-  margin: 36px auto 44px;
-  padding: 24px 0;
-  border-top: 1px solid var(--ink);
-  border-bottom: 1px solid var(--ink);
-}
-.dataNote strong {
-  color: var(--sky);
-  font-family: var(--font-pt-serif), "PT Serif", Georgia, serif;
-  font-size: 58px;
-  font-weight: 400;
-  line-height: 1;
-}
-.dataNote b {
-  display: block;
-  font-size: 14px;
-}
-.dataNote p {
-  margin: 4px 0 0;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.45;
 }
 
 .figure {
@@ -1342,10 +1294,6 @@
   .header {
     padding-top: 26px;
   }
-  .masthead span {
-    max-width: 145px;
-    text-align: right;
-  }
   .series {
     margin-top: 58px;
   }
@@ -1386,8 +1334,7 @@
   .section .lead {
     font-size: 21px;
   }
-  .thesisBox,
-  .dataNote {
+  .thesisBox {
     margin-right: 0;
     margin-left: 0;
   }
@@ -1413,11 +1360,6 @@
   .posFoot {
     flex-direction: column;
     gap: 6px;
-  }
-  .dataNote {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 10px;
   }
   .figure,
   .tableWrap {

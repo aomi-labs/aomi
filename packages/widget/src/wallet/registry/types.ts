@@ -167,15 +167,6 @@ export type PersistedRegistryV1 = {
   providerSessionDetached: boolean;
 };
 
-/** Public address projection from the canonical `GET /api/account` response. */
-export type WalletLink = {
-  address: string;
-  family: WalletFamily;
-  linkedVia: "privy" | "challenge" | (string & {});
-  subject: string;
-  verifiedAt: number;
-};
-
 export const REGISTRY_STORAGE_KEY = "aomi.wallet.registry.v1";
 export const POPUP_REATTACH_BUDGET = 2;
 export const REATTACH_SUPPRESSION_MS = 300_000;

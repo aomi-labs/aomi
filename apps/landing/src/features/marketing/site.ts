@@ -570,20 +570,3 @@ export const navGroups = [
 export const productBySlug = Object.fromEntries(
   products.map((item) => [item.slug, item]),
 ) as Record<string, DetailPage>;
-
-export const solutionBySlug = Object.fromEntries(
-  solutions.map((item) => [item.slug, item]),
-) as Record<string, DetailPage>;
-
-export const productLogos = [
-  { name: "Across", src: "/assets/logos/across.svg" },
-  { name: "Binance", src: "/assets/logos/binance.svg" },
-  { name: "CoW Protocol", src: "/assets/logos/cow.svg" },
-  { name: "Dune", src: "/assets/logos/dune.png" },
-  { name: "Hyperliquid", src: "/assets/logos/hyperliquid.png" },
-  { name: "Kalshi", src: "/assets/logos/kalshi.png" },
-  { name: "Morpho", src: "/assets/logos/morpho-mark.svg" },
-  { name: "Polymarket", src: "/assets/logos/polymarket.png" },
-  { name: "Solana", src: "/assets/logos/solana.png" },
-  { name: "0x", src: "/assets/logos/zerox.svg" },
-] as const;

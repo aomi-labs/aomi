@@ -319,6 +319,8 @@
 }
 /* Its picture brings its own sky, because every line is white. */
 .aomi-guided-picture:not(.aomi-guided-stage *) {
+  /* The card is low, so a lone number leaves the height to its pearl. */
+  --guided-number: 3rem;
   padding: 1rem;
   border-radius: 1.5rem;
   background: linear-gradient(
@@ -362,6 +364,32 @@
   line-height: 1.4;
   letter-spacing: -0.03em;
   overflow-wrap: anywhere;
+}
+/* A lone number stands under the pearl, as large as a headline. A long one gets
+   smaller to stay on its line. */
+.aomi-guided-picture[data-picture="single"] figcaption {
+  container-type: inline-size;
+  width: 100%;
+  max-width: none;
+}
+.aomi-guided-picture[data-picture="single"] figcaption b {
+  font-family: var(--guided-serif);
+  font-size: clamp(
+    var(--guided-rem) * 1.5,
+    170cqi / var(--guided-chars),
+    var(--guided-number, var(--guided-rem) * 4.5)
+  );
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+.aomi-guided-picture[data-picture="single"] figcaption span {
+  font-size: var(--guided-body);
+}
+/* In the card the pearl's faint outer lines may use the padding. */
+.aomi-guided-picture[data-picture="single"]:not(.aomi-guided-stage *)
+  > .aomi-guided-room {
+  margin-block: -1rem -0.75rem;
 }
 /* Two rates keep a column at the right for their names. */
 .aomi-guided-picture[data-picture="fan"] {
@@ -520,7 +548,6 @@
     .aui-guided-details[open],
     .aui-assistant-notice,
     .aui-message-error-root,
-    .aui-assistant-action-bar-root[data-floating],
     .aui-code-header-root,
     .aui-md-pre,
     .aui-reply-flow,
@@ -571,6 +598,11 @@
 .aomi-guided-stage .aui-exchange :is(.aui-reply-flow, [data-reply-chart]) {
   padding: 1rem;
   border-radius: 1rem;
+}
+.aomi-guided-stage .aui-assistant-action-bar-root[data-floating] {
+  border: 0;
+  padding-inline: 0;
+  background: none;
 }
 .aomi-guided-stage .aui-exchange .aui-message-error-root[role="alert"] {
   color: var(--guided-danger);

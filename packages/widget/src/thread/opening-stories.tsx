@@ -6,7 +6,12 @@ import { useThreadSafety } from "@/controls/safety-select";
 import { useComposerControl } from "@/frame/aomi-frame";
 import { GuidedChoice, GuidedStories } from "@/frame/guided";
 import { HELP } from "@/frame/guided-rates";
-import { ideaMessage, StoriesNote, type Onboarding } from "@/frame/onboarding";
+import {
+  hasStories,
+  ideaMessage,
+  StoriesNote,
+  type Onboarding,
+} from "@/frame/onboarding";
 import { HELP_REQUEST } from "./guided-question";
 import { AomiButton } from "@/ui/aomi/button";
 
@@ -159,14 +164,14 @@ export function OpeningStories({
     );
   }
   const title = onboarding.headline ?? "What’s on your mind this week?";
-  const news = onboarding.suggestions.length > 0;
+  const filled = onboarding.suggestions.length > 0;
   const stories = onDial(onboarding.suggestions);
   return (
     <section className="aui-ideas" aria-label={title}>
-      {news && <h1 className="sr-only">{title}</h1>}
+      {filled && <h1 className="sr-only">{title}</h1>}
       <GuidedStories
-        title={news ? undefined : title}
-        note={!news && <News onboarding={onboarding} />}
+        title={filled ? undefined : title}
+        note={!hasStories(onboarding) && <News onboarding={onboarding} />}
         stories={stories.map((story) => ({
           ...story,
           prompt: questionOf(story),
@@ -178,7 +183,7 @@ export function OpeningStories({
         onPick={(at) => {
           const story = stories[at];
           if (!story || disabled) return;
-          if (!news) return guest?.pick(story.prompt);
+          if (!filled) return guest?.pick(story.prompt);
           onIndex(at);
           if (first && viewQuestion(story)) select(story);
           else void send(story);

@@ -1,4 +1,3 @@
-import { type LandingMetadata as Metadata } from "@/lib/metadata";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -18,13 +17,6 @@ const DOCS = {
   mcp: "https://aomi.dev/docs/guides/mcp",
   cli: "https://aomi.dev/docs/reference/client-cli",
 } as const;
-
-export const metadata: Metadata = {
-  title: "Agentic Toolings | Aomi",
-  description:
-    "Choose Agent Skills, hosted MCP, or the Aomi CLI and connect your existing agent to Aomi's account-owned execution harness.",
-  robots: { index: false, follow: false },
-};
 
 const surfaces = [
   {
@@ -211,8 +203,4 @@ export function AgentToolingsPageContent({
       </section>
     </main>
   );
-}
-
-export default function AgenticSurfacesPage() {
-  return <AgentToolingsPageContent />;
 }

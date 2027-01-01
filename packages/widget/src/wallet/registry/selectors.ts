@@ -3,17 +3,7 @@ import type { AomiAccount, WalletFamily, WalletSource } from "@/wallet/types";
 import { resolveGracefulEvmIdentity } from "./identity-grace";
 import { findActiveConnection } from "./policy";
 import { EVM_IDENTITY_GRACE_MS } from "./types";
-import type {
-  ActiveRef,
-  RegistryConnection,
-  WalletRegistryState,
-} from "./types";
-
-export function selectActiveEvm(
-  state: WalletRegistryState,
-): ActiveRef | undefined {
-  return state.activeByFamily.evm;
-}
+import type { RegistryConnection, WalletRegistryState } from "./types";
 
 export function selectSvm(
   state: WalletRegistryState,

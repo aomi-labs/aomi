@@ -56,7 +56,10 @@ beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
 });
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 function renderWithQueries(ui: ReactNode) {
   return render(
@@ -813,6 +816,8 @@ it("draws the package's icon as the Library does and checks an SVG before it is 
 
 it("shows a package's call counts, unavailable before counting started", () => {
   const today = new Date("2026-12-01T12:00:00Z");
+  // The label leaves out the year only while it is the current one.
+  vi.setSystemTime(today);
   const calls = packageFixture.calls!;
   expect(callsLabel(calls, today)).toEqual({
     count: "42 · 2 errors",

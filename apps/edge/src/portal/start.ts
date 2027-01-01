@@ -1,9 +1,10 @@
 import { appendCookie, serializeCookie } from "../build/cookies";
 
 /**
- * `/start` is the only way into onboarding, and only for a browser Aomi has
- * not seen. A session cookie counts even when its session has ended: someone
- * used Aomi here. The cookie below outlives sign-out and says nothing else.
+ * Onboarding lives at `/start` and is only for a browser Aomi has not seen.
+ * Such a browser gets there from `/` too. A session cookie counts even when
+ * its session has ended: someone used Aomi here. The cookie below outlives
+ * sign-out and says nothing else.
  */
 const SESSION = /(?:^|;\s*)(?:__Secure-)?better-auth\.session_token=[^;]/;
 const SEEN = /(?:^|;\s*)(?:__Host-)?aomi-seen=1/;
@@ -23,10 +24,26 @@ export function answerStart(request: Request): Response | null {
   if (request.method === "POST") return markSeen(request, new Response(null, { status: 204 }));
   const { searchParams, search } = new URL(request.url);
   if (searchParams.get("show") === "1" || !known(request)) return null;
-  return new Response(null, {
-    status: 302,
-    headers: { location: `/${search}`, "cache-control": "no-store" },
-  });
+  return redirect(`/${search}`);
+}
+
+/** Campaign tags and the click IDs ad networks add. */
+const CAMPAIGN = /^utm_|clk?id$|^[gw]braid$/;
+
+/**
+ * Sends a new browser that opens the home page to onboarding; null opens home.
+ * A link with any query but campaign tags has a purpose of its own.
+ */
+export function answerHome(request: Request): Response | null {
+  const { searchParams, search } = new URL(request.url);
+  const page = request.method === "GET" && request.headers.get("accept")?.includes("text/html");
+  if (!page || known(request) || [...searchParams.keys()].some((key) => !CAMPAIGN.test(key)))
+    return null;
+  return redirect(`/start${search}`);
+}
+
+function redirect(location: string): Response {
+  return new Response(null, { status: 302, headers: { location, "cache-control": "no-store" } });
 }
 
 function markSeen(request: Request, response: Response): Response {

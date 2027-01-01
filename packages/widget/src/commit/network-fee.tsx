@@ -4,7 +4,6 @@ import { gasAsset, gasToken } from "@/controls/network-metadata";
 import { shownAmount } from "@aomi-labs/client/trace";
 import { useOptionalPortfolio } from "@/portfolio/portfolio-context";
 import { ExactAmount } from "@/ui/exact-amount";
-import { Row } from "./card";
 import { formatWorth } from "@/lib/format";
 
 const hour = 3600;
@@ -16,14 +15,7 @@ type FeeProps = {
   at?: number;
 };
 
-export function NetworkFee(props: FeeProps) {
-  return (
-    <Row label="Network fee">
-      <NetworkFeeValue {...props} />
-    </Row>
-  );
-}
-
+/** A commit's own fee, worth what the coin was when it settled. */
 export function NetworkFeeValue({ chain, fee, at }: FeeProps) {
   const portfolio = useOptionalPortfolio();
   const match = /^(\d+(?:\.\d+)?) (\S+)$/.exec(fee);

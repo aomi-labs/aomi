@@ -225,7 +225,7 @@ it("falls back to one reading, then to the pearl", () => {
   expect(drawingOf(undefined).name).toBe("pearl");
 });
 
-it("shows an answer with its reading, and nothing in place of missing data", () => {
+it("shows a lone reading under the pearl, and nothing in place of missing data", () => {
   const answer = (visual?: GuidedVisual) => (
     <GuidedOutcome
       status="found"
@@ -242,7 +242,7 @@ it("shows an answer with its reading, and nothing in place of missing data", () 
   } as GuidedVisual;
   const { rerender } = render(answer(single));
   expect(screen.getByRole("figure")).toHaveTextContent(
-    "−$1,234.50BTC · funding rateDec 1, 12:00 AM UTC",
+    /^−\$1,234\.50BTC · funding rate$/,
   );
   rerender(answer());
   expect(screen.queryByRole("figure")).toBeNull();

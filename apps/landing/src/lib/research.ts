@@ -110,7 +110,6 @@ export const posts: ResearchPost[] = [
 ];
 
 export const researchPosts = posts.filter((post) => post.research);
-export const blogPosts = posts.filter((post) => post.base === "blog");
 
 export function postHref(post: ResearchPost) {
   return post.base === "blog" ? `/blog/${post.slug}` : `/research/${post.slug}`;
