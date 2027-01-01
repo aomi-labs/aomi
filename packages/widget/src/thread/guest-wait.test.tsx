@@ -305,6 +305,132 @@ it("rests while it waits for the guest, and goes on in the same trace", () => {
   expect(pearls()).toBe("ooox");
 });
 
+/** A turn that asks: each text is Aomi's own, "ask" and "answer" one question. */
+function asks(
+  ...script: (readonly ["say" | "ask" | "answer", string] | StepName)[]
+) {
+  const request = { type: "user_input", kind: "options", prompt: "Which?" };
+  const body = (entry: readonly [string, string]) => {
+    const [kind, value] = entry;
+    if (kind === "say")
+      return [
+        {
+          type: "message",
+          sender: "agent",
+          content: value,
+          message_key: value,
+        },
+      ];
+    const call = { ...request, call_id: value, options: [] };
+    const action = { type: "action", id: value, revision: 1, request: call };
+    if (kind === "answer")
+      return [
+        {
+          ...action,
+          state: "completed",
+          result: { status: "user_input", value: { selected: "a" } },
+        },
+        { type: "turn_state_changed", state: "processing" },
+      ];
+    return [
+      {
+        type: "message",
+        sender: "agent",
+        content: "",
+        tool_call_id: value,
+        tool_name: "ask_user",
+        tool_arguments: { note: PRIVATE },
+        tool_result: ["ask_user", JSON.stringify(call)],
+      },
+      { ...action, state: "pending", result: null },
+      { type: "turn_state_changed", state: "awaiting_action" },
+    ];
+  };
+  const bodies = script.flatMap((entry): object[] =>
+    typeof entry === "string" ? turn([entry], from) : body(entry),
+  );
+  runtime.events = bodies.map((event, index) => ({
+    turn_id: "turn-1",
+    occurred_at: from + index * 2000,
+    ...event,
+    sequence: index + 1,
+    event_id: `event-${index + 1}`,
+  })) as unknown as Event[];
+  const last = script.findLast((entry) => entry[0] === "ask");
+  runtime.pendingActions = [
+    { id: last![1], turn_id: "turn-1", request: { type: "user_input" } },
+  ];
+  runtime.turnState = "awaiting_action";
+}
+const advice = () => document.querySelector<HTMLElement>(".aomi-guided-advice");
+
+it("keeps what Aomi wrote before a question on the page, outside the folded trace", () => {
+  asks(
+    "sent",
+    "started",
+    "contract",
+    ["say", "I lean **long**."],
+    ["ask", "q1"],
+  );
+  const view = render(<Page />);
+  expect(advice()).toHaveTextContent(/^I lean long\.$/);
+  expect(trace()).not.toContainElement(advice());
+  expect(head()).toHaveAttribute("aria-expanded", "false");
+  // The steps stay behind their line, and the words are there only once.
+  fireEvent.click(head());
+  expect(trace()).toHaveTextContent("vault assets");
+  expect(trace()).not.toHaveTextContent("I lean long");
+  expect(document.body).not.toHaveTextContent(PRIVATE);
+  view.unmount();
+  render(<Page guest={false} />);
+  expect(advice()).toBeNull();
+});
+
+it("shows with a question only what was written since the last answer", () => {
+  const first = [
+    "sent",
+    "started",
+    ["say", "I lean long."],
+    ["ask", "q1"],
+  ] as const;
+  asks(...first, ["answer", "q1"], "contract", ["ask", "q2"]);
+  const view = render(<Page />);
+  expect(advice()).toBeNull();
+  asks(...first, ["answer", "q1"], ["say", "Start small."], "contract", [
+    "ask",
+    "q2",
+  ]);
+  view.rerender(<Page />);
+  expect(advice()).toHaveTextContent(/^Start small\.$/);
+});
+
+it("cuts long advice, and opens the rest in place until the next question", () => {
+  const height = vi
+    .spyOn(Element.prototype, "scrollHeight", "get")
+    .mockReturnValue(400);
+  try {
+    const first = ["sent", "started", ["say", "Long."], ["ask", "q1"]] as const;
+    asks(...first);
+    const view = render(<Page />);
+    const more = () => screen.getByRole("button", { name: "Read more" });
+    expect(more()).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(more());
+    expect(advice()).toHaveAttribute("data-open");
+    fireEvent.click(screen.getByRole("button", { name: "Show less" }));
+    expect(advice()).not.toHaveAttribute("data-open");
+    fireEvent.click(more());
+    asks(...first, ["answer", "q1"], ["say", "Longer."], ["ask", "q2"]);
+    view.rerender(<Page />);
+    expect(more()).toBeVisible();
+    height.mockReturnValue(0);
+    asks("sent", "started", ["say", "Short."], ["ask", "q3"]);
+    view.rerender(<Page />);
+    expect(screen.queryByRole("button", { name: "Read more" })).toBeNull();
+  } finally {
+    height.mockRestore();
+  }
+});
+
 it("folds for the answer while the guest reads a step, and focus moves to its line", () => {
   const view = show(WAIT);
   const step = trace().querySelector<HTMLElement>(
