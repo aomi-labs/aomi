@@ -1036,6 +1036,7 @@ describe("Agent wallets band", () => {
               },
             ],
             open: null,
+            recovery: { wallets: [], tokens: [] },
           })
         : path.endsWith("/balances")
           ? Response.json({

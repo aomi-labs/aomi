@@ -71,6 +71,22 @@ const PROTECTION = {
     },
   ],
   open: PLAN,
+  recovery: {
+    wallets: [
+      // Once for each app wallet it ever had.
+      { address: OWNER, app_wallet: `0x${"b".repeat(40)}` },
+      { address: OWNER, app_wallet: `0x${"c".repeat(40)}` },
+      { address: OWNER },
+      { swig: "9B5XszUGdMaxCZ7uSQhPzdks5ZQSmWxrmzCSvtJ6Ns6g" },
+    ],
+    tokens: [
+      { chain: 8453, address: `0x${"d".repeat(40)}` },
+      {
+        chain: "solana",
+        address: "So11111111111111111111111111111111111111112",
+      },
+    ],
+  },
 };
 
 describe("a wallet's protection", () => {
@@ -102,6 +118,8 @@ describe("a wallet's protection", () => {
   it("fails instead of showing less than there is", () => {
     for (const broken of [
       { ...PROTECTION, chains: undefined },
+      { ...PROTECTION, recovery: undefined },
+      { ...PROTECTION, recovery: { wallets: [{}], tokens: [] } },
       { ...PROTECTION, open: { ...PLAN, steps: undefined } },
       { ...PROTECTION, owners: { evm: {}, solana: null } },
     ])

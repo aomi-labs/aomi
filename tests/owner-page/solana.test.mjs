@@ -255,7 +255,8 @@ test("finds the wallet by its owner, takes money out and ends the access", async
   const { me, app, page, errors } = await visit(wallet);
   // Only what the owner signed names it. Here that is nothing yet.
   await me.openFile({
-    wallets: [{ address: wallet.address, swig: wallet.account }],
+    wallets: [{ swig: wallet.account }],
+    tokens: [{ chain: "solana", address: USDC }],
   });
   assert.match(
     await me.row("USDC").innerText(),

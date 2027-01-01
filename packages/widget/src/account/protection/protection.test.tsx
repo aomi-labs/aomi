@@ -259,6 +259,14 @@ const press = async (name: string | RegExp) => {
   await waitFor(() => expect(button).toBeEnabled());
   fireEvent.click(button);
 };
+/** jsdom's Blob has no `text()`. */
+const textOf = (file: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsText(file);
+  });
 const on = (chains: string[], extra: FakeProtectionSeed = {}) =>
   protection.seed({ on: { chains, owners: OWNERS }, ...extra });
 const states = () =>
@@ -305,7 +313,11 @@ describe("turning protection on", () => {
   it("ends in Done, and the page says who checks each rule", async () => {
     await setUp();
     await press("Sign 1 of 2");
+    expect(
+      screen.queryByRole("button", { name: /Save recovery file/ }),
+    ).toBeNull();
     await press("Sign 2 of 2");
+    await screen.findByRole("button", { name: /Save recovery file/ });
     await press("Done");
     await waitFor(async () =>
       expect(await line()).toHaveTextContent("Protected by on-chain rules on"),
@@ -480,6 +492,32 @@ describe("turning protection on", () => {
 });
 
 describe("a protected wallet", () => {
+  it("saves the recovery file exactly as the server wrote it", async () => {
+    on([BASE, ARBITRUM]);
+    page();
+    await press("Manage");
+    screen.getByText("With this file you find your wallet again without Aomi.");
+    const files: Blob[] = [];
+    const names: string[] = [];
+    // jsdom has neither.
+    Object.assign(URL, {
+      createObjectURL: (file: Blob) => (files.push(file), "blob:file"),
+      revokeObjectURL: () => undefined,
+    });
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(function (this: HTMLAnchorElement) {
+        names.push(this.download);
+      });
+    await press(/Save recovery file/);
+    click.mockRestore();
+    expect(names).toEqual(["aomi-trading.json"]);
+    const kept = JSON.parse(await textOf(files[0]!));
+    expect(kept).toEqual(protection.read().recovery);
+    // The EVM wallet once for each app wallet, and the one on Solana.
+    expect(kept.wallets).toHaveLength(3);
+  });
+
   it("says what each chain counted itself, and leaves out one it can’t read", async () => {
     on([BASE, ARBITRUM]);
     protection.count(BASE, "usdc", 60);

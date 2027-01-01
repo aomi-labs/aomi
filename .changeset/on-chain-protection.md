@@ -19,4 +19,8 @@ itself, and the owner's own wallet signs what it doesn't run.
 - `commitReason` says in a sentence why a commit was not sent. The card, History
   and `aomi tx` name it, and a trade that runs by itself says "Trying again"
   while the server does.
+- The owner saves a recovery file, `AomiProtection.recovery`, with which the
+  page outside Aomi finds the wallet.
+- The Rules page and `aomi rules` name a chain that can't be read, and the chain
+  that has less left than Aomi counts.
 - A card lists the apps a trade uses and the limits a chain counts itself.

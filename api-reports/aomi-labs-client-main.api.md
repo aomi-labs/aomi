@@ -1747,6 +1747,7 @@ export type AomiProtection = {
     };
     chains: AomiProtectionChain[];
     open: AomiProtectionPlan | null;
+    recovery: AomiProtectionRecovery;
 };
 
 // @public (undocumented)
@@ -1833,6 +1834,22 @@ export type AomiProtectionPrepare = {
     | {
         kind: "continue";
     };
+};
+
+// @public
+export type AomiProtectionRecovery = {
+    wallets: ({
+        address: string;
+        app_wallet?: string;
+    }
+    /** The account of its roles on Solana, which isn't the wallet's address. */
+    | {
+        swig: string;
+    })[];
+    tokens: {
+        chain: number | string;
+        address: string;
+    }[];
 };
 
 // @public

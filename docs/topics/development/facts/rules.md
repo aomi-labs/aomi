@@ -115,6 +115,11 @@ other answer to "Runs without asking" is "You sign". A form says "Continue · 2
 signatures" when a chain checks the edit, and "Only Aomi checks this now" while
 protection is off. A server without the route shows none of this.
 
+The owner can save a recovery file once protection is on, and later under Manage:
+the `recovery` of the protection answer, unchanged. It names an EVM wallet once
+for each app wallet it ever had, and on Solana the account of its roles. It holds
+addresses only.
+
 ### The page outside Aomi
 
 `apps/owner-page` is a static folder an owner can open without Aomi, from any

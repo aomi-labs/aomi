@@ -2324,6 +2324,7 @@ describe("aomi rules", () => {
       },
       chains: [chain(BASE_ID, "on"), chain(SOLANA_ID, "off")],
       open: null,
+      recovery: { wallets: [], tokens: [] },
       ...extra,
     });
     const covered = {

@@ -160,6 +160,29 @@ export type AomiProtection = {
   chains: AomiProtectionChain[];
   /** Signatures that still wait. */
   open: AomiProtectionPlan | null;
+  recovery: AomiProtectionRecovery;
+};
+
+/**
+ * What the page outside Aomi needs to find the wallet again. The owner keeps it
+ * as a file, exactly as it came; nothing in it is secret.
+ */
+export type AomiProtectionRecovery = {
+  wallets: (
+    | {
+        /** Once for each app wallet it ever had. */
+        address: string;
+        app_wallet?: string;
+      }
+    /** The account of its roles on Solana, which isn't the wallet's address. */
+    | { swig: string }
+  )[];
+  /** What it holds or has a limit for, without a chain's own coin. */
+  tokens: {
+    /** The number of an EVM chain, or `solana`. */
+    chain: number | string;
+    address: string;
+  }[];
 };
 
 export type AomiProtectionOwners = { evm?: string; solana?: string };
@@ -342,6 +365,30 @@ function parseOwner(value: unknown): AomiProtectionOwner | null {
   };
 }
 
+function parseRecovery(value: unknown): AomiProtectionRecovery {
+  const recovery = record(value, "recovery");
+  return {
+    wallets: list(recovery.wallets, "recovery.wallets").map((entry) => {
+      const wallet = record(entry, "recovery wallet");
+      if (typeof wallet.swig === "string") return { swig: wallet.swig };
+      return {
+        address: text(wallet.address, "recovery.address"),
+        ...(typeof wallet.app_wallet === "string"
+          ? { app_wallet: wallet.app_wallet }
+          : {}),
+      };
+    }),
+    tokens: list(recovery.tokens, "recovery.tokens").map((entry) => {
+      const { chain, address } = record(entry, "recovery token");
+      return {
+        chain:
+          typeof chain === "number" ? chain : text(chain, "recovery.chain"),
+        address: text(address, "recovery.address"),
+      };
+    }),
+  };
+}
+
 export function parseProtection(value: unknown): AomiProtection {
   const protection = record(value, "protection");
   const wallet = record(protection.wallet, "wallet");
@@ -378,6 +425,7 @@ export function parseProtection(value: unknown): AomiProtection {
       };
     }),
     open: protection.open ? parseProtectionPlan(protection.open) : null,
+    recovery: parseRecovery(protection.recovery),
   };
 }
 

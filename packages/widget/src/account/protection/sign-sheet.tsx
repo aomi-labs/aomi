@@ -26,11 +26,13 @@ import { SignerLogo } from "@/sidebar/activity/sign-button";
 import { ToSignWell } from "@/sidebar/activity/transactions";
 import { SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
 import { AomiButton } from "@/ui/aomi/button";
+import { ListGroup } from "@/ui/aomi/list-group";
 import { ScrollRows } from "@/ui/aomi/scroll-rows";
 import { StatusPill } from "@/ui/aomi/status-pill";
 import type { WalletFamily } from "@/wallet/types";
 import { walletKey } from "@/wallet/wallet-utils";
 import { useNamedWallet } from "./owner-strip";
+import { RecoveryRow } from "./recovery-row";
 import { useOwnerWallet } from "./use-owner-wallet";
 import {
   chainWords,
@@ -324,6 +326,13 @@ export function SignSheet({
             ),
           )}
         </div>
+        {plan.done &&
+        plan.kind === "on" &&
+        protection.recovery.wallets.length ? (
+          <ListGroup className="shrink-0">
+            <RecoveryRow protection={protection} />
+          </ListGroup>
+        ) : null}
         {/* Turning it on said these before it came here. */}
         {step && !note && plan.kind !== "on"
           ? plan.notes.map((text) => (

@@ -537,6 +537,7 @@ export type {
   AomiProtectionPlan,
   AomiProtectionPlanLine,
   AomiProtectionPrepare,
+  AomiProtectionRecovery,
   AomiProtectionStep,
   AomiProtectionStepLine,
   AomiProtectionSubmit,

@@ -139,6 +139,17 @@ export function protectionScreens({
       await rulesPage();
     },
     "page-unread": () => opened(SET, MINE, { unread: [ARBITRUM] }),
+    "page-lower": () =>
+      opened(SET, MINE, {
+        counted: [{ chain: BASE, token: "usdc", amount: 150 }],
+      }),
+    "every-lower": async () => {
+      await opened(SET, MINE, {
+        counted: [{ chain: BASE, token: "usdc", amount: 150 }],
+        unread: [ARBITRUM],
+      });
+      await row(/USDC a week/);
+    },
     setup: () => setup(),
     "setup-many": () => setup(TEN, { more: MORE }),
     "setup-open": async () => {

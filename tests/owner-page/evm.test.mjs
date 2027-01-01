@@ -521,6 +521,25 @@ test("shows nothing that the chain doesn't say is this owner's", async () => {
   assert.deepEqual(app.signed(), []);
 });
 
+test("adds up every app wallet the file from Aomi has for one wallet", async () => {
+  const its = await protectedWallet();
+  const older = await makeWallet(its.user.address);
+  await ask("anvil_dealERC20", older, USDC, word(usdc(3)));
+  const { me } = await visit(its);
+  await me.openFile({
+    wallets: [
+      { address: its.wallet, app_wallet: older },
+      { address: its.wallet, app_wallet: its.app },
+      { address: its.wallet },
+    ],
+    tokens: [{ chain: 8453, address: USDC }],
+  });
+  assert.match(
+    await me.row("USDC").innerText(),
+    /^USDC\s+Base\s+5,012\s+Take out$/,
+  );
+});
+
 test("asks for the right account and the right network first", async () => {
   const wallet = await protectedWallet();
   const { me, app } = await visit(wallet);

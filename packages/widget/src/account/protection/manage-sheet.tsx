@@ -18,6 +18,7 @@ import { OwnerStrip, type PickOwner } from "./owner-strip";
 import { OnChain, Shield } from "./protection-marks";
 import { openChains } from "./protection-model";
 import { ownersOf, ownedFamilies } from "./protection-owners";
+import { RecoveryRow } from "./recovery-row";
 
 /** Past this many, the list says how many there are. */
 const MANY = 5;
@@ -106,6 +107,11 @@ export function ManageSheet({
             </ScrollRows>
           </div>
         </Field>
+        {protection.recovery.wallets.length ? (
+          <ListGroup>
+            <RecoveryRow protection={protection} />
+          </ListGroup>
+        ) : null}
         {readOnly ? null : (
           <ListGroup>
             {openChains(protection).length ? (

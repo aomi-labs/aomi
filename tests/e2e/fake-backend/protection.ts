@@ -113,6 +113,8 @@ export type FakeProtectionSeed = {
   validFor?: number;
   /** Chains that can't be read now. */
   unread?: string[];
+  /** What a chain counted beyond Aomi's own trades. */
+  counted?: { chain: string; token: string; amount: number }[];
 };
 
 const seconds = () => Math.floor(Date.now() / 1000);
@@ -168,6 +170,14 @@ type Spending = [
 const spendingOf = (held: OnChain) => JSON.parse(held.spending) as Spending;
 const appsOf = (held: OnChain) => JSON.parse(held.apps) as string[];
 
+const appWalletOn = (chain: string) =>
+  `0x1a2b${chain.split(":")[1]!.padStart(36, "0")}`;
+const USDC: Record<string, string> = {
+  [BASE]: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+  [ARBITRUM]: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+};
+const SWIG_ACCOUNT = "9B5XszUGdMaxCZ7uSQhPzdks5ZQSmWxrmzCSvtJ6Ns6g";
+
 export class FakeProtection {
   private readonly chains = new Map<string, Chain>();
   private order = [BASE, ARBITRUM, SOLANA, ETHEREUM];
@@ -185,7 +195,14 @@ export class FakeProtection {
     rules.protection = this;
   }
 
-  seed({ on, more, waitMs, validFor, unread }: FakeProtectionSeed) {
+  seed({
+    on,
+    more,
+    waitMs,
+    validFor,
+    unread,
+    counted = [],
+  }: FakeProtectionSeed) {
     if (more) this.order = [...new Set([...this.order, ...more])];
     this.waitMs = waitMs ?? this.waitMs;
     this.validFor = validFor ?? this.validFor;
@@ -197,6 +214,8 @@ export class FakeProtection {
         used: new Map(),
         readAt: seconds(),
       });
+    for (const { chain, token, amount } of counted)
+      this.count(chain, token, amount);
   }
 
   /** The chains this wallet is on: the ones of its own addresses. */
@@ -347,26 +366,26 @@ export class FakeProtection {
         const live = Boolean(this.on(chain));
         const sent = open.length > 0 && open.every((s) => s.state === "sent");
         const unread = this.unread.includes(chain);
-        const state = unread
-          ? "unread"
-          : live
-            ? "on"
-            : open.length
-              ? "waiting"
-              : "off";
+        const state = sent
+          ? "changing"
+          : unread
+            ? "unread"
+            : live
+              ? "on"
+              : open.length && plan!.action.kind === "on"
+                ? "waiting"
+                : "off";
         const offered = chain !== ETHEREUM;
         return {
           chain,
           state,
-          text: unread
-            ? `Can't check ${chainName(chain)} right now`
-            : sent
-              ? `Waiting for ${chainName(chain)}`
-              : open.length
-                ? `Sign ${chainName(chain)}`
-                : live
-                  ? "Protected"
-                  : "Off",
+          text: {
+            changing: `${chainName(chain)} is changing`,
+            unread: `Can't check ${chainName(chain)} right now`,
+            on: `Protected on ${chainName(chain)}`,
+            waiting: `Waiting for ${chainName(chain)}`,
+            off: `Off on ${chainName(chain)}`,
+          }[state],
           offered,
           why_not: offered ? null : "Not offered on Ethereum yet",
           read_at: this.chains.get(chain)?.readAt ?? null,
@@ -389,6 +408,29 @@ export class FakeProtection {
         };
       }),
       open: plan ? this.shown(plan) : null,
+      recovery: this.recovery(),
+    };
+  }
+
+  /** Each address once per app wallet it has, as the server's file. */
+  private recovery(): AomiProtection["recovery"] {
+    const on = this.protectedChains.filter((one) => familyOf(one) === "evm");
+    return {
+      wallets: this.addresses().flatMap<
+        AomiProtection["recovery"]["wallets"][number]
+      >(({ family, address }) => {
+        if (family !== "evm") return [{ swig: SWIG_ACCOUNT }];
+        return on.length
+          ? on.map((chain) => ({ address, app_wallet: appWalletOn(chain) }))
+          : [{ address }];
+      }),
+      tokens: on.flatMap((chain) =>
+        everywhereOn(this.rules.now, chain).some(
+          ({ token }) => token === "usdc",
+        ) && USDC[chain]
+          ? { chain: Number(chain.split(":")[1]), address: USDC[chain] }
+          : [],
+      ),
     };
   }
 
