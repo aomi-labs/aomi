@@ -1,5 +1,6 @@
 import type { PortalContext } from "./context";
 import { cardsFrom, readOf, type Read, type ToolEvent } from "./opening-cards";
+import { storedFigures } from "./opening-figures";
 
 const KEY = "opening:v1";
 /** The cron runs three times an hour. A younger batch makes a run do nothing,
@@ -115,16 +116,24 @@ export async function refreshOpening(ctx: PortalContext, send: Send) {
   });
 }
 
-/** The visitor's side: the stored ideas that still hold. It starts no research. */
+/** The visitor's side: the stored ideas and figures that still hold. It starts
+ * no research. The figures go under the Portal's own questions, so they are of
+ * use without a single idea. */
 export async function opening(request: Request, ctx: PortalContext) {
   if (request.method !== "GET") return new Response(null, { status: 405 });
   const headers = { "cache-control": "no-store" };
-  const batch = await stored(ctx).catch(() => null);
+  const [batch, figures] = await Promise.all([
+    stored(ctx).catch(() => null),
+    storedFigures(ctx).catch(() => ({})),
+  ]);
   const usable = (batch?.ideas ?? []).filter(
     ({ validUntil }) => validUntil > ctx.now(),
   );
+  const lines = Object.keys(figures).length ? { figures } : undefined;
   if (!batch || !usable.length)
-    return new Response(null, { status: 503, headers });
+    return lines
+      ? Response.json({ suggestions: [], ...lines }, { headers })
+      : new Response(null, { status: 503, headers });
   const end = Math.min(...usable.map(({ validUntil }) => validUntil));
   return Response.json(
     {
@@ -132,6 +141,7 @@ export async function opening(request: Request, ctx: PortalContext) {
       suggestions: usable.map(({ card }) => card),
       generatedAt: new Date(batch.generatedAt).toISOString(),
       expiresAt: new Date(end).toISOString(),
+      ...lines,
     },
     { headers },
   );

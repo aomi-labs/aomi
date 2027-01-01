@@ -19,7 +19,7 @@ type GuidedStoriesProps = {
   disabled: boolean;
   /** One title over every question, for ways to start that are not news. */
   title?: string;
-  /** What stands under that title in place of a story's figure. */
+  /** Stands after the figure, or in its place. */
   note?: ReactNode;
 };
 
@@ -120,8 +120,7 @@ export function GuidedStories({
           >
             {title ?? story.label}
           </Headline>
-          {note && <p className="aomi-guided-meta aomi-guided-note">{note}</p>}
-          {(story.context || site) && (
+          {(story.context || site || note) && (
             <p className="aomi-guided-meta">
               {story.context && (
                 <b data-length={lengthOf(story.context, 48, 96)}>
@@ -141,6 +140,7 @@ export function GuidedStories({
                 ) : (
                   <span>{site}</span>
                 ))}
+              {note && <span className="aomi-guided-note">{note}</span>}
             </p>
           )}
         </div>

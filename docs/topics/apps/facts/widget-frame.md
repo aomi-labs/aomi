@@ -465,20 +465,27 @@ One batch per environment is stored in the `EDGE_CACHE` KV namespace, and a
 successful run replaces it. A failed run leaves it in place. Edge leaves out each
 card six hours after its original reading or 48 hours after publication,
 whichever comes first. Source times stay unchanged and `expiresAt` marks the
-first remaining expiry. With no card left, or no namespace bound, Edge returns 503. `EDGE_CACHE_ID` names the namespace at deploy. Without it the deploy warns
+first remaining expiry. With no card left Edge returns the figures alone, and the Portal still asks for stories once more. With no figure either, or no namespace bound, Edge returns 503. `EDGE_CACHE_ID` names the namespace at deploy. Without it the deploy warns
 and turns the cron off. Responses use `no-store`.
 
 The dial shows the whole batch, with one of the
 Portal's fixed questions after each story (`QUESTIONS` in
-`apps/portal/src/components/shell/use-onboarding.ts`). A fixed question has a
-headline but no figure or source, and a tap sends only the question. A new
+`apps/portal/src/components/shell/use-onboarding.ts`). Each fixed question has one
+line under its headline, and a tap sends only the question. The line is a live
+figure with its source, or a fixed phrase for what the answer looks at while
+there is no current figure. The same cron reads the figures from public
+endpoints without a key or a model (`apps/edge/src/portal/opening-figures.ts`), on
+every run, whatever happens to the stories. They have their own entry in
+`EDGE_CACHE`. A source that fails loses only its own lines, once their last figures
+are two hours old. The page drops a figure at the same age. A new
 batch arrives by itself when the old one ends. It waits until the visitor has stopped turning the
 dial. A card the visitor turned to or opened stays in front while the new list
 still holds it. Otherwise the first story does. A card links to its story. Beside the top, a
 headline takes three lines at most, ends at a whole word and keeps its figure. The panel also lists editable starters for
 perpetuals, prediction markets, lending and spot. While stories load or after they
-fail, the dial holds the fixed questions alone, with a short line on how
-the stories are doing and “Try again” once they have failed. A host without
+fail, the dial holds the fixed questions alone. Without live
+figures a short note follows the question's own line when the stories are slow, and
+“Try again” once they have failed. The composer's list always has both. A host without
 questions of its own shows the starters there, under one title. After 15 seconds it
 says that loading failed, or that the stories are taking a while. The Portal
 tries once more by itself, after 10 seconds.
