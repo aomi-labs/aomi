@@ -1274,6 +1274,35 @@ test("guided result and guest exit", async ({ widget, agent, page }, info) => {
   expect(agent.starts().map((s) => s.message)).toEqual([question]);
 });
 
+test("a guest can carry the question on in their own agent", async ({
+  widget,
+  agent,
+  page,
+}) => {
+  const card = suggestions[0]!;
+  await button(page, `${card.label}. ${card.label}`).click();
+  const open = button(page, "Use Aomi in your agent");
+  await expect(open).toBeVisible();
+  const before = agent.log.length;
+  await open.click();
+  const drawer = page.getByRole("dialog", { name: "Use Aomi in your agent" });
+  await expect(drawer.getByRole("tab", { name: "Claude" })).toBeFocused();
+  // The story and figure on the card stay behind.
+  await expect(
+    drawer.getByText(`Ask Aomi: ${card.prompt}`, { exact: true }),
+  ).toBeVisible();
+  for (const name of ["ChatGPT", "Cursor", "Grok", "Hermes", "Another agent"]) {
+    await drawer.getByRole("tab", { name }).click();
+    expect(
+      await drawer.evaluate((node) => node.scrollWidth - node.clientWidth),
+    ).toBe(0);
+  }
+  await page.keyboard.press("Escape");
+  await expect(drawer).toBeHidden();
+  await expect(open).toBeFocused();
+  expect(agent.requestsSince(before, "chat.start")).toHaveLength(0);
+});
+
 test("a result's next step is in view on a laptop", async ({
   widget,
   agent,

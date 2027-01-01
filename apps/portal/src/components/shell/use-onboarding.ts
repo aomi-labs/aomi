@@ -117,6 +117,13 @@ const withQuestions = (stories: Suggestion[]) =>
 const NOTICE_MS = 15_000;
 const RETRY_MS = 10_000;
 const onSuggestion = () => trackOnboarding("suggestion");
+const trackInvite = (
+  event: "offered" | "dismissed" | "started" | "exhausted",
+) => trackOnboarding(event);
+const onAgentSetup = (
+  event: "opened" | "app" | "route" | "action",
+  choice: { agent: string; route: "mcp" | "skill" },
+) => trackOnboarding(`agent_${event}`, choice);
 
 const ttl = ({ expiresAt }: Opening) => Date.parse(expiresAt) - Date.now();
 
@@ -250,7 +257,8 @@ export function usePortalOnboarding(
             },
             onAdvance,
             onSuggestion,
-            onInvite: trackOnboarding,
+            onInvite: trackInvite,
+            onAgentSetup,
           }
         : undefined,
     [enabled, opening, suggestions, late, failed, notice, onAdvance],

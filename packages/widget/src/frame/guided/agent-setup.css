@@ -1,0 +1,119 @@
+/* "Use Aomi in your agent": a button on the sky, and the drawer it opens. The
+   drawer lies over the page, so it follows light and dark. */
+.aui-use-in-agent {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  height: 2.5rem;
+  padding: 0 1.0625rem 0 0.5625rem;
+  border-radius: var(--aomi-radius-pill);
+  color: var(--guided-white);
+  background: color-mix(in srgb, var(--guided-white) 15%, transparent);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--aomi-duration-base);
+}
+.aui-use-in-agent:hover {
+  background: color-mix(in srgb, var(--guided-white) 23%, transparent);
+}
+.aui-use-in-agent[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--guided-white) 28%, transparent);
+}
+.aui-use-in-agent:focus-visible {
+  outline: 2px solid var(--guided-white);
+  outline-offset: 3px;
+}
+.aui-use-in-agent > span {
+  display: flex;
+}
+.aui-use-in-agent > span > span {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--guided-white);
+  color: var(--guided-text);
+}
+/* Each disc is cut where the next one starts, so the sky shows between them. */
+.aui-use-in-agent > span > span:not(:last-child) {
+  margin-right: -3px;
+  mask: radial-gradient(
+    circle at 30px 11px,
+    transparent 12.25px,
+    black 12.75px
+  );
+}
+
+/* The answer and its picture step back. What was asked stays above the drawer. */
+.aui-working-answer,
+.aomi-guided-scene {
+  transition: opacity var(--aomi-duration-popup);
+}
+.aomi-widget:has(.aui-agent-setup[data-state="open"])
+  :is(.aui-working-answer, .aomi-guided-scene) {
+  /* The picture's entrance holds its opacity, so it ends here. */
+  animation: none;
+  opacity: 0;
+}
+
+.aui-agent-title {
+  font-size: 1.75rem;
+  line-height: 2.125rem;
+  letter-spacing: -0.028em;
+}
+@media (min-width: 48rem) {
+  .aui-agent-title {
+    font-size: 2.125rem;
+    line-height: 2.5rem;
+  }
+}
+.aui-agent-products > :not(:first-child)::before {
+  content: "/";
+  display: inline-block;
+  padding-inline: 0.42em;
+  color: var(--aomi-muted);
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* One line runs through the steps and ends at the question. */
+.aui-agent-steps {
+  margin-top: 1.5rem;
+}
+.aui-agent-steps > li:not(:only-child) {
+  position: relative;
+  padding: 0 0 0.75rem 1.25rem;
+}
+.aui-agent-steps > li:last-child:not(:only-child) {
+  padding-bottom: 0;
+}
+.aui-agent-steps > li:not(:only-child)::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.5625rem;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--aomi-muted);
+  opacity: 0.6;
+}
+.aui-agent-steps > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 1.1875rem;
+  bottom: -0.25rem;
+  width: 1px;
+  background: var(--aomi-border);
+}
+@media (prefers-reduced-motion: reduce) {
+  .aui-use-in-agent,
+  .aui-working-answer,
+  .aomi-guided-scene {
+    transition: none;
+  }
+}

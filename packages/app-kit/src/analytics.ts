@@ -550,7 +550,13 @@ export function trackOnboarding(
     | "started"
     | "exhausted"
     | "signed_in"
-    | "unavailable",
+    | "unavailable"
+    | "agent_opened"
+    | "agent_app"
+    | "agent_route"
+    | "agent_action",
+  /** Ids from the app's own list, for the agent events. */
+  choice?: { agent: string; route: "mcp" | "skill" },
 ) {
   const active = client;
   if (active && readConsent() === "accepted")
@@ -562,7 +568,7 @@ export function trackOnboarding(
           readConsent() === "accepted" &&
           !posthog.has_opted_out_capturing()
         )
-          posthog.capture("onboarding_" + event);
+          posthog.capture("onboarding_" + event, choice);
       },
       () => {},
     );
