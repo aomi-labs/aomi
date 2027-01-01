@@ -1205,6 +1205,28 @@ describe("Full-page guest controls", () => {
       await waitFor(() => reply({ size: "0.25" }));
     });
 
+    it.each([null, undefined])(
+      "takes any amount when max is %s",
+      async (max) => {
+        ask({ max });
+        expect(screen.getByText("Type an amount")).toBeInTheDocument();
+        type(..."123456789012345");
+        expect(screen.getAllByText("123,456,789,012 USDC")).not.toHaveLength(0);
+        click("Point");
+        click("5");
+        expect(screen.queryByText(/up to|max/i)).toBeNull();
+        expect(screen.queryByRole("alert")).toBeNull();
+        fireEvent.click(last());
+        await waitFor(() => reply({ size: "123456789012.5" }));
+      },
+    );
+
+    it.each(["0", "5"])("has no keys when max %s is not above min", (max) => {
+      ask({ min: "5", max });
+      expect(page.querySelector("[data-kind=keypad]")).toBeNull();
+      expect(screen.getByRole("button", { name: "Skip" })).toBeInTheDocument();
+    });
+
     it("keeps the message box away until the guest wants to write", async () => {
       ask({});
       const box = () => screen.queryByRole("textbox");

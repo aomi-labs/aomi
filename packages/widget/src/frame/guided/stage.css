@@ -733,6 +733,20 @@
 .aomi-guided-stage .aomi-guided-split > .aomi-guided-picture {
   order: -1;
 }
+/* On a phone the whole headline is above the sign-in button. */
+@media (max-width: 500px) {
+  .aomi-guided-stage .aomi-guided-split > .aomi-guided-picture {
+    --guided-number: 3rem;
+    height: clamp(11rem, var(--guided-h) * 0.28, 20rem);
+    margin-block: 0.5rem 1rem;
+  }
+  /* The story under a question takes some of its room. */
+  .aui-exchange:has(.aui-question-note)
+    .aomi-guided-split
+    > .aomi-guided-picture {
+    height: 12rem;
+  }
+}
 .aomi-guided-stage
   .aomi-guided-split
   > :is(.aomi-guided-room, [data-picture="pearl"]) {

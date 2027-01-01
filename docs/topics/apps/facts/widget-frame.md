@@ -411,7 +411,7 @@ stay on the same page. Paging projects the existing assistant-ui messages and
 action history. Back and forward never send a message. The composer remains
 available when suggestions fail.
 
-Simple single-choice questions and bounded amounts use the guided page.
+Simple single-choice questions and amounts use the guided page.
 Their exact drafts and responses still belong to the question dock. The
 question can carry facts and readings on its user-input request. They stay
 with that revision and reappear on its history page. The result page reads
@@ -601,19 +601,21 @@ the page starts scrolled to the choices and buttons. The pearl among the keys
 fades before it reaches the message box, and the copyright line is hidden while
 keys are drawn.
 
-A bounded amount is typed on keys (`frame/guided/keypad.tsx`, drawn by
+An amount is typed on keys (`frame/guided/keypad.tsx`, drawn by
 `frame/guided/pad.ts`). From 1040px wide and 560px high, two rows stand in a
 keyboard that runs to the horizon. Narrower pages from 620px high have a phone's
 order of keys on open ground. Lower pages have two rows of plain keys. The last
 key submits, so there is no Continue button. The computer's own keys work unless
-a field has the focus. There is a "." key when the limits need one. The message
-box is not on this page. "Write instead", beside Skip, brings it back. Skip and
-Back work without it. The guest's own words and the trace are there for screen
-readers, and show when the keyboard focus gets to them.
+a field has the focus. There is a "." key when the limits need one, or when
+there is no limit. The message box is not on this page. "Write instead", beside
+Skip, brings it back. Skip and Back work without it. The guest's own words and
+the trace are there for screen readers, and show when the keyboard focus gets to
+them.
 The pearl stands behind the keys, and its area follows the amount up to the
-limit (`moon`). It keeps clear of the words and links at every size. Advice
-stands in the top left corner, or over the question in one column. It is cut
-shorter here, and scrolls when it is open.
+limit (`moon`). Without a limit it grows more slowly the larger the amount is.
+It keeps clear of the words and links at every size. Advice stands in the top
+left corner, or over the question in one column. It is cut shorter here, and
+scrolls when it is open.
 
 `GuidedStage` (`frame/guided/stage.tsx`) keeps the sky and pearl on screen
 across the story dial, waiting screen, questions and results. With reduced

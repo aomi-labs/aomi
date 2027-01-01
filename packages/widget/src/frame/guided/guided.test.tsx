@@ -330,3 +330,12 @@ it("grows the pearl's area with the amount, up to the limit", () => {
     [0, 0, 0.025, 0.25, 1, 1].map((area) => expect.closeTo(area)),
   );
 });
+
+it("keeps the pearl growing with an amount that has no limit", () => {
+  const sizes = ["", "0.5", "25", "1000", "1000000", "999999999999"].map(
+    (value) => grownBy(value),
+  );
+  expect(sizes[0]).toBe(0);
+  expect(sizes).toEqual([...new Set(sizes)].sort((a, b) => a - b));
+  expect(sizes.at(-1)).toBeLessThan(1);
+});
