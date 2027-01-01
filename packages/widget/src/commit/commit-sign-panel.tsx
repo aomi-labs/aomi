@@ -128,9 +128,12 @@ export function CommitSignPanel({
   onClose,
   embedded,
   checkWallet = false,
+  expired = false,
   syncing = false,
 }: CommitSignPanelProps & {
   embedded?: boolean;
+  /** Its time is over: only what the wallet did still counts. */
+  expired?: boolean;
   checkWallet?: boolean;
   syncing?: boolean;
 }) {
@@ -360,7 +363,9 @@ export function CommitSignPanel({
             approveDisabled={(!canSign && !checking) || syncing}
             rejectDisabled={
               syncing ||
-              (checking && !isWalletAttemptUnanswered(view, leg.recoveryRecord))
+              (checking &&
+                (expired ||
+                  !isWalletAttemptUnanswered(view, leg.recoveryRecord)))
             }
             pendingLabel={checking ? "Checking…" : undefined}
             approveLabel={

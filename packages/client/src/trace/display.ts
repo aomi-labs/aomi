@@ -40,12 +40,31 @@ const RULE_TOOLS: Readonly<Record<string, [string, string, string]>> = {
     "Couldn’t pause the wallet",
   ],
 };
+/** `w_2` only means something to the tools. */
+const withoutIds = (text: string) =>
+  text
+    .replace(
+      /\b(of|in|for|from|to|on|with|into|by|via|at) w_\d+\b/gi,
+      "$1 the wallet",
+    )
+    .replace(/ ?\bw_\d+\b(?:[’']s)?/g, "")
+    .trim();
+
 /** The display with a title a person would use. */
 export function namedDisplay(
   tool: string,
   display: Display,
   failed = false,
 ): Display {
+  if (/\bw_\d/.test(display.title.done + display.title.running))
+    display = {
+      ...display,
+      title: {
+        ...display.title,
+        done: withoutIds(display.title.done),
+        running: withoutIds(display.title.running),
+      },
+    };
   const words = Object.hasOwn(RULE_TOOLS, tool) ? RULE_TOOLS[tool] : undefined;
   if (!words || !/^rules /i.test(display.title.done)) return display;
   const [running, done, not] = words;

@@ -224,6 +224,7 @@ function Batch({
       <CommitSignPanel
         embedded
         checkWallet={checkWallet}
+        expired={expiry !== undefined}
         syncing={syncing}
         handle={handle}
         onClose={close}

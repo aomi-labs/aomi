@@ -869,11 +869,9 @@ describe("CommitSignPanel · sequential batch", () => {
       if (scenario === "request ID only") recover({});
       const onExpiry = scenario === "no callback" ? undefined : vi.fn();
       await beforeExpiry(parked(), onExpiry);
-      expect(
-        screen.getByRole("button", { name: /Approve transaction/ }),
-      ).toBeEnabled();
+      expect(screen.getByRole("button", { name: SEND })).toBeEnabled();
       await expire();
-      expect(screen.queryByRole("button", { name: /Approve|Send/ })).toBeNull();
+      expect(screen.queryByRole("button", { name: SEND })).toBeNull();
       if (onExpiry) expect(onExpiry).toHaveBeenLastCalledWith("expired");
       else expect(screen.getByText("Request expired.")).toBeVisible();
     },
@@ -925,7 +923,7 @@ describe("CommitSignPanel · sequential batch", () => {
       const { writes } = openReview([auto ? parked() : view()]);
       const reject = await screen.findByRole("button", { name: "Reject" });
       expect(
-        screen.queryByRole("button", { name: /Approve|Send|Check status/ }),
+        screen.queryByRole("button", { name: /Sign|Check status/ }),
       ).toBeNull();
       fireEvent.click(reject);
       await waitFor(() =>
