@@ -60,4 +60,7 @@ Portal records guest onboarding only with analytics consent. The fixed events
 `onboarding_advance`, `onboarding_unavailable`, `onboarding_offered`,
 `onboarding_dismissed`, `onboarding_started`, `onboarding_exhausted` and
 `onboarding_signed_in` carry no chat text or wallet data. Started means the
-visitor opened the sign-in picker from the conversation.
+visitor opened the sign-in picker from the conversation. “Use Aomi in your
+agent” records `onboarding_agent_opened`, `onboarding_agent_app`,
+`onboarding_agent_route` and `onboarding_agent_action`. Each carries the app’s
+id (`agent`) and `mcp` or `skill` (`route`), and never the question.

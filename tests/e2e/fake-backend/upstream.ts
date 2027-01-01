@@ -599,7 +599,11 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
         !principal.scope?.split(" ").includes("aomi:read")
       )
         return json(response, 403, { error: "insufficient_scope" });
-      if (call.method !== "tools/call" || call.params?.name !== "aomi_wallet")
+      if (
+        call.method !== "tools/call" ||
+        call.params?.name !== "aomi_read" ||
+        call.params.arguments?.kind !== "wallets"
+      )
         return json(response, 400, { error: "unexpected_tool" });
       return json(response, 200, {
         jsonrpc: "2.0",

@@ -60,7 +60,7 @@ Use `https://mcp-staging.aomi.dev/` for this demo. A URL ending in
 
 Sign in to Aomi, verify the account and return destination, review permissions
 and allow access. Wait for the client to finish connecting. Ask it to call
-`aomi_wallet` with `{}` to list wallets. An empty list is a valid read, but this
+`aomi_read` with `{"kind":"wallets"}` to list wallets. An empty list is a valid read, but this
 signing demo needs its dedicated test wallet. If the client cannot request a
 missing permission, reconnect there and review the new access.
 Never copy credentials between clients.

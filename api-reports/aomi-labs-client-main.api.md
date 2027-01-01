@@ -2351,8 +2351,9 @@ export class AomiWorkflows {
         balance: string;
         decimals: number;
     }>;
-    // (undocumented)
-    list(options?: Opts): Promise<{
+    list(input?: Opts & {
+        workflowId?: string;
+    }): Promise<{
         workflows: Workflow[];
         runs: WorkflowRun[];
     }>;
@@ -2375,9 +2376,7 @@ export class AomiWorkflows {
 // @public
 export class AomiWorkflowSchedules {
     constructor(transport: RequestResponse$3);
-    create(workflowId: string, schedule: WorkflowSchedule): Promise<{
-        id: string;
-    }>;
+    create(workflowId: string, schedule: WorkflowSchedule): Promise<ScheduleSaved>;
     dismiss(id: string, runId: string): Promise<{
         id: string;
     }>;
@@ -4373,20 +4372,8 @@ export type RunOptions = RequestOptions & {
     replay?: BuildHandle;
 };
 
-// @public
-export type RunRequest = {
-    updates: number;
-    reading: Reading;
-    previous: (Reading & {
-        summary: string | null;
-    }) | null;
-    after: (Reading & {
-        matched: boolean;
-    }) | null;
-    next_request_at: number | null;
-    can_renew: boolean;
-    check_wallet: boolean;
-};
+// @public (undocumented)
+export type RunRequest = Backend$1["RunRequest"];
 
 // @public (undocumented)
 export class RunResult<T = unknown> {
@@ -4407,14 +4394,17 @@ export class RunResult<T = unknown> {
 export function safeEnv(read: () => string | undefined): string | undefined;
 
 // @public (undocumented)
-export type ScheduledRun = Backend$1["ScheduledRun"] & Requested;
+export type ScheduledRun = Omit<Backend$1["ScheduledRun"], "request"> & Requested;
 
 // @public (undocumented)
-export type ScheduledThreadView = Omit<Backend$1["ScheduledThreadView"], "last_run"> & {
+export type ScheduledThreadView = Omit<Backend$1["ScheduledThreadView"], "last_run" | "last_reading_at" | "unreadable_since"> & {
     last_run: ScheduledRun | null;
     last_reading_at?: number | null;
     unreadable_since?: number | null;
 };
+
+// @public (undocumented)
+export type ScheduleSaved = Backend$1["ScheduleSaved"];
 
 // @public (undocumented)
 export type ScopedStorage = {
@@ -5445,14 +5435,20 @@ export type WorkflowInput = Backend$1["WorkflowInput"];
 export type WorkflowPermission = Backend$1["WorkflowPermission"];
 
 // @public (undocumented)
-export type WorkflowRun = Omit<Backend$1["WorkflowRun"], "steps"> & Requested & {
+export type WorkflowRun = Omit<Backend$1["WorkflowRun"], "steps" | "request"> & Requested & {
     steps: (Omit<Backend$1["WorkflowStep"], "display"> & {
         display?: Display | null;
     })[];
 };
 
 // @public (undocumented)
-export type WorkflowSchedule = WorkflowBinding & {
+export type WorkflowSchedule = WorkflowBinding & ({
+    schedule_id?: never;
+    schedule_version?: never;
+} | {
+    schedule_id: string;
+    schedule_version: number;
+}) & {
     automatic_signer?: string;
 } & ({
     trigger_at: number;

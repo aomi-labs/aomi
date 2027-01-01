@@ -37,7 +37,14 @@ it("calls every workflow and schedule route with the account's session", async (
     condition: { program: "return true", summary: "Always", recurring: true },
     request_id: "retry-safe",
   };
+  const edit = {
+    ...binding,
+    trigger_at: 2_000_000_000,
+    schedule_id: "job",
+    schedule_version: 4,
+  };
   await workflows.list();
+  await workflows.list({ workflowId: "wf/1" });
   await workflows.save(draft);
   await workflows.remove("wf/1", 3);
   await workflows.balance("w_1", "eip155:8453/native");
@@ -45,6 +52,9 @@ it("calls every workflow and schedule route with the account's session", async (
   expect(await workflows.runs.get("run/1")).toBeNull();
   await workflows.runs.prepare("run/1");
   await workflows.schedules.create("wf/1", watch);
+  const saved = { id: "job", schedule_version: 5 };
+  fetch.mockResolvedValueOnce(Response.json(saved));
+  expect(await workflows.schedules.create("wf/1", edit)).toEqual(saved);
   expect(await workflows.schedules.list()).toEqual(["s"]);
   await workflows.schedules.get("job/1");
   expect(await workflows.schedules.runs("job/1")).toEqual(["r"]);
@@ -68,6 +78,7 @@ it("calls every workflow and schedule route with the account's session", async (
     }),
   ).toEqual([
     ["GET", "workflows"],
+    ["GET", "workflows?workflow_id=wf%2F1"],
     ["POST", "workflows", draft],
     ["DELETE", "workflows/wf%2F1?version=3"],
     ["GET", "workflows/balance?wallet=w_1&asset=eip155%3A8453%2Fnative"],
@@ -75,6 +86,7 @@ it("calls every workflow and schedule route with the account's session", async (
     ["GET", "workflows/runs/run%2F1"],
     ["POST", "workflows/runs/run%2F1/prepare"],
     ["POST", "workflows/wf%2F1/schedule", watch],
+    ["POST", "workflows/wf%2F1/schedule", edit],
     ["GET", "schedules"],
     ["GET", "schedules/job%2F1"],
     ["GET", "schedules/job%2F1/runs"],

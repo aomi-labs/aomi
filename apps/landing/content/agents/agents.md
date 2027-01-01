@@ -8,7 +8,7 @@ source: https://aomi.dev/agents.md
 
 Aomi is the blockchain harness for agentic AI, on EVM chains and Solana.
 
-**Start with [skill.md](https://aomi.dev/skill.md).** It covers the three steps every agent uses: search the catalog, run a program for free to get Build previews, then finish. You finish by handing the review link to a person, by buying the unsigned transactions with x402 and signing them yourself, or by committing with an account so Aomi's custody wallet signs within its rules. It gives the exact HTTP calls (`https://api.aomi.dev`), the MCP server (`https://mcp.aomi.dev/`) and its eight tools.
+**Start with [skill.md](https://aomi.dev/skill.md).** It covers the three steps every agent uses: search the catalog, run a program for free to get Build previews, then finish. You finish by handing the review link to a person, by buying the unsigned transactions with x402 and signing them yourself, or by committing with an account so Aomi's custody wallet signs within its rules. It gives the exact HTTP calls for `https://api.aomi.dev`.
 
 Three guarantees define the harness:
 
@@ -23,6 +23,17 @@ For other intents, this page routes you to one of three install paths.
 ## Transact
 
 ### Path 1 — The user wants to act on a wallet
+
+#### Wallets over MCP
+
+Connect your MCP client to `https://mcp.aomi.dev/` and sign in. Call `aomi_read` with
+`{"kind":"wallets"}` to check access with `aomi:read`. An empty list is valid.
+Pass an agent wallet’s `agent_wallet_id` as `id` to read its balances and rules.
+Use `include` to select `["balances"]` or `["rules"]` and `catalog: true` to
+include policy choices. Wallet changes require `aomi:act` and an explicit
+`aomi_wallet` action of `create`, `rename`, `archive` or `policy`.
+
+#### Using the CLI
 
 Read prices, balances, build/sign transfers, swaps, stakes, lends, bridges.
 

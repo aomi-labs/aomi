@@ -7,10 +7,13 @@ import { describe, expect, it } from "vitest";
 // D18: people never read toolset, plugin, namespace or orchestrator-core. A
 // person installs packages; "skill" names a package's instructions file, so
 // only Build, where authors edit those files, may say it.
+// One exception: guests connecting their own agent choose between MCP and Skill,
+// where Skill is the agent's own word for instructions it follows.
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const RETIRED = /\b(?:toolsets?|plugins?|namespaces?|orchestrator-core)\b/i;
 const PERSON =
   /\b(?:toolsets?|plugins?|namespaces?|orchestrator-core|skills?)\b/i;
+const ALLOWED = ["packages/widget/src/frame/agent-setup.tsx: Skill"];
 const LITERAL = /"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g;
 
 /** `file: text` for each capitalized string in a surface's compiled code (JSX
@@ -35,7 +38,8 @@ function named(dir, words) {
       return [...js.matchAll(LITERAL)]
         .map((match) => match[1] ?? match[2])
         .filter((text) => /^[A-Z]/.test(text) && words.test(text))
-        .map((text) => `${file.slice(root.length + 1)}: ${text}`);
+        .map((text) => `${file.slice(root.length + 1)}: ${text}`)
+        .filter((entry) => !ALLOWED.includes(entry));
     });
 }
 
