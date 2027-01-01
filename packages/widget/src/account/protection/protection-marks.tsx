@@ -85,18 +85,24 @@ export type Cover = {
   waiting: readonly string[];
   /** Access only: where the owner signs each time. */
   you_sign?: readonly string[];
+  /** Where it can't be read: nothing else is said of a chain there. */
+  unread?: readonly string[];
 };
 
 /** The chains a line names, by what is known: a chain that can't be read right
  * now never keeps its shield. */
-function useHeld({ on_chain, you_sign = [], waiting }: Cover) {
-  const { unread } = useProtected();
+function useHeld({ on_chain, you_sign = [], waiting, unread = [] }: Cover) {
+  const { unread: silent } = useProtected();
   const named = [...new Set([...on_chain, ...you_sign])].filter(
     (chain) => !waiting.includes(chain),
   );
   return {
-    on: named.filter((chain) => !unread.includes(chain)),
-    lost: named.filter((chain) => unread.includes(chain)),
+    on: named.filter(
+      (chain) => !silent.includes(chain) && !unread.includes(chain),
+    ),
+    lost: [
+      ...new Set([...unread, ...named.filter((one) => silent.includes(one))]),
+    ],
   };
 }
 
@@ -131,9 +137,10 @@ export function Held({
 }
 
 /** The same under a limit that counts on each chain by itself. */
-export function HeldEach({ cover: { on_chain, waiting } }: { cover: Cover }) {
-  const { on, lost } = useHeld({ on_chain, waiting });
-  if (!on.length) return <Held cover={{ on_chain, waiting }} />;
+export function HeldEach({ cover }: { cover: Cover }) {
+  const { waiting } = cover;
+  const { on, lost } = useHeld(cover);
+  if (!on.length) return <Held cover={cover} />;
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-x-2">
       <OnChain>

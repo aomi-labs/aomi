@@ -148,7 +148,7 @@ export function RuleSheet({
       case "other-apps":
         return <OtherAppsForm {...form} onCancel={onClose} />;
       case "limit": {
-        const view = everywhereLimits(rules).find(
+        const view = everywhereLimits(rules, catalog.data).find(
           ({ limit }) => limit.id === target.id,
         );
         if (!view) return null;

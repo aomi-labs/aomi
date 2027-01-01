@@ -2,13 +2,13 @@
 
 import { Fragment, type ReactNode } from "react";
 import {
-  limitUse,
   perWords,
   tokenChainLabel,
   type AomiRuleCatalog,
   type AomiRules,
 } from "@aomi-labs/client";
 import { cn } from "@/lib/cn";
+import { ago } from "@/lib/format";
 import { DetailColumns, DetailSection } from "@/portfolio/detail-sheet";
 import { SheetFooter, SheetHeader } from "@/ui/aomi/aomi-sheet";
 import { AomiButton } from "@/ui/aomi/button";
@@ -22,10 +22,13 @@ import {
 } from "@/account/protection/protection-marks";
 import { ChainMark, PlaceMark, RuleTokenMark } from "./rule-marks";
 import {
+  chainCountOf,
   chainNames,
+  countOf,
   everywhereLimits,
   grouped,
   NEAR,
+  shareOf,
   tokenLabel,
   type EntryView,
   type LimitView,
@@ -86,8 +89,8 @@ function Meter({
   view: LimitView;
   catalog: AomiRuleCatalog | null;
 }) {
-  const { limit, cover } = view;
-  const use = limitUse(limit, cover);
+  const { limit } = view;
+  const count = countOf(view);
   return (
     <div className="py-3 first:pt-1">
       <div className="type-row flex items-center gap-2 font-normal">
@@ -96,17 +99,18 @@ function Meter({
           <LimitText view={view} catalog={catalog} />
         </span>
       </div>
-      {use === null ? null : (
+      {count ? (
         <>
-          <UseBar use={use} className="mt-2.5 w-full" />
+          <UseBar use={shareOf(count)} className="mt-2.5 w-full" />
           <div className="type-meta text-aomi-muted mt-1.5 flex justify-between tabular-nums">
-            <span>{grouped(cover.used!)} used</span>
-            {cover.left === undefined ? null : (
-              <span>{grouped(cover.left)} left</span>
-            )}
+            <span>{grouped(count.used)} used</span>
+            <span>
+              {grouped(count.left)} left
+              {count.chain ? ` on ${tokenChainLabel(count.chain)}` : null}
+            </span>
           </div>
         </>
-      )}
+      ) : null}
     </div>
   );
 }
@@ -167,25 +171,39 @@ const sameCover = (limits: readonly LimitView[]): Cover => ({
     limits.every(({ cover }) => cover.on_chain.includes(chain)),
   ),
   waiting: [...new Set(limits.flatMap(({ cover }) => cover.waiting))],
+  unread: [...new Set(limits.flatMap(({ cover }) => cover.unread))],
 });
 
+const limitChains = ({ cover }: LimitView) => [
+  ...new Set([...cover.on_chain, ...cover.waiting, ...cover.unread]),
+];
 /** A limit's chains, with what each one counted itself. */
-const EachChain = ({ view: { limit, cover } }: { view: LimitView }) => (
-  <Chains
-    chains={[...cover.on_chain, ...cover.waiting]}
-    aside={(chain) => {
-      const use = cover.per_chain?.find((one) => one.chain === chain);
-      return use ? (
-        <>
-          <span className="type-meta text-aomi-muted tabular-nums">
-            {grouped(use.used)} of {grouped(limit.amount)}
-          </span>
-          <UseBar use={limitUse(limit, use) ?? 0} className="w-16" />
-        </>
-      ) : null;
-    }}
-  />
-);
+const EachChain = ({ view }: { view: LimitView }) => {
+  const { unread, per_chain } = view.cover;
+  return (
+    <Chains
+      chains={limitChains(view)}
+      aside={(chain) => {
+        const count = chainCountOf(view, chain);
+        const read = per_chain?.find((one) => one.chain === chain)?.read_at;
+        // Nothing read is never a zero.
+        return count ? (
+          <>
+            <span
+              title={read ? `Read ${ago(read)}` : undefined}
+              className="type-meta text-aomi-muted tabular-nums"
+            >
+              {grouped(count.used)} of {grouped(count.of)}
+            </span>
+            <UseBar use={shareOf(count)} className="w-16" />
+          </>
+        ) : unread.includes(chain) ? (
+          <span className="type-meta text-aomi-warning-ink">Can’t check</span>
+        ) : null;
+      }}
+    />
+  );
+};
 
 const Chains = ({
   chains,
@@ -222,6 +240,7 @@ export function LimitDetail({
   const symbol = tokenLabel(limit.token, catalog);
   const { shown } = useProtected();
   const chains = view.cover.on_chain;
+  const named = limitChains(view);
   return (
     <>
       <SheetHeader
@@ -259,9 +278,9 @@ export function LimitDetail({
         <DetailSection title="Limit">
           <Meter view={view} catalog={catalog} />
         </DetailSection>
-        {shown && chains.length + view.cover.waiting.length ? (
+        {shown && named.length ? (
           <DetailSection
-            title={chains.length > 1 ? "On each chain" : "On chain"}
+            title={named.length > 1 ? "On each chain" : "On chain"}
             side={side(view.cover)}
           >
             <EachChain view={view} />
@@ -342,7 +361,7 @@ function EverywhereLeft({
   catalog: AomiRuleCatalog | null;
 }) {
   const own = new Set(limits.map(({ limit }) => limit.token));
-  const all = everywhereLimits(rules);
+  const all = everywhereLimits(rules, catalog);
   const shown = all.filter(({ limit }) => !own.size || own.has(limit.token));
   if (!shown.length) return null;
   return (

@@ -1,7 +1,11 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { limitUse, perWords, type AomiRuleCatalog } from "@aomi-labs/client";
+import {
+  perWords,
+  tokenChainLabel,
+  type AomiRuleCatalog,
+} from "@aomi-labs/client";
 import { shortAddress } from "@/lib/format";
 import { CaretRightIcon } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
@@ -17,8 +21,10 @@ import { LimitText, UseBar } from "./rule-details";
 import { PlaceMark, RuleTokenMark } from "./rule-marks";
 import {
   chainNames,
+  countOf,
   grouped,
   NEAR,
+  shareOf,
   tokenLabel,
   type EntryView,
   type LimitView,
@@ -42,7 +48,7 @@ const noLimit = (everywhere: boolean) =>
 
 /** An Everywhere limit: what is left of it, first. */
 export function LimitTile({
-  view: { limit, cover },
+  view,
   catalog,
   onOpen,
 }: {
@@ -50,7 +56,8 @@ export function LimitTile({
   catalog: AomiRuleCatalog | null;
   onOpen: () => void;
 }) {
-  const use = limitUse(limit, cover);
+  const { limit, cover } = view;
+  const count = countOf(view);
   const { shown } = useProtected();
   return (
     <button
@@ -70,18 +77,19 @@ export function LimitTile({
         <CaretRightIcon size={14} className="ml-auto shrink-0" />
       </span>
       <span className="type-title-page mt-3 max-w-full truncate font-sans font-medium tracking-tight">
-        {use === null
-          ? `At most ${grouped(limit.amount)}`
-          : `${grouped(cover.left ?? "0")} left`}
+        {count
+          ? `${grouped(count.left)} left`
+          : `At most ${grouped(limit.amount)}`}
       </span>
-      {use === null ? null : (
+      {count ? (
         <>
           <span className="type-meta text-aomi-muted mt-0.5 tabular-nums">
-            {grouped(cover.used!)} of {grouped(limit.amount)} used
+            {grouped(count.used)} of {grouped(count.of)} used
+            {count.chain ? ` on ${tokenChainLabel(count.chain)}` : null}
           </span>
-          <UseBar use={use} className="mt-3 w-full" />
+          <UseBar use={shareOf(count)} className="mt-3 w-full" />
         </>
-      )}
+      ) : null}
       {shown ? (
         <span className="type-meta text-aomi-muted mt-2.5 flex w-full">
           <HeldEach cover={cover} />
@@ -105,7 +113,7 @@ export function EntryRow({
   onOpen: () => void;
 }) {
   const [first, ...more] = limits;
-  const use = first ? limitUse(first.limit, first.cover) : null;
+  const count = first && countOf(first);
   const { shown } = useProtected();
   const limit = first ? (
     <>
@@ -155,19 +163,24 @@ export function EntryRow({
         {shown && first ? <Held cover={first.cover} /> : null}
       </span>
       <span className="flex items-center justify-end gap-2">
-        {first && use !== null ? (
-          <span className="flex flex-col items-end gap-1.5 whitespace-nowrap tabular-nums">
+        {count ? (
+          <span
+            title={count.chain && `On ${tokenChainLabel(count.chain)}`}
+            className="flex flex-col items-end gap-1.5 whitespace-nowrap tabular-nums"
+          >
             <span>
               <span
                 className={
-                  use >= NEAR ? "text-aomi-warning-ink" : "text-aomi-fg"
+                  shareOf(count) >= NEAR
+                    ? "text-aomi-warning-ink"
+                    : "text-aomi-fg"
                 }
               >
-                {grouped(first.cover.used!)}
+                {grouped(count.used)}
               </span>{" "}
-              / {grouped(first.limit.amount)}
+              / {grouped(count.of)}
             </span>
-            <UseBar use={use} />
+            <UseBar use={shareOf(count)} />
           </span>
         ) : (
           <span>–</span>

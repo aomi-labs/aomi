@@ -494,7 +494,32 @@ describe("a protected wallet", () => {
     fireEvent.click(within(everywhere).getByRole("button", { name: /USDC/ }));
     const chains = await screen.findByRole("region", { name: "On each chain" });
     expect(chains).toHaveTextContent("Base60 of 200");
-    expect(chains).toHaveTextContent(/Arbitrum(?!\d)/);
+    expect(chains).toHaveTextContent("ArbitrumCan’t check");
+  });
+
+  it("never reads as off or as 0 where no chain answers", async () => {
+    on([BASE]);
+    protection.seed({ unread: [BASE] });
+    page();
+    const everywhere = await screen.findByRole("region", {
+      name: "Everywhere",
+    });
+    await waitFor(() =>
+      expect(everywhere).toHaveTextContent("Can’t check Base"),
+    );
+    expect(everywhere).not.toHaveTextContent("Aomi only");
+  });
+
+  it("shows the chain's count where less is left there", async () => {
+    on([BASE]);
+    protection.count(BASE, "usdc", 150);
+    page();
+    const everywhere = await screen.findByRole("region", {
+      name: "Everywhere",
+    });
+    await waitFor(() =>
+      expect(everywhere).toHaveTextContent("50 left150 of 200 used on Base"),
+    );
   });
 
   it("changes a limit with one signature a chain", async () => {

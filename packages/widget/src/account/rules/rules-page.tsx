@@ -58,7 +58,12 @@ import {
   useSaveRules,
   type RuleTarget,
 } from "./rule-sheet";
-import { entryViews, everywhereLimits, type EntryView } from "./rules-model";
+import {
+  entryViews,
+  everywhereLimits,
+  withAsked,
+  type EntryView,
+} from "./rules-model";
 import { useRules } from "./use-rules";
 
 const TABS = ["Rules", "Changes"] as const;
@@ -157,6 +162,8 @@ function WalletPage({
     catalog: catalog.data,
     readOnly,
   });
+  const held = protectedBy(flow, readOnly);
+  const shown = ready && withAsked(ready, catalog.data, held.waiting);
   // A chain that went live changes what every rule says of itself.
   const live = flow.protection?.chains
     .map(({ chain, state }) => `${chain}:${state}`)
@@ -170,7 +177,7 @@ function WalletPage({
   }, [live, read, wallet.id]);
 
   return (
-    <ProtectedContext.Provider value={protectedBy(flow, readOnly)}>
+    <ProtectedContext.Provider value={held}>
       <PageBar
         tabs={
           <SectionTabs
@@ -210,13 +217,13 @@ function WalletPage({
           }
           onOpen={setChange}
         />
-      ) : ready ? (
+      ) : shown ? (
         <>
           {readOnly ? (
             <Notice tone="neutral">
               This wallet is archived. Its rules can’t be changed.
             </Notice>
-          ) : ready.wallet.standing === "paused" ? (
+          ) : shown.wallet.standing === "paused" ? (
             <Notice tone="neutral">
               This wallet is paused. Nothing runs until you resume it.
             </Notice>
@@ -241,7 +248,7 @@ function WalletPage({
           ) : null}
           <ProtectionLine flow={flow} readOnly={readOnly} />
           <RuleSections
-            rules={ready}
+            rules={shown}
             catalog={catalog}
             readOnly={readOnly}
             onOpen={open}
@@ -255,11 +262,11 @@ function WalletPage({
           retry={() => retry(wallet.id)}
         />
       )}
-      {ready && target ? (
+      {ready && shown && target ? (
         <RuleSheet
           target={target}
           onTarget={open}
-          rules={ready}
+          rules={shown}
           catalog={catalog}
           readOnly={readOnly}
           saving={saving}
@@ -407,7 +414,7 @@ function RuleSections({
   readOnly: boolean;
   onOpen: (target: RuleTarget) => void;
 }) {
-  const limits = everywhereLimits(rules);
+  const limits = everywhereLimits(rules, catalog);
   const apps = entryViews(rules, "app");
   const everywhere = limits.length > 0;
   const { chains, waiting, unread, everywhere: all } = useProtected();
@@ -510,7 +517,10 @@ function RuleSections({
                 : "Every app Aomi supports"
             }
             access={rules.coverage.other_apps.text}
-            held={rules.coverage.other_apps}
+            held={{
+              ...rules.coverage.other_apps,
+              unread: rules.coverage.unread,
+            }}
             limit={
               rules.rules.other_apps === "run" ? { everywhere } : undefined
             }
@@ -538,7 +548,11 @@ function RuleSections({
                   ? "You sign"
                   : `You sign on ${chainWords(chains)}`
             }
-            held={{ on_chain: [...chains, ...unread], waiting }}
+            held={{
+              on_chain: [...chains, ...unread],
+              waiting,
+              unread: rules.coverage.unread,
+            }}
           />
           {rows("address", 3, "Addresses")}
         </div>

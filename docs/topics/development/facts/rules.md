@@ -67,7 +67,12 @@ with `getChange`, and `ask_mode` on the rules is its own on that wallet. In a `c
 `on_chain` names the chains that check that line themselves, `waiting` the ones
 the owner still has to sign for, and `you_sign` the ones where the owner signs
 every trade. A saved or previewed change lists the signatures it needs in `sign`.
-`per_chain` has what each chain counted itself; a chain that wasn't read is missing.
+`per_chain` has what each chain counted itself; a chain that wasn't read is missing
+there and named in `unread` alone. Clients say "Can't check Base" on the lines it
+would check, never off or 0. Where a chain has less left than Aomi counts, the
+chain's number is shown with its name. A chain that waits for its first
+signatures is in no row: the Rules page adds it where the catalog's `protectable`
+says the chain can check that line.
 
 ## On-chain protection
 

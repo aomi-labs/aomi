@@ -108,14 +108,25 @@ export function protectionLines(protection: Shown, url: string): string[] {
 /** Who checks a line, once protection is on somewhere. */
 const checkedBy = (
   { on_chain, waiting }: { on_chain: string[]; waiting: string[] },
+  /** Where a chain would check it and can't be read. */
   unread: string[],
   all = "on chain",
 ) => {
-  const lost = on_chain.filter((chain) => unread.includes(chain));
   if (waiting.length) return `sign for ${chainsOf(waiting)}`;
-  if (lost.length) return `can't check ${chainsOf(lost)}`;
+  if (unread.length) return `can't check ${chainsOf(unread)}`;
   return on_chain.length ? all : "Aomi only";
 };
+
+/** What is used, by the count that stops a trade first: Aomi's, or a chain's
+ * where less is left. */
+function usedOf({ used, left, per_chain = [] }: AomiRuleLimitCover): string {
+  if (used === undefined) return "";
+  const low = per_chain.reduce(
+    (low, one) => (Number(one.left) < Number(low.left) ? one : low),
+    { used, left: left ?? used, chain: "" },
+  );
+  return `${low.used} used${low.chain ? ` on ${tokenChainLabel(low.chain)}` : ""}`;
+}
 
 /** Every place with what runs there, its limits and what they used. */
 export function rulesLines(
@@ -125,9 +136,16 @@ export function rulesLines(
 ): string[] {
   const { everywhere, apps, addresses, other_apps } = rules.coverage;
   const on = protectedOn(protection);
-  const unread = chainsIn(protection, (state) => state === "unread").map(
+  const silent = chainsIn(protection, (state) => state === "unread").map(
     ({ chain }) => chain,
   );
+  /** Which of a row's chains say nothing now, or did when they were read. */
+  const unread = (chains: string[], on_chain: string[]) => [
+    ...new Set([
+      ...rules.coverage.unread.filter((chain) => chains.includes(chain)),
+      ...on_chain.filter((chain) => silent.includes(chain)),
+    ]),
+  ];
   const shown =
     chainsIn(protection, (state) => state !== "off" && state !== "unread")
       .length > 0;
@@ -136,15 +154,25 @@ export function rulesLines(
     place: string,
     access: string | undefined,
     limits: readonly AomiRuleLimitCover[],
-    by?: Parameters<typeof checkedBy>[0],
+    by?: Parameters<typeof checkedBy>[0] & { chains: string[] },
     each?: string,
+    /** Where a chain counts its limits too. */
+    counted: string[] = [],
   ) => {
     const lines = [
-      ...(access ? [[access, "", by ? checkedBy(by, unread) : ""]] : []),
+      ...(access
+        ? [
+            [
+              access,
+              "",
+              by ? checkedBy(by, unread(by.chains, by.on_chain)) : "",
+            ],
+          ]
+        : []),
       ...limits.map((limit) => [
         limit.text,
-        limit.used ? `${limit.used} used` : "",
-        checkedBy(limit, unread, each),
+        usedOf(limit),
+        checkedBy(limit, unread(counted, limit.on_chain), each),
       ]),
     ];
     lines.forEach((line, at) =>
@@ -157,16 +185,22 @@ export function rulesLines(
     everywhere,
     undefined,
     on.length > 1 ? "on chain, each chain" : undefined,
+    rules.coverage.unread,
   );
   for (const { name, access, chains, limits } of apps)
-    add(name, `${access.text} · ${chainsOf(chains)}`, limits, access);
+    add(name, `${access.text} · ${chainsOf(chains)}`, limits, {
+      ...access,
+      chains,
+    });
   add("Other apps", other_apps.text, []);
   for (const { address, name, access, chains, limits } of addresses)
     add(
       name ?? address,
       `${access.text} · ${chainsOf(chains)}`,
       limits,
-      access,
+      { ...access, chains },
+      undefined,
+      chains,
     );
   add(
     "New addresses",

@@ -2377,6 +2377,37 @@ describe("aomi rules", () => {
       expect(stdout).not.toMatch(/ on chain\n/);
     });
 
+    it("names a chain only the rules' own read knows nothing of", async () => {
+      routes[paths.rules] = {
+        ...body,
+        coverage: { ...body.coverage, unread: [BASE_ID] },
+      };
+      routes[paths.protection] = protection();
+      const { stdout } = await rules();
+      expect(stdout).toMatch(/Everywhere .* can't check Base\n/);
+      expect(stdout).toMatch(/Aave .* can't check Base\n/);
+      // What an app does inside itself only Aomi counts.
+      expect(stdout).toMatch(/Spend 100 USDC .* Aomi only\n/);
+    });
+
+    it("says a chain's own count where less is left", async () => {
+      const [limit] = covered.coverage.everywhere;
+      const per_chain = [
+        { chain: BASE_ID, used: "150", left: "50", read_at: 1 },
+      ];
+      routes[paths.rules] = {
+        ...covered,
+        coverage: {
+          ...covered.coverage,
+          everywhere: [{ ...limit!, left: "115", per_chain }],
+        },
+      };
+      routes[paths.protection] = protection();
+      expect((await rules()).stdout).toMatch(
+        /Everywhere .* 150 used on Base +on chain\n/,
+      );
+    });
+
     it("says where it is on, and who checks each line", async () => {
       routes[paths.rules] = covered;
       routes[paths.protection] = protection();

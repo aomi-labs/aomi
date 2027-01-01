@@ -234,16 +234,13 @@ export class FakeWalletRules {
       const can = (one: string) =>
         kind === "address" || chain!.protectable(who, one);
       const { on_chain, waiting } =
-        chain?.cover(
-          chains.filter(can),
-          (held) => listed(held) === runs,
-          // Nothing is there yet to take off the list.
-          (one) => runs || chain.ownerOn(one) !== null,
-        ) ?? nowhere;
-      const guarded = chains.filter((one) => chain?.ownerOn(one));
-      const you_sign = runs
-        ? guarded.filter((one) => !can(one))
-        : guarded.filter((one) => on_chain.includes(one) || !can(one));
+        (runs && chain?.cover(chains.filter(can), listed)) || nowhere;
+      const you_sign = chains.filter(
+        (one) =>
+          chain?.ownerOn(one) &&
+          !chain.silent.includes(one) &&
+          (!runs || !can(one)),
+      );
       const all = chains.length > 0 && you_sign.length === chains.length;
       return {
         value: entry.access,
@@ -271,7 +268,7 @@ export class FakeWalletRules {
     });
     const tokenChains = (token: string) =>
       RULE_CATALOG.tokens.find(({ id }) => id === token)?.chains ?? [];
-    const rest = chain?.cover(chain.all, () => true) ?? nowhere;
+    const guarded = chain?.cover(chain.all, () => true).on_chain ?? [];
     return {
       wallet: { ...this.wallet, standing: this.standing },
       revision: this.revision,
@@ -283,7 +280,10 @@ export class FakeWalletRules {
             chain.all.filter((one) => tokenChains(limit.token).includes(one)),
             (held) => chain.limitHeld(held, limit),
           );
-          const per_chain = chain.perChain(held.on_chain, limit);
+          const per_chain = chain.perChain(
+            [...held.on_chain, ...held.waiting],
+            limit,
+          );
           return {
             ...cover(limit, held),
             ...(per_chain.length ? { per_chain } : {}),
@@ -301,11 +301,14 @@ export class FakeWalletRules {
         })),
         other_apps: {
           value: other_apps,
-          text: rest.on_chain.length ? "You sign" : accessText(other_apps),
-          ...rest,
-          you_sign: rest.on_chain,
+          text:
+            guarded.length && guarded.length === chain?.all.length
+              ? "You sign"
+              : accessText(other_apps),
+          ...nowhere,
+          you_sign: guarded,
         },
-        unread: [],
+        unread: chain?.silent ?? [],
       },
       waiting: this.waiting?.change ?? null,
       read_at: {},

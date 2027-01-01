@@ -215,31 +215,30 @@ export class FakeProtection {
   }
 
   /** Whether `chain` checks this wallet, and who owns it there. */
+  /** Protected, and not to be read right now. */
+  get silent(): string[] {
+    return this.unread.filter((chain) => this.on(chain));
+  }
+
   ownerOn(chain: string): AomiProtectionOwner | null {
     return this.on(chain)?.owner ?? null;
   }
 
-  /** The chains of `among` that hold what the rules say, and those that will
-   * once the owner signed. `held` reads one line out of what a chain has. */
+  /** The protected chains of `among` that hold what the rules say, and those
+   * that will once the owner signed. Nothing is said of any other chain, or of
+   * one that can't be read. */
   cover(
     among: string[],
     says: (held: OnChain, chain: string) => boolean,
-    ready: (chain: string) => boolean = () => true,
   ): { on_chain: string[]; waiting: string[] } {
     this.settle();
     const on_chain: string[] = [];
     const waiting: string[] = [];
     for (const chain of among) {
       const live = this.on(chain);
-      if (live?.held && says(live.held, chain)) on_chain.push(chain);
-      else if (
-        ready(chain) &&
-        (live ||
-          this.plan?.steps.some(
-            (step) => step.chain === chain && step.state !== "active",
-          ))
-      )
-        waiting.push(chain);
+      if (!live || this.unread.includes(chain)) continue;
+      if (live.held && says(live.held, chain)) on_chain.push(chain);
+      else waiting.push(chain);
     }
     return { on_chain, waiting };
   }
@@ -290,17 +289,22 @@ export class FakeProtection {
       },
     };
   }
-  /** What each of `among` counted itself for `limit`. One that can't be read
-   * is left out. */
+  /** What each of `among` counted itself for `limit`, of the amount it holds.
+   * One that holds none of it is left out, never a zero. */
   perChain(among: string[], limit: AomiRuleLimitDraft) {
     return among.flatMap((chain) => {
       const live = this.on(chain);
-      if (!live || this.unread.includes(chain)) return [];
+      const held =
+        live?.held &&
+        spendingOf(live.held)[0].find(
+          ([token, , per]) => token === limit.token && per === limit.per,
+        );
+      if (!live || !held) return [];
       const used = live.used.get(limit.token) ?? 0;
       return {
         chain,
         used: String(used),
-        left: String(Math.max(0, Number(limit.amount) - used)),
+        left: String(Math.max(0, Number(held[1]) - used)),
         read_at: live.readAt,
       };
     });
