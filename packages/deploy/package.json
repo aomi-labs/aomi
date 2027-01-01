@@ -57,10 +57,6 @@
     "node": ">=18"
   },
   "dependencies": {
-    "jose": "^5.9.6",
     "zod": "^4.4.3"
-  },
-  "devDependencies": {
-    "fast-check": "^4.8.0"
   }
 }
