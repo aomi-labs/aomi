@@ -65,7 +65,7 @@ function OwnerSlot({
   const pick = (row: WalletRow) =>
     onPick?.(family, { address: row.address, name: rowTitle(row).title });
   // Which wallets were there, and active, when one was asked for.
-  const adding = useRef<Map<string, boolean>>(undefined);
+  const adding = useRef<Map<string, boolean | undefined>>(undefined);
   useEffect(() => {
     const before = adding.current;
     const added =
