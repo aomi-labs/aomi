@@ -30,6 +30,11 @@ resolves base tooling again; warm builds reuse those layers until their inputs
 change or the builder evicts them. The SDK and Smither builds still use the
 explicit refs supplied by the caller.
 
+The Smither layer changes with every aomi commit, so each release uploads it.
+It holds only the packages `run-plan` can reach: the image builds Smither,
+deletes `node_modules`, and installs production dependencies again. The build
+fails when that checkout reaches 1,000 MB uncompressed.
+
 `AOMI_SDK_REF` has no default. It is the host's aomi-sdk pin in product-mono
 `aomi/Cargo.toml`, so the runner never builds a package the host cannot judge.
 product-mono CI reads it from there (`ci/images.py runner-sdk`) and labels the

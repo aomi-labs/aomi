@@ -81,10 +81,12 @@ RUN --mount=type=secret,id=gh_token \
     && rmdir /tmp/bin-keep
 
 # The aomi repo for @aomi-labs/smither (run-plan lives in its dist).
-# Same 500 MB layer cap as the cargo step: a root `pnpm install` drags in
-# node_modules for the entire monorepo (~1 GB layer). Install only the
-# smither subtree, then drop the pnpm store, git history, and caches
-# inside this RUN so only what run-plan needs ships.
+# Same 500 MB layer cap as the cargo step, and the release pushes this layer
+# again for every aomi commit, so it stays far below the cap. Build with the
+# smither subtree, then install again from nothing: `pnpm install --prod` over
+# an existing node_modules keeps the build's packages (Next, React Native).
+# Drop the apps, docs, pnpm store, git history, and caches inside this RUN so
+# only what run-plan needs ships.
 ARG AOMI_REF=main
 RUN --mount=type=secret,id=gh_token \
     GH_TOKEN=$(cat /run/secrets/gh_token 2>/dev/null || true); \
@@ -93,12 +95,14 @@ RUN --mount=type=secret,id=gh_token \
     && cd aomi \
     && pnpm install --frozen-lockfile --filter "@aomi-labs/smither..." \
     && pnpm --filter "@aomi-labs/smither..." build \
-    && CI=true pnpm install --frozen-lockfile --filter "@aomi-labs/smither..." --prod \
+    && rm -rf node_modules packages/*/node_modules \
+    && CI=true pnpm install --offline --frozen-lockfile --prod --filter-prod "@aomi-labs/smither..." \
     # Explicit store path — `$(pnpm store path)` expanded empty here and the
     # 1.5 GB store silently shipped in the layer. Also drop the run state
     # that's (erroneously) committed to the repo.
     && rm -rf /root/.local/share/pnpm /root/.cache /root/.npm .git \
-         packages/smither/.smithers
+         packages/smither/.smithers apps docs \
+    && test "$(du -sm . | cut -f1)" -lt 1000
 
 # Sanity: the bundle loads under Bun (top-level help exits 0), actually
 # ships the run-plan subcommand (grep the bundle — `run-plan --help` is NOT
