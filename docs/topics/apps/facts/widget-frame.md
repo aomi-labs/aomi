@@ -573,7 +573,9 @@ its first line. In one column the pearl gets smaller to stay above the message
 box, and leaves when there is no room (`keepClear` in `frame/guided/canvas.ts`).
 The same trace folds to that line when a guest is asked
 something, and for the answer even while the guest reads a step. Focus inside
-moves to the line, which opens the trace again. For a guest a step opens
+moves to the line, which opens the trace again. The last text Aomi wrote since the
+previous answer leaves the trace and stands above the question (`GuidedAdvice`). It
+is cut to 3 to 5 lines by the page's size, and “Read more” opens it in place. For a guest a step opens
 only to fields the host decoded, never to raw arguments or results.
 
 On a wide page a pending question goes on in the words column, with its hint and
