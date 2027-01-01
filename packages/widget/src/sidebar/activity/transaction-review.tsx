@@ -13,6 +13,7 @@ import type {
   Action,
   ActionRequest,
   AomiCommitRules,
+  CommitView,
   Display,
   DisplayChip,
   MessageReview,
@@ -25,6 +26,8 @@ import {
   serviceName,
   shortAddress,
 } from "@aomi-labs/client";
+import { shownAmount } from "@aomi-labs/client/trace";
+import { gasToken } from "@/controls/network-metadata";
 import {
   ArrowSquareOutIcon,
   GasPumpIcon,
@@ -59,7 +62,7 @@ import {
   type Trouble,
 } from "./check-line";
 import { coverageOf, coveragePart, GasRow, GuardSteps } from "./guard-steps";
-import { rulesPart, RulesDetail } from "./rules-check";
+import { hasRulesDetail, rulesPart, RulesDetail } from "./rules-check";
 import { SignerLogo } from "./sign-button";
 import {
   type ReviewedRequest,
@@ -177,6 +180,7 @@ export function TransactionReview({
   batchProgress,
   submitting = false,
   rules,
+  maxFee,
   agent,
   signWith,
   onRaise,
@@ -211,6 +215,8 @@ export function TransactionReview({
   submitting?: boolean;
   /** How the agent wallet's rules judged the request. */
   rules?: AomiCommitRules;
+  /** What the agent wallet pays the network at most, or that Aomi pays. */
+  maxFee?: CommitView["max_network_fee"];
   /** The agent wallet that signs, by name. */
   agent?: string;
   /** Another wallet signs than the one that sends: its owner's, by brand. */
@@ -419,6 +425,7 @@ export function TransactionReview({
               }
               simulation={simulation}
               rules={simulationFailed ? undefined : rules}
+              maxFee={maxFee}
               agent={agent}
               trouble={trouble}
             />
@@ -902,6 +909,31 @@ function reviewChecks(
   };
 }
 
+/** The network fee beside the signer. Commit Service's word on who pays, and
+ * the most it takes, goes before the simulation's estimate. */
+function shownFee(
+  request: ReviewedRequest,
+  simulation: Simulation | undefined,
+  maxFee: CommitView["max_network_fee"],
+): { text: string; title: string } | undefined {
+  if (maxFee?.payer === "wallet") {
+    const coin = gasToken(requestChain(request) ?? "") ?? "gas";
+    return {
+      text: `Up to ${shownAmount(maxFee.amount, "up")} ${coin}`,
+      title: `Network fee: at most ${maxFee.amount} ${coin}, from this wallet`,
+    };
+  }
+  // The native coin (`0.0000014 ETH`), and USD when it has a price (`< $0.01`).
+  const { networkFee, networkFeeUsd } = simulation ?? {};
+  if (maxFee || networkFee === "Sponsored")
+    return { text: "Free", title: "Network fee: paid by Aomi" };
+  if (!networkFee) return undefined;
+  return {
+    text: networkFeeUsd ?? networkFee,
+    title: `Network fee ≈ ${networkFee}${networkFeeUsd ? ` (${networkFeeUsd})` : ""}`,
+  };
+}
+
 /**
  * The facts under the balance changes, in two lines. Line 1: the signing
  * wallet and the network fee. Line 2: how the rules judged it and how much was
@@ -916,6 +948,7 @@ function ReviewFacts({
   recipient,
   simulation,
   rules,
+  maxFee,
   agent,
   trouble,
 }: {
@@ -928,6 +961,7 @@ function ReviewFacts({
   recipient?: DisplayChip;
   simulation?: Simulation;
   rules?: AomiCommitRules;
+  maxFee?: CommitView["max_network_fee"];
   agent?: string;
   /** What stands between the request and the network, under the facts. */
   trouble?: Trouble;
@@ -937,9 +971,10 @@ function ReviewFacts({
   const open = choice ?? (pro || Boolean(rules?.reasons.length));
   const unverified = action === null;
   const checks = reviewChecks(request, simulation, rules, unverified);
-  // The host's network fee in the native coin (`0.0000014 ETH`), and in USD
-  // when the coin has a price (`< $0.01`).
-  const { networkFee, networkFeeUsd } = simulation ?? {};
+  // The rules stand for the steps, unless something was left out.
+  const steps = !rules || pro || rules.coverage !== "full";
+  const opens = !unverified && (steps || hasRulesDetail(rules));
+  const fee = shownFee(request, simulation, maxFee);
   const detailsId = useId();
   const rows = useAomiWalletKit().wallets;
   const one = signers.length === 1 ? signers[0]! : undefined;
@@ -957,7 +992,7 @@ function ReviewFacts({
       : brand;
   return (
     <div className="type-meta flex min-w-0 flex-col">
-      {signers.length > 0 || networkFee ? (
+      {signers.length > 0 || fee ? (
         // One line: the signing wallet (its app's mark and name, then the
         // address), then the network fee. The fee never shrinks: the address
         // drops characters first, then the name ellipsizes.
@@ -978,16 +1013,14 @@ function ReviewFacts({
               </span>
             </>
           ) : null}
-          {networkFee ? (
+          {fee ? (
             <span
-              title={`Network fee ≈ ${networkFee}${networkFeeUsd ? ` (${networkFeeUsd})` : ""}`}
+              title={fee.title}
               className="text-aomi-muted ml-auto flex shrink-0 items-center gap-1 tabular-nums"
             >
               <GasPumpIcon aria-hidden="true" className="size-3.5 shrink-0" />
               <span className="sr-only">Network fee</span>
-              {networkFee === "Sponsored"
-                ? "Free"
-                : (networkFeeUsd ?? networkFee)}
+              {fee.text}
             </span>
           ) : null}
         </p>
@@ -996,17 +1029,16 @@ function ReviewFacts({
         <CheckLine
           checks={checks}
           open={open}
-          onToggle={unverified ? undefined : () => setOpen(!open)}
+          onToggle={opens ? () => setOpen(!open) : undefined}
           controls={detailsId}
         />
       ) : null}
-      <Fold open={open && !unverified} keep>
+      <Fold open={open && opens} keep>
         <div id={detailsId}>
           {rules ? (
             <RulesDetail rules={rules} chain={requestChain(request)} />
           ) : null}
-          {/* The rules stand for the steps, unless something was left out. */}
-          {!rules || pro || rules.coverage !== "full" ? (
+          {steps ? (
             <>
               <GuardSteps
                 request={request}

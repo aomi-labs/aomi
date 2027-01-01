@@ -104,6 +104,9 @@ export type MessageReview = {
 export type CommitView = components["schemas"]["CommitView"] & {
   /** The wallet's owner signs this one: the chain asks for it. */
   owner_sign?: AomiOwnerSign;
+  /** The most an agent wallet's trade may take from it for the network, known
+   * before anyone signs; payer `sponsor` where Aomi pays. */
+  max_network_fee?: components["schemas"]["CommitNetworkFee"];
 };
 export type CommitState = CommitView["state"];
 export type SignableCommit = components["schemas"]["SignableCommit"];

@@ -5,7 +5,6 @@ import {
   type AomiCommitRules,
   type AomiRuleCatalog,
   type AomiRuleCheck,
-  type AomiRuleReason,
 } from "@aomi-labs/client";
 import { useDisplayQuery } from "@aomi-labs/react";
 import { ruleCatalogQuery } from "@/account/account-queries";
@@ -28,6 +27,18 @@ export const raiseOf = (rules: AomiCommitRules | undefined) =>
     ? rules.reasons.find(({ raise }) => raise)?.raise
     : undefined;
 
+/** A reason neither the line nor an over-limit row says already. */
+const unsaid = ({ title, reasons, checks }: AomiCommitRules) =>
+  reasons.filter(
+    ({ limit, text }) =>
+      text !== title &&
+      !checks.some((check) => check.over && check.limit === limit),
+  );
+
+/** Whether `RulesDetail` has anything to show. */
+export const hasRulesDetail = (rules: AomiCommitRules) =>
+  rules.checks.length > 0 || unsaid(rules).length > 0;
+
 /** Every reason to ask, then each limit the request counts toward, hung on
  * one thin line under the checks icon. */
 export function RulesDetail({
@@ -38,39 +49,33 @@ export function RulesDetail({
   /** Where it runs: a limit of that chain has its logo. */
   chain?: string;
 }) {
-  const { title, reasons, checks } = rules;
+  const { reasons, checks } = rules;
   // Only it knows a token's logo.
   const catalog = useDisplayQuery(ruleCatalogQuery(useShellAomi())).data;
-  // The line above says it already, or a limit it is over shows its numbers.
-  const said = ({ limit, text }: AomiRuleReason) =>
-    text === title ||
-    checks.some((check) => check.over && check.limit === limit);
   const over = checks.filter((check) => check.over);
   const within = checks.filter((check) => !check.over);
-  if (!reasons.length && !checks.length) return null;
+  if (!hasRulesDetail(rules)) return null;
   return (
     <ul
       aria-label="Rules"
       data-rules-reasons={reasons.length}
       className="border-aomi-border m-0 ml-3 list-none border-l p-0 pl-[23px]"
     >
-      {reasons
-        .filter((reason) => !said(reason))
-        .map((reason) => (
-          <Line
-            key={reason.kind + reason.text}
-            mark={
-              <WarningCircleIcon
-                aria-hidden
-                className="text-aomi-warning-ink size-4 shrink-0"
-              />
-            }
-          >
-            <span className="text-aomi-warning-ink min-w-0 py-1 [overflow-wrap:anywhere]">
-              {reason.text}
-            </span>
-          </Line>
-        ))}
+      {unsaid(rules).map((reason) => (
+        <Line
+          key={reason.kind + reason.text}
+          mark={
+            <WarningCircleIcon
+              aria-hidden
+              className="text-aomi-warning-ink size-4 shrink-0"
+            />
+          }
+        >
+          <span className="text-aomi-warning-ink min-w-0 py-1 [overflow-wrap:anywhere]">
+            {reason.text}
+          </span>
+        </Line>
+      ))}
       {[...over, ...within].map((check) => (
         <CheckRow
           key={check.limit}

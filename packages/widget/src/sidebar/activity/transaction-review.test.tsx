@@ -196,6 +196,32 @@ describe("TransactionReview labels", () => {
     );
   });
 
+  it("says who pays the network as Commit Service does, whatever was simulated", () => {
+    const request = (networkFee: string) =>
+      ({
+        ...transactions(1),
+        simulation: { ...simulation(), networkFee },
+      }) as WalletActionRequest;
+    show(request("Sponsored"), {
+      agent: "Trading",
+      maxFee: { amount: "0.000123411", payer: "wallet" },
+    });
+    expect(
+      screen.getByTitle(
+        "Network fee: at most 0.000123411 ETH, from this wallet",
+      ),
+    ).toHaveTextContent("Network feeUp to 0.0001235 ETH");
+    expect(screen.queryByText("Free")).toBeNull();
+    cleanup();
+    show(request("0.0000014 ETH"), {
+      agent: "Trading",
+      maxFee: { amount: "0", payer: "sponsor" },
+    });
+    expect(screen.getByTitle("Network fee: paid by Aomi")).toHaveTextContent(
+      "Network feeFree",
+    );
+  });
+
   it("names the signing wallet as the trace's pill does, then the fee", () => {
     const request = {
       ...transactions(1),
@@ -529,6 +555,27 @@ describe("TransactionReview labels", () => {
     expect(
       screen.getByRole("button", { name: "Sign transaction" }),
     ).toBeEnabled();
+  });
+
+  it("offers nothing to open when the rules have nothing more to say", () => {
+    show(safe(), { rules: judged() });
+    const line = screen.getByRole("button", {
+      name: "Within your rules · Full coverage",
+    });
+    expect(line).toBeDisabled();
+    expect(line).not.toHaveAttribute("aria-expanded");
+    expect(line.querySelectorAll("svg")).toHaveLength(1);
+    cleanup();
+    // Its only reason is the line itself.
+    const title = "You sign every request";
+    show(safe(), {
+      rules: judged({
+        verdict: "ask",
+        title,
+        reasons: [{ kind: "ask", text: title }] as never,
+      }),
+    });
+    expect(screen.getByRole("button", { name: title })).toBeDisabled();
   });
 
   it("draws a limit's token with the logo the catalog names", async () => {
