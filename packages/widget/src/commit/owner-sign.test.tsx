@@ -418,7 +418,7 @@ it("offers no tap when only the owner can decide and there is nothing to sign", 
 it("says that only Ask makes a trade within the rules wait", async () => {
   const { rules } = commit();
   const within = { ...rules!, title: "Within your rules", reasons: [] };
-  const why = "You chose to be asked every time.";
+  const why = "Aomi asks you before every trade.";
   held = commit({
     owner_sign: undefined,
     rules: { ...within, verdict: "go" },

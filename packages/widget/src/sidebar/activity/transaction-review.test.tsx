@@ -557,6 +557,18 @@ describe("TransactionReview labels", () => {
     ).toBeEnabled();
   });
 
+  it("shows one limit twice when Aomi and the chain both count it", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const aomi = aave("0.03", true);
+    const chain = { ...aomi, name: "Base", on_chain: true };
+    show(safe(), {
+      rules: judged({ verdict: "owner", checks: [aomi, chain] }),
+    });
+    expect(screen.getByLabelText("Rules").children).toHaveLength(2);
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
+
   it("offers nothing to open when the rules have nothing more to say", () => {
     show(safe(), { rules: judged() });
     const line = screen.getByRole("button", {

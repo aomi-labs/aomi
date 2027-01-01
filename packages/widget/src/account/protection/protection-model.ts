@@ -64,12 +64,20 @@ export const protectedChains = ({ chains }: AomiProtection) =>
 export const openChains = ({ chains }: AomiProtection) =>
   chains.filter(({ state, offered }) => state === "off" && offered);
 
-/** Chains it may be on that don't answer now. Where it isn't offered and was
- * never asked for, silence means nothing. */
+/** Where it isn't offered and was never asked for, silence means nothing. */
+const isSilent = ({ state, offered, parts }: AomiProtectionChain) =>
+  state === "unread" && !offered && !parts.length;
+/** Chains it may be on that don't answer now. */
 export const unreadChains = ({ chains }: AomiProtection) =>
+  chains.filter((chain) => chain.state === "unread" && !isSilent(chain));
+/** Chains with something to say about it. */
+export const knownChains = ({ chains }: AomiProtection) =>
+  chains.filter((chain) => chain.state !== "off" && !isSilent(chain));
+/** Chains where somebody signed for it: these can be turned off. */
+export const heldChains = ({ chains }: AomiProtection) =>
   chains.filter(
-    ({ state, offered, parts }) =>
-      state === "unread" && (offered || parts.length > 0),
+    ({ state, parts }) =>
+      state !== "off" && (state !== "unread" || parts.length > 0),
   );
 
 /** What the owner has to know about a wallet's protection, most urgent first. */

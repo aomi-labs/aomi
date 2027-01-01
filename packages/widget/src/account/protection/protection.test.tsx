@@ -572,6 +572,23 @@ describe("a protected wallet", () => {
     expect(asked.map(({ chain }) => chain)).toEqual([8453, "solana"]);
   });
 
+  it("turns off where it is on while a chain without it doesn’t answer", async () => {
+    on([BASE]);
+    protection.seed({ unread: [ETHEREUM] });
+    page();
+    await press("Manage");
+    const manage = await screen.findByRole("dialog");
+    expect(manage).toHaveTextContent("Protected");
+    expect(manage).not.toHaveTextContent("Ethereum");
+    await press("Turn off");
+    await press("Sign message");
+    await press("Done");
+    const off = sent.filter(({ path }) => path.endsWith("/protection/prepare"));
+    expect(off[0]?.body).toMatchObject({
+      action: { kind: "off", chains: [BASE] },
+    });
+  });
+
   it("hands it to another wallet: the new one signs, then the old one", async () => {
     on([BASE]);
     page();

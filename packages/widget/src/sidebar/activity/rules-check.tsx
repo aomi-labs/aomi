@@ -78,7 +78,7 @@ export function RulesDetail({
       ))}
       {[...over, ...within].map((check) => (
         <CheckRow
-          key={check.limit}
+          key={`${check.limit}:${check.name}`}
           check={check}
           chain={
             check.on_chain && chain && check.name === tokenChainLabel(chain)
