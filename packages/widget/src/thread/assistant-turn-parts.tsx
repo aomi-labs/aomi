@@ -31,7 +31,12 @@ import {
 import { activityItems } from "./trace-display";
 import type { DisplayToolPart } from "./trace-burst";
 import { ExploreIdeas, Invite, useOnboarding } from "@/frame/onboarding";
-import { GuidedOutcome, GuidedWorking, type GuidedStep } from "@/frame/guided";
+import {
+  GuidedAdvice,
+  GuidedOutcome,
+  GuidedWorking,
+  type GuidedStep,
+} from "@/frame/guided";
 import {
   GuidedEvidence,
   guidedFacts,
@@ -172,6 +177,20 @@ function traceWithRetries(
     };
   }
   return traceItems;
+}
+
+/** The prose after the last answered question, up to the next step. */
+function standingText(parts: readonly TracePart[], answered: number) {
+  const isProse = (part: TracePart) =>
+    part.type === "text" && Boolean(part.text.trim());
+  const rest = parts.slice(answered + 1);
+  const end = rest.findLastIndex(isProse) + 1;
+  const start =
+    rest.slice(0, end).findLastIndex((part) => part.type === "tool-call") + 1;
+  return rest
+    .slice(start, end)
+    .flatMap((part) => (part.type === "text" && isProse(part) ? part.text : []))
+    .join("\n\n");
 }
 
 /** Once a callback has started, only a new admission can ask again. */
@@ -362,11 +381,14 @@ export function turnParts({
     );
     if (lastTextIndex > firstToolIndex) answerIndexes.add(lastTextIndex);
   }
+  const answers = new Set<TracePart>();
   const traceParts = parts.flatMap<TracePart>((part, index) => {
     if (answerIndexes.has(index)) return [];
     if (part.type !== "tool-call") return [part];
     if (["ask_user", "ask_options", "elicit_input"].includes(part.toolName)) {
       const step = questionStep(part, turnId, events);
+      // A call that failed comes back as it is, without an answer.
+      if (step && step !== part) answers.add(step);
       return step ? [step] : [];
     }
     return showToolStep(part.toolName, part.display, part.result) ? [part] : [];
@@ -397,6 +419,10 @@ export function turnParts({
     pausedAtWorkLimit,
     delegations,
     traceItems,
+    standing: standingText(
+      traceParts,
+      traceParts.findLastIndex((part) => answers.has(part)),
+    ),
     answerParts,
     // A turn interrupted during preparation still needs its Stopped/Paused
     // header even when there were no visible tool steps.
@@ -466,6 +492,7 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
     pausedAtWorkLimit,
     delegations,
     traceItems,
+    standing,
     answerParts,
     hasTrace,
   } = turnParts({
@@ -536,9 +563,13 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
             continuationTurnIds.includes(action.turn_id)),
       )
     : undefined;
-  const waitingForInput = pending?.some(
+  const question = pending?.find(
     (action) => action.request.type === "user_input",
   );
+  const waitingForInput = Boolean(question);
+  // The trace folds when a guest is asked something. What Aomi wrote for the
+  // question moves out of it, next to the question.
+  const advice = guided && question ? standing : "";
   const failure = outcome === "failed" && !pausedAtWorkLimit && (
     <TurnFailureFallback />
   );
@@ -551,7 +582,13 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
         pausedAtWorkLimit && outcome === "failed" ? "interrupted" : outcome
       }
       paused={pausedAtWorkLimit}
-      items={traceItems}
+      items={
+        advice
+          ? traceItems.filter(
+              (item) => item.kind !== "note" || item.text !== advice,
+            )
+          : traceItems
+      }
       collapseReady={!live}
       waiting={waiting && (Boolean(pending?.length) || Boolean(prompt))}
       asking={waitingForInput}
@@ -585,6 +622,11 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
         </GuidedWorking>
       ) : (
         trace
+      )}
+      {advice && (
+        <GuidedAdvice key={question!.id}>
+          <RenderedText text={advice} />
+        </GuidedAdvice>
       )}
       {isLast && activity.reviewing && !activity.open && (
         <AomiButton size="sm" onClick={() => activity.setOpen(true)}>

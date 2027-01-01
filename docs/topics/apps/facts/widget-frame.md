@@ -586,13 +586,18 @@ its first line. In one column the pearl gets smaller to stay above the message
 box, and leaves when there is no room (`keepClear` in `frame/guided/canvas.ts`).
 The same trace folds to that line when a guest is asked
 something, and for the answer even while the guest reads a step. Focus inside
-moves to the line, which opens the trace again. For a guest a step opens
+moves to the line, which opens the trace again. The last text Aomi wrote since the
+previous answer leaves the trace and stands above the question (`GuidedAdvice`). It
+is cut to 3 to 5 lines by the page's size, and “Read more” opens it in place. For a guest a step opens
 only to fields the host decoded, never to raw arguments or results.
 
 On a wide page a pending question goes on in the words column, with its hint and
 buttons, and the choices stand where an answer has its picture. Up to four
 choices with short words are keys on a keyboard. Five are keys only on a page at
-least 1040px wide and 700px high (`useRoomy`). Without rates, other choices are
+least 1040px wide and 700px high (`useRoomy`). Assets are keys too, without their
+icon. A second line names the chain when it tells two of them apart (`guidedKeys` in
+`composer/question/options.tsx`). Choices that belong to a wallet stay in the
+question dock. Without rates, other choices are
 a list. On a narrow page they share one column and `useRoomLeft`
 (`frame/guided/index.tsx`) sizes the choices to the height above the message box. If the smallest still do not fit,
 the page starts scrolled to the choices and buttons. The pearl among the keys
