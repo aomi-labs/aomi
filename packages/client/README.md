@@ -277,7 +277,7 @@ to look and `aomi:act` to change or run them. Anything that signs without
 asking (`automatic_signer`) needs the Portal.
 
 ```ts
-const { workflows } = await aomi.workflows.list();
+const { workflows } = await aomi.workflows.list({ workflowId: "wf_1a2b" });
 const { id, version } = workflows[0];
 
 const job = await aomi.workflows.run(id, { version, inputs: {} });

@@ -316,10 +316,16 @@ export class AomiWorkflows {
     this.schedules = new AomiWorkflowSchedules(transport);
   }
 
-  list(
-    options: Opts = {},
-  ): Promise<{ workflows: Workflow[]; runs: WorkflowRun[] }> {
-    return accountRequest(this.transport, WORKFLOWS, options);
+  /** Filter before the server limits the list and its recent runs. */
+  list({ workflowId, signal }: Opts & { workflowId?: string } = {}): Promise<{
+    workflows: Workflow[];
+    runs: WorkflowRun[];
+  }> {
+    const query =
+      workflowId === undefined
+        ? ""
+        : `?workflow_id=${encodeURIComponent(workflowId)}`;
+    return accountRequest(this.transport, WORKFLOWS + query, { signal });
   }
 
   /** Create a workflow, or replace the `version` the draft was edited from. */

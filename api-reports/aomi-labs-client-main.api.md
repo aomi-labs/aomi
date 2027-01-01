@@ -2351,8 +2351,9 @@ export class AomiWorkflows {
         balance: string;
         decimals: number;
     }>;
-    // (undocumented)
-    list(options?: Opts): Promise<{
+    list(input?: Opts & {
+        workflowId?: string;
+    }): Promise<{
         workflows: Workflow[];
         runs: WorkflowRun[];
     }>;

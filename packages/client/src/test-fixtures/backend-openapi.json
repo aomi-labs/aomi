@@ -3378,6 +3378,20 @@
         ],
         "x-aomi-auth": [
           "account"
+        ],
+        "parameters": [
+          {
+            "name": "workflow_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Select one definition and its recent receipts before applying limits."
+            }
+          }
         ]
       },
       "post": {

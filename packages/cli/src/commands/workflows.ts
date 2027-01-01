@@ -62,7 +62,9 @@ const refusals = (flags: Flags) => ({
 });
 
 async function saved(aomi: Aomi, id: string): Promise<Workflow> {
-  const { workflows } = await explained(aomi.workflows.list());
+  const { workflows } = await explained(
+    aomi.workflows.list({ workflowId: id }),
+  );
   const found = workflows.find((workflow) => workflow.id === id);
   if (!found) throw new CliError(`No workflow ${id}; see aomi workflows`);
   return found;

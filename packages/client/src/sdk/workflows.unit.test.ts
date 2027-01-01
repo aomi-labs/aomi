@@ -44,6 +44,7 @@ it("calls every workflow and schedule route with the account's session", async (
     schedule_version: 4,
   };
   await workflows.list();
+  await workflows.list({ workflowId: "wf/1" });
   await workflows.save(draft);
   await workflows.remove("wf/1", 3);
   await workflows.balance("w_1", "eip155:8453/native");
@@ -77,6 +78,7 @@ it("calls every workflow and schedule route with the account's session", async (
     }),
   ).toEqual([
     ["GET", "workflows"],
+    ["GET", "workflows?workflow_id=wf%2F1"],
     ["POST", "workflows", draft],
     ["DELETE", "workflows/wf%2F1?version=3"],
     ["GET", "workflows/balance?wallet=w_1&asset=eip155%3A8453%2Fnative"],
