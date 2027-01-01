@@ -67,7 +67,7 @@ const PAPER: Colour = [244, 238, 236];
 const CORAL: Colour = [223, 165, 155];
 const DUSK = blend(WARM, LIGHT, 0.1);
 const HAZE = blend(MID, AIR, 0.35);
-const GROUND = scaled(blend(DEEP, MID, 0.25), 0.86);
+const GROUND = blend(DEEP, MID, 0.6);
 /** The open ground round a sloping pad. */
 const OPEN = blend(HAZE, GROUND, 0.2);
 
@@ -238,11 +238,11 @@ export function createPad() {
       const own = noise(x, row);
       key(on, x, row, 1, 0.05 * noise(row, x), {
         base: blend(
-          blend(DEEP, MID, 0.55),
-          blend(MID, AIR, 0.32),
+          blend(DEEP, MID, 0.95),
+          blend(MID, AIR, 0.5),
           own * 0.75 + 0.12,
         ),
-        shade: [0.74, 0.78, 0.86],
+        shade: [1.04, 1.05, 1.06],
         lip: 0.6 * smooth((lens / (near + row) - 28) / 60),
       });
     };

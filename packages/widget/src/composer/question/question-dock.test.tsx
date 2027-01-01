@@ -1129,6 +1129,31 @@ describe("Full-page guest controls", () => {
       await waitFor(() => reply({ size: "0.25" }));
     });
 
+    it("keeps the message box away until the guest wants to write", async () => {
+      ask({});
+      const box = () => screen.queryByRole("textbox");
+      expect(box()).toBeNull();
+      type("2");
+      click("Write instead");
+      fireEvent.change(box()!, { target: { value: "Half of it" } });
+      click("Use the keys");
+      expect(box()).toBeNull();
+      expect(screen.getByRole("group", { name: "How much?" })).toHaveFocus();
+      click("Write instead");
+      expect(box()).toHaveValue("");
+      fireEvent.change(box()!, { target: { value: "As little as I can" } });
+      click("Send");
+      await waitFor(() =>
+        reply({ size: { reply: "As little as I can", selection: "2" } }),
+      );
+    });
+
+    it("can be skipped without the message box", async () => {
+      ask({});
+      click("Skip");
+      await waitFor(() => expect(runtimeState.rejectAction).toHaveBeenCalled());
+    });
+
     it("has no point where whole numbers are enough", () => {
       ask({});
       expect(screen.queryByRole("button", { name: "Point" })).toBeNull();

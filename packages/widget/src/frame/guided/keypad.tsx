@@ -137,7 +137,7 @@ const pearlAt = (x: number, y: number, r: number): Layer => ({
 });
 const pearls = {
   wide: pearlAt(0.3, -0.04, 0.034),
-  tall: pearlAt(0.43, 0.045, 0.022),
+  tall: pearlAt(0.43, 0.022, 0.022),
   plain: pearlAt(0, 0, 0),
 };
 

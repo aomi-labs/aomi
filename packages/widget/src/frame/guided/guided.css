@@ -591,8 +591,29 @@
   text-decoration: underline;
   text-underline-offset: 0.3em;
 }
-/* One column: the guest's words, the amount and its keys down to the message
-   box, with Skip across from the words. */
+.aui-guided-form:has([data-kind="keypad"]) > .aui-guided-actions {
+  gap: 1.75rem;
+}
+/* The keypad says what the page is for. The guest's own words and the trace
+   are for screen readers, and for the keyboard when it gets to them. */
+.aomi-guided-stage:has([data-kind="keypad"])
+  :is(
+    .aui-exchange > .aui-answered,
+    .aui-exchange > .aui-user-message-root,
+    .aomi-guided-trace
+  ):not(:focus-within) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* The message box is away until the guest wants to write. */
+.aui-guest-composer:not(:has(form)) {
+  display: none;
+}
+/* One column: two quiet links, the amount, and its keys down to the end. */
 @container (max-width: 1039.98px) {
   .aui-paged:has([data-kind="keypad"]) {
     position: relative;
@@ -612,7 +633,7 @@
     flex: 1 0 auto;
     height: auto;
     gap: 0;
-    padding-block: 0.25rem 0;
+    padding-block: calc(var(--guided-h) * 0.055) 0;
   }
   .aomi-guided[data-kind="keypad"] .aomi-guided-title {
     max-width: 24em;
@@ -626,11 +647,24 @@
     font-size: calc(var(--guided-rem) * 1.0625);
   }
   .aui-guided-form:has([data-kind="keypad"]) > .aui-guided-actions {
-    position: absolute;
-    top: 0;
-    right: calc(var(--guided-pad) - 1.5rem);
+    order: -1;
+    justify-content: flex-end;
+    width: 100%;
+    padding-inline: calc(var(--guided-pad) - 1rem);
   }
-  /* Back stands in the bar, and the guest's words keep to one line. */
+  /* A phone on its side has room for them beside the question. */
+  @container (min-width: 640px) {
+    .aui-guided-form:has([data-shape="plain"]) > .aui-guided-actions {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: auto;
+    }
+    .aomi-guided[data-shape="plain"] .aomi-guided-title {
+      max-width: calc(100% - 27rem);
+    }
+  }
+  /* Back stands in the bar. */
   .aomi-guided-stage:has([data-kind="keypad"]) .aui-guided-back {
     position: relative;
     width: fit-content;
@@ -640,28 +674,25 @@
   .aomi-guided-stage:has([data-kind="keypad"]) .aui-exchange {
     --guided-lead: 0px;
   }
-  .aomi-guided-stage:has([data-kind="keypad"]) .aui-user-message-content,
-  .aomi-guided-stage:has([data-kind="keypad"]) .aui-user-message-content * {
-    max-height: 1.4em;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
   [data-shape="tall"] > .aomi-guided-pad {
     flex-basis: 21rem;
   }
   /* A low window keeps its height for the keys. */
   @media (max-height: 47.5rem) {
-    .aui-paged:has([data-kind="keypad"]) .aui-exchange {
-      display: none;
+    .aui-paged:has([data-kind="keypad"]) .aui-exchange:not(:focus-within) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
     }
-    .aomi-guided[data-kind="keypad"] .aomi-guided-title {
-      max-width: calc(100% - 6.5rem);
+    .aomi-guided-stage .aui-guided-form > .aomi-guided[data-kind="keypad"] {
+      padding-top: 0;
     }
     .aomi-guided[data-kind="keypad"]
       > .aomi-guided-title[data-length]
       ~ .aomi-guided-typed {
-      --guided-tall: calc(var(--guided-w) * 0.14);
+      --guided-tall: calc(min(var(--guided-w), var(--guided-h)) * 0.14);
     }
     [data-shape="tall"] > .aomi-guided-pad {
       flex-basis: 19.5rem;

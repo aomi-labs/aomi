@@ -107,6 +107,8 @@ function Question({
   }
   const [error, setError] = useState<string>();
   const [sending, setSending] = useState(false);
+  // The keypad has the page to itself until the guest asks for words.
+  const [writing, setWriting] = useState(false);
   const fields = fieldsFor(action);
   const [drafts, setDrafts] = useState(() => fields.map(initialAnswer));
   const field = fields[step];
@@ -317,6 +319,23 @@ function Question({
                 </AomiButton>
               )}
               {askForHelp}
+              {amount && reply && (
+                <AomiButton
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => {
+                    setWriting(!writing);
+                    // Words in a hidden box would go out with the amount.
+                    reply.setText("");
+                    if (writing)
+                      slot
+                        .querySelector<HTMLElement>('[role="group"]')
+                        ?.focus();
+                  }}
+                >
+                  {writing ? "Use the keys" : "Write instead"}
+                </AomiButton>
+              )}
               <AomiButton
                 variant="ghost"
                 disabled={busy}
@@ -337,7 +356,10 @@ function Question({
           </div>,
           fullPage,
         )}
-        {composer?.(reply && { ...reply, isDisabled: busy })}
+        {(!amount || writing) &&
+          composer?.(
+            reply && { ...reply, typed: typed || writing, isDisabled: busy },
+          )}
       </>
     );
   }

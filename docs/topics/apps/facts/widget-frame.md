@@ -591,7 +591,10 @@ A bounded amount is typed on keys (`frame/guided/keypad.tsx`, drawn by
 keyboard that runs to the horizon. Narrower pages from 620px high have a phone's
 order of keys on open ground. Lower pages have two rows of plain keys. The last
 key submits, so there is no Continue button. The computer's own keys work unless
-a field has the focus. There is a "." key when the limits need one.
+a field has the focus. There is a "." key when the limits need one. The message
+box is not on this page. "Write instead", beside Skip, brings it back. Skip and
+Back work without it. The guest's own words and the trace are there for screen
+readers, and show when the keyboard focus gets to them.
 
 `GuidedStage` (`frame/guided/stage.tsx`) keeps the sky and pearl on screen
 across the story dial, waiting screen, questions and results. With reduced

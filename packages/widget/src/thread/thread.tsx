@@ -591,7 +591,7 @@ function AnswerBubble({
   const { details = [] } = answer;
   const only = details.length === 1 ? details[0] : undefined;
   return (
-    <div className="mx-auto w-full max-w-[var(--thread-max-width)] py-4">
+    <div className="aui-answered mx-auto w-full max-w-[var(--thread-max-width)] py-4">
       {only && (
         <AssistantMessageRow showMark>
           <p className="type-body m-0">{only.label}</p>
