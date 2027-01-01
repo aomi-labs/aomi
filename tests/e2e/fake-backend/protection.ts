@@ -673,12 +673,12 @@ export class FakeProtection {
       revision: this.rules.read().revision,
       lines: action.kind === "on" ? this.lines(rules, chains) : [],
       notes:
-        action.kind === "on" && rules.other_apps === "run"
-          ? [
-              "Other supported apps run without asking today. With protection you sign each time.",
-            ]
+        action.kind === "on" && rules.everywhere.length
+          ? [`${names(chains)} starts counting at 0. Aomi keeps counting`]
           : action.kind === "off"
-            ? ["Your rules stay. Only Aomi checks them."]
+            ? [
+                `Aomi still checks your rules. ${names(chains)} doesn't any more`,
+              ]
             : action.kind === "owner" && owner
               ? [
                   `Until it is done, ${owner.name ?? "the owner of today"} stays the owner.`,
