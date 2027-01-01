@@ -72,12 +72,3 @@ Apply `policy.fix` or the error's `fix` first. Retry a write with the same
 <!-- END GENERATED -->
 
 The same tools are also served over MCP and by the `aomi` CLI.
-
-## Wallets over MCP
-
-After signing in at `https://mcp.aomi.dev/`, call `aomi_read` with
-`{"kind":"wallets"}` to check access with `aomi:read`. An empty list is valid.
-Pass an agent wallet’s `agent_wallet_id` as `id` to read its balances and rules.
-Use `include` to select `["balances"]` or `["rules"]` and `catalog: true` to
-include policy choices. Wallet changes require `aomi:act` and an explicit
-`aomi_wallet` action of `create`, `rename`, `archive` or `policy`.

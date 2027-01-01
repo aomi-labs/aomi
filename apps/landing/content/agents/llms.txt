@@ -2,7 +2,7 @@
 
 > Aomi turns an onchain intent into simulated, priced transactions on EVM chains and Solana. Run a program for free and get Build previews. Then hand the review link to a person, buy the unsigned transactions with x402 and sign them yourself, or let Aomi sign within an account's wallet rules.
 
-Read `/skill.md` first: it covers the three steps (search → run → finish), the exact HTTP calls, the MCP server `https://mcp.aomi.dev/` and its eight tools. `/agents.md` routes other intents (the CLI, embedding the widget, building a package). The full corpus is `/llms-full.txt`, every doc plus the skill files concatenated for one-fetch ingestion.
+Read `/skill.md` first: it covers the three steps (search → run → finish) and the exact HTTP calls. Read `/agents.md` for MCP wallet access, the CLI, embedding the widget or building a package. The full corpus is `/llms-full.txt`, every doc plus the skill files concatenated for one-fetch ingestion.
 
 Safety mantra: Read by default. Simulate before sign. Credentials never round-trip.
 
