@@ -4,6 +4,7 @@ import {
   CommitExpiredError,
   CommitNotFoundError,
   CommitStaleError,
+  commitReason,
   isTerminalCommit,
   type Aomi,
   type CommitHandle,
@@ -54,8 +55,13 @@ export function outcome(view: CommitRefView): string {
     return view.signature
       ? `Signed · ${view.signature}`
       : `Confirmed · ${view.transaction_url ?? view.transaction_id ?? ""}${fee(view)}`;
-  if (isTerminalCommit(view))
-    return `${view.state} · ${view.failure_code ?? "no failure code"}${fee(view)}`;
+  if (isTerminalCommit(view)) {
+    const code = view.failure_code ?? "no failure code";
+    const why = !view.transaction_id && commitReason(view.failure_code);
+    return `${view.state} · ${why ? `${why} (${code})` : code}${fee(view)}`;
+  }
+  if (view.state === "needs_signature" && view.signing_mode === "auto")
+    return `${view.failure_code ? "Trying again" : "Aomi is signing"}; aomi tx review ${view.commit_id}`;
   return `Still ${view.state}; aomi tx review ${view.commit_id}`;
 }
 
@@ -220,7 +226,9 @@ export async function approve(
     const { view } = handle;
     if (view.state !== "awaiting_approval")
       throw new CliError(`This commit isn't waiting for you (${view.state})`);
-    if (view.can_approve === false)
+    // What only the owner's wallet can sign, no sign-in approves: that is said
+    // under its card.
+    if (view.can_approve === false && view.rules?.verdict !== "owner")
       throw new CliError(
         `This sign-in can't sign for this wallet; sign at ${view.sign_url}`,
         3,

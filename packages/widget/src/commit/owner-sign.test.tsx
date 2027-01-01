@@ -16,9 +16,10 @@ import {
   type CommitView,
 } from "@aomi-labs/client";
 import {
-  signed,
+  FakeOwnerTrade,
   tradePayload,
 } from "../../../../tests/e2e/fake-backend/protection";
+import { FakeRulesError } from "../../../../tests/e2e/fake-backend/rules";
 import { fixtureKeys } from "../../../../tests/e2e/fixture-wallets";
 import { CommitApprovePanel } from "./approval";
 import { ownerLeg } from "./use-owner-sign";
@@ -50,7 +51,7 @@ const kit = vi.hoisted(() => ({
 }));
 vi.mock("@/wallet/context", () => ({ useAomiWalletKit: () => kit }));
 
-const TEXT = "Morpho isn't in your apps on Base";
+const TEXT = "Morpho is not in your rules on Base";
 const commit = (extra: Partial<CommitView> = {}) =>
   ({
     version: 2,
@@ -68,7 +69,8 @@ const commit = (extra: Partial<CommitView> = {}) =>
     batch: null,
     wallet_attempt: null,
     action: null,
-    can_approve: true,
+    // Nobody approves what only the owner's wallet can sign.
+    can_approve: false,
     origin: "portal",
     initiator: "portal",
     notify: "portal",
@@ -112,13 +114,36 @@ const commit = (extra: Partial<CommitView> = {}) =>
     rules: {
       verdict: "owner",
       revision: 7,
-      title: "Morpho isn't in your apps",
+      title: "Morpho is not in your rules",
       coverage: "full",
-      reasons: [{ kind: "list", needs: "owner", text: TEXT, chain: BASE }],
+      reasons: [
+        { kind: "app_not_listed", needs: "owner", text: TEXT, chain: BASE },
+      ],
+      access: [
+        {
+          app: "morpho",
+          name: "Morpho access",
+          allowed: false,
+          on_chain: true,
+        },
+      ],
       checks: [
         {
-          limit: "chain-usdc",
+          limit: "everywhere-usdc",
+          name: "Everywhere",
+          token: "usdc",
+          symbol: "USDC",
+          amount: "200",
+          used: "65",
+          asked: "40",
+          over: false,
+          on_chain: true,
+        },
+        {
+          // The same limit, as the chain counts it.
+          limit: "everywhere-usdc",
           name: "Base",
+          chain: BASE,
           token: "usdc",
           symbol: "USDC",
           amount: "200",
@@ -131,7 +156,7 @@ const commit = (extra: Partial<CommitView> = {}) =>
     },
     owner_sign: {
       signer: rabby.address,
-      name: "Rabby",
+      name: null,
       chain: BASE,
       text: TEXT,
     },
@@ -139,7 +164,7 @@ const commit = (extra: Partial<CommitView> = {}) =>
   }) as unknown as CommitView;
 
 let held: CommitView;
-let left: number;
+let trade: FakeOwnerTrade;
 let posts: {
   path: string;
   body: { version: number; result?: AomiSignResult };
@@ -157,28 +182,39 @@ const serve = async (input: RequestInfo | URL, init?: RequestInit) => {
   const given = instead(path);
   if (given === "lost") throw new TypeError("Failed to fetch");
   if (given) return given;
-  if (body.version !== held.version)
-    return Response.json(
-      { code: "commit_version_conflict", status: 409 },
-      { status: 409 },
-    );
-  const now = tradePayload(BASE, rabby.address, `cmt:${left}`);
-  if (path.endsWith("/owner-sign")) return Response.json(now);
-  if (body.result.kind === "rejected") return Response.json(held);
-  if (!(await signed(now.payload, rabby.address, body.result)))
-    return Response.json(
-      { error: "protection_signature_invalid" },
-      { status: 422 },
-    );
-  if (--left)
-    return Response.json(tradePayload(BASE, rabby.address, `cmt:${left}`));
-  held = { ...held, version: 3, state: "confirmed", owner_sign: undefined };
-  return Response.json(held);
+  try {
+    if (path.endsWith("/owner-sign")) {
+      const ask = trade.prepare(
+        { chain: BASE, signer: rabby.address },
+        body.version,
+        held.version,
+      );
+      held = { ...held, version: held.version + 1 };
+      return Response.json(ask);
+    }
+    const next = await trade.submit(body.version, held.version, body.result);
+    if (next === "sent")
+      held = {
+        ...held,
+        version: held.version + 1,
+        state: "confirmed",
+        owner_sign: undefined,
+      };
+    return Response.json(typeof next === "object" ? next : held);
+  } catch (error) {
+    const { status, code } = error as FakeRulesError;
+    return Response.json({ error: code }, { status });
+  }
+};
+/** The rules were asked again and say something else. */
+const change = (next: CommitView) => {
+  trade.moved();
+  held = { ...next, version: held.version + 3 };
 };
 
 beforeEach(async () => {
   held = commit();
-  left = 1;
+  trade = new FakeOwnerTrade("cmt");
   posts = [];
   instead = () => undefined;
   kit.identity = { address: rabby.address, chainId: 8453 };
@@ -260,15 +296,98 @@ it("keeps the trade waiting after a no in the wallet", async () => {
   expect(await button("Sign transaction")).toBeEnabled();
 });
 
-it("reads the card again when the trade changed, and asks nothing", async () => {
+const otherRules = (extra: object) => {
+  const { rules } = commit();
+  return commit({ rules: { ...rules!, ...extra } });
+};
+it.each([
+  [
+    "the rules",
+    () => otherRules({ revision: 8 }),
+    "Your rules changed. Review it again.",
+  ],
+  [
+    "what the chain still allows",
+    () => otherRules({ title: "Over what the chain still allows" }),
+    "Over what the chain still allows. Review it again.",
+  ],
+  ["only the wallet", () => commit(), "The wallet moved since. Sign it again."],
+])("reads the card again when %s changed, and says so", async (_, to, said) => {
   await open();
-  held = commit({ version: 5 });
+  change(to());
+  fireEvent.click(await button("Sign transaction"));
+  expect(await screen.findByRole("alert")).toHaveTextContent(said);
+  expect(kit.signTypedData).not.toHaveBeenCalled();
+  await waitFor(() => expect(handle.view.version).toBe(held.version));
+  // What they see now is what the next click is for.
+  fireEvent.click(await button("Sign transaction"));
+  await waitFor(() => expect(held.state).toBe("confirmed"));
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("says why when the card changed while the wallet was open", async () => {
+  await open();
+  kit.signTypedData.mockImplementationOnce(async ({ typed_data }) => {
+    change(otherRules({ revision: 8 }));
+    return { signature: await rabby.signTypedData(typed_data) };
+  });
   fireEvent.click(await button("Sign transaction"));
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "This request changed. Review it again.",
+    "Your rules changed. Review it again.",
+  );
+  expect(held.state).toBe("awaiting_approval");
+});
+
+it("takes the card again for a tap when the rules let it go now", async () => {
+  await open();
+  change(
+    commit({
+      owner_sign: undefined,
+      can_approve: true,
+      rules: { ...commit().rules!, revision: 8, verdict: "ask" },
+    }),
+  );
+  fireEvent.click(await button("Sign transaction"));
+  await waitFor(() => expect(handle.view.owner_sign).toBeUndefined());
+  const sign = await button("Sign transaction");
+  expect(sign.querySelector("[data-wallet-brand=rabby]")).toBeNull();
+  expect(kit.signTypedData).not.toHaveBeenCalled();
+});
+
+it("makes a new one once its time is over, and nothing looks wrong", async () => {
+  trade = new FakeOwnerTrade("cmt", 1, -1);
+  await open();
+  fireEvent.click(await button("Sign transaction"));
+  expect(
+    await screen.findByText("Your signature came too late. Sign it again."),
+  ).toBeVisible();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(held.state).toBe("awaiting_approval");
+  trade = new FakeOwnerTrade("cmt");
+  fireEvent.click(await button("Sign transaction"));
+  await waitFor(() => expect(held.state).toBe("confirmed"));
+  expect(kit.signTypedData).toHaveBeenCalledTimes(2);
+});
+
+it("waits with a trade while the chain changes its own rules", async () => {
+  await open();
+  instead = () =>
+    Response.json({ error: "commit_chain_changing" }, { status: 503 });
+  fireEvent.click(await button("Sign transaction"));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Base is changing its rules. Try again in a minute.",
   );
   expect(kit.signTypedData).not.toHaveBeenCalled();
-  await waitFor(() => expect(handle.view.version).toBe(5));
+});
+
+it("lists each app and each count, the chain's own too", async () => {
+  await open();
+  const rows = (await screen.findByRole("list", { name: "Rules" })).children;
+  const row = (name: string) =>
+    [...rows].find((one) => one.textContent!.startsWith(name))!;
+  expect(row("Morpho access")).toHaveTextContent("Not allowed");
+  expect(row("Everywhere")).toHaveTextContent("105 / 200 USDC");
+  expect(row("Base")).toHaveTextContent("90 / 200 USDC");
 });
 
 it.each([
@@ -321,10 +440,15 @@ it("signs an EVM batch once, as it is one operation", async () => {
 
 it("counts the signatures of a Solana batch, one for each transaction", () => {
   const first = commit({ chain_family: "svm" });
-  const batch = [{ ...first, state: "confirmed" }, first] as CommitView[];
-  expect(ownerLeg({ batch } as CommitHandle)).toEqual({
-    commit: first,
-    label: "Sign 2 of 2",
+  const leg = (state: CommitView["state"]) =>
+    ownerLeg({ batch: [{ ...first, state }, first] });
+  const second = { commit: first, label: "Sign 2 of 2" };
+  expect(leg("confirmed")).toEqual({ ...second, waits: false });
+  // The next one is made from the wallet as the one before leaves it.
+  expect(leg("submitted")).toEqual({ ...second, waits: true });
+  expect(leg("awaiting_approval")).toMatchObject({
+    label: "Sign 1 of 2",
+    waits: false,
   });
 });
 
@@ -341,7 +465,7 @@ it("shows the same network fee as any trade of this wallet", async () => {
 });
 
 it("takes a second click for a second signature", async () => {
-  left = 2;
+  trade = new FakeOwnerTrade("cmt", 2);
   await open();
   fireEvent.click(await button("Sign transaction"));
   const second = await button("Sign 2 of 2");
@@ -356,6 +480,7 @@ it("comes back for the owner when the chain refuses what Aomi let through", asyn
   const { rules } = commit();
   held = commit({
     owner_sign: undefined,
+    can_approve: true,
     rules: {
       ...rules!,
       verdict: "ask",
@@ -404,13 +529,16 @@ it("sends a signature Aomi never got again without another question", async () =
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "you don’t sign twice",
   );
+  // Making it moved the version on; the card says the same.
+  await act(async () => void (await handle.refresh()));
+  expect(handle.view.version).toBe(3);
   fireEvent.click(await button("Sign transaction"));
   await waitFor(() => expect(held.state).toBe("confirmed"));
   expect(kit.signTypedData).toHaveBeenCalledTimes(1);
 });
 
 it("offers no tap when only the owner can decide and there is nothing to sign", async () => {
-  held = commit({ owner_sign: undefined });
+  held = commit({ owner_sign: undefined, can_approve: true });
   await open();
   expect(await button("Sign transaction")).toBeDisabled();
 });
@@ -421,6 +549,7 @@ it("says that only Ask makes a trade within the rules wait", async () => {
   const why = "You chose to be asked every time.";
   held = commit({
     owner_sign: undefined,
+    can_approve: true,
     rules: { ...within, verdict: "go" },
   });
   await open();
@@ -430,6 +559,7 @@ it("says that only Ask makes a trade within the rules wait", async () => {
   // The rules ask by themselves: the setting is not the reason.
   held = commit({
     owner_sign: undefined,
+    can_approve: true,
     rules: { ...within, verdict: "ask", title: "Asks you first" },
   });
   await open();

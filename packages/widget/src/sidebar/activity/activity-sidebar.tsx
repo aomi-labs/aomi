@@ -59,6 +59,7 @@ import {
   TransactionCard,
   isToSign,
   sharedNetwork,
+  signingState,
   transactionProgress,
   waitingForPrevious,
 } from "./transactions";
@@ -360,7 +361,7 @@ function ActivitySidebarContent() {
       : stopped
         ? STATES.notSent
         : toSign.some((tx) => tx.commit || tx.action)
-          ? STATES.confirming
+          ? signingState(toSign)
           : toSign.length && !isRunning
             ? STATES.notSent
             : STATES.working

@@ -477,34 +477,48 @@ export class FakeWalletRules {
         on_chain: false,
       }),
     );
+    const kind: Kind = "app" in trade.to ? "app" : "address";
+    const who = "app" in trade.to ? trade.to.app : trade.to.address;
+    const entry = this.rules[ROWS[kind]].find((row) =>
+      sameRuleAddress(row.who, who),
+    );
+    const at = chainName(trade.chain);
     // The chain has its own say: what it won't run, the owner signs.
     const chain = this.protection?.weigh(trade.chain, trade.to, trade.token);
     if (chain) {
-      const at = chainName(trade.chain);
-      const who = "app" in trade.to ? trade.to.app : trade.to.address;
-      const kind: Kind = "app" in trade.to ? "app" : "address";
       const symbol = symbolOf(trade.token);
       const asks = reasons.findIndex(({ kind }) =>
-        /^(asks|address)$/.test(kind),
+        /^(app_asks|app_elsewhere|address)$/.test(kind),
       );
       if (!chain.runs) {
-        if (asks >= 0) reasons.splice(asks, 1);
+        const [why] = asks >= 0 ? reasons.splice(asks, 1) : [];
         reasons.unshift({
-          kind: "list",
           needs: "owner",
-          text:
-            kind === "app"
-              ? `${nameOf(kind, { who })} isn't in your apps on ${at}`
-              : `${nameOf(kind, { who })} isn't in your addresses on ${at}`,
           chain: trade.chain,
+          ...(why
+            ? { kind: why.kind, text: why.text }
+            : kind === "app" && !entry
+              ? {
+                  kind: "app_not_listed",
+                  text: `${nameOf(kind, { who })} is not in your rules on ${at}`,
+                }
+              : {
+                  kind: "not_on_chain",
+                  text: `The chain does not allow this without you on ${at}`,
+                }),
         });
       }
       if (chain.limit) {
-        const { amount, used, per } = chain.limit;
+        const { amount, used } = chain.limit;
         const over = used + Number(trade.amount) > Number(amount);
-        checks.unshift({
-          limit: `chain-${trade.token}`,
+        const left = plain(Math.max(0, Number(amount) - used));
+        checks.push({
+          // The same limit, as this chain counts it.
+          limit:
+            this.rules.everywhere.find(({ token }) => token === trade.token)
+              ?.id ?? "",
           name: at,
+          chain: trade.chain,
           token: trade.token,
           symbol,
           amount,
@@ -517,11 +531,36 @@ export class FakeWalletRules {
           reasons.unshift({
             kind: "chain_limit",
             needs: "owner",
-            text: `Over ${amount} ${symbol} ${PERS[per]} on ${at}`,
+            text: `Over what the chain still allows on ${at}: ${left} ${symbol} left, this takes ${trade.amount} ${symbol}`,
             chain: trade.chain,
           });
       }
     }
+    const name = nameOf(kind, entry ?? { who });
+    const access: AomiCommitRules["access"] =
+      kind === "app"
+        ? [
+            {
+              app: who,
+              name: `${name} access`,
+              allowed: !reasons.some(({ kind }) =>
+                /^(app_|not_on_chain)/.test(kind),
+              ),
+              // A chain holds taking out and borrowing by their functions.
+              on_chain:
+                Boolean(chain) &&
+                !/^(take_out|borrow)$/.test(trade.action ?? ""),
+            },
+          ]
+        : [];
+    const TITLES: Record<string, string> = {
+      app_asks: `${name} asks you first`,
+      app_elsewhere: `${name} is not allowed there`,
+      app_not_listed: `${name} is not in your rules`,
+      address: `${name} asks you first`,
+      not_on_chain: "The chain needs your signature",
+      chain_limit: "Over what the chain still allows",
+    };
     const signs = reasons.some(({ needs }) => needs === "owner");
     const paused = this.standing !== "active";
     if (paused)
@@ -549,17 +588,16 @@ export class FakeWalletRules {
       revision: this.revision,
       title: paused
         ? "Wallet paused"
-        : signs
-          ? reasons.find(({ needs }) => needs === "owner")!.text
+        : signs && reasons[0]!.kind !== "limit"
+          ? TITLES[reasons[0]!.kind]!
           : over
             ? `${plain(over.used + Number(trade.amount) - Number(over.limit.amount))} ${symbolOf(over.limit.token)} over ${over.place === "Everywhere" ? "your" : over.place} limit`
             : reasons.length
-              ? "address" in trade.to
-                ? "New address"
-                : "Asks you first"
+              ? TITLES[reasons[0]!.kind]!
               : "Within your rules",
       coverage: "full",
       reasons,
+      access,
       checks,
     };
   }
@@ -594,9 +632,12 @@ export class FakeWalletRules {
       row ? !here || row.access === "ask" : this.rules.other_apps === "ask"
     )
       reasons.push({
-        kind: "asks",
+        kind: row && !here ? "app_elsewhere" : "app_asks",
         needs: "tap",
-        text: `${name} asks you first on ${chainName(trade.chain)}`,
+        text:
+          row && !here
+            ? `Your rules do not allow ${name} on ${chainName(trade.chain)}`
+            : `${name} asks you first on ${chainName(trade.chain)}`,
         chain: trade.chain,
       });
     const places: [string, AomiRuleLimit[]][] = [

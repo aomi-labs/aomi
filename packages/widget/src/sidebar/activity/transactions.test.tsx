@@ -6,6 +6,7 @@ import { selectActivity, type ActivityTransaction } from "./model";
 import {
   HistoryRow,
   ToSignWell,
+  signingState,
   TransactionCard,
   transactionProgress,
 } from "./transactions";
@@ -517,6 +518,20 @@ describe("card headings from the host's display", () => {
       }),
     );
     expect(screen.getByText("Commit")).not.toHaveClass("text-aomi-danger");
+  });
+
+  it("says that Aomi tries again, never that it waits for a signature", () => {
+    const auto = (failure_code: string | null) => ({
+      commit: {
+        state: "needs_signature",
+        signing_mode: "auto",
+        failure_code,
+      } as CommitView,
+    });
+    expect(signingState([auto(null)]).label).toBe("Signing…");
+    expect(
+      signingState([auto(null), auto("commit_rpc_unavailable")]).label,
+    ).toBe("Trying again");
   });
 
   it("does not read as signed before the network took it", () => {

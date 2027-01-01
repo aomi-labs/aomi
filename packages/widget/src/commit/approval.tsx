@@ -11,6 +11,7 @@ import {
   AomiApiError,
   CommitApprovalForbiddenError,
   CommitExpiredError,
+  commitReason,
   commitRefusal,
   CommitStaleError,
   signingTrouble,
@@ -28,6 +29,7 @@ import { TransactionReview } from "@/sidebar/activity/transaction-review";
 import { raiseOf } from "@/sidebar/activity/rules-check";
 import { TroubleRow, type Trouble } from "@/sidebar/activity/check-line";
 import { ClockIcon, KeyIcon, WarningCircleIcon } from "@/icons/ui-icons";
+import { STATES } from "@/ui/aomi/states";
 import { useApprovalAuthority } from "./approval-authority";
 import { useGas } from "./gas";
 import { useSignHref, useSignUrl } from "./sign-href";
@@ -38,8 +40,15 @@ function approvalError(error: unknown): string {
     return "This request changed. Review it again.";
   if (error instanceof CommitExpiredError)
     return "Expired · nothing was signed";
-  if (error instanceof AomiApiError)
-    return commitRefusal(error.code) ?? "Couldn’t sign right now. Try again.";
+  if (error instanceof AomiApiError) {
+    const why = commitReason(error.code);
+    return (
+      commitRefusal(error.code) ??
+      (why
+        ? `${why} Nothing was signed.`
+        : "Couldn’t sign right now. Try again.")
+    );
+  }
   return error instanceof Error ? error.message : "The request failed";
 }
 
@@ -122,7 +131,7 @@ const needsOwner = (
  * sign page on Aomi instead.
  */
 export function ParkedReview({ commit }: { commit: CommitView }) {
-  const { commitController } = useAomiRuntime();
+  const { commitController, commits = [] } = useAomiRuntime();
   const { supportedChains } = useAomiWalletKit();
   const authority = useApprovalAuthority();
   const [forbidden, setForbidden] = useState(false);
@@ -149,9 +158,18 @@ export function ParkedReview({ commit }: { commit: CommitView }) {
     commitController?.refresh(id),
   );
   const gas = useGas(commit, request, wallet);
-  const owner = useOwnerSign(linkOnly ? undefined : commit, async () =>
-    commitController?.refresh(id),
+  const ids = commit.batch?.ordered_commit_ids ?? [id];
+  const batch = ids.flatMap(
+    (one) => commits.find(({ commit_id }) => commit_id === one) ?? [],
   );
+  const leg = ownerLeg({ batch: batch.length ? batch : [commit] });
+  const owner = useOwnerSign(linkOnly ? undefined : commit, async () => {
+    // One signature moves all of an EVM batch.
+    const views = await Promise.all(
+      ids.map((one) => commitController?.refresh(one)),
+    );
+    return views[ids.indexOf(id)];
+  });
   if (!commitController || !request) return null;
   return (
     <>
@@ -164,15 +182,18 @@ export function ParkedReview({ commit }: { commit: CommitView }) {
           chips: commit.display?.chips,
         }}
         supportedChains={supportedChains}
-        approving={busy || owner?.signing}
-        approveLabel={linkOnly ? "Sign on Aomi" : owner?.label}
+        approving={busy || owner?.signing || (owner && leg.waits)}
+        pendingLabel={owner && leg.waits ? STATES.confirming.label : undefined}
+        approveLabel={
+          linkOnly ? "Sign on Aomi" : owner && (owner.label ?? leg.label)
+        }
         approveHref={linkOnly ? signUrl : undefined}
         approveDisabled={
           linkOnly || needsOwner(commit, owner) || Boolean(owner?.note)
         }
         signWith={owner?.brand}
         note={owner?.note}
-        status={owner?.error ?? error}
+        status={owner?.error ?? error ?? owner?.status}
         statusIsError={Boolean(owner?.error ?? error)}
         rules={commit.rules}
         asked={askedByChoice(commit)}
@@ -196,7 +217,14 @@ export function ParkedReview({ commit }: { commit: CommitView }) {
 function stopped(
   trouble: SigningTrouble,
   wallet: string,
+  code?: string | null,
 ): Omit<Trouble, "detail"> | undefined {
+  if (trouble === "refused")
+    return {
+      icon: WarningCircleIcon,
+      tone: "danger",
+      title: commitReason(code)!,
+    };
   if (trouble === "no_key")
     return {
       icon: KeyIcon,
@@ -226,7 +254,7 @@ export function StoppedReview({
 }: {
   commit: CommitView;
   request: CommitReview;
-  trouble: Exclude<SigningTrouble, "slow">;
+  trouble: Exclude<SigningTrouble, "slow" | "retrying">;
   /** An earlier step of its batch went out. */
   partly?: boolean;
   onReject: () => Promise<unknown>;
@@ -236,7 +264,9 @@ export function StoppedReview({
   const wallet = useSignerWallet(commit);
   const { busy, error, run } = useApprovalStep();
   const gas = useGas(commit, request, wallet);
-  const trouble = stopped(reason, wallet?.name ?? "This wallet") ?? gas.ended;
+  const trouble =
+    stopped(reason, wallet?.name ?? "This wallet", commit.failure_code) ??
+    gas.ended;
   const held =
     request.type === "sign"
       ? undefined
@@ -289,24 +319,33 @@ export function StoppedReview({
   );
 }
 
-/** Signing after an approval takes long: say so, and that it goes on. Shows
- * nothing until then. */
+/** Aomi was refused and tries again by itself, or its signing takes long: say
+ * so. Shows nothing until then. */
 export function SlowSigning({ commit }: { commit: CommitView }) {
   const [, tick] = useReducer((count: number) => count + 1, 0);
   useEffect(() => {
     const timer = window.setInterval(tick, 5_000);
     return () => window.clearInterval(timer);
   }, []);
-  return signingTrouble(commit) === "slow" ? (
-    <div className="type-meta mt-3">
+  const trouble = signingTrouble(commit);
+  if (trouble !== "slow" && trouble !== "retrying") return null;
+  const why = commitReason(commit.failure_code);
+  return (
+    <div role="status" className="type-meta mt-3">
       <TroubleRow
         icon={ClockIcon}
         tone="warning"
-        title="Signing is slower than usual"
-        detail="Aomi keeps trying."
+        title={
+          trouble === "slow"
+            ? "Signing is slower than usual"
+            : (why ?? "It did not go out yet.")
+        }
+        detail={
+          trouble === "slow" ? "Aomi keeps trying." : "Nothing was sent yet."
+        }
       />
     </div>
-  ) : null;
+  );
 }
 
 /**
@@ -360,8 +399,14 @@ export function CommitApprovePanel({
   const raise = useRaise(view, wallet, () => handle.refresh());
   const gas = useGas(view, review, wallet);
   const leg = ownerLeg(handle);
-  const owner = useOwnerSign(leg.commit, () => handle.refresh());
-  if (!view.can_approve && !signing)
+  const owner = useOwnerSign(leg.commit, async () => {
+    await handle.refresh();
+    return handle.batch.find(
+      ({ commit_id }) => commit_id === leg.commit?.commit_id,
+    );
+  });
+  // Nobody approves what only the owner's wallet can sign.
+  if (!view.can_approve && !leg.commit && !signing)
     return (
       <p role="status" className="type-meta text-aomi-muted mt-3">
         Sign in on Aomi to sign this.
@@ -374,7 +419,7 @@ export function CommitApprovePanel({
       </p>
     );
   const trouble = signingTrouble(view);
-  if (trouble && trouble !== "slow")
+  if (trouble && trouble !== "slow" && trouble !== "retrying")
     return (
       <StoppedReview
         commit={view}
@@ -401,13 +446,19 @@ export function CommitApprovePanel({
           chips: view.display?.chips,
         }}
         supportedChains={supportedChains}
-        approving={busy || signing || owner?.signing}
+        approving={busy || signing || owner?.signing || leg.waits}
         approveLabel={owner && (owner.label ?? leg.label)}
         approveDisabled={needsOwner(view, owner) || Boolean(owner?.note)}
-        pendingLabel={pendingLabel}
+        pendingLabel={
+          leg.waits
+            ? STATES.confirming.label
+            : trouble === "retrying"
+              ? STATES.retrying.label
+              : pendingLabel
+        }
         signWith={owner?.brand}
         note={owner?.note}
-        status={owner?.error ?? error}
+        status={owner?.error ?? error ?? owner?.status}
         statusIsError={Boolean(owner?.error ?? error)}
         rules={view.rules}
         asked={askedByChoice(view)}

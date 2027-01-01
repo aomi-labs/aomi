@@ -189,8 +189,10 @@ generic disc with its symbol.
 
 The card has one check line: "Within your rules · Full coverage", or the
 judgement's `title` ("20 USDC over Aave limit"). It opens to a list: every reason
-that is not already a limit below, then each limit the trade counts toward with
-used and allowed, the ones it goes over first. The guards' steps and gas follow
+that is not already a limit below, then each app of `access` with "Allowed" or
+"Not allowed", then each limit the trade counts toward with used and allowed, the
+ones it goes over first. A chain that counts a limit itself has its own row with
+the same `limit` and its `chain`. The guards' steps and gas follow
 in Pro, or when coverage is partial. Without an agent wallet's rules the line is
 "Simulation passed" and what the guards cover, from `assessment.coverage`.
 
@@ -201,12 +203,21 @@ another wallet is active it is "Switch to Rabby", "Switch wallet" for a name ove
 Save. A `verdict` of `refuse` leaves only Reject request.
 
 A `verdict` of `owner` needs the owner's own wallet. The commit's `owner_sign`
-names it, and the button has its logo. A click prepares what is signed for that
-version of the commit; a commit that moved is read again and nothing is asked. A
+names it, and the button has its logo. `can_approve` is
+false for it. A click prepares what is signed for that version of the commit.
+Preparing raises the version, and the server takes every version since the card
+was shown, so what the card says decides whether it changed, not its number. A
+commit that changed is read again and the card says what moved. One whose time is
+over (10 minutes, 50 seconds on Solana) is prepared again on the next click. A
 second signature takes a second click. An EVM batch is one operation and takes one
-signature; a Solana batch takes one for each transaction. Without `owner_sign`
+signature; a Solana batch takes one for each transaction, each once the one before
+it is confirmed. Without `owner_sign`
 the button is off, because a tap never stands for the owner. Send from a protected chain works the
 same, and Cancel rejects the unsigned send.
+
+A commit Aomi signs by itself is in nobody's queue. In `needs_signature` with a
+`failure_code` the server tries it again and it says "Trying again". One that
+ended unsent says why, from `commitReason`.
 
 A trade over a limit says Sign once, split with Raise limit when its reasons
 carry a `raise`: raising that one limit is enough. Signing once lets this commit through and changes no rule. Raise

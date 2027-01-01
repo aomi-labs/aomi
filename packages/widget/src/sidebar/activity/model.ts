@@ -71,8 +71,10 @@ export function selectReviewQueue(
       (commit) =>
         !(commit.batch?.index && controller.plan?.(commit).atomic) &&
         (commit.state === "awaiting_approval" ||
+          // What Aomi signs by itself waits for nobody.
           ((commit.state === "needs_signature" ||
             commit.state === "awaiting_broadcast") &&
+            commit.signing_mode !== "auto" &&
             commit.approval?.state !== "approved")) &&
         controller.review(commit.commit_id) !== undefined,
     )
@@ -103,7 +105,8 @@ export function selectSigning(commits: readonly CommitView[]) {
     return [
       {
         commit,
-        trouble: trouble === "slow" ? undefined : trouble,
+        trouble:
+          trouble === "slow" || trouble === "retrying" ? undefined : trouble,
         partly: at > 0,
       },
     ];

@@ -23,6 +23,8 @@ import { StatusPill } from "@/ui/aomi/status-pill";
 import {
   shortAddress,
   normalizeSolanaCluster,
+  commitReason,
+  isAomiSigning,
   projectCommitLifecycle,
   serviceName,
   signingTrouble,
@@ -109,6 +111,19 @@ function useCardFace(tx: ActivityTransaction) {
       ? SignatureIcon
       : ListChecksIcon;
   return { title, label: tx.label || title, Icon, mark: icon ?? tx.kind };
+}
+
+/** Where requests nobody has to answer stand: with Aomi's key, or sent. */
+export function signingState(
+  transactions: readonly Pick<ActivityTransaction, "commit">[],
+): StateLabel {
+  const at = transactions.flatMap(({ commit }) =>
+    commit && isAomiSigning(commit) ? commit : [],
+  );
+  if (!at.length) return STATES.confirming;
+  return at.some((commit) => signingTrouble(commit) === "retrying")
+    ? STATES.retrying
+    : STATES.signing;
 }
 
 /** A To sign row's height (`TransactionCard` animates to it). */
@@ -352,7 +367,7 @@ export function TransactionCard({
   const { step, signed, rejected, terminal, ...progress } =
     transactionProgress(tx);
   const stop = stopped && tx.commit ? signingTrouble(tx.commit) : undefined;
-  const trouble = stop === "slow" ? undefined : stop;
+  const trouble = stop === "slow" || stop === "retrying" ? undefined : stop;
   const failed = progress.failed || Boolean(trouble);
   // An unfinished commit or pending action stays live across turns; staged
   // work that never reached either is live only while its turn is current.
@@ -492,7 +507,7 @@ export function HistoryRow({
     (rejected
       ? STATES.rejected
       : failed
-        ? STATES.failed
+        ? { ...STATES.failed, detail: commitReason(tx.commit?.failure_code) }
         : confirmed
           ? tx.kind === "message"
             ? { ...STATES.confirmed, label: "Signed" }
@@ -503,7 +518,10 @@ export function HistoryRow({
             ? STATES.confirming
             : unresolved
               ? STATES.unknown
-              : STATES.expired);
+              : {
+                  ...STATES.expired,
+                  detail: commitReason(tx.commit?.failure_code),
+                });
   const hash = tx.commit
     ? projectCommitLifecycle(tx.commit).transactionId
     : undefined;

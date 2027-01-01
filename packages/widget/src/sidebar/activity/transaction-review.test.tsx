@@ -69,6 +69,7 @@ const judged = (extra: Partial<AomiCommitRules> = {}): AomiCommitRules => ({
   title: "Within your rules",
   coverage: "full",
   reasons: [],
+  access: [],
   checks: [],
   ...extra,
 });
@@ -637,6 +638,7 @@ describe("TransactionReview labels", () => {
             raise: { limit: "aave", amount: "0.04" },
           },
         ],
+        access: [],
         checks: [
           { ...aave("0.03", false), limit: "all", name: "USDC", amount: "100" },
           aave("0.03", true),
@@ -673,6 +675,53 @@ describe("TransactionReview labels", () => {
     });
     expect(screen.getByRole("button", { name: "Sign once" })).toBeEnabled();
     expect(screen.queryByRole("button", { name: "Raise limit" })).toBeNull();
+  });
+
+  it("shows the apps and what the chain counts itself, each once", () => {
+    const BASE = "eip155:8453";
+    const base = { name: "Base", chain: BASE, on_chain: true };
+    show(safe(), {
+      rules: judged({
+        verdict: "owner",
+        title: "Over what the chain still allows",
+        reasons: [
+          {
+            kind: "chain_limit",
+            needs: "owner",
+            text: "Over what the chain still allows on Base: 0.01 USDC left",
+            chain: BASE,
+          },
+          {
+            kind: "limit",
+            needs: "tap",
+            text: 'Over the limit "Spend 5 USDC a day" (Everywhere)',
+            chain: null,
+            limit: "other",
+          },
+        ],
+        access: [
+          { app: "aave", name: "Aave access", allowed: true, on_chain: true },
+        ],
+        // Base counts the same limit: one id, two rows.
+        checks: [
+          { ...aave("0.03", false), amount: "100" },
+          { ...aave("0.03", true), ...base },
+        ],
+      }),
+    });
+    const rows = within(
+      screen.getByRole("list", { name: "Rules" }),
+    ).getAllByRole("listitem");
+    expect(rows.map((row) => row.textContent)).toEqual([
+      // Base's own row says the first reason, and hides no other.
+      'Over the limit "Spend 5 USDC a day" (Everywhere)',
+      "Aave accessAllowed",
+      "Base0.04 / 0.03 USDC",
+      "Aave today0.04 / 100 USDC",
+    ]);
+    expect(
+      rows.map((row) => Boolean(row.querySelector("[data-shield=on]"))),
+    ).toEqual([false, true, true, false]);
   });
 
   it("lists every reason to ask", () => {

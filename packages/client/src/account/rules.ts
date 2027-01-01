@@ -273,6 +273,8 @@ export type AomiCommitRules = components["schemas"]["CommitRules"];
 export type AomiRuleReason = AomiCommitRules["reasons"][number];
 /** A limit a trade counts toward, amounts in token units. */
 export type AomiRuleCheck = AomiCommitRules["checks"][number];
+/** An app a trade uses, and whether it may run there without asking. */
+export type AomiRuleAccessCheck = AomiCommitRules["access"][number];
 /** A position a simulated request changed, in base units. */
 export type AomiPositionChange =
   components["schemas"]["PipelinePositionChange"];

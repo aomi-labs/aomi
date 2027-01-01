@@ -10,9 +10,8 @@ import type {
 import type { AomiSignResult } from "../../../packages/client/src/account/protection";
 import type { AomiRulesProposal } from "../../../packages/client/src/account/rules";
 import {
+  FakeOwnerTrade,
   FakeProtection,
-  signed,
-  tradePayload,
   type FakeProtectionSeed,
 } from "./protection";
 import {
@@ -96,8 +95,8 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
       own?: string;
       /** What the chain will say once Aomi signed. */
       refuses?: string;
-      /** Signatures the owner gives it, one after another. */
-      signatures?: number;
+      /** What the owner's own wallet signs of it. */
+      signs: FakeOwnerTrade;
     }
   >();
   /** Each account's pause all over its agent wallets. */
@@ -233,6 +232,8 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
         trade?: FakeTrade;
         refuses?: string;
         signatures?: number;
+        /** How long the owner's wallet has to sign it, in seconds. */
+        lives?: number;
       };
       protectionFor(seed.owner);
       // Within the rules a trade asks nobody: it goes and is counted.
@@ -251,7 +252,7 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
         view: seed.view,
         trade: goes ? undefined : seed.trade,
         refuses: seed.refuses,
-        signatures: seed.signatures,
+        signs: new FakeOwnerTrade(seed.ref, seed.signatures, seed.lives),
       });
       return json(response, 200, { state: goes ? "confirmed" : "waiting" });
     }
@@ -341,7 +342,9 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
       if (method === "GET" && rest.length === 0)
         return json(response, 200, {
           ...view,
-          can_approve: approver && view.state === "awaiting_approval",
+          // What only the owner's wallet can sign, nobody approves.
+          can_approve:
+            approver && view.state === "awaiting_approval" && !view.owner_sign,
         });
       if (method === "POST" && rest.join("/") === "approve") {
         const body = JSON.parse(await readBody(request)) as {
@@ -368,7 +371,7 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
         // A tap is not enough where the chain asks for the owner.
         if (view.owner_sign)
           return json(response, 409, {
-            code: "commit_version_conflict",
+            code: "commit_owner_signature_required",
             status: 409,
           });
         // The chain says no to what Aomi let through: the owner signs it.
@@ -381,10 +384,10 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
             rules: {
               ...((view.rules as object) ?? {}),
               verdict: "owner",
-              title: commit.own,
+              title: "The chain needs your signature",
               reasons: [
                 {
-                  kind: "chain",
+                  kind: "shape",
                   needs: "owner",
                   text: commit.own,
                   chain: null,
@@ -396,7 +399,7 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
           return json(response, 200, {
             ...(commit.view as object),
             owner_sign: ownerSign(principal.sub, commit, commit.wallet),
-            can_approve: true,
+            can_approve: false,
           });
         }
         const approved = {
@@ -471,39 +474,31 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
           version: number;
           result?: AomiSignResult;
         };
+        const now = view.version as number;
         const sign = ownerSign(principal.sub, commit, commit.wallet);
-        if (
-          version !== view.version ||
-          !sign ||
-          view.state !== "awaiting_approval"
-        )
-          return json(response, 409, {
-            code: "commit_version_conflict",
-            status: 409,
-          });
-        const left = commit.signatures ?? 1;
-        const next = tradePayload(sign.chain, sign.signer, `${ref}:${left}`);
-        if (!answers) return json(response, 200, next);
-        if (result!.kind === "rejected")
-          return json(response, 200, {
-            ...view,
-            owner_sign: sign,
-            can_approve: true,
-          });
-        if (!(await signed(next.payload, sign.signer, result!)))
-          return json(response, 422, { error: "protection_signature_invalid" });
-        if (left > 1) {
-          commit.signatures = left - 1;
+        if (!answers) {
+          if (!sign || view.state !== "awaiting_approval")
+            return json(response, 409, {
+              error: "commit_not_awaiting_approval",
+            });
+          const next = commit.signs.prepare(sign, version, now);
+          commit.view = { ...view, version: now + 1 };
+          return json(response, 200, next);
+        }
+        const next = await commit.signs.submit(version, now, result!);
+        if (next !== "sent")
           return json(
             response,
             200,
-            tradePayload(sign.chain, sign.signer, `${ref}:${left - 1}`),
+            next ?? { ...view, owner_sign: sign, can_approve: false },
           );
-        }
+        // The same answer once more signs nothing new.
+        if (view.state !== "awaiting_approval")
+          return json(response, 200, view);
         const { approval, ...rest } = view;
         commit.view = {
           ...rest,
-          version: version + 1,
+          version: now + 1,
           state: "confirmed",
           transaction_id: `0x${"ef".repeat(32)}`,
           approval: {
@@ -699,6 +694,7 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
           if (method === "POST" && id && step === "withdraw") {
             const ref = crypto.randomUUID();
             commits.set(ref, {
+              signs: new FakeOwnerTrade(ref),
               owner: principal.sub,
               view: own.withdraw(id, body, ref),
               send: true,

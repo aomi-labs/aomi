@@ -3,9 +3,10 @@
 import { useRef, useState } from "react";
 import {
   AomiApiError,
+  commitReason,
+  tokenChainLabel,
   type AomiSignResult,
   type AomiToSignNow,
-  type CommitHandle,
   type CommitView,
 } from "@aomi-labs/client";
 import {
@@ -21,24 +22,66 @@ import { walletKey } from "@/wallet/wallet-utils";
 const MARGIN = 10;
 /** What to sign is no longer what the card shows. */
 class Moved extends Error {}
-type Kept = { commit: string; version: number; result: AomiSignResult };
+/** Made for a card that says `seen`, at `version`. Making it moves the commit's
+ * version on, and the server still takes the one the card had. */
+type Asked = { commit: string; version: number; seen: string };
+type Kept = Asked & { until: number; result: AomiSignResult };
+
+const live = (until: number) => until > Date.now() / 1000;
+/** What the owner says yes to, beside the trade itself, which never changes. */
+const saidBy = ({ rules, owner_sign }: CommitView) =>
+  JSON.stringify([rules, owner_sign]);
 
 /**
  * The commit of a batch the owner signs now, and where it is among them. An EVM
- * batch is one operation, so one signature stands for all of it.
+ * batch is one operation, so one signature stands for all of it. On Solana
+ * each has its own, and the next one waits until the one before landed.
  */
-export function ownerLeg({ batch }: Pick<CommitHandle, "batch">) {
+export function ownerLeg({ batch }: { batch: readonly CommitView[] }) {
   const at = batch.findIndex(
     ({ state, owner_sign }) => state === "awaiting_approval" && owner_sign,
   );
-  const commit = batch[at] as CommitView | undefined;
+  const commit = batch[at];
+  const alone = batch.length > 1 && commit && commit.chain_family !== "evm";
   return {
     commit,
-    label:
-      batch.length > 1 && commit?.chain_family !== "evm"
-        ? `Sign ${at + 1} of ${batch.length}`
-        : undefined,
+    label: alone ? `Sign ${at + 1} of ${batch.length}` : undefined,
+    waits: Boolean(
+      alone && batch.slice(0, at).some(({ state }) => state !== "confirmed"),
+    ),
   };
+}
+
+/** What moved while the card was open, in the words the card has for it. */
+function moved(before: CommitView, after: CommitView | undefined) {
+  if (!after || after.state !== "awaiting_approval") return undefined;
+  const what =
+    after.rules?.revision !== before.rules?.revision
+      ? "Your rules changed"
+      : after.rules?.title !== before.rules?.title
+        ? after.rules?.title
+        : after.owner_sign?.text !== before.owner_sign?.text
+          ? after.owner_sign?.text
+          : undefined;
+  return what
+    ? `${what}. Review it again.`
+    : saidBy(before) === saidBy(after)
+      ? "The wallet moved since. Sign it again."
+      : "This request changed. Review it again.";
+}
+
+/** Why the server did not take it, when that says something to the owner. */
+function refusal(error: unknown, chain: string): string {
+  switch (protectionCode(error)) {
+    case "commit_chain_changing":
+      return `${tokenChainLabel(chain)} is changing its rules. Try again in a minute.`;
+    case "commit_owner_signature_invalid":
+      return "That signature doesn’t fit. Check the account in your wallet.";
+    case "commit_waits_for_the_one_before":
+      return "The one before has to land first.";
+  }
+  const why = commitReason(protectionCode(error));
+  return why ? `${why} Nothing was sent.` : protectionFailure(error);
 }
 
 /**
@@ -48,7 +91,8 @@ export function ownerLeg({ batch }: Pick<CommitHandle, "batch">) {
  */
 export function useOwnerSign(
   commit: CommitView | undefined,
-  refresh: () => Promise<unknown>,
+  /** Reads it again, and answers how it is now. */
+  refresh: () => Promise<CommitView | undefined>,
 ) {
   const aomi = useShellAomi();
   const ask = usePayloadSigner();
@@ -59,54 +103,54 @@ export function useOwnerSign(
   );
   const [signing, setSigning] = useState(false);
   const [error, setError] = useState<string>();
-  const [second, setSecond] = useState<{
-    version: number;
-    ask: AomiToSignNow;
-  }>();
+  /** Its time was over. Nothing went wrong; it only has to be signed again. */
+  const [late, setLate] = useState(false);
+  const [second, setSecond] = useState<Asked & { ask: AomiToSignNow }>();
   const busy = useRef(false);
   // Signed, but Aomi never got it. The next click sends it, and asks nothing.
   const kept = useRef<Kept>(undefined);
   if (!commit || !owner) return undefined;
 
   const id = commit.commit_id;
-  const { version } = commit;
+  const seen = saidBy(commit);
+  const same = (made: Asked | undefined) =>
+    made?.commit === id && made.seen === seen;
   const next =
-    second?.version === version &&
-    second.ask.valid_until > Date.now() / 1000 + MARGIN
-      ? second.ask
-      : undefined;
-  const again = () => refresh().catch(() => undefined);
+    same(second) && live(second!.ask.valid_until - MARGIN) ? second : undefined;
 
   const sign = async () => {
     if (busy.current) return;
     busy.current = true;
     setSigning(true);
     setError(undefined);
+    setLate(false);
     let failed: string | undefined;
+    const again = async () =>
+      moved(commit, await refresh().catch(() => undefined));
     try {
       const held = kept.current;
-      let result: AomiSignResult;
-      if (held?.commit === id && held.version === version) result = held.result;
+      let signed: Kept;
+      if (held && same(held) && live(held.until)) signed = held;
       else {
         kept.current = undefined;
+        const { version } = next ?? commit;
         const now =
-          next ?? (await aomi.account.protection.prepareCommit(id, version));
-        const same = (address: string) =>
+          next?.ask ??
+          (await aomi.account.protection.prepareCommit(id, version));
+        const key = (address: string) =>
           walletKey(owner.chain.startsWith("eip155:") ? "evm" : "svm", address);
-        if (
-          now.chain !== owner.chain ||
-          same(now.signer) !== same(owner.signer)
-        )
+        if (now.chain !== owner.chain || key(now.signer) !== key(owner.signer))
           throw new Moved();
+        const until = now.valid_until;
         try {
-          result = await ask(now);
+          signed = { commit: id, version, seen, until, result: await ask(now) };
         } catch (caught) {
           failed = caught instanceof Error ? caught.message : String(caught);
           return;
         }
-        if (result.kind !== "rejected")
-          kept.current = { commit: id, version, result };
+        if (signed.result.kind !== "rejected") kept.current = signed;
       }
+      const { result, version } = signed;
       if (result.kind === "rejected")
         failed = `You rejected it in ${wallet.brand ?? "your wallet"}. Nothing was sent.`;
       const answer = await aomi.account.protection.submitCommit(
@@ -115,24 +159,34 @@ export function useOwnerSign(
         result,
       );
       kept.current = undefined;
-      setSecond(answer.next && { version, ask: answer.next });
+      setSecond(answer.next && { commit: id, version, seen, ask: answer.next });
       if (!answer.next) await again();
     } catch (caught) {
+      const code = protectionCode(caught);
       const refused =
         caught instanceof Moved ||
         (caught instanceof AomiApiError && caught.status < 500);
       if (!refused && kept.current)
         failed =
-          "Aomi didn’t get your signature. Try again, you don’t sign twice.";
+          code === "commit_chain_changing"
+            ? refusal(caught, owner.chain)
+            : "Aomi didn’t get your signature. Try again, you don’t sign twice.";
       else {
         kept.current = undefined;
         setSecond(undefined);
-        failed ??=
-          caught instanceof Moved ||
-          protectionCode(caught) === "commit_version_conflict"
-            ? "This request changed. Review it again."
-            : protectionFailure(caught);
-        await again();
+        const now = await again();
+        if (
+          code === "commit_owner_signature_expired" ||
+          code === "protection_expired"
+        )
+          setLate(true);
+        else
+          failed ??=
+            caught instanceof Moved ||
+            code === "commit_version_conflict" ||
+            code === "commit_owner_signature_not_needed"
+              ? now
+              : refusal(caught, owner.chain);
       }
     } finally {
       busy.current = false;
@@ -146,6 +200,7 @@ export function useOwnerSign(
     /** Signed once, and a second one is left. */
     label: next ? "Sign 2 of 2" : undefined,
     error: error ?? wallet.error,
+    status: late ? "Your signature came too late. Sign it again." : undefined,
     signing,
     sign,
   };

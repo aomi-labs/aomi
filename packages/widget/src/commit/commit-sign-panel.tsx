@@ -17,6 +17,8 @@ import {
   isTerminalCommit,
   isWalletAttemptUnanswered,
   normalizeSolanaCluster,
+  commitReason,
+  isAomiSigning,
   projectCommitLifecycle,
   verifiedMessageAction,
   type AomiAccountConnection,
@@ -49,7 +51,7 @@ import {
 import { StatusPill } from "@/ui/aomi/status-pill";
 import { CommitTransactions, commitTransactions } from "./commit-transactions";
 import { networkFee, noTokensMoved, reverted, Settlement } from "./settlement";
-import { sharedNetwork } from "@/sidebar/activity/transactions";
+import { sharedNetwork, signingState } from "@/sidebar/activity/transactions";
 import { SectionHeader } from "@/ui/aomi/section-header";
 import { ago, plural } from "@/lib/format";
 import { STATES } from "@/ui/aomi/states";
@@ -276,7 +278,12 @@ export function CommitSignPanel({
         {review && !unavailable ? (
           <>
             <SectionHeader
-              title={STATES.toSign.label}
+              title={
+                (isAomiSigning(view) && view.approval?.state !== "approved"
+                  ? signingState([{ commit: view }])
+                  : STATES.toSign
+                ).label
+              }
               count={toSign.length}
               className="mb-2.5"
             />
@@ -535,7 +542,10 @@ export function CommitSignPanel({
       </>,
     );
   if (terminal) {
-    const refused = refusedSigned(settled.failed?.failure_code);
+    const why =
+      !settled.failed?.transaction_id &&
+      commitReason(settled.failed?.failure_code);
+    const refused = refusedSigned(settled.failed?.failure_code) || why;
     const failed = !message && settled.failed?.state === "failed";
     return done(
       landed.length

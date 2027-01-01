@@ -146,6 +146,9 @@ const WITHIN = {
   title: "Within your rules",
   coverage: "full",
   reasons: [],
+  access: [
+    { app: "aave", name: "Aave access", allowed: true, on_chain: false },
+  ],
   checks: [
     {
       limit: "a",
@@ -553,6 +556,24 @@ async function shoot(page, owner, wallet) {
         },
       },
     ),
+    "trade-again": judged(
+      {},
+      {
+        state: "needs_signature",
+        approval: null,
+        failure_code: "commit_rpc_unavailable",
+      },
+    ),
+    "trade-not-sent": async () => {
+      const { ref } = await trade({
+        rules: WITHIN,
+        state: "failed",
+        approval: null,
+        failure_code: "commit_wallet_gas_limit",
+      });
+      await page.goto(`${portal}/sign/${ref}`);
+      await settle(1500);
+    },
     "trade-refuse": judged({
       verdict: "refuse",
       title: "Blocked address",

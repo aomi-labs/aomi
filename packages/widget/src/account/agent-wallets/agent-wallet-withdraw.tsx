@@ -500,7 +500,15 @@ function Destination({
     const leg = ownerLeg(current);
     if (leg.commit) setToSign(leg);
     else done(current);
+    return leg.commit;
   });
+  // The next one is signed once the one before it landed.
+  const waits = Boolean(toSign?.waits);
+  useEffect(() => {
+    const current = handle.current;
+    if (!waits || !current) return;
+    return current.subscribe(() => setToSign(ownerLeg(current)));
+  }, [waits]);
   const chosen = picks.filter((pick) => pick.checked);
   const destination = to ?? typed.trim();
   const valid = ADDRESS[family].test(destination);
@@ -632,8 +640,8 @@ function Destination({
         </ListGroup>
         {(owner?.error ?? error) ? (
           <Notice>{owner?.error ?? error}</Notice>
-        ) : owner?.note ? (
-          <Notice tone="neutral">{owner.note}</Notice>
+        ) : (owner?.note ?? owner?.status) ? (
+          <Notice tone="neutral">{owner?.note ?? owner?.status}</Notice>
         ) : null}
       </div>
       {owner ? (
@@ -652,13 +660,13 @@ function Destination({
           ) : (
             <AomiButton
               variant="primary"
-              busy={owner.signing}
+              busy={owner.signing || waits}
               disabled={Boolean(owner.note)}
               onClick={() => void owner.sign()}
             >
               <SignerLogo brand={owner.brand} />
-              {owner.signing
-                ? STATES.signing.label
+              {owner.signing || waits
+                ? (waits ? STATES.confirming : STATES.signing).label
                 : (owner.label ?? toSign?.label ?? "Sign transaction")}
             </AomiButton>
           )}

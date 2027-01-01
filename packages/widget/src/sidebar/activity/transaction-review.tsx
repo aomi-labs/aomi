@@ -1056,9 +1056,7 @@ function ReviewFacts({
       ) : null}
       <Fold open={open && opens} keep>
         <div id={detailsId}>
-          {rules ? (
-            <RulesDetail rules={rules} chain={requestChain(request)} />
-          ) : null}
+          {rules ? <RulesDetail rules={rules} /> : null}
           {steps ? (
             <>
               <GuardSteps

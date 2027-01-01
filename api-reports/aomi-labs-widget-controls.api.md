@@ -414,6 +414,9 @@ export const STATES: {
     signing: {
         label: string;
     };
+    retrying: {
+        label: string;
+    };
     confirming: {
         label: string;
     };

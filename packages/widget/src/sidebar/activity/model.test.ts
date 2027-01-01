@@ -879,6 +879,13 @@ describe("selectReviewQueue", () => {
     expect(queue([{ ...leader, state: "submitted" }, later], true)).toEqual([]);
   });
 
+  it("leaves out what Aomi signs by itself, also while it tries again", () => {
+    const auto = (failure_code: string | null) =>
+      member(0, { signing_mode: "auto", batch: null, failure_code });
+    expect(queue([auto(null)], false)).toEqual([]);
+    expect(queue([auto("commit_rpc_unavailable")], false)).toEqual([]);
+  });
+
   it("steps through groups in order across chains", () => {
     const other = (index: number) =>
       member(index, {

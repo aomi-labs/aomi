@@ -1,15 +1,19 @@
 import type { ReactNode } from "react";
 import {
   addAmounts,
-  tokenChainLabel,
   type AomiCommitRules,
   type AomiRuleCatalog,
+  type AomiRuleAccessCheck,
   type AomiRuleCheck,
 } from "@aomi-labs/client";
 import { useDisplayQuery } from "@aomi-labs/react";
 import { ruleCatalogQuery } from "@/account/account-queries";
 import { Shield } from "@/account/protection/protection-marks";
-import { ChainMark, RuleTokenMark } from "@/account/rules/rule-marks";
+import {
+  ChainMark,
+  PlaceMark,
+  RuleTokenMark,
+} from "@/account/rules/rule-marks";
 import { useShellAomi } from "@/account/transport";
 import { WarningCircleIcon } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
@@ -27,29 +31,34 @@ export const raiseOf = (rules: AomiCommitRules | undefined) =>
     ? rules.reasons.find(({ raise }) => raise)?.raise
     : undefined;
 
+/** Whether a limit's row is what the reason is about. A chain's own count has
+ * the limit's id too, and its reason names only the chain. */
+const isAbout = (
+  { kind, limit, chain }: AomiCommitRules["reasons"][number],
+  check: AomiRuleCheck,
+) =>
+  check.chain
+    ? kind === "chain_limit" && chain === check.chain
+    : check.limit === limit;
+
 /** A reason neither the line nor an over-limit row says already. */
 const unsaid = ({ title, reasons, checks }: AomiCommitRules) =>
   reasons.filter(
-    ({ limit, text }) =>
-      text !== title &&
-      !checks.some((check) => check.over && check.limit === limit),
+    (reason) =>
+      reason.text !== title &&
+      !checks.some((check) => check.over && isAbout(reason, check)),
   );
 
 /** Whether `RulesDetail` has anything to show. */
 export const hasRulesDetail = (rules: AomiCommitRules) =>
-  rules.checks.length > 0 || unsaid(rules).length > 0;
+  rules.access.length > 0 ||
+  rules.checks.length > 0 ||
+  unsaid(rules).length > 0;
 
-/** Every reason to ask, then each limit the request counts toward, hung on
- * one thin line under the checks icon. */
-export function RulesDetail({
-  rules,
-  chain,
-}: {
-  rules: AomiCommitRules;
-  /** Where it runs: a limit of that chain has its logo. */
-  chain?: string;
-}) {
-  const { reasons, checks } = rules;
+/** Every reason to ask, then each app it uses and each limit it counts toward,
+ * the chain's own count too, hung on one thin line under the checks icon. */
+export function RulesDetail({ rules }: { rules: AomiCommitRules }) {
+  const { reasons, access, checks } = rules;
   // Only it knows a token's logo.
   const catalog = useDisplayQuery(ruleCatalogQuery(useShellAomi())).data;
   const over = checks.filter((check) => check.over);
@@ -76,17 +85,16 @@ export function RulesDetail({
           </span>
         </Line>
       ))}
+      {access.map((entry) => (
+        <AccessRow key={entry.app} entry={entry} />
+      ))}
       {[...over, ...within].map((check) => (
         <CheckRow
-          key={check.limit}
+          // A chain counts the same limit once more by itself.
+          key={`${check.limit}:${check.chain ?? ""}`}
           check={check}
-          chain={
-            check.on_chain && chain && check.name === tokenChainLabel(chain)
-              ? chain
-              : undefined
-          }
           catalog={catalog ?? null}
-          reason={reasons.find(({ limit }) => limit === check.limit)?.text}
+          reason={reasons.find((one) => isAbout(one, check))?.text}
         />
       ))}
     </ul>
@@ -108,15 +116,36 @@ const Line = ({
   </li>
 );
 
+function AccessRow({ entry }: { entry: AomiRuleAccessCheck }) {
+  return (
+    <Line
+      mark={
+        <PlaceMark
+          place={{ kind: "app", who: entry.app }}
+          className="text-aomi-fg size-4"
+        />
+      }
+    >
+      <span className="text-aomi-fg min-w-0 truncate">{entry.name}</span>
+      {entry.on_chain ? <Shield is="on" /> : null}
+      <span
+        className={cn(
+          "ml-auto shrink-0",
+          entry.allowed ? "text-aomi-muted" : "text-aomi-warning-ink",
+        )}
+      >
+        {entry.allowed ? "Allowed" : "Not allowed"}
+      </span>
+    </Line>
+  );
+}
+
 function CheckRow({
   check,
-  chain,
   catalog,
   reason,
 }: {
   check: AomiRuleCheck;
-  /** It is this chain's own limit. */
-  chain?: string;
   catalog: AomiRuleCatalog | null;
   reason?: string;
 }) {
@@ -126,8 +155,8 @@ function CheckRow({
     <Line
       title={reason}
       mark={
-        chain ? (
-          <ChainMark chain={chain} className="size-4" />
+        check.chain ? (
+          <ChainMark chain={check.chain} className="size-4" />
         ) : (
           <RuleTokenMark
             token={check.token}

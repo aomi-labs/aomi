@@ -561,6 +561,7 @@ export type {
   AomiRuleChange,
   AomiRuleChangeLine,
   AomiRuleChanges,
+  AomiRuleAccessCheck,
   AomiRuleCheck,
   AomiRuleCoverage,
   AomiRuleEntry,

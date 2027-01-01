@@ -408,6 +408,7 @@ describe("a commit that waits for you", () => {
       title: "Morpho isn't in your apps",
       coverage: "full",
       reasons: [],
+      access: [],
       checks: [],
     };
     const { drawn, close } = await open({ ...parked, rules }, hosted(1));

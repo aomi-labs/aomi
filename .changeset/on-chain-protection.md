@@ -16,3 +16,7 @@ itself, and the owner's own wallet signs what it doesn't run.
 - `aomi rules` names the protected chains and who checks each line, and
   `aomi rules protection` prints the page to sign on. It never signs
   one: `aomi tx approve` prints the page for a trade only the owner's wallet signs.
+- `commitReason` says in a sentence why a commit was not sent. The card, History
+  and `aomi tx` name it, and a trade that runs by itself says "Trying again"
+  while the server does.
+- A card lists the apps a trade uses and the limits a chain counts itself.

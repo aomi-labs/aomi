@@ -1357,6 +1357,7 @@ describe("aomi tx", () => {
             raise: { limit: "uni", amount: "270" },
           },
         ],
+        access: [],
         checks: [],
       },
     };
@@ -1372,6 +1373,7 @@ describe("aomi tx", () => {
   it("prints the page for a trade only the owner's own wallet signs", async () => {
     routes[`GET /v1/commits/${ref}`] = {
       ...parked,
+      can_approve: false,
       rules: {
         verdict: "owner",
         revision: 3,
@@ -1379,12 +1381,13 @@ describe("aomi tx", () => {
         coverage: "full",
         reasons: [
           {
-            kind: "list",
+            kind: "app_not_listed",
             needs: "owner",
             text: "Morpho isn't in your apps on Base",
             chain: "eip155:8453",
           },
         ],
+        access: [],
         checks: [],
       },
     };

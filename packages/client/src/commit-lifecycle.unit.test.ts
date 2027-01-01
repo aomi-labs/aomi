@@ -4,6 +4,7 @@ import {
   projectCommitLifecycle,
   reviewEligibility,
   serviceAnswer,
+  commitReason,
   signingTrouble,
   verifiedMessageAction,
 } from "./commit-lifecycle";
@@ -70,6 +71,32 @@ describe("what keeps an approved commit from going out", () => {
   it("is slow once signing takes longer than it should", () => {
     expect(signingTrouble(approved(100), 131)).toBe("slow");
   });
+
+  const auto = (extra: Partial<CommitView>) =>
+    ({ ...ready, action: null, signing_mode: "auto", ...extra }) as CommitView;
+
+  it("says what Aomi tries again by itself is not for the person", () => {
+    const view = auto({ failure_code: "commit_bundler_quote_unavailable" });
+    expect(signingTrouble(view)).toBe("retrying");
+    expect(projectCommitLifecycle(view)).toMatchObject({
+      phase: "signing",
+      label: "Trying again",
+    });
+  });
+
+  it.each(["failed", "expired"] as const)(
+    "names why Aomi did not send one that %s",
+    (state) => {
+      const view = auto({ state, failure_code: "commit_wallet_gas_limit" });
+      expect(signingTrouble(view)).toBe("refused");
+      expect(commitReason(view.failure_code)).toBe(
+        "Aomi paid all the gas it does in a day.",
+      );
+      expect(
+        signingTrouble(auto({ state, failure_code: "commit_expired" })),
+      ).toBeUndefined();
+    },
+  );
 
   it("is nothing for a commit the person signs", () => {
     expect(

@@ -17,6 +17,7 @@
  * `text`.
  */
 import type { CommitView } from "../commits";
+import type { components } from "../generated/agent-v1/types";
 import { asRecord, numberOrNull, responseReader } from "../internal/record";
 import type { AomiHttpMethod, AomiRequestOptions } from "../types";
 import { walletRequest, type RequestResponse } from "./wallets";
@@ -186,12 +187,7 @@ export type AomiProtectionSubmit = {
 };
 
 /** Why the owner signs this trade; a tap is not enough. */
-export type AomiOwnerSign = {
-  signer: string;
-  name: string | null;
-  chain: string;
-  text: string;
-};
+export type AomiOwnerSign = components["schemas"]["CommitOwnerSign"];
 
 /** The commit after the signature, or the next thing to sign (a flash loan has two). */
 export type AomiOwnerSignAnswer =

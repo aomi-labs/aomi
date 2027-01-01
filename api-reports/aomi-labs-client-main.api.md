@@ -1498,12 +1498,7 @@ export type AomiOptions = (AomiManagedAuthOptions | (AomiConnectionOptions & {
 })) & AomiExecutionOptions;
 
 // @public
-export type AomiOwnerSign = {
-    signer: string;
-    name: string | null;
-    chain: string;
-    text: string;
-};
+export type AomiOwnerSign = components["schemas"]["CommitOwnerSign"];
 
 // @public
 export type AomiOwnerSignAnswer = {
@@ -1934,6 +1929,9 @@ export type AomiRequestQueryValue = string | number | boolean | readonly (string
 
 // @public
 export type AomiRuleAccess = "run" | "ask";
+
+// @public
+export type AomiRuleAccessCheck = AomiCommitRules["access"][number];
 
 // @public
 export type AomiRuleAccessCover = {
@@ -3020,6 +3018,9 @@ export type CommitPresentation = {
     onChain?: OnChainOutcome;
 };
 
+// @public
+export const commitReason: (code?: string | null) => string | undefined;
+
 // @public (undocumented)
 export type CommitRecoveryRecord = {
     clientRequestId: string;
@@ -3086,9 +3087,7 @@ export type CommitSubmissionPhase = "preparing" | "switching_chain" | "awaiting_
 export type CommitTransport = components["schemas"]["CommitTransport"];
 
 // @public (undocumented)
-export type CommitView = components["schemas"]["CommitView"] & {
-    owner_sign?: AomiOwnerSign;
-};
+export type CommitView = components["schemas"]["CommitView"];
 
 // @public (undocumented)
 export type CommitWalletAttemptOutcome = components["schemas"]["CommitWalletAttemptOutcome"];
@@ -3467,6 +3466,9 @@ export function isAgentSlug(value: string): boolean;
 
 // @public
 export function isAomiError(error: unknown, code?: string): error is AomiError;
+
+// @public
+export const isAomiSigning: (view: CommitView) => boolean;
 
 // @public
 export function isLinkCode(value: unknown): value is string;
@@ -4567,7 +4569,7 @@ export type SignableCommit = components["schemas"]["SignableCommit"];
 export function signatureLines(signatures: readonly AomiPackageSignature[]): string[];
 
 // @public
-export type SigningTrouble = "no_gas" | "no_sol" | "no_key" | "unsignable" | "slow";
+export type SigningTrouble = "no_gas" | "no_sol" | "no_key" | "unsignable" | "refused" | "retrying" | "slow";
 
 // @public (undocumented)
 export function signingTrouble(view: CommitView, now?: number): SigningTrouble | undefined;

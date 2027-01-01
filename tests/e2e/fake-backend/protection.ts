@@ -917,9 +917,80 @@ export const tradePayload = (
   id: string,
   validFor = 600,
 ): AomiToSignNow => ({
-  step: id,
+  step: "trade",
   signer,
   chain,
   valid_until: seconds() + validFor,
   payload: payloadFor(chain, signer, id, ["One trade"]),
 });
+
+/**
+ * A trade only its owner's wallet can sign, as the server keeps it: each
+ * `prepare` makes it again and moves the commit's version on, and the version
+ * their card had stays good until the card says something else.
+ */
+export class FakeOwnerTrade {
+  private made = 0;
+  private asked?: { seen: number; ask: AomiToSignNow };
+  private answer?: string;
+
+  constructor(
+    readonly ref: string,
+    /** How many signatures it takes. */
+    private left = 1,
+    /** How long each has, in seconds: a Solana blockhash is good for less. */
+    private lives?: number,
+  ) {}
+
+  private seen(version: number, now: number) {
+    if (version > now || version < (this.asked?.seen ?? now))
+      refuse(409, "commit_version_conflict");
+  }
+  /** The card says something else: what was made for it is gone. */
+  moved() {
+    this.asked = undefined;
+  }
+
+  prepare(
+    sign: { chain: string; signer: string },
+    version: number,
+    now: number,
+  ): AomiToSignNow {
+    this.seen(version, now);
+    const solana = familyOf(sign.chain) === "solana";
+    const ask = tradePayload(
+      sign.chain,
+      sign.signer,
+      `${this.ref}:${++this.made}`,
+      this.lives ?? (solana ? 50 : 600),
+    );
+    this.asked = { seen: this.asked?.seen ?? now, ask };
+    return ask;
+  }
+
+  /** What to sign next, `sent` once it is all signed, or nothing for a no. */
+  async submit(
+    version: number,
+    now: number,
+    result: AomiSignResult,
+  ): Promise<AomiToSignNow | "sent" | undefined> {
+    const answer = JSON.stringify(result);
+    if (this.answer)
+      return this.answer === answer
+        ? "sent"
+        : refuse(409, "commit_version_conflict");
+    this.seen(version, now);
+    if (result.kind === "rejected") return undefined;
+    const { asked } = this;
+    if (!asked || asked.ask.valid_until <= seconds())
+      return refuse(409, "commit_owner_signature_expired");
+    const { chain, signer, payload } = asked.ask;
+    if (!(await signed(payload, signer, result)))
+      return familyOf(chain) === "solana"
+        ? refuse(409, "commit_version_conflict")
+        : refuse(422, "commit_owner_signature_invalid");
+    if (--this.left) return this.prepare({ chain, signer }, version, now);
+    this.answer = answer;
+    return "sent";
+  }
+}

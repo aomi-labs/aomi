@@ -1078,6 +1078,41 @@ describe("CommitSignPanel · approvals", () => {
     expect(signTransaction).not.toHaveBeenCalled();
   });
 
+  it("says that Aomi tries one again that runs by itself", async () => {
+    const { handle, writes } = await open(
+      parked({
+        state: "needs_signature",
+        can_approve: false,
+        approval: null,
+        failure_code: "commit_rpc_unavailable",
+      }),
+    );
+    render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
+    expect(
+      await screen.findByRole("button", { name: "Trying again" }),
+    ).toHaveProperty("disabled", true);
+    expect(screen.getByText("The network doesn’t answer.")).toBeTruthy();
+    expect(screen.getByText("Nothing was sent yet.")).toBeTruthy();
+    expect(screen.queryByText("To sign")).toBeNull();
+    expect(writes).toHaveLength(0);
+  });
+
+  it("names why one that runs by itself failed", async () => {
+    const { handle } = await open(
+      parked({
+        state: "failed",
+        can_approve: false,
+        approval: null,
+        failure_code: "commit_wallet_gas_limit",
+      }),
+    );
+    render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
+    expect(
+      await screen.findByText("Aomi paid all the gas it does in a day."),
+    ).toBeTruthy();
+    expect(screen.getByText("Nothing was sent")).toBeTruthy();
+  });
+
   it("says when signing an approved commit is slow", async () => {
     const waiting = parked({
       state: "needs_signature",
@@ -1191,6 +1226,7 @@ describe("CommitSignPanel · approvals", () => {
               raise: { limit: "uni", amount: "270" },
             },
           ],
+          access: [],
           checks: [
             {
               limit: "uni",
