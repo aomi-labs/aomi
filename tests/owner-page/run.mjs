@@ -1,5 +1,6 @@
 // Runs the page outside Aomi on local copies of Base and Solana:
 //   node tests/owner-page/run.mjs [evm|solana]
+// BASE_RPC and SOLANA_RPC name other servers to copy from.
 // It needs anvil (Foundry) and surfpool, on the path or as ANVIL and SURFPOOL.
 // Both copies are started here and stopped again. Nothing is sent to a real
 // network; the copies only read from it.
@@ -40,10 +41,14 @@ const COPIES = {
 };
 
 async function start({ url, program, args, ready }) {
-  const copy = spawn(program, args, { stdio: "ignore" });
+  const copy = spawn(program, args, { stdio: ["ignore", "ignore", "pipe"] });
+  let last = "";
+  copy.stderr.on("data", (text) => (last = `${last}${text}`.slice(0, 300)));
   const gone = new Promise((_, fail) => {
     copy.on("error", fail);
-    copy.on("exit", (code) => fail(new Error(`${program} stopped: ${code}`)));
+    copy.on("exit", (code) =>
+      fail(new Error(`${program} stopped: ${code}\n${last}`)),
+    );
   });
   gone.catch(() => undefined);
   const answers = async () => {
@@ -55,8 +60,16 @@ async function start({ url, program, args, ready }) {
       }
     }
   };
+  // Surfpool can outlive a polite question. There is nothing to save.
+  const stop = () => copy.kill("SIGKILL");
+  process.on("exit", stop);
   const block = await Promise.race([answers(), gone]);
-  return { block, stop: () => copy.kill() };
+  return { block, stop };
+}
+
+// However this ends, the copies end with it.
+for (const signal of ["SIGINT", "SIGTERM"]) {
+  process.on(signal, () => process.exit(1));
 }
 
 const asked = process.argv.slice(2);

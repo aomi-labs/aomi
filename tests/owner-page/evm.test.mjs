@@ -679,7 +679,6 @@ test("says that money left only when the balance went down", async () => {
 
 test("doesn't run inside another page", async () => {
   const page = await at.browser.newPage();
-  await page.goto("about:blank");
   await page.setContent(`<iframe src="${at.url}"></iframe>`);
   const inside = page.frameLocator("iframe");
   await inside.locator("body", { hasText: "in its own tab" }).waitFor();
