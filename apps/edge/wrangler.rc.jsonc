@@ -30,13 +30,15 @@
   "durable_objects": { "bindings": [{ "name": "RC_OIDC_REPLAY", "class_name": "RcReplayStore" }] },
   "migrations": [{ "tag": "rc-replay-1", "new_sqlite_classes": ["RcReplayStore"] }],
   "ratelimits": [
-    { "name": "OPENING_LIMIT", "namespace_id": "1103", "simple": { "limit": 2, "period": 60 } },
     { "name": "RUN_LIMIT_ANONYMOUS", "namespace_id": "1101", "simple": { "limit": 10, "period": 60 } },
     { "name": "RUN_LIMIT_SIGNED_IN", "namespace_id": "1102", "simple": { "limit": 20, "period": 60 } }
   ],
-  // The Task discovery challenge cache. Once a namespace exists, bind it here
-  // as EDGE_CACHE; the Worker falls back to an in-isolate cache without it.
-  // "kv_namespaces": [{ "binding": "EDGE_CACHE", "id": "" }],
+  // The onboarding stories and the JWKS cache. A deploy swaps in EDGE_CACHE_ID,
+  // the environment's KV namespace. Without one it drops the binding and the cron.
+  "kv_namespaces": [{ "binding": "EDGE_CACHE", "id": "local" }],
+  // Research onboarding stories (src/portal/opening.ts). Placement does not
+  // apply to cron runs, so they share no caches.default with visitors.
+  "triggers": { "crons": ["*/20 * * * *"] },
   // No committed vars: constants live in code, per-environment values come
   // from scripts/deploy.mjs and secrets from aomi-labs/release's deploy pipeline.
   "vars": {},
@@ -45,7 +47,8 @@
     "dev": {
       "main": "src/dev.ts",
       "version_metadata": { "binding": "CF_VERSION_METADATA" },
-      "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "local" }]
+      "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "local" }],
+      "kv_namespaces": [{ "binding": "EDGE_CACHE", "id": "local" }]
     }
   }
 }

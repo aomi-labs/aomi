@@ -1094,40 +1094,6 @@ test("wallet login returns the same thread to vertical chat without replaying th
   }
 });
 
-test("an ended batch shows at once and changes only after the visitor leaves it", async ({
-  page,
-  widget,
-}) => {
-  const asked: string[] = [];
-  await page.route("**/api/onboarding*", (route) => {
-    const { search } = new URL(route.request().url());
-    asked.push(search);
-    const [card] = suggestions;
-    const label = search ? "Earlier story" : "New story";
-    return route.fulfill({
-      headers: search ? { "X-Aomi-Stale": "1" } : {},
-      json: {
-        suggestions: [{ ...card, label, prompt: `${label}?` }],
-        expiresAt: new Date(Date.now() + 900_000).toISOString(),
-      },
-    });
-  });
-  const answered = page.waitForResponse((r) =>
-    r.url().endsWith("/api/onboarding"),
-  );
-  await page.reload();
-  await widget.ready();
-  await answered;
-  const headline = page.locator(".aomi-guided-headline");
-  await expect(headline).toHaveText("Earlier story");
-  expect(asked).toEqual(["?allowStale=1", ""]);
-  await widget.sendAndSettle("My own question");
-  await at(page, 1);
-  await button(page, "Back").click();
-  await expect(headline).toHaveText("New story");
-  expect(asked).toHaveLength(2);
-});
-
 test("a guest allowance refusal offers authentication without retrying the rejected turn", async ({
   page,
   widget,
