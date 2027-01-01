@@ -6,9 +6,10 @@ import {
   waitFor,
 } from "@testing-library/react";
 import type { ToolCallMessagePart } from "@assistant-ui/react";
-import type {
-  SessionAction as Action,
-  UserInputRequest,
+import {
+  AomiApiError,
+  type SessionAction as Action,
+  type UserInputRequest,
 } from "@aomi-labs/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -18,6 +19,7 @@ const runtimeState = vi.hoisted(() => ({
   actionAttempts: new Map(),
   respondToAction: vi.fn(async () => undefined),
   rejectAction: vi.fn(async () => undefined),
+  refreshThread: vi.fn(async () => undefined),
 }));
 
 const searchTokens = vi.hoisted(() => vi.fn());
@@ -1192,6 +1194,37 @@ describe("Full-page guest controls", () => {
       click("Delete");
       expect(screen.queryByRole("alert")).toBeNull();
       expect(last()).toBeEnabled();
+    });
+
+    it("sends an amount again only when asked, and reads the chat again on a conflict", async () => {
+      const fail = (status: number, code: string) =>
+        runtimeState.respondToAction.mockRejectedValueOnce(
+          new AomiApiError(status, code, code.replaceAll("_", " ")),
+        );
+      ask({});
+      type("2", "5");
+      fail(502, "agent_request_failed");
+      fireEvent.click(last());
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent("That didn’t go through. Try again.");
+      expect(runtimeState.respondToAction).toHaveBeenCalledTimes(1);
+      expect(runtimeState.refreshThread).not.toHaveBeenCalled();
+
+      fail(409, "action_conflict");
+      fireEvent.click(last());
+      await waitFor(() => expect(last()).toBeEnabled());
+      expect(runtimeState.refreshThread).toHaveBeenCalledTimes(1);
+
+      fail(422, "invalid_action");
+      fireEvent.click(last());
+      expect(await screen.findByText("invalid action")).toBeVisible();
+
+      fireEvent.click(last());
+      await waitFor(() =>
+        expect(runtimeState.respondToAction).toHaveBeenCalledTimes(4),
+      );
+      reply({ size: "25" });
+      expect(screen.queryByRole("alert")).toBeNull();
     });
 
     it("has a point for a small limit and stops after the token's decimals", async () => {
