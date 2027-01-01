@@ -114,6 +114,21 @@ describe("which transactions", () => {
     expect(moving(range.contract!, range.id!)).toBe(true);
     expect(moving(range.contract!, "7")).toBe(false);
     expect(moving("0x" + "9".repeat(40))).toBe(false);
+    // Its own NFT settles it, whatever funded the deposit.
+    expect(
+      keep!({
+        ...deposit,
+        moves: [
+          ...deposit.moves!,
+          {
+            direction: "in",
+            amount: "1",
+            token: range.contract!,
+            token_id: range.id!,
+          },
+        ],
+      }),
+    ).toBe(true);
   });
 
   it("has none for a trade or anything on an exchange", () => {
@@ -175,6 +190,26 @@ it("says only what happened among one app's rows", async () => {
   expect(first).toHaveTextContent(/^Deposited−250 USDC/);
   expect(first).not.toHaveTextContent("MetaMask");
   expect(second).toHaveTextContent(/^ApprovedUnlimited USDC/);
+});
+
+it("shows the approval of its own token, not of another in the transaction", async () => {
+  const usdc = view.tokens.find((group) => group.symbol === "USDC")!;
+  read.mockResolvedValue(
+    page([
+      {
+        ...deposit,
+        kind: "approve",
+        title: "Approved 2 tokens",
+        moves: [],
+        approvals: [
+          { token: "0x1", spender: "0x2", symbol: "DAI", amount: "7" },
+          { token: "0x3", spender: "0x2", symbol: "USDC", unlimited: true },
+        ],
+      },
+    ]),
+  );
+  show({ scope: tokenHistory(usdc)! });
+  expect((await rows())[0]).toHaveTextContent("Unlimited");
 });
 
 it("narrows to the picked wallet and reads on until it has some of its own", async () => {

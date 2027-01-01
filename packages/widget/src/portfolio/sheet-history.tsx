@@ -68,7 +68,9 @@ function Row({
   const move: WalletTransactionMove | undefined = asset
     ? tx.moves?.find((item) => asset.is(tx.chain, item))
     : headline(tx)[0];
-  const approval = move ? undefined : tx.approvals?.[0];
+  const approval = move
+    ? undefined
+    : tx.approvals?.find((item) => !asset || asset.is(tx.chain, item));
   const sign = move?.direction === "in" ? "+" : "−";
   return (
     <button

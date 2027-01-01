@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import type { PortfolioDetails, PortfolioPerp } from "@aomi-labs/client";
+import type {
+  PortfolioDetails,
+  PortfolioPerp,
+  WalletTransaction,
+} from "@aomi-labs/client";
 import {
   cleanup,
   fireEvent,
@@ -7,6 +11,7 @@ import {
   screen,
   within,
 } from "@testing-library/react";
+import { deposit } from "@/test/history";
 import { holdings as response } from "@/test/holdings";
 import { portfolioView, positionGroups, positionTitle } from "./model";
 import { FIXTURE_WALLETS } from "@/test/portfolio";
@@ -17,11 +22,13 @@ import {
   requestCapabilityMention,
 } from "@/composer/capability-composer/model";
 
-const noHistory = vi.hoisted(() => async () => ({
-  transactions: [],
-  chains: [],
-  hidden_spam: 0,
-}));
+const noHistory = vi.hoisted(() =>
+  vi.fn(async () => ({
+    transactions: [] as WalletTransaction[],
+    chains: [],
+    hidden_spam: 0,
+  })),
+);
 vi.mock("./portfolio-context", () => ({
   usePortfolio: () => ({ transactions: noHistory, updating: false }),
 }));
@@ -140,6 +147,40 @@ describe("position sheet", () => {
     );
     click("Back to holdings");
     expect(screen.getByRole("button", { name: /^Safe/ })).toHaveFocus();
+  });
+
+  it("keeps the history on the only holder when a refresh adds another", async () => {
+    const other = {
+      ...changed(aave, { key: "other" }),
+      wallet: FIXTURE_WALLETS[1]!,
+      address: FIXTURE_WALLETS[1]!.addresses[0]!,
+    };
+    noHistory.mockResolvedValueOnce({
+      transactions: [
+        { ...deposit, wallet: aave.address },
+        { ...deposit, hash: "0x9", wallet: other.address },
+      ],
+      chains: [],
+      hidden_spam: 0,
+    });
+    const onSeeAll = vi.fn();
+    const sheet = (rows: Row[]) => (
+      <MarketSheet
+        group={positionGroups(rows)[0]!}
+        names={names}
+        details={async () => ({})}
+        wallets={FIXTURE_WALLETS}
+        onSeeAll={onSeeAll}
+        onAsk={vi.fn()}
+        onClose={vi.fn()}
+      />
+    );
+    const { rerender } = render(sheet([aave]));
+    expect(await screen.findAllByTestId("sheet-history-row")).toHaveLength(2);
+    rerender(sheet([aave, other]));
+    expect(screen.getAllByTestId("sheet-history-row")).toHaveLength(1);
+    click("See all");
+    expect(onSeeAll).toHaveBeenCalledWith("Aave", aave.wallet.id);
   });
 });
 

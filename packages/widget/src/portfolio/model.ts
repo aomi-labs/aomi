@@ -1340,8 +1340,13 @@ export type HistoryScope = {
   filter: Omit<HistoryFilter, "wallets">;
   /** What the API's filters cannot tell apart. */
   keep?: (tx: WalletTransaction) => boolean;
-  /** A token's list: whether a move is of that token. */
-  asset?: { is: (chain: string, move: WalletTransactionMove) => boolean };
+  /** A token's list: whether a move or an approval is of that token. */
+  asset?: {
+    is: (
+      chain: string,
+      item: Pick<WalletTransactionMove, "token" | "symbol">,
+    ) => boolean;
+  };
   /** What the History tab searches for to show the same and more. */
   search: string;
 };
@@ -1367,9 +1372,9 @@ export function tokenHistory(
       token: listed ? token.symbol! : token.address,
     },
     asset: {
-      is: (on, move) =>
-        own.has(`${on}/${move.token ?? "native"}`.toLowerCase()) ||
-        (listed && move.symbol === token.symbol),
+      is: (on, item) =>
+        own.has(`${on}/${item.token ?? "native"}`.toLowerCase()) ||
+        (listed && item.symbol === token.symbol),
     },
     search: listed ? token.symbol! : token.address,
   };
@@ -1398,11 +1403,16 @@ export function positionHistory(
   const assets = new Set(legs.map((leg) => addressKey(leg.asset)));
   return {
     ...scope({ address: contract }),
-    keep: (tx) =>
-      [...(tx.moves ?? []), ...(tx.approvals ?? [])].every((item) =>
-        "token_id" in item && item.token_id
-          ? item.token_id === id
-          : !item.token || assets.has(addressKey(item.token)),
-      ),
+    keep: ({ moves = [], approvals = [] }) => {
+      const nfts = moves.filter(
+        ({ token, token_id }) =>
+          token_id && token && addressKey(token) === addressKey(contract),
+      );
+      // Moving its own NFT is enough, whatever else moved with it.
+      if (nfts.length) return nfts.some((move) => move.token_id === id);
+      return [...moves, ...approvals].every(
+        ({ token }) => !token || assets.has(addressKey(token)),
+      );
+    },
   };
 }

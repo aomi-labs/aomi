@@ -271,6 +271,10 @@ export function MarketSheet({
   } | null>(wallets.length === 1 ? { key: first.position.key } : null);
   const member = wallets.find((row) => row.position.key === selected?.key);
   const picked = !!selected && (!member || wallets.length > 1);
+  // A refresh can add a holder beside the only one, which stays picked.
+  const pickedWallet = picked
+    ? (selected.walletId ?? member?.wallet.id)
+    : undefined;
   const rows = member ? [member] : wallets;
   const ask: AskPosition = (targets, text) =>
     onAsk(targets, text, member ? selected?.walletId : undefined);
@@ -317,11 +321,9 @@ export function MarketSheet({
             <SheetHistory
               scope={scope}
               wallets={inView}
-              picked={picked ? selected.walletId : undefined}
+              picked={pickedWallet}
               sole={wallets.length === 1 ? first.wallet.id : undefined}
-              onSeeAll={() =>
-                onSeeAll(scope.search, picked ? selected.walletId : undefined)
-              }
+              onSeeAll={() => onSeeAll(scope.search, pickedWallet)}
               onClose={onClose}
             />
           ) : (

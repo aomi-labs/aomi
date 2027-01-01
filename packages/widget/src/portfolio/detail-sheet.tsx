@@ -21,6 +21,7 @@ import {
 } from "@/ui/aomi/motion";
 import { SheetPage, SheetStack } from "@/ui/aomi/sheet-stack";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/tooltip";
 
 /** A named part of a column. */
 export function DetailSection({
@@ -263,15 +264,21 @@ export function MoreDetails({
 function DetailsButton({ children }: { children: ReactNode }) {
   return (
     <Popover>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          aria-label="Details"
-          className="text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg data-[state=open]:bg-aomi-hover data-[state=open]:text-aomi-fg flex size-7 shrink-0 items-center justify-center rounded-full transition-colors"
-        >
-          <InfoIcon className="size-4.5" />
-        </button>
-      </PopoverTrigger>
+      <Tooltip>
+        {/* Outermost, so the button carries the popover's state. */}
+        <PopoverTrigger asChild>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              aria-label="Details"
+              className="aomi-icon-trigger text-aomi-muted data-[state=open]:bg-aomi-hover data-[state=open]:text-aomi-fg size-7"
+            >
+              <InfoIcon className="size-4.5" />
+            </button>
+          </TooltipTrigger>
+        </PopoverTrigger>
+        <TooltipContent>Details</TooltipContent>
+      </Tooltip>
       <PopoverContent
         align="end"
         aria-label="Details"
