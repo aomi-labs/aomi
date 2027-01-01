@@ -83,8 +83,6 @@ const DISCONNECTED_SVM_WALLET: SafeSvmWalletState = {
   sendTransaction: undefined,
 };
 
-export const DEFAULT_SVM_ENDPOINT =
-  DEFAULT_SVM_RPC_HTTP_URLS[DEFAULT_SVM_CLUSTER];
 const SVM_AUTOCONNECT_GRACE_MS = 400;
 
 type SvmWalletSource = "external" | "embedded";

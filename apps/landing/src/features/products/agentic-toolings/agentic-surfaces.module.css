@@ -48,7 +48,6 @@
 .sectionHeading h2,
 .labHeading h2,
 .taskHeading h2,
-.harnessCopy h2,
 .finalCta h2 {
   font-family: var(--product-font-display), Georgia, serif;
   font-weight: 450;
@@ -120,146 +119,9 @@
   background: var(--product-bg-muted);
 }
 
-.harnessDiagram {
-  position: relative;
-  display: grid;
-  min-height: 430px;
-  grid-template-columns: 130px 42px minmax(122px, 1fr) 22px 80px 22px 72px;
-  align-items: center;
-  padding: 26px;
-  border: 1px solid
-    color-mix(in srgb, var(--surface-accent) 19%, var(--product-border));
-  border-radius: 28px;
-  background:
-    radial-gradient(
-        circle at 1px 1px,
-        color-mix(in srgb, var(--product-fg-subtle) 24%, transparent) 1px,
-        transparent 0
-      )
-      0 0 / 18px 18px,
-    color-mix(in srgb, var(--product-card) 92%, transparent);
-  box-shadow: 0 30px 90px
-    color-mix(in srgb, var(--surface-accent) 12%, transparent);
-}
-
-.entryColumn {
-  display: grid;
-  gap: 17px;
-}
-
-.entryColumn span,
-.harnessNode,
-.stageNode,
-.signNode {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  border: 1px solid var(--product-border);
-  border-radius: 12px;
-  background: var(--product-card);
-  font-family: var(--product-font-mono), monospace;
-  font-size: 10px;
-  font-weight: 550;
-  letter-spacing: 0.02em;
-  color: var(--product-heading);
-}
-
-.entryColumn span {
-  min-height: 56px;
-  padding: 0 14px;
-}
-
-.entryColumn svg,
-.harnessNode svg,
-.signNode svg {
-  width: 16px;
-  height: 16px;
-  color: var(--surface-accent);
-}
-
-.converge {
-  position: relative;
-  align-self: stretch;
-}
-
-.converge::after {
-  position: absolute;
-  top: 25%;
-  bottom: 25%;
-  left: 49%;
-  width: 1px;
-  content: "";
-  background: color-mix(
-    in srgb,
-    var(--surface-accent) 45%,
-    var(--product-border)
-  );
-}
-
-.converge i {
-  position: absolute;
-  right: 0;
-  left: 0;
-  height: 1px;
-  background: color-mix(
-    in srgb,
-    var(--surface-accent) 45%,
-    var(--product-border)
-  );
-}
-
-.converge i:nth-child(1) {
-  top: 25%;
-}
-.converge i:nth-child(2) {
-  top: 50%;
-}
-.converge i:nth-child(3) {
-  top: 75%;
-}
-
-.harnessNode {
-  min-height: 88px;
-  justify-content: center;
-  padding: 18px;
-  border-color: color-mix(
-    in srgb,
-    var(--surface-accent) 55%,
-    var(--product-border)
-  );
-  background: var(--surface-accent-soft);
-  text-align: center;
-  box-shadow: inset 0 0 0 1px
-    color-mix(in srgb, var(--surface-accent) 8%, transparent);
-}
-
-.stageNode,
-.signNode {
-  min-height: 54px;
-  justify-content: center;
-  padding: 11px;
-}
-
-.signNode {
-  border-color: color-mix(in srgb, #16a34a 45%, var(--product-border));
-  background: color-mix(in srgb, #16a34a 8%, var(--product-card));
-}
-
-.signNode svg {
-  color: #16a34a;
-}
-
-.diagramArrow {
-  width: 17px;
-  height: 17px;
-  justify-self: center;
-  color: var(--product-fg-subtle);
-}
-
 .surfaceSection,
 .setupSection,
 .taskSection,
-.harnessSection,
 .togetherSection,
 .finalCta {
   scroll-margin-top: 74px;
@@ -284,17 +146,13 @@
 
 .sectionHeading h2,
 .labHeading h2,
-.taskHeading h2,
-.harnessCopy h2 {
+.taskHeading h2 {
   max-width: 12ch;
   margin-top: 18px;
   font-size: clamp(44px, 5.4vw, 72px);
 }
 
 .sectionHeading > p,
-.harnessCopy > p,
-.setupCopy > p,
-.taskResult,
 .togetherGrid p {
   font-family: var(--product-font-sans), sans-serif;
   line-height: 1.65;
@@ -305,118 +163,6 @@
   max-width: 390px;
   padding-bottom: 7px;
   font-size: 15px;
-}
-
-.surfaceGrid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin-top: 58px;
-  border-top: 1px solid var(--product-border);
-  border-left: 1px solid var(--product-border);
-}
-
-.surfaceCard {
-  min-height: 430px;
-  padding: 30px;
-  border-right: 1px solid var(--product-border);
-  border-bottom: 1px solid var(--product-border);
-  background: var(--product-card);
-  transition: 180ms ease;
-}
-
-.surfaceCard:hover {
-  position: relative;
-  z-index: 1;
-  background: var(--surface-accent-soft);
-  box-shadow: 0 18px 50px
-    color-mix(in srgb, var(--surface-accent) 9%, transparent);
-  transform: translateY(-3px);
-}
-
-.cardTopline {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-family: var(--product-font-mono), monospace;
-  font-size: 10px;
-  color: var(--product-fg-subtle);
-}
-
-.surfaceIcon {
-  display: grid;
-  width: 48px;
-  height: 48px;
-  place-items: center;
-  border-radius: 14px;
-  background: var(--surface-accent);
-  color: white;
-}
-
-.surfaceIcon svg {
-  width: 20px;
-  height: 20px;
-}
-
-.surfaceCard h3 {
-  margin-top: 30px;
-  font-family: var(--product-font-sans), sans-serif;
-  font-size: 26px;
-  font-weight: 580;
-  letter-spacing: -0.035em;
-}
-
-.surfaceCard > p {
-  min-height: 96px;
-  margin-top: 15px;
-  font-family: var(--product-font-sans), sans-serif;
-  font-size: 15px;
-  line-height: 1.62;
-  color: var(--product-fg);
-}
-
-.bestFor {
-  min-height: 88px;
-  margin-top: 28px;
-  padding-top: 22px;
-  border-top: 1px solid var(--product-border);
-}
-
-.bestFor span,
-.bestFor strong {
-  display: block;
-  font-family: var(--product-font-sans), sans-serif;
-}
-
-.bestFor span {
-  font-size: 10px;
-  font-weight: 650;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--product-fg-subtle);
-}
-
-.bestFor strong {
-  margin-top: 8px;
-  font-size: 13px;
-  font-weight: 550;
-  line-height: 1.5;
-  color: var(--product-heading);
-}
-
-.surfaceCard > a {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 24px;
-  font-family: var(--product-font-sans), sans-serif;
-  font-size: 13px;
-  font-weight: 650;
-  color: var(--surface-accent);
-}
-
-.surfaceCard > a svg {
-  width: 14px;
-  height: 14px;
 }
 
 .setupSection {
@@ -438,8 +184,7 @@
 }
 
 .mainTabs button,
-.clientTabs button,
-.taskTabs button {
+.clientTabs button {
   border: 0;
   font-family: var(--product-font-sans), sans-serif;
   cursor: pointer;
@@ -470,86 +215,6 @@
   border-radius: 24px;
   background: var(--product-card);
   box-shadow: 0 22px 70px color-mix(in srgb, #000 7%, transparent);
-}
-
-.setupCopy {
-  padding: clamp(34px, 5vw, 62px);
-  border-right: 1px solid var(--product-border);
-}
-
-.setupCopy h3 {
-  max-width: 12ch;
-  margin-top: 18px;
-  font-family: var(--product-font-sans), sans-serif;
-  font-size: clamp(27px, 3vw, 40px);
-  font-weight: 560;
-  letter-spacing: -0.045em;
-  line-height: 1.08;
-}
-
-.setupCopy > p:not(.panelEyebrow) {
-  max-width: 440px;
-  margin-top: 22px;
-  font-size: 14px;
-}
-
-.setupFacts,
-.oauthSteps {
-  display: grid;
-  gap: 14px;
-  margin-top: 32px;
-}
-
-.setupFacts li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-family: var(--product-font-sans), sans-serif;
-  font-size: 13px;
-  color: var(--product-heading);
-}
-
-.setupFacts svg {
-  width: 14px;
-  height: 14px;
-  color: #16a34a;
-}
-
-.oauthSteps {
-  list-style: none;
-}
-
-.oauthSteps li {
-  display: grid;
-  grid-template-columns: 28px 1fr;
-  align-items: center;
-  gap: 12px;
-}
-
-.oauthSteps li > span {
-  display: grid;
-  width: 28px;
-  height: 28px;
-  place-items: center;
-  border: 1px solid var(--product-border);
-  border-radius: 50%;
-  font-family: var(--product-font-mono), monospace;
-  font-size: 10px;
-}
-
-.oauthSteps strong {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-family: var(--product-font-sans), sans-serif;
-  font-size: 13px;
-  font-weight: 550;
-}
-
-.oauthSteps svg {
-  width: 14px;
-  height: 14px;
-  color: var(--surface-accent);
 }
 
 .codePanel {
@@ -730,8 +395,7 @@
   background: var(--surface-accent-soft);
 }
 
-.taskPrompt span,
-.taskOwner span {
+.taskPrompt span {
   font-family: var(--product-font-mono), monospace;
   font-size: 9px;
   letter-spacing: 0.14em;
@@ -748,110 +412,12 @@
   color: var(--product-heading);
 }
 
-.taskLab {
-  margin-top: 52px;
-  overflow: hidden;
-  border: 1px solid var(--product-border);
-  border-radius: 22px;
-  background: var(--product-card);
-}
-
-.taskTabs {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  border-bottom: 1px solid var(--product-border);
-}
-
-.taskTabs button {
-  min-height: 58px;
-  border-right: 1px solid var(--product-border);
-  background: transparent;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--product-fg);
-}
-
-.taskTabs button:last-child {
-  border-right: 0;
-}
-
-.taskTabs .activeTaskTab {
-  background: var(--surface-accent-soft);
-  color: var(--surface-accent);
-  box-shadow: inset 0 -2px var(--surface-accent);
-}
-
-.taskOwner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  padding: 20px 26px;
-  border-bottom: 1px solid var(--product-border);
-}
-
-.taskOwner strong {
-  font-family: var(--product-font-sans), sans-serif;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.taskPath {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  padding: 34px 26px 28px;
-}
-
-.taskPath > div {
-  position: relative;
-  min-width: 0;
-  padding-right: 30px;
-}
-
-.taskPath span,
 .togetherGrid article > div > span {
   display: block;
   font-family: var(--product-font-mono), monospace;
   font-size: 9px;
   letter-spacing: 0.1em;
   color: var(--surface-accent);
-}
-
-.taskPath strong {
-  display: block;
-  margin-top: 12px;
-  font-family: var(--product-font-sans), sans-serif;
-  font-size: 13px;
-  font-weight: 580;
-  line-height: 1.4;
-  color: var(--product-heading);
-}
-
-.taskPath i {
-  position: absolute;
-  top: 4px;
-  right: 12px;
-  width: 30px;
-  height: 1px;
-  background: var(--product-border);
-}
-
-.taskPath i::after {
-  position: absolute;
-  top: -2px;
-  right: 0;
-  width: 5px;
-  height: 5px;
-  border-top: 1px solid var(--product-fg-subtle);
-  border-right: 1px solid var(--product-fg-subtle);
-  content: "";
-  transform: rotate(45deg);
-}
-
-.taskResult {
-  padding: 22px 26px 25px;
-  border-top: 1px solid var(--product-border);
-  font-size: 13px;
 }
 
 .taskDocs {
@@ -868,59 +434,6 @@
 .taskDocs svg {
   width: 13px;
   height: 13px;
-}
-
-.harnessSection {
-  padding: clamp(94px, 10vw, 150px) 0;
-  background: #111114;
-  color: white;
-}
-
-.harnessGrid {
-  display: grid;
-  grid-template-columns: minmax(0, 0.82fr) minmax(470px, 1.18fr);
-  gap: clamp(64px, 9vw, 126px);
-  align-items: center;
-}
-
-.harnessCopy .eyebrow {
-  color: var(--surface-accent);
-}
-.harnessCopy h2 {
-  color: white;
-}
-.harnessCopy > p {
-  max-width: 480px;
-  margin-top: 24px;
-  color: #a1a1aa;
-}
-
-.harnessList {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  border-top: 1px solid #2a2a2f;
-  border-left: 1px solid #2a2a2f;
-}
-
-.harnessList li {
-  display: flex;
-  min-height: 92px;
-  align-items: center;
-  gap: 12px;
-  padding: 18px;
-  border-right: 1px solid #2a2a2f;
-  border-bottom: 1px solid #2a2a2f;
-  font-family: var(--product-font-sans), sans-serif;
-  font-size: 13px;
-  line-height: 1.45;
-  color: #d4d4d8;
-}
-
-.harnessList svg {
-  width: 15px;
-  height: 15px;
-  flex: none;
-  color: #4ade80;
 }
 
 .togetherGrid {
@@ -1032,21 +545,6 @@
   .heroCopy h1 {
     max-width: 11ch;
   }
-  .harnessDiagram {
-    width: 100%;
-  }
-  .surfaceGrid {
-    grid-template-columns: 1fr;
-  }
-  .surfaceCard {
-    min-height: 0;
-  }
-  .surfaceCard > p {
-    min-height: 0;
-  }
-  .bestFor {
-    min-height: 0;
-  }
   .togetherGrid {
     grid-template-columns: repeat(2, 1fr);
   }
@@ -1055,8 +553,7 @@
 @media (max-width: 820px) {
   .sectionHeading,
   .labHeading,
-  .taskHeading,
-  .harnessGrid {
+  .taskHeading {
     grid-template-columns: 1fr;
   }
 
@@ -1066,40 +563,8 @@
   .setupPanel {
     grid-template-columns: 1fr;
   }
-  .setupCopy {
-    border-right: 0;
-    border-bottom: 1px solid var(--product-border);
-  }
   .codePanel {
     min-height: 430px;
-  }
-  .taskPath {
-    grid-template-columns: 1fr;
-    gap: 20px;
-  }
-  .taskPath > div {
-    padding: 0 0 20px 34px;
-  }
-  .taskPath span {
-    position: absolute;
-    left: 0;
-  }
-  .taskPath strong {
-    margin-top: 0;
-  }
-  .taskPath i {
-    top: 22px;
-    right: auto;
-    bottom: -4px;
-    left: 5px;
-    width: 1px;
-    height: auto;
-  }
-  .taskPath i::after {
-    display: none;
-  }
-  .harnessList {
-    grid-template-columns: 1fr;
   }
 }
 
@@ -1113,35 +578,11 @@
   .heroCopy h1 {
     font-size: clamp(47px, 14vw, 64px);
   }
-  .harnessDiagram {
-    min-height: 0;
-    grid-template-columns: 1fr;
-    gap: 12px;
-    padding: 20px;
-  }
-  .entryColumn {
-    gap: 10px;
-  }
-  .converge,
-  .diagramArrow {
-    display: none;
-  }
-  .harnessNode,
-  .stageNode,
-  .signNode {
-    min-height: 58px;
-  }
-  .surfaceCard {
-    padding: 24px;
-  }
   .mainTabs {
     width: 100%;
   }
   .setupPanel {
     border-radius: 17px;
-  }
-  .setupCopy {
-    padding: 28px 24px;
   }
   .codePanel {
     min-height: 470px;
@@ -1164,10 +605,6 @@
     bottom: 16px;
     left: 16px;
   }
-  .taskOwner {
-    align-items: flex-start;
-    flex-direction: column;
-  }
   .togetherGrid {
     grid-template-columns: 1fr;
   }
@@ -1178,7 +615,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .primaryButton,
-  .surfaceCard,
   .finalActions a,
   .mainTabs::before {
     transition: none;
@@ -1210,7 +646,7 @@
   width: var(--landing-page-width);
 }
 
-/* Grid ground, matching .fintechHero / .tradingHero and /products/rest-apis
+/* Grid ground, matching .fintechHero and /products/rest-apis
    so every hero in the system stands on the same paper. */
 .marketingTokens .hero {
   background:
@@ -1315,19 +751,12 @@
   color: #0d1b29;
 }
 
-.marketingTokens .harnessDiagram {
-  border-radius: 0;
-  box-shadow: 0 32px 90px rgba(35, 63, 87, 0.15);
-}
-
-.marketingTokens .surfaceGrid,
 .marketingTokens .togetherGrid {
   gap: 1px;
   border: 1px solid var(--landing-border);
   background: var(--landing-border);
 }
 
-.marketingTokens .surfaceCard,
 .marketingTokens .togetherGrid article {
   border: 0;
   border-radius: 0;
@@ -1342,12 +771,9 @@
 
 .marketingTokens .heroCopy h1,
 .marketingTokens .finalCta h2,
-.marketingTokens .harnessCopy h2,
 .marketingTokens .labHeading h2,
 .marketingTokens .sectionHeading h2,
 .marketingTokens .taskHeading h2,
-.marketingTokens .setupCopy h3,
-.marketingTokens .surfaceCard h3,
 .marketingTokens .togetherGrid h3 {
   font-family: var(--landing-serif);
   font-weight: 700;
@@ -1361,7 +787,6 @@
 }
 
 .marketingTokens .finalCta h2,
-.marketingTokens .harnessCopy h2,
 .marketingTokens .labHeading h2,
 .marketingTokens .sectionHeading h2,
 .marketingTokens .taskHeading h2 {
@@ -1370,8 +795,6 @@
   line-height: var(--landing-h2-lh);
 }
 
-.marketingTokens .setupCopy h3,
-.marketingTokens .surfaceCard h3,
 .marketingTokens .togetherGrid h3 {
   font-size: var(--landing-h3);
   letter-spacing: 0;
@@ -1397,7 +820,6 @@
 }
 
 .marketingTokens .finalCta h2,
-.marketingTokens .harnessCopy h2,
 .marketingTokens .labHeading h2,
 .marketingTokens .sectionHeading h2,
 .marketingTokens .taskHeading h2 {
@@ -1405,20 +827,11 @@
   text-wrap: balance;
 }
 
-.marketingTokens .setupCopy h3,
-.marketingTokens .surfaceCard h3,
 .marketingTokens .togetherGrid h3 {
   max-width: 28ch;
 }
 
-.marketingTokens .surfaceCard:hover {
-  background: var(--product-card);
-  box-shadow: none;
-  transform: none;
-}
-
-.marketingTokens .primaryButton:hover,
-.marketingTokens .finalPrimary:hover {
+.marketingTokens .primaryButton:hover {
   transform: none;
 }
 
@@ -2081,19 +1494,14 @@
 .marketingTokens .surfaceSection,
 .marketingTokens .togetherSection,
 .marketingTokens .setupSection,
-.marketingTokens .taskSection,
-.marketingTokens .harnessSection {
+.marketingTokens .taskSection {
   padding-top: 64px;
   padding-bottom: 64px;
 }
 
 /* marketing body copy: match the hero support paragraph (16.5px / 1.65) */
 .marketingTokens .sectionHeading > p,
-.marketingTokens .harnessCopy > p,
-.marketingTokens .setupCopy > p,
-.marketingTokens .surfaceCard > p,
 .marketingTokens .flowNode > p,
-.marketingTokens .taskResult,
 .marketingTokens .togetherGrid p {
   font-size: var(--landing-lead);
   line-height: var(--landing-lead-lh);
@@ -2117,7 +1525,6 @@
   font-size: var(--landing-body);
 }
 
-.marketingTokens .bestFor span,
 .marketingTokens .flowBestFor span,
 .marketingTokens .flowIndex,
 .marketingTokens .taskPrompt span,
@@ -2359,10 +1766,6 @@
   max-width: 14ch;
 }
 
-.marketingTokens .taskResult {
-  padding-inline: 0;
-}
-
 @media (max-width: 900px) {
   .marketingTokens .matrixRow {
     grid-template-columns: 1fr;
@@ -2422,9 +1825,7 @@
 }
 
 .marketingTokens .primaryButton,
-.marketingTokens .secondaryButton,
-.marketingTokens .finalPrimary,
-.marketingTokens .finalSecondary {
+.marketingTokens .secondaryButton {
   min-height: var(--landing-btn-h);
   padding: var(--landing-btn-pad);
   font-size: var(--landing-btn);

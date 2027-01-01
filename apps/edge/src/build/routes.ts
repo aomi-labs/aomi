@@ -4,8 +4,8 @@
  * operate control-plane families (over the `@aomi-labs/internal` manager
  * client), the release API (a raw proxy, see `releases.ts`) and builder API
  * key management. Anything not listed here passes
- * through to the Vercel Build package unchanged: the build sandbox, integrations
- * and the local-only helpers.
+ * through to the Vercel Build package unchanged: integrations and the
+ * local-only helpers.
  *
  * A request presenting a builder API key is served only by the `endpoint()`
  * and release routes, whose manager calls carry the key's builder bearer. Every other

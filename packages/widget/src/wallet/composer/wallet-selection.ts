@@ -42,18 +42,6 @@ export type WalletSelectionStorage = Pick<
   "getItem" | "setItem" | "removeItem"
 >;
 
-export function browserWalletSelectionStorage():
-  | WalletSelectionStorage
-  | undefined {
-  try {
-    return globalThis.localStorage;
-  } catch {
-    // Sandboxed and privacy-restricted browsers may throw while reading the
-    // localStorage property itself, before any storage method is called.
-    return undefined;
-  }
-}
-
 function storageKey(accountId: string, family: WalletFamily): string {
   return `${STORAGE_PREFIX}:${accountId}:${family}`;
 }

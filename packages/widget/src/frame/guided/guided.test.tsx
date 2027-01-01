@@ -3,7 +3,12 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { placeOf, turnTo } from "./dial";
 import { drawingOf } from "./pictures";
-import { GuidedOutcome, GuidedStories, GuidedWorking } from "./index";
+import {
+  GuidedChoice,
+  GuidedOutcome,
+  GuidedStories,
+  GuidedWorking,
+} from "./index";
 import { seriesOf, type GuidedVisual, type Reading } from "./series";
 import type { Box, View } from "./canvas";
 import { spread, waitingTrail } from "./trail";
@@ -12,7 +17,10 @@ beforeEach(() => {
   vi.stubGlobal("matchMedia", () => ({ matches: true }));
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 const reading = (value: string, hours = 0, unit = "pct"): Reading => ({
   subject: "BTC",
@@ -249,4 +257,33 @@ it("shows a lone reading under the pearl, and nothing in place of missing data",
   expect(screen.getByRole("region", { name: "Wait" })).toHaveTextContent(
     "It fell.",
   );
+});
+
+it("draws five choices as keys only on a wide, tall page", () => {
+  const pictureOn = (width: number, height: number, count = 5) => {
+    vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(width);
+    vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(height);
+    const { container, unmount } = render(
+      <div className="aomi-guided-page">
+        <GuidedChoice
+          question="What is your main goal?"
+          choices={Array.from({ length: count }, (_, index) => ({
+            id: String(index),
+            label: `Goal ${index}`,
+          }))}
+          onPick={vi.fn()}
+          disabled={false}
+        />
+      </div>,
+    );
+    expect(screen.getAllByRole("button")).toHaveLength(count);
+    const kind = container.querySelector("section")!.dataset.kind;
+    unmount();
+    return kind;
+  };
+  expect(pictureOn(1280, 720)).toBe("keys");
+  expect(pictureOn(1280, 640)).toBe("list");
+  expect(pictureOn(390, 844)).toBe("list");
+  expect(pictureOn(1440, 900, 6)).toBe("list");
+  expect(pictureOn(390, 844, 4)).toBe("keys");
 });

@@ -372,8 +372,7 @@
 
 /* ---------- command blocks ---------- */
 
-/* Same glass language as .installCommand in marketing.module.css, widened to
-   hold several lines of shell. */
+/* A glass panel that holds several lines of shell. */
 .commandBlock {
   display: grid;
   gap: 4px;
@@ -526,8 +525,8 @@
   color: currentColor;
 }
 
-/* Separator as its own element rather than a pseudo on the anchor, matching
-   the `.teams i` idiom in marketing.module.css, so it stays outside the link. */
+/* Separator as its own element rather than a pseudo on the anchor,
+   so it stays outside the link. */
 .cardLinks i {
   width: 3px;
   height: 3px;
@@ -865,14 +864,6 @@ pre.taskCode code {
   font-family: inherit;
   font-size: inherit;
   line-height: inherit;
-}
-
-.taskCodeKeyword {
-  color: #9cc4f0;
-}
-
-.taskCodeString {
-  color: #8ed4b4;
 }
 
 .taskActions {

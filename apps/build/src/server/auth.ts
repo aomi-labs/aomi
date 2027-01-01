@@ -2,7 +2,6 @@ import "@tanstack/react-start/server-only";
 
 import { GITHUB_VISIBILITY_GRANT_COOKIE } from "@aomi-labs/account/build-session";
 import { cookieWriteAllowed } from "@aomi-labs/account/csrf";
-import { anonymousBuildAllowed } from "@/server/env";
 import {
   type GitHubCliScope,
   type GitHubSession,
@@ -12,9 +11,6 @@ import {
 
 type AuthResult =
   | { session: GitHubSession; visibilityGrant: string | null }
-  | { response: Response };
-type AnonymousAuthResult =
-  | { session: GitHubSession | null }
   | { response: Response };
 
 function visibilityGrantFromRequest(req: Request): string | null {
@@ -29,22 +25,10 @@ function visibilityGrantFromRequest(req: Request): string | null {
   return value || null;
 }
 
-export function authorize(
-  req: Request,
-  options: { write?: boolean; cliScope?: GitHubCliScope; allowAnon: true },
-): Promise<AnonymousAuthResult>;
-export function authorize(
-  req: Request,
-  options?: { write?: boolean; cliScope?: GitHubCliScope },
-): Promise<AuthResult>;
 export async function authorize(
   req: Request,
-  options: {
-    write?: boolean;
-    cliScope?: GitHubCliScope;
-    allowAnon?: boolean;
-  } = {},
-): Promise<AuthResult | AnonymousAuthResult> {
+  options: { write?: boolean; cliScope?: GitHubCliScope } = {},
+): Promise<AuthResult> {
   if (options.cliScope) {
     const cli = await getGitHubCliSessionFromRequest(req, options.cliScope);
     if (cli) return { session: cli, visibilityGrant: null };
@@ -55,9 +39,6 @@ export async function authorize(
     };
   }
   const session = await getGitHubSession();
-  if (!session && options.allowAnon && anonymousBuildAllowed()) {
-    return { session: null };
-  }
   return session
     ? { session, visibilityGrant: visibilityGrantFromRequest(req) }
     : {

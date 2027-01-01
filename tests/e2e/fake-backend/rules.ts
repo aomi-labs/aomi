@@ -97,7 +97,7 @@ export type FakeTrade = {
   token: string;
   amount: string;
 };
-export type FakeAuthor = AomiRuleChange["by"];
+type FakeAuthor = AomiRuleChange["by"];
 
 export class FakeRulesError extends Error {
   constructor(

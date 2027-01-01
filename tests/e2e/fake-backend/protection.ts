@@ -888,7 +888,7 @@ export class FakeProtection {
 }
 
 /** Something to sign for `chain` that says `lines` and nothing else. */
-export function payloadFor(
+function payloadFor(
   chain: string,
   signer: string,
   id: string,

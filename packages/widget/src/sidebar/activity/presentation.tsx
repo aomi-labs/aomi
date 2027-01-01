@@ -1,4 +1,4 @@
-import { createContext, type FC, type SVGProps } from "react";
+import { createContext } from "react";
 import type { ActionRequest, CommitView } from "@aomi-labs/client";
 import {
   AomiApiError,
@@ -36,7 +36,6 @@ export type ApprovalChange = Simulation["approvals"][number];
 /** The network every transaction of a request names; its changes then name
  * only a different one. */
 export const SaidNetwork = createContext<string | undefined>(undefined);
-export type TransactionIcon = FC<SVGProps<SVGSVGElement>>;
 export type SupportedChain = {
   id: number;
   name: string;

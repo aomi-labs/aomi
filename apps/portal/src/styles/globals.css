@@ -4,63 +4,6 @@
 @import "../../../../packages/widget/src/themes/default.css";
 @source "../../../../packages/widget/src/**/*.{ts,tsx}";
 
-@font-face {
-  font-family: "Bauhaus_Chez_Display_2.0";
-  src: url("/assets/fonts/BauhausChezDisplay2.0-Regular.otf") format("opentype");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Bauhaus_Chez_Display_2.0";
-  src: url("/assets/fonts/BauhausChezDisplay2.0-Thin.otf") format("opentype");
-  font-weight: 100;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Bauhaus_Chez_Display_2.0";
-  src: url("/assets/fonts/BauhausChezDisplay2.0-Light.otf") format("opentype");
-  font-weight: 300;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Bauhaus_Chez_Display_2.0";
-  src: url("/assets/fonts/BauhausChezDisplay2.0-Medium.otf") format("opentype");
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Bauhaus_Chez_Display_2.0";
-  src: url("/assets/fonts/BauhausChezDisplay2.0-SemiBold.otf")
-    format("opentype");
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Bauhaus_Chez_Display_2.0";
-  src: url("/assets/fonts/BauhausChezDisplay2.0-Bold.otf") format("opentype");
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Bauhaus_Chez_Display_2.0";
-  src: url("/assets/fonts/BauhausChezDisplay2.0-Black.otf") format("opentype");
-  font-weight: 900;
-  font-style: normal;
-  font-display: swap;
-}
-
 @layer base {
   html,
   body {
@@ -133,10 +76,6 @@
   select {
     font-size: 16px;
   }
-}
-
-.font-bauhaus {
-  font-family: "Bauhaus_Chez_Display_2.0", "Arial Black", sans-serif;
 }
 
 :root {
