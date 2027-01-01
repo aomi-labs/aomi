@@ -97,6 +97,15 @@ function StepRow({
   );
 }
 
+const ADDRESS = /^(0x[\da-f]{40}|[1-9a-hj-np-z]{32,44})$/i;
+/** An address is too long for its line: it is cut, whole on hover. */
+const LineValue = ({ value }: { value: string }) =>
+  ADDRESS.test(value) ? (
+    <span title={value}>{shortAddress(value)}</span>
+  ) : (
+    value
+  );
+
 /** Everything the signature allows, one line each. */
 const StepLines = ({
   lines,
@@ -126,9 +135,11 @@ const StepLines = ({
         {line.value === null ? null : (
           <span className="type-section-page shrink-0 font-sans font-medium tabular-nums">
             {line.was === null ? null : (
-              <span className="text-aomi-muted font-normal">{line.was} → </span>
+              <span className="text-aomi-muted font-normal">
+                <LineValue value={line.was} /> →{" "}
+              </span>
             )}
-            {line.value}
+            <LineValue value={line.value} />
           </span>
         )}
       </div>

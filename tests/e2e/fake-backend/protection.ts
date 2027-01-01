@@ -581,7 +581,16 @@ export class FakeProtection {
           );
     };
     const own = (chain: string, title: string, part: "owner" | "end") =>
-      add(chain, part, this.ownerOn(chain)!.address, title, []);
+      add(chain, part, this.ownerOn(chain)!.address, title, [
+        {
+          mark: {},
+          title: "Owner",
+          text: chainName(chain),
+          value:
+            action.kind === "owner" ? action.owners[familyOf(chain)]! : "Aomi",
+          was: this.ownerOn(chain)!.address,
+        },
+      ]);
 
     let chains: string[];
     if (action.kind === "on") {

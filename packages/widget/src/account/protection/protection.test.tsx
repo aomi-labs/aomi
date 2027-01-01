@@ -10,7 +10,7 @@ import {
 } from "@testing-library/react";
 import { privateKeyToAccount } from "viem/accounts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AomiWalletRules } from "@aomi-labs/client";
+import { shortAddress, type AomiWalletRules } from "@aomi-labs/client";
 import { ScheduledContext } from "@/scheduled/frame";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
 import { RulesPage } from "@/account/rules/rules-page";
@@ -563,6 +563,11 @@ describe("a protected wallet", () => {
     page();
     await press("Manage");
     await press("Turn off");
+    await screen.findByRole("button", { name: "Sign 1 of 2" });
+    // The whole address would push the line's words out of the sheet.
+    const sheet = screen.getByRole("dialog");
+    expect(sheet).toHaveTextContent(`${shortAddress(rabby.address)} → Aomi`);
+    expect(sheet).not.toHaveTextContent(rabby.address);
     await press("Sign 1 of 2");
     await press("Sign 2 of 2");
     await press("Done");
