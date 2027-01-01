@@ -97,7 +97,7 @@ export const AI_APPS = {
       steps: [
         "Select plus, then Add custom MCP server.",
         "Name it Aomi and paste the Server URL.",
-        "Accept the notice, then Create as a plugin.",
+        "Accept the notice, then choose Create.",
         "Install it, sign in, then pick Aomi with @.",
       ],
     }),
