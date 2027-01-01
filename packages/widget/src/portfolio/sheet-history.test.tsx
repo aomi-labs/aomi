@@ -114,6 +114,11 @@ describe("which transactions", () => {
     expect(moving(range.contract!, range.id!)).toBe(true);
     expect(moving(range.contract!, "7")).toBe(false);
     expect(moving("0x" + "9".repeat(40))).toBe(false);
+    // Its WETH can leave as ETH; another chain coin belongs to another range.
+    const paid = (symbol: string) =>
+      keep!({ ...deposit, moves: [{ direction: "in", amount: "1", symbol }] });
+    expect(paid("ETH")).toBe(true);
+    expect(paid("POL")).toBe(false);
     // Its own NFT settles it, whatever funded the deposit.
     expect(
       keep!({

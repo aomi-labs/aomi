@@ -1401,6 +1401,11 @@ export function positionHistory(
   if (kind !== "concentrated") return scope({ address: contract });
   // One contract holds every range: this one's move its own two tokens.
   const assets = new Set(legs.map((leg) => addressKey(leg.asset)));
+  const symbols = new Set(legs.map((leg) => leg.symbol));
+  // A pool of WETH takes and pays ETH as well.
+  const native = (symbol?: string | null) =>
+    assets.has("native") ||
+    (!!symbol && (symbols.has(symbol) || symbols.has("W" + symbol)));
   return {
     ...scope({ address: contract }),
     keep: ({ moves = [], approvals = [] }) => {
@@ -1410,8 +1415,8 @@ export function positionHistory(
       );
       // Moving its own NFT is enough, whatever else moved with it.
       if (nfts.length) return nfts.some((move) => move.token_id === id);
-      return [...moves, ...approvals].every(
-        ({ token }) => !token || assets.has(addressKey(token)),
+      return [...moves, ...approvals].every(({ token, symbol }) =>
+        token ? assets.has(addressKey(token)) : native(symbol),
       );
     },
   };

@@ -181,6 +181,12 @@ describe("position sheet", () => {
     expect(screen.getAllByTestId("sheet-history-row")).toHaveLength(1);
     click("See all");
     expect(onSeeAll).toHaveBeenCalledWith("Aave", aave.wallet.id);
+    // Gone altogether, it is still the one the popup is about.
+    rerender(sheet([other]));
+    expect(screen.getByText("This wallet no longer holds it")).toBeVisible();
+    expect(screen.getAllByTestId("sheet-history-row")).toHaveLength(1);
+    click("See all");
+    expect(onSeeAll).toHaveBeenLastCalledWith("Aave", aave.wallet.id);
   });
 });
 
