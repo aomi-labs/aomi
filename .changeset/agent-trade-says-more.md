@@ -13,8 +13,7 @@
   the chat says the same as the panel: no "To sign" for a trade nobody has to
   sign, and "Not sent" for one that never went out.
 - A trade that was not sent shows no balance changes.
-- A swap no longer names an address of its own as the recipient, a limit's line
-  in the setup names only chains that have the token, and the step that proposes
-  a rule is called "Suggested a rule".
+- A limit's line in the setup names only chains that have the token, and the step
+  that proposes a rule is called "Suggested a rule".
 - "Switch to Phantom" names the account.
 - `prepareCommit` can say that the Solana wallet signs v1 transactions.

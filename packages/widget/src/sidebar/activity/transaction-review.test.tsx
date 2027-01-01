@@ -527,7 +527,7 @@ describe("TransactionReview labels", () => {
     expect(screen.getByText("To Test, your agent wallet")).toBeInTheDocument();
   });
 
-  it("names who a plain send pays, and nobody for a trade", () => {
+  it("always names who gets the money, also when something small comes back", () => {
     const sends = (incoming: boolean) => {
       const request = transactions(1);
       const change = {
@@ -540,7 +540,15 @@ describe("TransactionReview labels", () => {
       (request.simulation as { balanceChanges: unknown[] }).balanceChanges = [
         { ...change, direction: "out" },
         ...(incoming
-          ? [{ ...change, asset: SPENDER, symbol: "USDC", direction: "in" }]
+          ? [
+              {
+                ...change,
+                amount: "0.0001",
+                asset: SPENDER,
+                symbol: "USDC",
+                direction: "in",
+              },
+            ]
           : []),
       ];
       show(request, {
@@ -562,12 +570,11 @@ describe("TransactionReview labels", () => {
         },
       });
     };
-    sends(false);
-    expect(screen.getByText("To 0x2222…2222")).toBeVisible();
-    cleanup();
-    // Its own wrapped coin's account, say: nobody it pays.
-    sends(true);
-    expect(screen.queryByText(/^To /)).toBeNull();
+    for (const incoming of [false, true]) {
+      sends(incoming);
+      expect(screen.getByText("To 0x2222…2222")).toBeVisible();
+      cleanup();
+    }
   });
 
   const aave = (asked: string, over: boolean) => ({

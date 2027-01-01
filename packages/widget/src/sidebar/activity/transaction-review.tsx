@@ -388,13 +388,6 @@ export function TransactionReview({
       !change.account ||
       signers.some((signer) => signer && sameAccount(signer, change.account!)),
   );
-  // Who a plain send pays. Where something comes back it is a trade, and the
-  // address one the trade goes through, such as the wallet's own wrapped SOL.
-  const recipient = ownChanges.some(
-    ({ direction, debt }) => direction === "in" && !debt,
-  )
-    ? undefined
-    : review.details?.find(({ label }) => label === "Recipient")?.chip;
   return (
     <section
       ref={reviewRef}
@@ -425,7 +418,6 @@ export function TransactionReview({
               balanceChanges={ownChanges}
               approvals={simulation?.approvals ?? []}
               positions={simulation?.positions}
-              recipient={recipient}
               details={review.details}
               chips={review.chips}
               message={serviceAction === null ? undefined : messageReview}
@@ -443,7 +435,9 @@ export function TransactionReview({
               action={serviceAction}
               signers={[...new Set(signers)].filter(Boolean) as string[]}
               wallets={chips}
-              recipient={recipient}
+              recipient={
+                review.details?.find(({ label }) => label === "Recipient")?.chip
+              }
               simulation={simulation}
               rules={simulationFailed ? undefined : rules}
               asked={asked && !simulationFailed}

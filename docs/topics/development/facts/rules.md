@@ -242,8 +242,8 @@ signature is only reused for the same rules, owner and maximum fee.
 `rules.loans` is what a trade borrows and pays back at once. Each has its own
 line with the server's `text`, outside the limits, because none counts it.
 
-A recipient is named only for a send. Where something comes back it is a trade,
-and the address is one the trade goes through.
+Who gets the money is always on the card, also when something comes back. The
+server names them (`review.details`, "Recipient"); the client hides none.
 
 A commit Aomi signs by itself is in nobody's queue. In `needs_signature` or
 `awaiting_broadcast` with a `failure_code` the server tries it again and it says
