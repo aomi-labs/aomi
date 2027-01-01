@@ -5,18 +5,17 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type KeyboardEvent,
-  type PointerEvent,
   type ReactNode,
   type RefObject,
 } from "react";
 import { StageCanvas } from "./canvas";
-import { clamp, Pearl } from "./pearl";
+import { Pearl } from "./pearl";
 import { GuidedPicture } from "./picture";
 import { Keyboard, keyPlace, type Key } from "./scene";
 import { lengthOf } from "./stories";
 import type { GuidedVisual } from "./series";
 
+export { GuidedKeypad } from "./keypad";
 export { GuidedAdvice } from "./advice";
 export { GuidedStage } from "./stage";
 export { GuidedStories } from "./stories";
@@ -329,162 +328,5 @@ export function GuidedChoice({
         </div>
       </section>
     </>
-  );
-}
-
-type GuidedAmountProps = {
-  question: string;
-  value: string;
-  unit: string;
-  min: string;
-  max: string;
-  decimals: number;
-  /** The checked data that came with the question. */
-  visual?: GuidedVisual;
-  onChange: (value: string) => void;
-  disabled: boolean;
-};
-
-const SMALLEST = 0.36;
-
-/** Three significant digits, never finer than the token allows. The limits
- * come back exactly as they were given. */
-function amountAt(
-  share: number,
-  { min, max, decimals }: Pick<GuidedAmountProps, "min" | "max" | "decimals">,
-): string {
-  if (share <= 0) return min;
-  if (share >= 1) return max;
-  const low = Number(min);
-  const amount = low + (Number(max) - low) * share * share;
-  const digits = Math.min(
-    Math.max(0, Math.trunc(decimals)),
-    Math.max(0, 2 - Math.floor(Math.log10(amount))),
-    100,
-  );
-  const text = Number(amount.toPrecision(3)).toFixed(digits);
-  const trimmed = digits > 0 ? text.replace(/\.?0+$/, "") : text;
-  if (Number(trimmed) <= low) return min;
-  return Number(trimmed) >= Number(max) ? max : trimmed;
-}
-
-export function GuidedAmount(props: GuidedAmountProps) {
-  const { question, value, unit, min, max, visual, onChange, disabled } = props;
-  const id = useId();
-  const area = useRef<HTMLDivElement>(null);
-  useRoomLeft(area);
-  const drag = useRef<{ from: number; share: number } | undefined>(undefined);
-  const [dragging, setDragging] = useState(false);
-
-  const low = Number(min);
-  const high = Number(max);
-  const usable =
-    min.trim() !== "" &&
-    max.trim() !== "" &&
-    Number.isFinite(low) &&
-    Number.isFinite(high) &&
-    low >= 0 &&
-    high > low;
-  const amount = value.trim() === "" ? Number.NaN : Number(value);
-  const known = Number.isFinite(amount);
-  // The pearl's area follows the amount, so its width follows the square root.
-  const share =
-    usable && known ? Math.sqrt(clamp((amount - low) / (high - low))) : 0;
-  const locked = disabled || !usable;
-  const label = known ? `${value} ${unit}` : unit;
-
-  const change = (next: number) => {
-    const text = amountAt(next, props);
-    if (text !== value) onChange(text);
-  };
-  const distance = (event: PointerEvent) => {
-    const box = area.current!.getBoundingClientRect();
-    return (
-      Math.hypot(
-        event.clientX - box.left - box.width / 2,
-        event.clientY - box.top - box.height / 2,
-      ) /
-      (box.width / 2)
-    );
-  };
-  const release = () => {
-    drag.current = undefined;
-    setDragging(false);
-  };
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (locked) return;
-    const steps: Record<string, number> = {
-      ArrowRight: 0.02,
-      ArrowUp: 0.02,
-      ArrowLeft: -0.02,
-      ArrowDown: -0.02,
-      PageUp: 0.1,
-      PageDown: -0.1,
-      Home: -1,
-      End: 1,
-    };
-    const step = steps[event.key];
-    if (!step) return;
-    event.preventDefault();
-    // A small range can round one step back to the same amount. Keep going.
-    let next = clamp(share + step);
-    while (amountAt(next, props) === value && next > 0 && next < 1)
-      next = clamp(next + step);
-    change(next);
-  };
-
-  return (
-    <section className="aomi-guided" data-kind="amount" aria-labelledby={id}>
-      <h2
-        id={id}
-        className="aomi-guided-title"
-        data-length={lengthOf(question, 64)}
-      >
-        {question}
-      </h2>
-      <GuidedPicture visual={visual} question />
-      <div ref={area} className="aomi-guided-amount">
-        <div
-          role="slider"
-          tabIndex={locked ? -1 : 0}
-          aria-labelledby={id}
-          aria-disabled={locked}
-          aria-valuemin={usable ? low : 0}
-          aria-valuemax={usable ? high : 0}
-          aria-valuenow={
-            usable && known ? Math.min(high, Math.max(low, amount)) : 0
-          }
-          aria-valuetext={known ? label : "No amount yet"}
-          data-dragging={dragging || undefined}
-          className="aomi-guided-amount-pearl"
-          style={
-            {
-              "--guided-size": SMALLEST + (1 - SMALLEST) * share,
-              "--guided-chars": Math.max(5, label.length),
-            } as CSSProperties
-          }
-          onKeyDown={onKeyDown}
-          onPointerDown={(event) => {
-            if (locked || event.button !== 0) return;
-            event.currentTarget.setPointerCapture(event.pointerId);
-            drag.current = { from: distance(event), share };
-            setDragging(true);
-          }}
-          onPointerMove={(event) => {
-            if (!drag.current || locked) return;
-            const moved = distance(event) - drag.current.from;
-            change(clamp(drag.current.share + moved / (1 - SMALLEST)));
-          }}
-          onPointerUp={release}
-          onPointerCancel={release}
-          onLostPointerCapture={release}
-        >
-          <Pearl />
-          <span className="aomi-guided-amount-text" aria-hidden="true">
-            {label}
-          </span>
-        </div>
-      </div>
-    </section>
   );
 }

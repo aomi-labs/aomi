@@ -13,6 +13,12 @@ export const smooth = (x: number) => {
   return f * f * (3 - 2 * f);
 };
 
+/** 0 to 1, always the same for the same key. */
+export const noise = (i: number, j: number) => {
+  const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5;
+  return s - Math.floor(s);
+};
+
 /** Setting a canvas size also clears it, so only do it when it changes. */
 export function resize(
   canvas: HTMLCanvasElement,
