@@ -1,4 +1,3 @@
-import { type LandingMetadata as Metadata } from "@/lib/metadata";
 import { Link } from "@tanstack/react-router";
 import {
   Activity,
@@ -19,13 +18,6 @@ import { ActionSummaryShowcase } from "./action-summary-showcase";
 import { ApiWorkbench } from "./api-workbench";
 import { ClientExample } from "./client-example";
 import styles from "./rest-api.module.css";
-
-export const metadata: Metadata = {
-  title: "REST APIs | Aomi",
-  description:
-    "Natural language in, signable transactions out. Use Aomi's Agent API or guarded Pipeline API without giving up custody.",
-  robots: { index: false, follow: false },
-};
 
 const lifecycle = [
   {

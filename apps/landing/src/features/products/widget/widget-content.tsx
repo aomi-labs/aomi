@@ -1,4 +1,3 @@
-import { type LandingMetadata as Metadata } from "@/lib/metadata";
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, Check, Code2 } from "lucide-react";
 import { HumanDemo } from "./human-demo";
@@ -10,13 +9,6 @@ import { WidgetInstallCode } from "./widget-install-code";
 import pageStyles from "./widget-product.module.css";
 
 const INSTALL_COMMAND = "npm install @aomi-labs/widget";
-
-export const metadata: Metadata = {
-  title: "Widget | Aomi",
-  description:
-    "Embed Aomi's chat-to-transaction surface in your product with your authentication, wallet experience, and agent policy.",
-  robots: { index: false, follow: false },
-};
 
 const integrationChoices = [
   {
@@ -320,8 +312,4 @@ export function WidgetProductPageContent({
       </section>
     </main>
   );
-}
-
-export default function WidgetProductPage() {
-  return <WidgetProductPageContent />;
 }
