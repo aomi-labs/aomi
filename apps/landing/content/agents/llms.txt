@@ -8,8 +8,8 @@ Safety mantra: Read by default. Simulate before sign. Credentials never round-tr
 
 ## Start here
 
-- [Aomi skill](https://aomi.dev/skill.md): What Aomi does and the three steps: search, run, then finish (hand off the review link, retrieve with x402 and sign, or commit with an account). Covers the HTTP API at api.aomi.dev, the MCP server at mcp.aomi.dev and the reply rules. Read this first.
-- [Agent onboarding](https://aomi.dev/agents.md): Routes user intent to one of three paths — transact via CLI, embed UI, or add a new tool.
+- [Aomi skill](https://aomi.dev/skill.md) explains how to search, run and finish a Build with the HTTP API at api.aomi.dev. Read this first.
+- [Agent onboarding](https://aomi.dev/agents.md) covers MCP wallet access at mcp.aomi.dev, CLI transactions, embedding the widget and building a package.
 - [FAQ](https://aomi.dev/faq.md): Four canonical questions and answers — how Aomi compares to personal agents (OpenClaw, Claude Code, Cursor), how to build on Aomi vs. raw SDKs, how simulation prevents bad transactions, how signing and wallet security work.
 - [Build an Aomi package](https://aomi.dev/agents/build): HTML agent landing page for agent-building prompts.
 - [Transact with Aomi](https://aomi.dev/agents/transact): HTML agent landing page for transaction prompts.
