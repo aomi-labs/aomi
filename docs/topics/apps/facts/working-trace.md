@@ -260,9 +260,9 @@ nothing. A failed one never leads once the work went on: its row says “No
 result” quietly. `get_transaction` and `get_run` can answer that something else
 failed. That is an answer and stays as it is.
 
-A signature request that ended before any wallet was asked reads “Couldn’t open
-MetaMask” (or “your wallet”) and “Nothing was sent”, and opens to why, the money
-and the wallet. `unopenedWallet` says so only for `preparation_failed`, and not
+A signature request that ended before any wallet was asked reads “Not
+prepared” and the reason, or “Nothing was sent” when the code is unknown, and
+opens to why, the money and the wallet. `unopenedWallet` says so only for `preparation_failed`, and not
 when the service may already hold the request (a conflict, a lost connection or
 an internal error). The reason comes from the error code. A rejected, reverted
 or unknown outcome keeps its own words. In the activity panel, a transaction

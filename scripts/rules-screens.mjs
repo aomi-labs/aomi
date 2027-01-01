@@ -420,10 +420,12 @@ async function shoot(page, owner, wallet) {
     await settle(900);
   };
   /** The step that had Aomi sign, as its own display left it. */
-  const chatStep = (more, chip) =>
+  const chatStep = (more, chip, result) =>
     chat({ approval: null, ...more }, WITHIN, (ref) => ({
       tool_name: "evm_commit",
-      result: { commits: [{ commit_id: ref, state: more.state }] },
+      result: result ?? {
+        commits: [{ commit_id: ref, state: more.state }],
+      },
       display: {
         title: {
           running: "Supplying USDC",
@@ -766,6 +768,23 @@ async function shoot(page, owner, wallet) {
           status: "failed",
           label: "Reverted",
           icon: "glyph:x",
+        },
+      ),
+    "chat-not-prepared": () =>
+      chatStep(
+        { state: "rejected" },
+        {
+          kind: "chain",
+          chain: BASE,
+          label: "Base",
+          icon: `chain:${BASE}`,
+        },
+        {
+          status: "preparation_failed",
+          error: {
+            code: "commit_service_rejected",
+            service_error_code: "commit_steps_protected",
+          },
         },
       ),
     "chat-own": () => chat(ownTrade(fixtureKeys.evmAddress)),

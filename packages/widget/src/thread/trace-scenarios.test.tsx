@@ -969,8 +969,10 @@ describe("review scenarios, rendered", () => {
         asked(stopped({ code: "commit_service_unavailable", retryable: true })),
       ]);
       const line = lineOf(container.querySelector(".aui-trace-burst")!);
-      expect(titleOf(line)).toHaveTextContent("Couldn’t open MetaMask");
-      expect(pillsOf(line)).toEqual(["Nothing was sent"]);
+      expect(titleOf(line)).toHaveTextContent("Not prepared");
+      expect(pillsOf(line)).toEqual([
+        "Aomi’s transaction service didn’t answer",
+      ]);
       fireEvent.click(line);
       expect(container.querySelector(".aui-working-step-header")).toBeNull();
       expect(rowChips(container).map((chip) => chip.textContent)).toEqual([
@@ -984,13 +986,29 @@ describe("review scenarios, rendered", () => {
       expect(container).not.toHaveTextContent(/commit_service|Requested/);
     });
 
+    it("names the chain that doesn’t let it run", () => {
+      const { container } = renderParts([
+        asked(
+          stopped({
+            code: "commit_service_rejected",
+            service_error_code: "commit_steps_protected",
+          }),
+        ),
+      ]);
+      const line = lineOf(container.querySelector(".aui-trace-burst")!);
+      expect(pillsOf(line)).toEqual([
+        "Flash loans don’t run while Base is protected",
+      ]);
+    });
+
     it("keeps plain words for a code it doesn’t know", () => {
       const { container } = renderParts([
         asked(stopped({ code: "evm_something_new" }), {
           chips: [{ ...wallet("w1", "Treasury"), icon: "glyph:wallet" }],
         }),
       ]);
-      expect(container).toHaveTextContent("Couldn’t open your wallet");
+      expect(container).toHaveTextContent("Not prepared");
+      expect(container).toHaveTextContent("Nothing was sent");
       expect(container).toHaveTextContent("Aomi couldn’t prepare the request");
       expect(container).not.toHaveTextContent("evm_something_new");
     });
@@ -1023,7 +1041,7 @@ describe("review scenarios, rendered", () => {
           -1,
         )!,
       );
-      expect(line).not.toHaveTextContent("Couldn’t open");
+      expect(line).not.toHaveTextContent("Not prepared");
     });
   });
 

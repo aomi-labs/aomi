@@ -38,9 +38,9 @@ export function SwitchTo({ row }: { row: WalletRow }) {
         {switchLabel(name, Boolean(name) && held?.brand === name)}
       </span>
       <span
-        // The button's title has all of it.
+        // The button's title has all of it, and the review its short form.
         aria-hidden
-        className="type-figure shrink-0 opacity-70 @max-[17.5rem]/review:hidden"
+        className="type-figure shrink-0 opacity-70 max-sm:hidden @max-[17.5rem]/review:hidden"
       >
         {shortAddress(row.address)}
       </span>
