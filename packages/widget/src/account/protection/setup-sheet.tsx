@@ -194,6 +194,7 @@ function firstOwners(kit: ReturnType<typeof useAomiWalletKit>): Owners {
  */
 export function SetupSheet({
   protection,
+  revision,
   startChains,
   startOwners,
   catalog,
@@ -201,6 +202,8 @@ export function SetupSheet({
   onClose,
 }: {
   protection: AomiProtection;
+  /** The rules it is for. They can be newer than what was read of the chains. */
+  revision: number;
   /** The chains it starts with. */
   startChains: readonly string[];
   startOwners?: Owners;
@@ -256,7 +259,6 @@ export function SetupSheet({
   }>();
   const [again, setAgain] = useState(0);
   const { id } = protection.wallet;
-  const { revision } = protection;
   const asked = action && JSON.stringify(action);
   useEffect(() => {
     if (!asked) return;

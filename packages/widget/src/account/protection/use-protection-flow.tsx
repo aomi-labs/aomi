@@ -210,6 +210,7 @@ export function useProtectionFlow({
         {view.at === "setup" ? (
           <SetupSheet
             protection={protection}
+            revision={Math.max(protection.revision, rules?.revision ?? 0)}
             startChains={view.chains ?? []}
             startOwners={view.owners}
             catalog={catalog}

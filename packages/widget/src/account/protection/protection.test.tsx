@@ -327,6 +327,26 @@ describe("turning protection on", () => {
     expect(asked[0]!.payload).toMatchObject({ primaryType: "Protection" });
   });
 
+  it("is for the rules the person just saved", async () => {
+    page();
+    await line();
+    const everywhere = await screen.findByRole("region", {
+      name: "Everywhere",
+    });
+    fireEvent.click(within(everywhere).getByRole("button", { name: /USDC/ }));
+    await press("Edit");
+    fireEvent.change(await screen.findByRole("textbox", { name: "Amount" }), {
+      target: { value: "300" },
+    });
+    await press("Save");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(
+      within(await line()).getByRole("button", { name: "Turn on" }),
+    );
+    await screen.findByRole("button", { name: /^Continue · / });
+    expect(screen.queryByText(/The rules changed/)).toBeNull();
+  });
+
   it("leaves nothing open when it is closed before the first signature", async () => {
     await setUp();
     await press("Cancel");
