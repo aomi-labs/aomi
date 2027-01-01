@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { cn } from "@/lib/cn";
-import { CaretLeftIcon, ChatCircleIcon } from "@/icons/ui-icons";
+import { CaretLeftIcon, ChatCircleIcon, InfoIcon } from "@/icons/ui-icons";
 import { useScrollEdges } from "@/lib/use-scroll-edges";
 import { AomiButton } from "@/ui/aomi/button";
 import { Disclosure } from "@/ui/aomi/fold";
@@ -20,6 +20,7 @@ import {
   useIsomorphicLayoutEffect,
 } from "@/ui/aomi/motion";
 import { SheetPage, SheetStack } from "@/ui/aomi/sheet-stack";
+import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
 
 /** A named part of a column. */
 export function DetailSection({
@@ -214,7 +215,7 @@ export function DetailColumns({
       </div>
       <div className="border-aomi-border grid min-w-0 max-md:border-t max-md:pt-5 md:border-l md:pl-6">
         <div ref={side} className="min-h-0 md:-mr-2 md:overflow-y-auto md:px-2">
-          <div className="flex flex-col gap-6">{aside}</div>
+          <div className="flex flex-col gap-6 md:min-h-full">{aside}</div>
         </div>
       </div>
     </div>
@@ -233,7 +234,10 @@ export function MoreDetails({
 }) {
   const line = useRef<HTMLDivElement>(null);
   return (
-    <div ref={line} className="scroll-mt-8 md:h-[33px]">
+    <div
+      ref={line}
+      className="scroll-mt-8 md:not-in-data-[slot=popover-content]:h-[33px]"
+    >
       <Disclosure
         title={title}
         onOpenChange={(open) => {
@@ -255,11 +259,36 @@ export function MoreDetails({
   );
 }
 
+/** The facts behind the popup's info button. */
+function DetailsButton({ children }: { children: ReactNode }) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label="Details"
+          className="text-aomi-muted hover:bg-aomi-hover hover:text-aomi-fg data-[state=open]:bg-aomi-hover data-[state=open]:text-aomi-fg flex size-7 shrink-0 items-center justify-center rounded-full transition-colors"
+        >
+          <InfoIcon className="size-4.5" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        aria-label="Details"
+        className="max-h-(--radix-popover-content-available-height) w-74 overflow-y-auto pt-3 pb-2"
+      >
+        {children}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 export function DetailSheet({
   kind,
   mark,
   title,
   description,
+  details,
   picked,
   children,
   actions,
@@ -270,6 +299,8 @@ export function DetailSheet({
   mark: ReactNode;
   title: ReactNode;
   description: ReactNode;
+  /** Facts kept behind an info button. */
+  details?: ReactNode;
   /** The one of several wallets that is shown. */
   picked?: string;
   children: ReactNode;
@@ -289,6 +320,7 @@ export function DetailSheet({
         mark={mark}
         title={title}
         description={description}
+        actions={details && <DetailsButton>{details}</DetailsButton>}
       />
       <div className="flex min-h-0 flex-1 flex-col overflow-clip">
         <SheetPage depth={0}>

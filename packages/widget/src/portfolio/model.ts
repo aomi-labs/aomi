@@ -19,11 +19,14 @@ import {
   type PortfolioToken,
   type PortfolioTokenChoice,
   type PortfolioWallet,
+  type WalletTransaction,
+  type WalletTransactionMove,
   chainService,
   isTestnetService,
   tokenChainLabel,
 } from "@aomi-labs/client";
 import { formatAmount, shortAddress } from "@/lib/format";
+import type { HistoryFilter } from "./use-history";
 
 /**
  * The Portfolio page's view of `GET /v1/portfolio`: every wallet's tokens and
@@ -1331,3 +1334,75 @@ export function pickerTokens(
 }
 
 export type { PortfolioWallet };
+
+/** Which transactions a token's or a position's popup lists. */
+export type HistoryScope = {
+  filter: Omit<HistoryFilter, "wallets">;
+  /** What the API's filters cannot tell apart. */
+  keep?: (tx: WalletTransaction) => boolean;
+  /** A token's list: whether a move is of that token. */
+  asset?: { is: (chain: string, move: WalletTransactionMove) => boolean };
+  /** What the History tab searches for to show the same and more. */
+  search: string;
+};
+
+/** Null for a token only an exchange holds: that has no transactions. */
+export function tokenHistory(
+  group: TokenGroup,
+  chain?: string,
+): HistoryScope | null {
+  const onChain = walletGroup(group);
+  if (!onChain) return null;
+  const { token } = onChain.rows[0]!;
+  // A ticker finds it on every network, also where nothing is left. A token
+  // no list vouches for shares its ticker with anyone who wants it.
+  const own = new Set(
+    groupDeployments(onChain).map((deployment) => deployment.toLowerCase()),
+  );
+  const listed =
+    !!token.symbol && !!token.group && !own.has(token.group.toLowerCase());
+  return {
+    filter: {
+      chain: listed && !isTestnetService(token.chain) ? chain : token.chain,
+      token: listed ? token.symbol! : token.address,
+    },
+    asset: {
+      is: (on, move) =>
+        own.has(`${on}/${move.token ?? "native"}`.toLowerCase()) ||
+        (listed && move.symbol === token.symbol),
+    },
+    search: listed ? token.symbol! : token.address,
+  };
+}
+
+/** Null for a trade or anything on an exchange: one app's transactions do not
+ * say which trade they belong to. */
+export function positionHistory(
+  position: PortfolioPosition,
+  names: ReadonlyMap<string, string>,
+): HistoryScope | null {
+  const { chain, kind, contract, id, legs } = position;
+  if (kind === "perp" || chainService(chain)) return null;
+  const scope = (by: HistoryScope["filter"]): HistoryScope => ({
+    filter: { chain, ...by },
+    search: packageName(position.package, names),
+  });
+  // A loan is one account in its app.
+  if (kind === "lending") return scope({ app: position.package });
+  // Every deposit and withdrawal moves the share, whoever routed it.
+  const share = legs.find((leg) => leg.role === "held");
+  if (share) return scope({ token: share.asset });
+  if (!contract) return null;
+  if (kind !== "concentrated") return scope({ address: contract });
+  // One contract holds every range: this one's move its own two tokens.
+  const assets = new Set(legs.map((leg) => addressKey(leg.asset)));
+  return {
+    ...scope({ address: contract }),
+    keep: (tx) =>
+      [...(tx.moves ?? []), ...(tx.approvals ?? [])].every((item) =>
+        "token_id" in item && item.token_id
+          ? item.token_id === id
+          : !item.token || assets.has(addressKey(item.token)),
+      ),
+  };
+}

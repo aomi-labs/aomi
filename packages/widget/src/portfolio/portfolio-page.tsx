@@ -267,6 +267,14 @@ function PortfolioContents() {
   const history = section === "History";
   const historyNarrowed =
     !!words || choices.kind !== "all" || choices.aomi || filter.chain !== "all";
+  const seeAll = (search: string, walletId?: string) => {
+    setOpenedToken(null);
+    setOpened(null);
+    setChoices(allHistory);
+    setQuery(search);
+    if (walletId) setFilter({ ...filter, wallet: walletId });
+    setSection("History");
+  };
   const clear = () => {
     setQuery("");
     setChoices(allHistory);
@@ -492,6 +500,9 @@ function PortfolioContents() {
           balancesAt={view?.updatedAt ?? null}
           total={portfolio.all?.net ?? null}
           history={portfolio.history}
+          wallets={scopedWallets}
+          chain={filter.chain === "all" ? undefined : filter.chain}
+          onSeeAll={seeAll}
           onClose={() => setOpenedToken(null)}
           onAsk={(group, text, walletId) => {
             setOpenedToken(null);
@@ -505,6 +516,8 @@ function PortfolioContents() {
           group={openedMarket}
           names={packageNames}
           details={portfolio.details}
+          wallets={scopedWallets}
+          onSeeAll={seeAll}
           onClose={() => setOpened(null)}
           onAsk={(rows, text, walletId) => {
             setOpened(null);
