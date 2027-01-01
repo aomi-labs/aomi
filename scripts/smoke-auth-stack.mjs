@@ -85,21 +85,6 @@ Nonce: ${input.nonce}
 Issued At: ${new Date().toISOString()}`;
 }
 
-function buildWalletLinkMessage(input) {
-  const origin = portalUrl;
-  const domain = new URL(portalUrl).host;
-  return `${domain} wants to link this wallet to your Aomi account:
-${input.address}
-
-Only sign this message if you want this wallet attached to the current Aomi account.
-
-URI: ${origin}
-Version: 1
-Chain ID: ${input.chainId}
-Nonce: ${input.nonce}
-Issued At: ${new Date().toISOString()}`;
-}
-
 class CookieJar {
   constructor(label) {
     this.label = label;
