@@ -176,6 +176,17 @@ describe("reading rules", () => {
       ).toThrow(`line.${part}`);
   });
 
+  it("knows a change of protection itself", () => {
+    const read = (protection: unknown) =>
+      parseRuleChange({
+        ...CHANGE,
+        lines: [{ ...CHANGE.lines[0], mark: { protection } }],
+      }).lines[0]?.mark;
+    expect(read(true)).toEqual({ protection: true });
+    for (const other of [false, null, "true", undefined])
+      expect(read(other)).toEqual({});
+  });
+
   it("says how the caller's own connection asks", () => {
     expect(parseRules({ ...RULES, ask_mode: "instant" }).ask_mode).toBe(
       "instant",

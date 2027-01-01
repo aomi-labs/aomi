@@ -141,8 +141,9 @@ when it gives no more power, and waits for the owner otherwise. A change is
 `waiting`, `applied`, `declined`, `expired` or `replaced`, says who made it
 (`by`), and has lines. A line has the whole sentence (`text`), whether it is
 `looser`, and the same in parts for a row with a logo: `title`, `place`, `from`
-(null when there was nothing before), `to` and `mark`. The CLI prints the
-sentence; the Changes tab and the card show the parts.
+(null when there was nothing before), `to` and `mark`. A change of protection
+itself has `mark.protection` and a shield. The CLI prints the sentence; the
+Changes tab and the card show the parts.
 The owner answers with Save or Reject on one card: at `/rules/:id`, from the
 page's Changes tab, and in the chat's To sign group when the agent asked there.
 
@@ -193,8 +194,9 @@ Save. A `verdict` of `refuse` leaves only Reject request.
 A `verdict` of `owner` needs the owner's own wallet. The commit's `owner_sign`
 names it, and the button has its logo. A click prepares what is signed for that
 version of the commit; a commit that moved is read again and nothing is asked. A
-second signature takes a second click. Without `owner_sign` the button is off,
-because a tap never stands for the owner. Send from a protected chain works the
+second signature takes a second click. An EVM batch is one operation and takes one
+signature; a Solana batch takes one for each transaction. Without `owner_sign`
+the button is off, because a tap never stands for the owner. Send from a protected chain works the
 same, and Cancel rejects the unsigned send.
 
 A trade over a limit says Sign once, split with Raise limit when its reasons

@@ -21,6 +21,7 @@ import {
 } from "../../../../tests/e2e/fake-backend/protection";
 import { fixtureKeys } from "../../../../tests/e2e/fixture-wallets";
 import { CommitApprovePanel } from "./approval";
+import { ownerLeg } from "./use-owner-sign";
 
 const BASE = "eip155:8453";
 const AGENT = "0x1111111111111111111111111111111111111111";
@@ -149,7 +150,7 @@ const serve = async (input: RequestInfo | URL, init?: RequestInit) => {
   const { pathname: path } = new URL(String(input), "https://portal.test");
   if (init?.method !== "POST")
     return path.includes("cmt_owner")
-      ? Response.json(held)
+      ? Response.json({ ...held, commit_id: path.split("/").at(-1) })
       : Response.json({ wallets: [] });
   const body = JSON.parse(String(init.body));
   posts.push({ path, body });
@@ -297,6 +298,46 @@ it.each([
   expect(await screen.findByRole("alert")).toBeInTheDocument();
   expect(kit.signTypedData).not.toHaveBeenCalled();
   expect(posts).toHaveLength(1);
+});
+
+it("signs an EVM batch once, as it is one operation", async () => {
+  held = commit({
+    batch: { ordered_commit_ids: ["cmt_owner", "cmt_owner_2"] },
+  });
+  await open();
+  expect(handle.batch).toHaveLength(2);
+  expect(screen.queryByRole("button", { name: /of 2/ })).toBeNull();
+  fireEvent.click(await button("Sign transaction"));
+  await waitFor(() =>
+    expect(handle.batch.map(({ state }) => state)).toEqual([
+      "confirmed",
+      "confirmed",
+    ]),
+  );
+  expect(kit.signTypedData).toHaveBeenCalledTimes(1);
+  // Nothing is left for the owner. What replaces the card is its parent's part.
+  expect(ownerLeg(handle).commit).toBeUndefined();
+});
+
+it("counts the signatures of a Solana batch, one for each transaction", () => {
+  const first = commit({ chain_family: "svm" });
+  const batch = [{ ...first, state: "confirmed" }, first] as CommitView[];
+  expect(ownerLeg({ batch } as CommitHandle)).toEqual({
+    commit: first,
+    label: "Sign 2 of 2",
+  });
+});
+
+it("shows the same network fee as any trade of this wallet", async () => {
+  held.review!.request.simulation = {
+    ...held.review!.request.simulation!,
+    networkFee: "0.0000014 ETH",
+    networkFeeUsd: "< $0.01",
+  };
+  await open();
+  expect(screen.getByText("Network fee").parentElement).toHaveTextContent(
+    "< $0.01",
+  );
 });
 
 it("takes a second click for a second signature", async () => {

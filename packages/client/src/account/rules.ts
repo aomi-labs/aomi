@@ -167,7 +167,13 @@ export type AomiRuleChangeLine = {
   /** `100 USDC a week`, `Added` or `Removed`. */
   to: string;
   /** Whose logo it has. Empty: a plain icon. */
-  mark: { app?: string; token?: string; address?: string };
+  mark: {
+    app?: string;
+    token?: string;
+    address?: string;
+    /** Protection went on or off: a shield. */
+    protection?: true;
+  };
 };
 
 export type AomiRuleChange = {
@@ -537,6 +543,7 @@ const parseLines = (value: unknown): AomiRuleChangeLine[] =>
         ...(app === undefined ? {} : { app }),
         ...(token === undefined ? {} : { token }),
         ...(address === undefined ? {} : { address }),
+        ...(mark.protection === true ? { protection: true as const } : {}),
       },
     };
   });

@@ -23,14 +23,21 @@ const MARGIN = 10;
 class Moved extends Error {}
 type Kept = { commit: string; version: number; result: AomiSignResult };
 
-/** The commit of a batch the owner signs now, and where it is among them. */
+/**
+ * The commit of a batch the owner signs now, and where it is among them. An EVM
+ * batch is one operation, so one signature stands for all of it.
+ */
 export function ownerLeg({ batch }: Pick<CommitHandle, "batch">) {
   const at = batch.findIndex(
     ({ state, owner_sign }) => state === "awaiting_approval" && owner_sign,
   );
+  const commit = batch[at] as CommitView | undefined;
   return {
-    commit: batch[at] as CommitView | undefined,
-    label: batch.length > 1 ? `Sign ${at + 1} of ${batch.length}` : undefined,
+    commit,
+    label:
+      batch.length > 1 && commit?.chain_family !== "evm"
+        ? `Sign ${at + 1} of ${batch.length}`
+        : undefined,
   };
 }
 

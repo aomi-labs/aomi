@@ -2040,6 +2040,7 @@ export type AomiRuleChangeLine = {
         app?: string;
         token?: string;
         address?: string;
+        protection?: true;
     };
 };
 

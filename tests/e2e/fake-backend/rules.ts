@@ -402,7 +402,7 @@ export class FakeWalletRules {
           place,
           from: null,
           to,
-          mark: {},
+          mark: { protection: true },
         },
       ],
       sign: [],

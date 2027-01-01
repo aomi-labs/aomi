@@ -13,6 +13,7 @@ import {
   GlobeIcon,
   HandCoinsIcon,
   PaperPlaneTiltIcon,
+  ShieldIcon,
   SlidersHorizontalIcon,
   TrayArrowDownIcon,
   TrayArrowUpIcon,
@@ -70,7 +71,7 @@ export function RuleTokenMark({
   return <Mark aria-hidden className={cn("shrink-0", className)} />;
 }
 
-/** The logo of what a change is about: its app, address or token. */
+/** What a change is about: its app, address or token, or protection itself. */
 export function ChangeMark({
   mark,
   catalog,
@@ -99,9 +100,11 @@ export function ChangeMark({
         className={className}
       />
     );
+  const Plain = mark.protection ? ShieldIcon : SlidersHorizontalIcon;
   return (
-    <SlidersHorizontalIcon
+    <Plain
       aria-hidden
+      data-protection={mark.protection}
       className={cn("shrink-0", className ?? "size-4")}
     />
   );

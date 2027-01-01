@@ -330,6 +330,22 @@ describe("the Rules page", () => {
           },
         ],
       }),
+      changeOf({
+        id: "ch-off",
+        state: "applied",
+        by: { kind: "owner", name: "You" },
+        lines: [
+          {
+            text: "On-chain protection: Off, Base",
+            looser: true,
+            title: "On-chain protection",
+            place: "Base",
+            from: null,
+            to: "Off",
+            mark: { protection: true },
+          },
+        ],
+      }),
     ];
     held.waiting = changes[0]!;
     respond = (_method, path) =>
@@ -342,6 +358,11 @@ describe("the Rules page", () => {
     expect(
       await screen.findByRole("button", { name: /Uniswap/ }),
     ).toHaveTextContent("Added");
+    // Protection itself has a shield, and no other change does.
+    const shields = document.querySelectorAll("[data-protection]");
+    expect([...shields].map((mark) => mark.closest("button"))).toEqual([
+      screen.getByRole("button", { name: /On-chain protection/ }),
+    ]);
     const waiting = screen.getByRole("button", { name: /Aave limit/ });
     expect(waiting).toHaveTextContent("Base");
     expect(waiting).toHaveTextContent("100 → 150 USDC a week");
