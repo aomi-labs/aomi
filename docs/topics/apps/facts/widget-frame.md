@@ -322,6 +322,9 @@ React chat widget and for first-party host composition.
   Short choices can use two columns. Longer lists scroll within the panel.
   The normal composer collects written answers and notes on a form, including
   tagged references. Enter and Continue resolve the same pending action.
+  An answer that fails is sent again only when the person presses Continue,
+  under the same idempotency key. On `action_conflict` or `session_busy` the
+  dock reads the chat again first, so an answered question leaves the page.
   Zero and unfinished decimals stay neutral. Invalid amounts show a short
   inline hint. A valid amount shows an approximate USD value only when the
   portfolio has a price for one matching asset. Amount and split sliders

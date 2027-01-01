@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { type ReactNode, useContext, useId, useState, useRef } from "react";
 import { AnimatePresence, useIsPresent, useReducedMotion } from "motion/react";
 import * as m from "motion/react-m";
-import type { UserInputAction } from "@aomi-labs/client";
+import { isAomiError, type UserInputAction } from "@aomi-labs/client";
 import { useOptionalAomiRuntime } from "@aomi-labs/react";
 import { formatUnits, parseUnits } from "viem";
 import { shownAmount } from "@aomi-labs/client/trace";
@@ -40,6 +40,18 @@ export type QuestionReply = {
   canSubmit: boolean;
   submit: () => void;
 };
+
+/** The server holds another answer, or is already going on with one. */
+const isConflict = (cause: unknown) =>
+  isAomiError(cause, "action_conflict") || isAomiError(cause, "session_busy");
+
+/** A failure without a reason a person can use. */
+const isUnexplained = (cause: unknown) =>
+  isConflict(cause) ||
+  (isAomiError(cause) &&
+    (cause.code === "agent_request_failed" ||
+      cause.status === 502 ||
+      cause.status === 504));
 
 type Props = {
   composer?: (reply?: QuestionReply) => ReactNode;
@@ -205,10 +217,14 @@ function Question({
           ),
         });
     } catch (cause) {
+      // An answered question leaves the page once the session is read again.
+      if (isConflict(cause)) await runtime.refreshThread?.().catch(() => {});
       setError(
-        cause instanceof Error
-          ? cause.message
-          : "Couldn’t send your response. Try again.",
+        isUnexplained(cause)
+          ? "That didn’t go through. Try again."
+          : cause instanceof Error
+            ? cause.message
+            : "Couldn’t send your response. Try again.",
       );
       setSending(false);
     }

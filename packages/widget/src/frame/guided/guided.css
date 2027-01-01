@@ -177,6 +177,10 @@
   line-height: 1.5;
   text-wrap: balance;
 }
+.aui-guided-form > .aomi-guided > [role="alert"] {
+  font-size: calc(var(--guided-rem) * 1.1875);
+  font-weight: 450;
+}
 /* Quiet buttons can lie on the pale keys, so white needs a darker blue. */
 .aui-guided-form button[data-variant="ghost"] {
   --aomi-action-tonal-ink: var(--guided-white);
