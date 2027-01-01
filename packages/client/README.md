@@ -183,6 +183,11 @@ token for every call, including discovery. Other tools use Better Auth OAuth wit
 PKCE and an exact resource audience, and a token without the tool's scope gets
 an `insufficient_scope` challenge naming it.
 
+After login, call `aomi_read` with `{"kind":"wallets"}` to check wallet access.
+Both this call and REST `GET /v1/account/wallets` use `aomi:read`.
+Wallet changes use `aomi_wallet` with `aomi:act` and an explicit `action`
+of `create`, `rename`, `archive` or `policy`.
+
 OAuth providers receive the operation's least-privilege scopes and may return
 Bearer or DPoP credentials. The client serializes refresh through one mutex,
 retries one invalid-token/insufficient-scope response, and performs one DPoP

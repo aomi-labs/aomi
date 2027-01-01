@@ -253,6 +253,12 @@
             "type": "string",
             "description": "An EVM address or Solana public key for simulation only. Omit for the account wallet or an anonymous simulation account."
           },
+          "cluster": {
+            "type": "string",
+            "enum": ["solana:mainnet", "solana:devnet"],
+            "default": "solana:mainnet",
+            "description": "The Solana cluster the run's Solana wallet is on. Use solana:devnet to simulate against devnet."
+          },
           "intent": {
             "type": "string",
             "maxLength": 500,
@@ -267,12 +273,6 @@
             "type": "string",
             "maxLength": 160,
             "description": "Caller-owned idempotency key: a retry with the same key returns the same result."
-          },
-          "cluster": {
-            "type": "string",
-            "enum": ["solana:mainnet", "solana:devnet"],
-            "default": "solana:mainnet",
-            "description": "The Solana cluster the run's Solana wallet is on. Use solana:devnet to simulate against devnet."
           }
         }
       },
@@ -293,8 +293,8 @@
       "scope": "aomi:read",
       "cap": true,
       "price": "free",
-      "summary": "Read Builds, sessions, workflows, runs or schedules",
-      "description": "Read one Build (`id: bld_…`, with `cap` when you have no token) or a hosted-agent session (`id: ses_…`), long-polling with `wait_ms` until it changes. After a commit it follows source confirmation. For bridge delivery, use bridge_status in run_code. List builds or sessions by kind with cursor. For workflows, runs or schedules, pass kind alone for a list or add id for details. Follow a run with its returned id and wait_ms.",
+      "summary": "Read Builds, sessions, wallets and automation",
+      "description": "Read one Build (`id: bld_…`, with `cap` when you have no token) or a hosted-agent session (`id: ses_…`), long-polling with `wait_ms` until it changes. After a commit it follows source confirmation. For bridge delivery, use bridge_status in run_code. List builds or sessions by kind with cursor. For workflows, runs or schedules, pass kind alone for a list or add id for details. Follow a run with its returned id and wait_ms. List wallets with kind wallets. Add an agent_wallet_id as id for policy, balances and pending approvals.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -304,7 +304,27 @@
           },
           "kind": {
             "type": "string",
-            "enum": ["builds", "sessions", "workflows", "runs", "schedules"]
+            "enum": [
+              "builds",
+              "sessions",
+              "workflows",
+              "runs",
+              "schedules",
+              "wallets"
+            ]
+          },
+          "include": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "enum": ["balances", "rules"]
+            },
+            "description": "Wallet id only. Defaults to both."
+          },
+          "catalog": {
+            "type": "boolean",
+            "description": "With a wallet id, include the apps and tokens a policy can name."
           },
           "workflow_id": {
             "type": "string",
@@ -440,62 +460,18 @@
     {
       "name": "wallet",
       "tool": "aomi_wallet",
-      "http": {
-        "method": "GET",
-        "path": "/v1/account/wallets"
-      },
-      "scope": "aomi:read",
-      "cap": false,
-      "price": "free",
-      "summary": "Read wallets, balances and rules",
-      "description": "List wallets and signing modes. Pass an agent wallet UUID as wallet_id for its balances by network, rules, remaining limits and pending approvals under policy. Use policy.rules and policy.revision with aomi_wallet_set.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "wallet_id": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The agent wallet's agent_wallet_id from aomi_wallet."
-          },
-          "include": {
-            "type": "array",
-            "minItems": 1,
-            "uniqueItems": true,
-            "items": {
-              "enum": ["balances", "rules"]
-            },
-            "description": "With wallet_id, fetch only these details. Defaults to both."
-          },
-          "catalog": {
-            "type": "boolean",
-            "description": "Also return `catalog`: the apps and tokens a policy can name."
-          }
-        },
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": true
-      }
-    },
-    {
-      "name": "wallet_set",
-      "tool": "aomi_wallet_set",
       "http": null,
       "scope": "aomi:act",
       "cap": false,
       "price": "free",
       "summary": "Manage an agent wallet or change its policies",
-      "description": "Only create a wallet when requested. Supply name and a unique client_request_id, reused for retries. Rename with wallet_id and name, or archive with wallet_id (only the owner can restore). For policy changes (default), pass wallet_id, revision and the full edited rules from aomi_wallet. Tightening applies immediately and ends any pending change. Loosening or changing admin waits for the owner: share approve_url. A request can replace an agent's pending change, never the owner's. Only the owner can approve or sign on-chain policies at sign_url.",
+      "description": "Only create a wallet when requested. Supply name and a unique client_request_id, reused for retries. Rename with wallet_id and name, or archive with wallet_id (only the owner can restore). For action policy, pass wallet_id, revision and the full edited rules from aomi_read (kind wallets). Tightening applies immediately and ends any pending change. Loosening or changing admin waits for the owner: share approve_url. A request can replace an agent's pending change, never the owner's. Only the owner can approve or sign on-chain policies at sign_url.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "action": {
             "type": "string",
-            "enum": ["create", "rename", "archive", "policy"],
-            "default": "policy"
+            "enum": ["create", "rename", "archive", "policy"]
           },
           "name": {
             "type": "string",
@@ -505,11 +481,11 @@
           "wallet_id": {
             "type": "string",
             "format": "uuid",
-            "description": "The agent wallet's agent_wallet_id from aomi_wallet."
+            "description": "The agent wallet's agent_wallet_id from aomi_read (kind wallets)."
           },
           "rules": {
             "type": "object",
-            "description": "The wallet's full policy set after the change, in the shape aomi_wallet returns as `rules`. Leave it out to keep the policies and change only `admin` or `instant_here`.",
+            "description": "The wallet's full policy set after the change, in the shape aomi_read returns as `rules`. Leave it out to keep the policies and change only `admin` or `instant_here`.",
             "properties": {
               "mode": {
                 "type": "string",
@@ -563,11 +539,11 @@
           },
           "revision": {
             "type": "integer",
-            "description": "`revision` from the aomi_wallet read you edited. When the policies changed since, nothing is filed: read them again."
+            "description": "`revision` from the aomi_read result you edited. When the policies changed since, nothing is filed: read them again."
           },
           "admin": {
             "type": "object",
-            "description": "Who may loosen the policies from now on: {\"kind\":\"aomi_managed\"} (the owner approves in Aomi) or one entry of `admin_wallets` from aomi_wallet (only that wallet's signature loosens anything). Always waits for the owner.",
+            "description": "Who may loosen the policies from now on: {\"kind\":\"aomi_managed\"} (the owner approves in Aomi) or one entry of `admin_wallets` from aomi_read (only that wallet's signature loosens anything). Always waits for the owner.",
             "properties": {
               "kind": {
                 "type": "string",
@@ -593,8 +569,8 @@
             "description": "Caller-owned idempotency key: a retry with the same key returns the same result."
           }
         },
+        "required": ["action"],
         "if": {
-          "required": ["action"],
           "properties": {
             "action": {
               "const": "create"
@@ -678,11 +654,6 @@
             "pattern": "^w_[1-9][0-9]*$",
             "description": "Switch the session to this wallet first."
           },
-          "client_request_id": {
-            "type": "string",
-            "maxLength": 160,
-            "description": "Caller-owned idempotency key: a retry with the same key returns the same result."
-          },
           "chain_context": {
             "type": "object",
             "additionalProperties": false,
@@ -715,6 +686,11 @@
                 }
               }
             }
+          },
+          "client_request_id": {
+            "type": "string",
+            "maxLength": 160,
+            "description": "Caller-owned idempotency key: a retry with the same key returns the same result."
           }
         },
         "additionalProperties": false
@@ -781,7 +757,7 @@
       "cap": false,
       "price": "build",
       "summary": "Pay once and have Aomi sign",
-      "description": "Pay for a Build once, then Aomi custody signs and broadcasts it from your wallet within that wallet's rules, and reports the source transaction. Follow source confirmation with aomi_read and bridge delivery with bridge_status in run_code. Committing again returns the first result. A Build the rules block names the rule and the fix in its policy verdict: change the rule with aomi_wallet_set, then commit the same Build.",
+      "description": "Pay for a Build once, then Aomi custody signs and broadcasts it from your wallet within that wallet's rules, and reports the source transaction. Follow source confirmation with aomi_read and bridge delivery with bridge_status in run_code. Committing again returns the first result. A Build the rules block names the rule and the fix in its policy verdict: change the rule with aomi_wallet, then commit the same Build.",
       "inputSchema": {
         "type": "object",
         "properties": {

@@ -1362,24 +1362,22 @@
 <p style="font-size:15px;line-height:1.6;color:#3f3f46;margin:20px 0;min-height:48px">{{tCaption}}</p>
 <div style="border-radius:16px;background:#fafafa;border:1px solid #e4e4e7;overflow:hidden;padding:22px 26px;min-height:461px;box-sizing:border-box;font-family:'Geist Mono',monospace;font-size:12.5px;line-height:1.85;text-align:left">
 <sc-if value="{{tIsCli}}" hint-placeholder-val="{{true}}">
-<div style="color:#71717a"># Sign in with Privy in your browser — no keys on this machine</div>
-<div style="color:#09090b">aomi account login --provider privy</div>
+<div style="color:#71717a"># Approve the device code in your browser</div>
+<div style="color:#09090b">aomi login</div>
 <div>&nbsp;</div>
-<div style="color:#71717a"># Or authenticate with the wallet itself (SIWE / SIWS)</div>
-<div style="color:#09090b">aomi account login --siwe</div>
+<div style="color:#71717a"># Check the account and its wallets</div>
+<div style="color:#09090b">aomi whoami</div>
+<div style="color:#09090b">aomi wallets list</div>
 <div>&nbsp;</div>
-<div style="color:#71717a"># Or go fully local: persist a signing key, EVM or Solana</div>
-<div style="color:#09090b">aomi wallet set 0xYOUR_EVM_PRIVATE_KEY</div>
-<div style="color:#09090b">aomi wallet set --solana YOUR_BASE58_SOLANA_KEY</div>
+<div style="color:#71717a"># Read balances for an agent wallet from the list</div>
+<div style="color:#09090b">aomi wallets balance &lt;wallet-id&gt;</div>
 <div>&nbsp;</div>
-<div style="color:#09090b">aomi wallet current --json</div>
-<div style="color:#71717a">{</div>
-<div style="color:#71717a">&nbsp;&nbsp;"active": true,</div>
-<div style="color:#71717a">&nbsp;&nbsp;"wallets": [</div>
-<div style="color:#71717a">&nbsp;&nbsp;&nbsp;&nbsp;{ "family": "evm", "address": "0x5D90…4c9B", "chainId": 1, "hasSavedSigner": true },</div>
-<div style="color:#71717a">&nbsp;&nbsp;&nbsp;&nbsp;{ "family": "solana", "address": "Gkzr…zXsG", "cluster": "solana:mainnet", "hasSavedSigner": true }</div>
-<div style="color:#71717a">&nbsp;&nbsp;]</div>
-<div style="color:#71717a">}</div>
+<div style="color:#71717a"># Review saved workflows and schedules</div>
+<div style="color:#09090b">aomi workflows</div>
+<div style="color:#09090b">aomi workflows schedules</div>
+<div>&nbsp;</div>
+<div style="color:#71717a"># Revoke the device grant when finished</div>
+<div style="color:#09090b">aomi logout</div>
 </sc-if>
 <sc-if value="{{tIsMcp}}" hint-placeholder-val="{{false}}">
 <div style="color:#71717a"># Add the Aomi MCP server (opens browser OAuth)</div>
@@ -1387,19 +1385,20 @@
 <div>&nbsp;</div>
 <div style="color:#71717a">Starting the OAuth flow for aomi (aomi.chat).</div>
 <div style="color:#71717a">Open this in your browser to authorize:</div>
-<div style="color:#71717a">https://aomi.chat/api/auth/mcp/authorize?response_type=code&amp;…</div>
+<div style="color:#71717a">https://aomi.chat/api/auth/oauth2/authorize?response_type=code&amp;…</div>
 <div>&nbsp;</div>
 <div style="color:#71717a"># Authenticated. The aomi agent tools are now live:</div>
 <div style="color:#09090b">aomi_search<span style="color:#71717a"> — find agents, packages and tools</span></div>
 <div style="color:#09090b">run_code<span style="color:#71717a"> — run a program in simulation, free</span></div>
-<div style="color:#09090b">aomi_read<span style="color:#71717a"> — read a Build or a session</span></div>
+<div style="color:#09090b">aomi_read<span style="color:#71717a"> — read Builds, sessions, workflows, runs, schedules and wallets</span></div>
 <div style="color:#09090b">aomi_retrieve<span style="color:#71717a"> — pay once, get the unsigned transactions</span></div>
 <div style="color:#09090b">aomi_commit<span style="color:#71717a"> — pay once, Aomi signs within your wallet's rules</span></div>
 <div style="color:#09090b">aomi_chat<span style="color:#71717a"> — start, steer or stop a turn with an agent</span></div>
-<div style="color:#09090b">aomi_wallet<span style="color:#71717a"> — your custody wallets and their rules</span></div>
-<div style="color:#09090b">aomi_wallet_set<span style="color:#71717a"> — ask for a wallet's rules to change</span></div>
+<div style="color:#09090b">aomi_wallet<span style="color:#71717a"> — create, rename or archive a wallet, or change its policy</span></div>
+<div style="color:#09090b">aomi_workflow<span style="color:#71717a"> — save, run and schedule workflows</span></div>
 <div>&nbsp;</div>
-<div style="color:#71717a"># Wallets are account-scoped — embedded wallets ride on your login</div>
+<div style="color:#71717a"># Check which wallets are available after login</div>
+<div style="color:#09090b">aomi_read { "kind": "wallets" }</div>
 <div style="color:#09090b">Privy · EVM 0xdc27…80e12&nbsp;&nbsp;Privy · SVM DUcPA…M7L4U</div>
 </sc-if>
 </div>

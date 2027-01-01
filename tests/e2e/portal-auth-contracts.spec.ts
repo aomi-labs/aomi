@@ -650,7 +650,7 @@ test("MCP consent reuses the Aomi session through PKCE and the first wallet read
       jsonrpc: "2.0",
       id: 1,
       method: "tools/call",
-      params: { name: "aomi_wallet", arguments: {} },
+      params: { name: "aomi_read", arguments: { kind: "wallets" } },
     },
   });
   expect(read.status()).toBe(200);

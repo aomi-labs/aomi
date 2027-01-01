@@ -3493,6 +3493,16 @@
         ],
         "parameters": [
           {
+            "name": "require_known",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Return 404 for an unknown ID. A known job can still await a receipt.",
+              "default": false
+            }
+          },
+          {
             "name": "activity",
             "in": "query",
             "required": false,

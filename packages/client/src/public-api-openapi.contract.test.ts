@@ -51,8 +51,33 @@ describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
     expect(publicApi.paths["/v1/mcp/{publisher}/{name}"].post.operationId).toBe(
       "agentMcp",
     );
-    expect(publicApi["x-aomi-operations"]).toHaveLength(9);
-    expect(publicApi["x-aomi-operations"]).toContainEqual(
+    const tools = publicApi["x-aomi-operations"];
+    expect(tools).toHaveLength(8);
+    const wallet = tools.find(({ tool }) => tool === "aomi_wallet");
+    expect(wallet).toMatchObject({
+      scope: "aomi:act",
+      cap: false,
+      inputSchema: {
+        required: ["action"],
+        properties: {
+          action: { enum: ["create", "rename", "archive", "policy"] },
+        },
+      },
+    });
+    expect(tools.find(({ tool }) => tool === "aomi_read")).toMatchObject({
+      scope: "aomi:read",
+      inputSchema: {
+        properties: {
+          kind: { enum: expect.arrayContaining(["wallets"]) },
+          include: { type: "array" },
+          catalog: { type: "boolean" },
+        },
+      },
+    });
+    expect(publicApi.paths["/v1/account/wallets"].get.security).toEqual([
+      { aomiOAuth: ["aomi:read"] },
+    ]);
+    expect(tools).toContainEqual(
       expect.objectContaining({
         tool: "aomi_workflow",
         scope: "aomi:act",

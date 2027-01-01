@@ -949,7 +949,7 @@ describe("portal surface: MCP", () => {
           descriptor("run_code", noauth),
           descriptor("aomi_read", noauth, oauth("aomi:read")),
           descriptor("aomi_retrieve", noauth, oauth("aomi:act")),
-          descriptor("aomi_wallet", oauth("aomi:read")),
+          descriptor("aomi_wallet", oauth("aomi:act")),
           descriptor("aomi_workflow", oauth("aomi:act")),
           descriptor("aomi_chat", oauth("aomi:act")),
           descriptor("aomi_commit", oauth("aomi:execute")),
@@ -1034,7 +1034,7 @@ describe("portal surface: MCP", () => {
     const response = await portal("/v1/mcp", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: '{"jsonrpc":"2.0","method":"tools/call","params":{"name":"aomi_wallet"},"id":1}',
+      body: '{"jsonrpc":"2.0","method":"tools/call","params":{"name":"aomi_wallet","arguments":{"action":"policy"}},"id":1}',
     });
     expect(response.status).toBe(401);
     expect(response.headers.get("www-authenticate")).toBe(
@@ -1110,7 +1110,7 @@ describe("portal surface: per-tool scopes on the one Aomi MCP", () => {
               "content-type": "application/json",
               "x-aomi-analytics-consent": "accepted",
             },
-            body: JSON.stringify({ jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "aomi_wallet", arguments: {} } }),
+            body: JSON.stringify({ jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "aomi_read", arguments: { kind: "wallets" } } }),
           });
           expect(response.status).toBe(200);
         }
@@ -1172,9 +1172,9 @@ describe("portal surface: per-tool scopes on the one Aomi MCP", () => {
 
   it.each([
     ["offline_access", "aomi_read", "aomi:read offline_access"],
-    ["offline_access", "aomi_wallet", "aomi:read offline_access"],
+    ["offline_access", "aomi_wallet", "aomi:act offline_access"],
     ["aomi:read offline_access", "aomi_chat", "aomi:act offline_access"],
-    ["aomi:read", "aomi_wallet_set", "aomi:act"],
+    ["aomi:read", "aomi_wallet", "aomi:act"],
     ["aomi:read", "aomi_workflow", "aomi:act"],
     ["aomi:read", "aomi_retrieve", "aomi:act"],
     ["aomi:act", "aomi_commit", "aomi:execute"],
@@ -1192,12 +1192,12 @@ describe("portal surface: per-tool scopes on the one Aomi MCP", () => {
     ["offline_access", "aomi_search", "offline_access"],
     ["offline_access", "run_code", "offline_access"],
     ["aomi:read", "aomi_read", "aomi:read"],
-    ["aomi:read", "aomi_wallet", "aomi:read"],
+    ["aomi:act", "aomi_wallet", "aomi:act aomi:read"],
     ["aomi:act", "aomi_read", "aomi:act aomi:read"],
     ["aomi:act", "aomi_chat", "aomi:act aomi:read"],
     ["aomi:act", "aomi_workflow", "aomi:act aomi:read"],
     ["aomi:act", "aomi_retrieve", "aomi:act aomi:read"],
-    ["aomi:execute", "aomi_wallet_set", "aomi:execute aomi:read aomi:act"],
+    ["aomi:execute", "aomi_wallet", "aomi:execute aomi:read aomi:act"],
     ["aomi:execute", "aomi_commit", "aomi:execute aomi:read aomi:act"],
     ["offline_access", "aomi_not_a_tool", "offline_access"],
     ["offline_access", "constructor", "offline_access"],
@@ -1220,7 +1220,7 @@ describe("portal surface: per-tool scopes on the one Aomi MCP", () => {
       method: "tools/call",
       params: { name: "aomi_retrieve", arguments: { build: "bld_0", cap: "cap_x" } },
     });
-    for (const name of ["aomi_wallet", "aomi_wallet_set", "aomi_workflow", "aomi_chat", "aomi_commit", "constructor"]) {
+    for (const name of ["aomi_wallet", "aomi_workflow", "aomi_chat", "aomi_commit", "constructor"]) {
       const response = await call(null, name);
       expect(response.status).toBe(401);
       expect(response.headers.get("www-authenticate")).toContain('error="invalid_token"');
@@ -2573,7 +2573,7 @@ describe("dedicated agent MCP host", () => {
     expect(seen[0].url).toBe(AGENT + "/v1/mcp");
     expect(seen[0].headers.authorization).toBeUndefined();
     const token = await oauthToken({ sub: "user", scope: "mcp:agent", aud: resource });
-    const read = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "aomi_wallet" } });
+    const read = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "aomi_read", arguments: { kind: "wallets" } } });
     const denied = await call(resource, { method: "POST", body: read, headers: { authorization: `Bearer ${token}` } });
     expect([401, 403]).toContain(denied.status);
     expect(seen).toHaveLength(1);

@@ -56,9 +56,12 @@ token is forwarded when it is `initialize`, `ping`, `tools/list`,
 `run_code`) or a cap tool (`aomi_read`, `aomi_retrieve`, whose `cap` argument
 api-server checks). Every other call needs an exact-resource OAuth token with
 the tool's one rung from `MCP_TOOL_SCOPES`, generated from the contract's
-`x-aomi-operations` (`pnpm generate:contracts`): `aomi_read` and `aomi_wallet` need
-`aomi:read`; `aomi_wallet_set`, `aomi_workflow`, `aomi_chat` and `aomi_retrieve` need
-`aomi:act`; `aomi_commit` needs `aomi:execute`. A higher rung satisfies a
+`x-aomi-operations` (`pnpm generate:contracts`). Wallet reads use
+`aomi_read` with `{"kind":"wallets"}` and require `aomi:read`, as does REST
+`GET /v1/account/wallets`. The `aomi_wallet` tool requires `aomi:act` and an
+explicit `action` of `create`, `rename`, `archive` or `policy`. The same scope
+covers `aomi_workflow`, `aomi_chat` and `aomi_retrieve`. The `aomi_commit` tool
+requires `aomi:execute`. A higher rung satisfies a
 lower one, and the Edge forwards the grant's scopes with the lower rungs added.
 The Edge reads only the JSON-RPC method and tool name, never tool arguments.
 A missing or invalid token gets 401 `error="invalid_token"`; a token without
@@ -67,8 +70,8 @@ and retaining `offline_access` if the token already carries it. Discovery
 continues to advertise the full ladder and `offline_access`. On the unified
 MCP, JSON `tools/list` responses describe each tool's authentication options
 in `securitySchemes` and `_meta.securitySchemes`. A successful
-`tools/list` therefore cannot verify account access. Test `aomi_wallet`
-and inspect its JSON-RPC result. On 401 try refreshing first. On 403 request
+`tools/list` therefore cannot verify account access. Inspect the JSON-RPC
+result of a wallet read instead. On 401 try refreshing first. On 403 request
 consent for the missing scope. An authorized body that is not one JSON-RPC
 object (a batch, a scalar, invalid JSON) gets 400 with JSON-RPC error `-32600`.
 Agent-locked MCPs keep their
@@ -106,7 +109,7 @@ Agent-specific and Ask-only requests wait for wallet settings to load and save
 before Portal submits consent. Edge checks the signed request and the account’s
 stored client restrictions before issuing a code. A failed write leaves consent
 unsubmitted. A saved policy stays in effect if the later handoff fails. A lost consent response requires a new request from the
-client. To check a connection without trading, call `aomi_wallet` with `{}`.
+client. To check a connection without trading, call `aomi_read` with `{"kind":"wallets"}`.
 An empty wallet list is valid.
 
 Portal records local User Timing marks for the OAuth request, review,

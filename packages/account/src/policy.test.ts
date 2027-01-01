@@ -17,7 +17,7 @@ describe("the scope ladder", () => {
     expect(withScopeLadder(["aomi:execute"])).toEqual(["aomi:execute", "aomi:read", "aomi:act"]);
     expect(withScopeLadder(["aomi:read"])).toEqual(["aomi:read"]);
     expect(can("aomi:execute", "aomi_read")).toBe(true);
-    expect(can("aomi:execute", "aomi_wallet_set")).toBe(true);
+    expect(can("aomi:read", "aomi_wallet")).toBe(false);
     expect(can("aomi:act", "aomi_wallet")).toBe(true);
     expect(can("aomi:act", "aomi_commit")).toBe(false);
     expect(can("aomi:read", "aomi_retrieve")).toBe(false);
