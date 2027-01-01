@@ -584,11 +584,14 @@ a list. On a narrow page they share one column and `useRoomLeft`
 (`frame/guided/index.tsx`) sizes the choices to the height above the message box. If the smallest still do not fit,
 the page starts scrolled to the choices and buttons. The pearl among the keys
 fades before it reaches the message box, and the copyright line is hidden while
-keys are drawn. On the same page size a bounded amount is typed on that keyboard
-(`frame/guided/keypad.tsx`), seen along the keys to the horizon
-(`frame/guided/pad.ts`). Its last key submits, so there is no Continue button, and
-the computer's own keys work unless a field has the focus. It has a "." key when
-the limits need one. Smaller pages keep the pearl and the exact amount box.
+keys are drawn.
+
+A bounded amount is typed on keys (`frame/guided/keypad.tsx`, drawn by
+`frame/guided/pad.ts`). From 1040px wide and 560px high, two rows stand in a
+keyboard that runs to the horizon. Narrower pages from 620px high have a phone's
+order of keys on open ground. Lower pages have two rows of plain keys. The last
+key submits, so there is no Continue button. The computer's own keys work unless
+a field has the focus. There is a "." key when the limits need one.
 
 `GuidedStage` (`frame/guided/stage.tsx`) keeps the sky and pearl on screen
 across the story dial, waiting screen, questions and results. With reduced

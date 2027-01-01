@@ -2,4 +2,4 @@
 "@aomi-labs/widget": patch
 ---
 
-A guest types an amount on a keyboard that fills the page, with the keys on screen or their own. Smaller pages keep the pearl.
+A guest types an amount on a keyboard that fills the page, with the keys on screen or their own. A phone has its own order of keys. The draggable pearl and its exact amount box are gone.

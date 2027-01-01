@@ -1,14 +1,16 @@
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { ArrowLeftIcon } from "@/icons/ui-icons";
 import { useLayer, type Layer } from "./canvas";
-import { PAD, type PadKey } from "./pad";
+import { isShort, type PadKey } from "./pad";
 import { Keyboard } from "./scene";
 import { lengthOf } from "./stories";
 
@@ -36,26 +38,70 @@ type GuidedKeypadProps = {
 const BACK = "Backspace";
 const ENTER = "Enter";
 
-/** Two rows, as on the keyboard. The point takes half of the delete key's room
- * when whole numbers are not enough: for a small limit, or one that is not
- * whole itself. */
-function keysFor({ min, max, decimals }: GuidedKeypadProps) {
-  const point =
-    decimals > 0 &&
-    (Number(max) < 100 || [min, max].some((text) => Number(text) % 1 !== 0));
-  const row = (names: readonly string[], row: 0 | 1) => {
-    let x = -PAD / 2;
-    return names.map((name, n) => {
-      const units = n === names.length - 1 ? PAD - n : 1;
+/** Two rows across a wide page, or a phone's four and a last one on a tall
+ * page. A page that is too low for the drawing has two rows of plain keys. */
+type Shape = "wide" | "tall" | "plain";
+
+function useShape(group: RefObject<HTMLElement | null>) {
+  const [shape, setShape] = useState<Shape>("plain");
+  useLayoutEffect(() => {
+    const page = group.current!.closest(".aomi-guided-page");
+    if (!page || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const { clientWidth: width, clientHeight: height } = page;
+      // The width is where stage.css puts two things beside each other.
+      if (width >= 1040 && height >= 560) setShape("wide");
+      else setShape(width < 1040 && height >= 620 ? "tall" : "plain");
+    };
+    measure();
+    const resized = new ResizeObserver(measure);
+    resized.observe(page);
+    return () => resized.disconnect();
+  }, [group]);
+  return shape;
+}
+
+type NamedKey = PadKey & { name: string };
+
+/** There is a point when whole numbers are not enough: for a small limit, or
+ * one that is not whole itself. In two rows it takes half of the delete key's
+ * room, and on a phone its place stays empty without it. */
+function keysFor(
+  shape: Shape,
+  { min, max, decimals }: GuidedKeypadProps,
+): NamedKey[] {
+  const row = (
+    row: number,
+    keys: readonly (readonly [string, number?])[],
+    from = -keys.reduce((all, [, units = 1]) => all + units, 0) / 2,
+  ) => {
+    let x = from;
+    return keys.map(([name, units = 1]) => {
       const key = { name, x, row, units, coral: name === ENTER };
       x += units;
       return key;
     });
   };
+  const digits = (text: string) => [...text].map((name) => [name] as const);
+  const point =
+    decimals > 0 &&
+    (Number(max) < 100 || [min, max].some((text) => Number(text) % 1 !== 0));
+  if (shape === "tall")
+    return [
+      ...row(4, digits("123")),
+      ...row(3, digits("456")),
+      ...row(2, digits("789")),
+      ...(point ? row(1, [["."]], -1.5) : []),
+      ...row(1, [["0"], [BACK]], -0.5),
+      ...row(0, [[ENTER, 3]]),
+    ];
   return [
-    ...row([..."12345", ...(point ? ["."] : []), BACK], 1),
-    ...row([..."67890", ENTER], 0),
-  ] satisfies (PadKey & { name: string })[];
+    ...row(1, [
+      ...digits("12345"),
+      ...(point ? ([["."], [BACK]] as const) : ([[BACK, 2]] as const)),
+    ]),
+    ...row(0, [...digits("67890"), [ENTER, 2]]),
+  ];
 }
 
 /** The draft after one more key. A draft that is already too large or too
@@ -75,16 +121,24 @@ function typed(
   return value === "0" ? name : value + name;
 }
 
-/** The pearl hangs in the sky, right of the amount. */
-const pearl: Layer = {
+/** The pearl hangs in the sky, right of the amount or under it. */
+const pearlAt = (x: number, y: number, r: number): Layer => ({
   kind: "picture",
   rest: ({ width, height, time }, room) => ({
-    x: room.x + room.width / 2 + width * 0.3,
-    y: room.y - height * 0.04 + Math.sin(time * 0.8) * 4,
-    r: height * 0.034,
+    x: room.x + room.width / 2 + width * x,
+    y:
+      room.y +
+      height * (isShort(height, room) ? Math.min(y, 0.015) : y) +
+      Math.sin(time * 0.8) * 4,
+    r: height * r,
     turn: 0,
   }),
   draw() {},
+});
+const pearls = {
+  wide: pearlAt(0.3, -0.04, 0.034),
+  tall: pearlAt(0.43, 0.045, 0.022),
+  plain: pearlAt(0, 0, 0),
 };
 
 const inField = (target: EventTarget | null) =>
@@ -102,9 +156,10 @@ export function GuidedKeypad(props: GuidedKeypadProps) {
   const { problem, hint, disabled, canSubmit } = props;
   const id = useId();
   const group = useRef<HTMLDivElement>(null);
-  const keys = keysFor(props);
+  const shape = useShape(group);
+  const keys = keysFor(shape, props);
   const [held, setHeld] = useState<string>();
-  useLayer(group, pearl);
+  useLayer(group, pearls[shape]);
 
   const press = (name: string) => {
     if (disabled) return;
@@ -150,17 +205,24 @@ export function GuidedKeypad(props: GuidedKeypadProps) {
   const label = value ? `${value} ${unit}` : `0 ${unit}`;
   return (
     <>
-      <Keyboard
-        anchor={group}
-        active={keys.findIndex(({ name }) => name === held)}
-        disabled={disabled}
-        keys={[]}
-        gap={{ i: 0, j: 0 }}
-        pad={keys}
-      />
+      {shape !== "plain" && (
+        <Keyboard
+          anchor={group}
+          active={keys.findIndex(({ name }) => name === held)}
+          disabled={disabled}
+          keys={[]}
+          gap={{ i: 0, j: 0 }}
+          pad={{
+            keys,
+            columns: shape === "tall" ? 3 : 7,
+            slope: shape === "tall",
+          }}
+        />
+      )}
       <section
         className="aomi-guided"
         data-kind="keypad"
+        data-shape={shape}
         aria-labelledby={id}
         style={{ "--guided-chars": label.length } as CSSProperties}
       >
@@ -180,9 +242,13 @@ export function GuidedKeypad(props: GuidedKeypadProps) {
           <span aria-hidden="true">{label}</span>
           <span className="sr-only">{value ? label : "No amount yet"}</span>
         </p>
-        <p role={problem ? "alert" : undefined}>
-          {problem ?? hint ?? `Type an amount, up to ${max} ${unit}`}
-        </p>
+        {/* Both lines keep their room, so the keys never move while typing. */}
+        <div className="aomi-guided-hint">
+          <p data-hidden={Boolean(problem)}>
+            {hint ?? `Type an amount, up to ${max} ${unit}`}
+          </p>
+          {problem && <p role="alert">{problem}</p>}
+        </div>
         {props.children}
         <div
           ref={group}
@@ -197,9 +263,10 @@ export function GuidedKeypad(props: GuidedKeypadProps) {
             event.currentTarget.focus({ preventScroll: true });
           }}
         >
-          {keys.map(({ name }) => (
+          {keys.map(({ name, units }) => (
             <button
               key={name}
+              style={{ "--guided-units": units } as CSSProperties}
               type="button"
               data-key={name}
               aria-label={

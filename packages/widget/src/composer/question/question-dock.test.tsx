@@ -1023,34 +1023,7 @@ describe("Full-page guest controls", () => {
       }),
     );
   });
-  it("lets a guest override the slider with an exact decimal and checks its limit", async () => {
-    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
-    guided(
-      {
-        ...formRequest,
-        fields: [
-          {
-            name: "size",
-            label: "How much?",
-            field_type: "amount",
-            required: true,
-            quantity: { token: "USDC", decimals: 6, max: "100" },
-          },
-        ],
-      },
-      slot,
-    );
-    fireEvent.keyDown(screen.getByRole("slider"), { key: "End" });
-    const entry = screen.getByLabelText(/Exact amount/);
-    expect(entry).toHaveValue("100");
-    fireEvent.change(entry, { target: { value: "101" } });
-    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
-    fireEvent.change(entry, { target: { value: "73.410003" } });
-    click("Continue");
-    await waitFor(() => reply({ size: "73.410003" }));
-  });
-
-  describe("with room for the keypad", () => {
+  describe("an amount", () => {
     const page = document.createElement("div");
     page.className = "aomi-guided-page";
     beforeEach(() => {
@@ -1105,7 +1078,6 @@ describe("Full-page guest controls", () => {
     it("takes an amount from the keys on screen and sends it once", async () => {
       ask({});
       expect(screen.queryByRole("slider")).toBeNull();
-      expect(screen.queryByLabelText(/Exact amount/)).toBeNull();
       expect(screen.getByText("No amount yet")).toBeInTheDocument();
       expect(last()).toBeDisabled();
       for (const key of ["2", "5", "0", "0", "Delete"]) click(key);
@@ -1162,12 +1134,33 @@ describe("Full-page guest controls", () => {
       expect(screen.queryByRole("button", { name: "Point" })).toBeNull();
     });
 
-    it("keeps the pearl on a smaller page", () => {
-      size(1280, 640);
+    it("has the same keys on every page size, in the order of that page", async () => {
+      const names = () =>
+        screen
+          .getByRole("group", { name: "How much?" })
+          .textContent!.replace("Continue", "");
+      const order = (width: number, height: number, quantity = {}) => {
+        size(width, height);
+        ask(quantity);
+        expect(screen.queryByRole("slider")).toBeNull();
+        expect(slot.querySelector("input")).toBeNull();
+        const found = [
+          names(),
+          document.querySelector("section")!.dataset.shape,
+        ];
+        cleanup();
+        return found;
+      };
+      expect(order(1440, 900)).toEqual(["1234567890", "wide"]);
+      expect(order(1280, 640)).toEqual(["1234567890", "wide"]);
+      expect(order(390, 844)).toEqual(["1234567890", "tall"]);
+      expect(order(390, 844, { max: "2" })).toEqual(["123456789.0", "tall"]);
+      expect(order(844, 390)).toEqual(["1234567890", "plain"]);
+      size(390, 844);
       ask({});
-      expect(screen.getByRole("slider")).toBeInTheDocument();
-      expect(screen.getByLabelText(/Exact amount/)).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+      for (const key of ["2", "5", "0"]) click(key);
+      fireEvent.click(last());
+      await waitFor(() => reply({ size: "250" }));
     });
   });
 });

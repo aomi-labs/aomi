@@ -1,5 +1,5 @@
 import { useEffect, useRef, type RefObject } from "react";
-import { createPad, type PadKey } from "./pad";
+import { createPad, type Pad } from "./pad";
 import { ball, css, noise, resize, smooth, stroke } from "./paint";
 import { blend, mix, paintPearl } from "./pearl";
 
@@ -21,7 +21,7 @@ export function Keyboard({
   active: number;
   keys: readonly Key[];
   gap: { i: number; j: number };
-  pad?: readonly PadKey[];
+  pad?: Pad;
   disabled: boolean;
 }) {
   const latest = useRef(board);
@@ -64,7 +64,7 @@ export function Keyboard({
       if (!buttons.length) return;
       const bounds = canvas.getBoundingClientRect();
       const box = group.getBoundingClientRect();
-      const drawn = pad ?? keys;
+      const drawn = pad?.keys ?? keys;
       for (let i = 0; i < drawn.length; i++) {
         const target = +(i === active && !disabled);
         down[i] = mix(down[i] ?? target, target, ease);

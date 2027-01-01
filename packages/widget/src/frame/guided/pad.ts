@@ -14,16 +14,47 @@ import {
 
 /** A white key. Lengths are in keys, and `x` is its left side from the middle
  * of the board. Row 0 is the nearest. */
-export type PadKey = { x: number; row: 0 | 1; units: number; coral?: boolean };
-/** How many keys wide the pad is. */
-export const PAD = 7;
+export type PadKey = { x: number; row: number; units: number; coral?: boolean };
+export type Pad = {
+  keys: readonly PadKey[];
+  columns: number;
+  /** For a tall page: the board comes down towards the reader, so that five
+   * rows of white keys are all tall enough to touch. They stand apart on open
+   * ground, and a few blue keys fade at the edges behind them. */
+  slope: boolean;
+};
 
-/** How far the front row is from the eye. */
-const NEAR = 3;
-const FAR = 42;
-/** A cap above and below the board's own level, and its rounded edge. */
-const TOP = 0.44;
-const FOOT = -0.5;
+/** The two boards, in keys. */
+const FLAT = {
+  /** How far the front row is from the eye. */
+  near: 3,
+  /** How far the board leans towards the reader, as an angle. */
+  lean: 0,
+  /** A cap's top and foot, over the board. */
+  top: 0.44,
+  foot: -0.5,
+  /** Between a key's foot and the edge of its place, and how much smaller its
+   * top is than its foot, on each side. */
+  gap: 0.045,
+  taper: 0.0956,
+  /** How high a white key stands, and how far it goes down. */
+  up: 0.2,
+  press: 0.24,
+};
+const SLOPE: typeof FLAT = {
+  near: 14,
+  lean: 1.25,
+  top: 0.3,
+  foot: 0,
+  gap: 0.085,
+  taper: 0.035,
+  up: 0.06,
+  press: 0.16,
+};
+/** On a low page, or under long words, a tall pad keeps its room for the keys. */
+export const isShort = (height: number, room: Box) =>
+  height < 760 || room.height < height * 0.48;
+/** A cap's rounded edge. */
 const EDGE = 0.1;
 /** Pixels of a button for one key's width. */
 const GRAIN = 128;
@@ -37,6 +68,9 @@ const CORAL: Colour = [223, 165, 155];
 const DUSK = blend(WARM, LIGHT, 0.1);
 const HAZE = blend(MID, AIR, 0.35);
 const GROUND = scaled(blend(DEEP, MID, 0.25), 0.86);
+/** The open ground round a sloping pad. */
+const OPEN = blend(HAZE, GROUND, 0.2);
+
 type Paint = { base: Colour; shade: Colour; lip: number };
 
 /** A face that looks up by `up`, with the evening light from the upper left.
@@ -68,7 +102,7 @@ export function createPad() {
   return (
     context: CanvasRenderingContext2D,
     room: Box,
-    keys: readonly PadKey[],
+    { keys, columns, slope }: Pad,
     down: readonly number[],
     buttons: NodeListOf<HTMLButtonElement>,
   ) => {
@@ -85,15 +119,47 @@ export function createPad() {
     if (state === painted) return;
     painted = state;
 
+    const { near, lean, top, foot, gap, taper, up, press } = slope
+      ? SLOPE
+      : FLAT;
     // The horizon is under the words, and the front row above the message box.
     const middle = width / 2;
-    const horizon = Math.round(room.y + height * 0.045);
-    const end = room.y + room.height - height * 0.035;
-    const lens = (Math.min(width - 120, height * 1.2) * NEAR) / PAD;
-    const eye = ((end - horizon) * NEAR) / lens + 0.62;
-    const at = (x: number, y: number, z: number) =>
-      [middle + (lens * x) / z, horizon + (lens * (eye - y)) / z] as const;
+    const short = slope && isShort(height, room);
+    const sky = slope && !short ? 0.075 : 0.045;
+    const horizon = Math.round(room.y + height * sky);
+    const end = room.y + room.height - height * (slope ? 0.012 : 0.035);
+    const rows = Math.max(...keys.map(({ row }) => row)) + 1;
+    const [cos, sin] = [Math.cos(lean), Math.sin(lean)];
+    /** The height of the white keys when the board slopes. */
+    const tall = Math.min(end - horizon - height * (short ? 0.032 : 0.08), 500);
+    const front = slope
+      ? Math.min(width - 28, (tall / rows / 0.53) * columns)
+      : Math.min(width - 120, height * 1.2);
+    const lens = (front * near) / columns;
+    /** How deep a row is, in keys. On a slope the rows fill the height. */
+    const depth = slope
+      ? Math.min(0.85, (tall * near) / (lens * sin - tall * cos) / rows)
+      : 1;
+    // The eye is level with the front of a slope, and high over a flat board.
+    const eye = slope ? 0 : ((end - horizon) * near) / lens + 0.62;
+    const sight = slope ? end : horizon;
+    /** A point `y` above the board and `d` behind the near edge of a row. */
+    const at = (x: number, y: number, row: number, d: number) => {
+      const back = row * depth + d;
+      const far = near + back * cos - y * sin;
+      const low = eye - back * sin - y * cos;
+      return [middle + (lens * x) / far, sight + (lens * low) / far] as const;
+    };
+    const furthest = slope ? rows - Number(short) : 39;
+    /** 1 for the near keys, 0 where they are lost in the haze. */
+    const clearAt = (row: number) =>
+      slope
+        ? 0.5 ** Math.max(0, row - rows + 1)
+        : smooth((40 - near - row) / 27);
+    const mistAt = (y: number) =>
+      blend(HAZE, DUSK, Math.exp(-(((y - horizon) / height / 0.036) ** 2)));
 
+    const stand = (n: number) => up - press * down[n]!;
     const key = (
       on: CanvasRenderingContext2D,
       x: number,
@@ -102,24 +168,22 @@ export function createPad() {
       up: number,
       paint: Paint,
     ) => {
-      const z = row + 0.5;
+      const z = near + row * depth * cos + 0.5;
+      const wide = lens / z;
       const centre = x + units / 2;
-      const clear = smooth((40 - z) / 27);
-      const mist = blend(
-        HAZE,
-        DUSK,
-        Math.exp(-(((at(0, up, z)[1] - horizon) / height / 0.036) ** 2)),
-      );
+      const clear = clearAt(row);
+      const mist = slope ? OPEN : mistAt(at(0, up, row, 0.5)[1]);
       const colour = (up: number, side: number, high: number) =>
         css(blend(mist, lit(paint, up, side, high), clear));
       /** One level of the cap, from its foot to its top. */
       const level = (y: number, inset: number) => {
-        const k = (y - FOOT) / (TOP - FOOT);
-        const lean = 0.0956 * k * k * (1.6 - 0.6 * k) + 0.045 + inset;
-        const w = units / 2 - lean;
-        const d = 0.5 - lean;
+        const k = (y - foot) / (top - foot);
+        const edge = taper * k * k * (1.6 - 0.6 * k) + gap + inset;
+        const w = units / 2 - edge;
+        const d = depth / 2 - edge;
         const r = Math.max(0.02, EDGE - inset * 0.5);
-        const p = (a: number, b: number) => at(centre + a, up + y, z + b);
+        const p = (a: number, b: number) =>
+          at(centre + a, up + y, row, depth / 2 + b);
         on.beginPath();
         on.moveTo(...p(-w + r, -d));
         for (const [a, b, c, e] of [
@@ -138,7 +202,7 @@ export function createPad() {
       const body = (y: number, inset: number, rise: number) => {
         const { left, right, r } = level(y, inset);
         const high = (y + 0.62) / 1.06;
-        if (row > 14) on.fillStyle = colour(rise, 0.3, high);
+        if (wide < 32) on.fillStyle = colour(rise, 0.3, high);
         else {
           const fill = on.createLinearGradient(left - r, 0, right + r, 0);
           const turn = (2 * r) / (right - left + 2 * r);
@@ -150,11 +214,17 @@ export function createPad() {
         }
         on.fill();
       };
-      const shoulder = TOP - EDGE;
-      const levels = Math.ceil(clamp(lens / z / 90) * 44) + 1;
+      if (slope)
+        for (let i = 6; i >= 0; i--) {
+          level(foot, -0.03 * i);
+          on.fillStyle = css(DEEP, 0.09 * clear);
+          on.fill();
+        }
+      const shoulder = top - EDGE;
+      const levels = Math.ceil(clamp(wide / 90) * 44) + 1;
       for (let i = 0; i <= levels; i++)
-        body(mix(FOOT, shoulder, i / levels), 0, 0.2);
-      const turns = row < 7 ? 16 : row < 14 ? 4 : 1;
+        body(mix(foot, shoulder, i / levels), 0, 0.2);
+      const turns = wide > 62 ? 16 : wide > 32 ? 4 : 1;
       for (let i = 1; i <= turns; i++) {
         const a = (i / turns) * (Math.PI / 2);
         body(
@@ -173,21 +243,22 @@ export function createPad() {
           own * 0.75 + 0.12,
         ),
         shade: [0.74, 0.78, 0.86],
-        lip: 0.6 * smooth((16 - row) / 12),
+        lip: 0.6 * smooth((lens / (near + row) - 28) / 60),
       });
     };
     /** From both ends to the middle, so a nearer key covers the next one. */
     const line = (on: CanvasRenderingContext2D, row: number) => {
-      const own = keys.flatMap((k, n) =>
-        k.row === row - NEAR ? [{ ...k, n }] : [],
-      );
-      const out = Math.ceil((middle * (row + 1)) / lens) + 1;
+      const own = keys.flatMap((k, n) => (k.row === row ? [{ ...k, n }] : []));
+      const out = Math.ceil((middle * (near + row + 1)) / lens) + 1;
+      // On a narrow page the blue keys come in until half of each is in view.
+      const shown = (middle * (near + rows * depth * cos)) / lens;
+      const inward = Math.max(0, columns / 2 + 0.5 - shown);
       const cells: { x: number; units: number; draw: () => void }[] = own.map(
         ({ x, units, coral, n }) => ({
           x,
           units,
           draw: () =>
-            key(on, x, row, units, 0.2 - 0.24 * down[n]!, {
+            key(on, x, row, units, stand(n), {
               base: coral ? CORAL : PAPER,
               shade: coral ? [0.8, 0.66, 0.72] : [0.76, 0.8, 0.9],
               lip: 0.8,
@@ -195,7 +266,13 @@ export function createPad() {
         }),
       );
       for (let i = -out; i < out; i++) {
-        const x = i + (PAD % 2) / 2;
+        let x = i + (columns % 2) / 2;
+        if (slope && row < rows) break;
+        if (slope) {
+          const centre = x + 0.5;
+          if (Math.abs(centre) < columns / 2) continue;
+          x -= Math.sign(centre) * inward;
+        }
         if (own.some((k) => x >= k.x && x < k.x + k.units)) continue;
         cells.push({ x, units: 1, draw: () => blue(on, x, row) });
       }
@@ -214,56 +291,61 @@ export function createPad() {
       const reach = height * 0.16;
       const dusk = on.createLinearGradient(0, horizon - reach, 0, horizon);
       for (let i = 0; i <= 24; i++) {
-        const over = (1 - i / 24) * 0.16;
+        const above = (1 - i / 24) * 0.16;
         dusk.addColorStop(
           i / 24,
           css(
             DUSK,
-            0.9 * Math.exp(-((over / 0.028) ** 2)) +
-              0.1 * Math.exp(-over * 14) * smooth(i / 8),
+            0.9 * Math.exp(-((above / 0.028) ** 2)) +
+              0.1 * Math.exp(-above * 14) * smooth(i / 8),
           ),
         );
       }
       on.fillStyle = dusk;
       on.fillRect(0, horizon - reach, width, reach);
       const ground = on.createLinearGradient(0, horizon, 0, height);
-      for (let i = 0; i <= 48; i++) {
-        const f = (i / 48) ** 2;
-        const under = f * (height - horizon);
-        const z = (lens * (eye - FOOT)) / Math.max(under, 0.01);
-        const mist = blend(
-          HAZE,
-          DUSK,
-          Math.exp(-((under / height / 0.036) ** 2)),
+      const stop = (y: number, clear: number) =>
+        ground.addColorStop(
+          clamp((y - horizon) / (height - horizon)),
+          css(blend(mistAt(y), GROUND, clear)),
         );
-        ground.addColorStop(f, css(blend(mist, GROUND, smooth((40 - z) / 27))));
+      const edge = slope ? height : at(0, foot, furthest, 0)[1];
+      for (let i = 0; i < 12; i++) {
+        const y = mix(horizon, edge, i / 12);
+        stop(y, slope ? 0.5 * smooth(i / 11) : 0);
       }
+      for (let row = furthest; !slope && row > -3; row--)
+        stop(at(0, foot, row, 0)[1], clearAt(row));
       on.fillStyle = ground;
       on.fillRect(0, horizon, width, height - horizon);
-      for (let row = FAR; row > NEAR + 1; row--) line(on, row);
+      for (let row = furthest; row >= rows; row--) line(on, row);
     }
     context.clearRect(0, 0, width, height);
     context.drawImage(back, 0, 0, width, height);
-    for (let row = NEAR + 1; row > 0; row--) line(context, row);
+    for (let row = rows - 1; row > (slope ? -1 : -3); row--) line(context, row);
 
     // The browser lays each button on its key with the same perspective.
     const x = middle - room.x;
-    const y = horizon - room.y;
+    const y = sight - room.y;
     const k = 1 / GRAIN;
     keys.forEach((place, n) => {
       const button = buttons[n];
       if (!button) return;
-      const inset = 0.14;
-      const z = NEAR + place.row + 1 - inset;
+      const inset = gap + taper;
+      // The far left corner of the cap's top. The button runs from it to the
+      // right, and along the board to the reader.
+      const face = stand(n) + top;
+      const back = (place.row + 1) * depth - inset;
+      const far = near + back * cos - face * sin;
+      const low = eye - back * sin - face * cos;
       const left = place.x + inset;
-      const deep = eye - (0.2 - 0.24 * down[n]! + TOP);
       button.style.width = `${(place.units - 2 * inset) * GRAIN}px`;
-      button.style.height = `${(1 - 2 * inset) * GRAIN}px`;
+      button.style.height = `${(depth - 2 * inset) * GRAIN}px`;
       button.style.transform = `matrix3d(${[
         ...[lens * k, 0, 0, 0],
-        ...[-x * k, -y * k, 0, -k],
+        ...[-x * cos * k, (lens * sin - y * cos) * k, 0, -cos * k],
         ...[0, 0, 1, 0],
-        ...[x * z + lens * left, y * z + lens * deep, 0, z],
+        ...[x * far + lens * left, y * far + lens * low, 0, far],
       ].join()})`;
     });
   };

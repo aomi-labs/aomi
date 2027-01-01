@@ -194,13 +194,6 @@
 .aui-guided-form button[data-variant="ghost"]:hover {
   background: var(--aomi-action-ghost-hover);
 }
-.aui-guided-form input {
-  max-width: 13rem;
-  border-radius: 0.5rem;
-  background: var(--aomi-bg);
-  color: var(--aomi-ink);
-  padding: 0.5rem;
-}
 .aui-guided-form .aomi-guided-option[aria-pressed="true"] {
   background: color-mix(
     in srgb,
@@ -444,49 +437,6 @@
   scale: 1.35;
 }
 
-/* Amount */
-.aomi-guided-amount {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: clamp(10rem, min(74cqi, 44vh, var(--guided-room, 100vh)), 30rem);
-  aspect-ratio: 1;
-}
-.aomi-guided-amount-pearl {
-  container-type: inline-size;
-  position: relative;
-  width: calc(var(--guided-size) * 100%);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  cursor: grab;
-  touch-action: none;
-  user-select: none;
-  color: var(--guided-text);
-  transition: width 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-.aomi-guided-amount-pearl[data-dragging] {
-  cursor: grabbing;
-  transition: none;
-}
-.aomi-guided-amount-pearl[aria-disabled="true"] {
-  cursor: default;
-  opacity: 0.7;
-}
-.aomi-guided-amount-pearl:focus-visible {
-  outline: 3px solid var(--guided-ink, currentColor);
-  outline-offset: 5px;
-}
-.aomi-guided-amount-text {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  font-family: var(--font-pt-serif, "PT Serif", ui-serif, Georgia, serif);
-  font-size: calc(140cqi / var(--guided-chars));
-  line-height: 1;
-  letter-spacing: -0.02em;
-  white-space: nowrap;
-}
 /* The amount keypad: words in the sky, and under them the room that pad.ts
    fills with keys. It also lays each button over its key. */
 .aomi-guided[data-kind="keypad"] {
@@ -502,22 +452,33 @@
     var(--font-geist-sans, sans-serif);
   letter-spacing: -0.01em;
 }
-.aomi-guided[data-kind="keypad"] > p {
+.aomi-guided-hint {
+  display: grid;
   max-width: 44rem;
+}
+.aomi-guided-hint > p {
+  grid-area: 1 / 1;
   font-size: calc(var(--guided-rem) * 1.1875);
   font-weight: 450;
   line-height: 1.4;
 }
+.aomi-guided-hint > [data-hidden="true"] {
+  visibility: hidden;
+}
+/* A long amount gets smaller on a line that stays as tall. */
 .aomi-guided[data-kind="keypad"] > .aomi-guided-typed {
-  max-width: none;
-  margin-block: 0.02em 0;
+  --guided-tall: calc(var(--guided-h) * 0.165);
+  --guided-fit: 0.85;
+  display: grid;
+  align-items: center;
+  height: calc(var(--guided-tall) * 1.08);
   font-family: var(--guided-serif);
   font-size: min(
-    var(--guided-h) * 0.165,
-    var(--guided-w) * 0.85 / var(--guided-chars)
+    var(--guided-tall),
+    var(--guided-w) * var(--guided-fit) / var(--guided-chars)
   );
   font-weight: 400;
-  line-height: 1.05;
+  line-height: 1;
   letter-spacing: -0.03em;
   white-space: nowrap;
 }
@@ -529,6 +490,15 @@
   flex: 1 0 17rem;
   width: 100%;
   outline: none;
+}
+/* Keys of a page too low for the drawing: two rows of flat caps. */
+[data-shape="plain"] > .aomi-guided-pad {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.5rem;
+  max-width: 44rem;
+  margin-block: 0.5rem;
 }
 .aomi-guided-pad button {
   position: absolute;
@@ -579,13 +549,151 @@
   outline-offset: -4px;
 }
 
+[data-shape="plain"] > .aomi-guided-pad button {
+  /* The drawing may have laid them by hand before the page got low. */
+  position: static;
+  grid-column: span var(--guided-units);
+  width: auto !important;
+  height: 3rem !important;
+  transform: none !important;
+  border-radius: 0.75rem;
+  background: var(--guided-white);
+  box-shadow: inset 0 -0.25rem var(--guided-key-side);
+  font-size: 1.375rem;
+}
+[data-shape="plain"] > .aomi-guided-pad button:active:enabled {
+  box-shadow: none;
+}
+[data-shape="plain"] > .aomi-guided-pad button::before {
+  content: none;
+}
+[data-shape="plain"] > .aomi-guided-pad button > span {
+  scale: none;
+}
+[data-shape="plain"] > .aomi-guided-pad svg {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+[data-shape="plain"] > .aomi-guided-pad button[data-key="Enter"] {
+  background: var(--guided-key-coral);
+  box-shadow: inset 0 -0.25rem var(--guided-key-coral-side);
+  font-size: 1.1875rem;
+}
+.aui-guided-form:has([data-kind="keypad"]) > .aui-guided-actions > button {
+  padding-inline: 0;
+  background: none;
+  font-size: calc(var(--guided-rem) * 1.125);
+}
+.aui-guided-form:has([data-kind="keypad"])
+  > .aui-guided-actions
+  > button:hover {
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+/* One column: the guest's words, the amount and its keys down to the message
+   box, with Skip across from the words. */
+@container (max-width: 1039.98px) {
+  .aui-paged:has([data-kind="keypad"]) {
+    position: relative;
+  }
+  .aui-paged:has([data-kind="keypad"]) .aui-question-slot,
+  .aui-guided-form:has([data-kind="keypad"]) {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+    gap: 0;
+    padding-bottom: 0;
+  }
+  .aui-paged:has([data-kind="keypad"]) .aui-paged-spacer {
+    display: none;
+  }
+  .aomi-guided-stage .aui-guided-form > .aomi-guided[data-kind="keypad"] {
+    flex: 1 0 auto;
+    height: auto;
+    gap: 0;
+    padding-block: 0.25rem 0;
+  }
+  .aomi-guided[data-kind="keypad"] .aomi-guided-title {
+    max-width: 24em;
+    font-size: calc(var(--guided-rem) * 1.25);
+  }
+  .aomi-guided[data-kind="keypad"] > .aomi-guided-typed {
+    --guided-tall: min(var(--guided-h) * 0.14, var(--guided-w) * 0.2);
+    --guided-fit: 1.55;
+  }
+  .aomi-guided-hint > p {
+    font-size: calc(var(--guided-rem) * 1.0625);
+  }
+  .aui-guided-form:has([data-kind="keypad"]) > .aui-guided-actions {
+    position: absolute;
+    top: 0;
+    right: calc(var(--guided-pad) - 1.5rem);
+  }
+  /* Back stands in the bar, and the guest's words keep to one line. */
+  .aomi-guided-stage:has([data-kind="keypad"]) .aui-guided-back {
+    position: relative;
+    width: fit-content;
+    margin-block: -3.375rem 0.625rem;
+    padding-inline: calc(var(--guided-pad) + 5.5rem) 0;
+  }
+  .aomi-guided-stage:has([data-kind="keypad"]) .aui-exchange {
+    --guided-lead: 0px;
+  }
+  .aomi-guided-stage:has([data-kind="keypad"]) .aui-user-message-content,
+  .aomi-guided-stage:has([data-kind="keypad"]) .aui-user-message-content * {
+    max-height: 1.4em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  [data-shape="tall"] > .aomi-guided-pad {
+    flex-basis: 21rem;
+  }
+  /* A low window keeps its height for the keys. */
+  @media (max-height: 47.5rem) {
+    .aui-paged:has([data-kind="keypad"]) .aui-exchange {
+      display: none;
+    }
+    .aomi-guided[data-kind="keypad"] .aomi-guided-title {
+      max-width: calc(100% - 6.5rem);
+    }
+    .aomi-guided[data-kind="keypad"]
+      > .aomi-guided-title[data-length]
+      ~ .aomi-guided-typed {
+      --guided-tall: calc(var(--guided-w) * 0.14);
+    }
+    [data-shape="tall"] > .aomi-guided-pad {
+      flex-basis: 19.5rem;
+    }
+  }
+  @media (min-width: 768px) {
+    .aomi-guided-stage:has([data-kind="keypad"]) .aui-guided-back {
+      margin-block: -3.875rem 1.125rem;
+      padding-left: calc(var(--guided-pad) + 7.5rem);
+    }
+  }
+  [data-shape="tall"] > .aomi-guided-pad button {
+    font-size: 50px;
+  }
+  [data-shape="tall"] > .aomi-guided-pad button > span {
+    translate: 0 3px;
+    scale: none;
+  }
+  [data-shape="tall"] > .aomi-guided-pad button::before {
+    inset: -14px -9px;
+  }
+  [data-shape="tall"] > .aomi-guided-pad button[data-key="Enter"] {
+    font-size: 38px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .aomi-guided,
   .aomi-guided-scene {
     animation: none;
   }
   .aomi-guided-option,
-  .aomi-guided-amount-pearl,
   .aomi-guided-rings .aomi-guided-pearl {
     transition: none;
   }
