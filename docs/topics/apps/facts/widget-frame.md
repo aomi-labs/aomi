@@ -447,6 +447,13 @@ A structured result has one primary action. A guest action sends a fixed
 read-only follow-up on click, never the action's label, target or amount.
 When a guest's latest answer names no concrete next step, that action is
 “Sign up to continue”, which opens the sign-in picker and sends nothing.
+“Use Aomi in your agent” stands beside every “Sign up to continue” that follows
+an answer, and not beside “Sign in and check my …” or the used-up allowance. It
+opens a drawer (`frame/agent-setup.tsx`) with one row per company, its apps, and
+how to add Aomi: MCP, or a skill prompt where the app can follow one. The
+drawer repeats the guest’s last question to paste and sends nothing itself. App
+names, steps and addresses live in `account/connections/ai-apps.ts`, which
+Settings › Connections reads too. The MCP address follows the environment.
 On an earlier page “Continue” only turns to the next page.
 A verified swap or lending option can invite sign-in for an account-specific
 next step. After sign-in, “Continue” shows the same swap or lending request

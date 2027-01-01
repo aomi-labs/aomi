@@ -1,7 +1,22 @@
-import { createContext, useContext, useEffect, type ReactNode } from "react";
+import {
+  createContext,
+  lazy,
+  Suspense,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
+import * as Dialog from "@radix-ui/react-dialog";
 import { useChatViewFlag, useUser } from "@aomi-labs/react";
 import { useWalletPicker } from "@/wallet/picker/wallet-picker-context";
 import { AomiButton } from "@/ui/aomi/button";
+import {
+  ClaudeMark,
+  CursorMark,
+  GrokMark,
+  OpenAIMark,
+} from "@/wallet/wallet-brands";
 import { useRuntimeAccount } from "./runtime-account";
 import {
   ReplyPrompts,
@@ -19,6 +34,9 @@ export const SignInSlot = createContext<HTMLElement | null | undefined>(
   undefined,
 );
 export const ExploreIdeas = createContext<(() => void) | null>(null);
+
+/** How an agent reaches Aomi: a connection, or one prompt. */
+export type AgentRoute = "mcp" | "skill";
 
 export type Onboarding = {
   headline?: string;
@@ -46,6 +64,12 @@ export type Onboarding = {
   onAdvance: () => void;
   onSuggestion?: () => void;
   onInvite: (event: "offered" | "dismissed" | "started" | "exhausted") => void;
+  /** What a guest does in "Use Aomi in your agent". Only ids from our own
+   * list, never their question. */
+  onAgentSetup?: (
+    event: "opened" | "app" | "route" | "action",
+    choice: { agent: string; route: AgentRoute },
+  ) => void;
 };
 
 export const OnboardingContext = createContext<Onboarding | undefined>(
@@ -102,6 +126,50 @@ export const CONTINUE_REQUEST =
 
 type Check = { key: string; label: string; request: string; ready: boolean };
 
+// Only a guest who asks for it loads the drawer.
+const loadAgentSetup = () => import("./agent-setup");
+const AgentSetup = lazy(loadAgentSetup);
+const ignore = () => {};
+
+/** Another way forward from an answer: the same question in the guest's own
+ * agent. */
+function UseInAgent() {
+  const onEvent = useOnboarding()?.onAgentSetup ?? ignore;
+  const [open, setOpen] = useState<boolean>();
+  const preload = () => void loadAgentSetup().catch(ignore);
+  return (
+    <Dialog.Root
+      open={Boolean(open)}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) onEvent("opened", { agent: "claude", route: "mcp" });
+      }}
+    >
+      <Dialog.Trigger
+        className="aui-use-in-agent type-control"
+        onPointerEnter={preload}
+        onFocus={preload}
+        // A second tap while the drawer loads doesn't call it off.
+        onClick={(event) => open && event.preventDefault()}
+      >
+        <span aria-hidden>
+          {[ClaudeMark, OpenAIMark, CursorMark, GrokMark].map((Mark, i) => (
+            <span key={i}>
+              <Mark size={12.5} />
+            </span>
+          ))}
+        </span>
+        Use Aomi in your agent
+      </Dialog.Trigger>
+      {open !== undefined && (
+        <Suspense>
+          <AgentSetup onEvent={onEvent} />
+        </Suspense>
+      )}
+    </Dialog.Root>
+  );
+}
+
 export function SignInOffer({
   others = "",
   check,
@@ -152,6 +220,7 @@ export function SignInOffer({
   return (
     <Invite
       check={check}
+      inAgent={!check}
       onInvite={mode.onInvite}
       onDismiss={() => dismiss(true)}
     >
@@ -163,6 +232,7 @@ export function SignInOffer({
 export function Invite({
   exhausted,
   check,
+  inAgent,
   onInvite,
   onDismiss,
   children,
@@ -170,6 +240,8 @@ export function Invite({
   /** The guest has used up the free allowance. */
   exhausted?: boolean;
   check?: Check;
+  /** It follows an answer, so the question can go on in their own agent. */
+  inAgent?: boolean;
   onInvite: Onboarding["onInvite"];
   onDismiss?: () => void;
   /** Other ways forward. */
@@ -199,6 +271,7 @@ export function Invite({
       >
         {check?.label ?? (exhausted ? "Sign in" : "Sign up to continue")}
       </AomiButton>
+      {inAgent && <UseInAgent />}
       {children}
       {onDismiss && (
         <AomiButton
