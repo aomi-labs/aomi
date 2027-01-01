@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const queryMocks = vi.hoisted(() => ({
   buildAccountResponse: vi.fn(),
-  clearAomiBetterAuthUserIds: vi.fn(),
   countLoginFactors: vi.fn(),
   createAomiUser: vi.fn(),
   deactivateAomiUser: vi.fn(),

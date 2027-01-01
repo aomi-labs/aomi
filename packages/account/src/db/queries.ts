@@ -410,27 +410,6 @@ export async function revokeAuthIdentity(input: {
   return (result.rowCount ?? 0) > 0;
 }
 
-export async function clearAomiBetterAuthUserIds(input: {
-  userId: AomiUserId;
-  betterAuthUserIds: readonly string[];
-  db?: Db;
-}): Promise<boolean> {
-  if (input.betterAuthUserIds.length === 0) return false;
-  const db = input.db ?? getPool();
-  const result = await db.query(
-    `delete from auth_providers
-      where user_id = $1
-        and provider = any($2::text[])
-        and subject = any($3::text[])`,
-    [
-      input.userId,
-      [BETTER_AUTH_PROVIDER, "better_auth"],
-      [...input.betterAuthUserIds],
-    ],
-  );
-  return (result.rowCount ?? 0) > 0;
-}
-
 export async function upsertWallet(input: {
   userId: AomiUserId;
   family: WalletFamily;

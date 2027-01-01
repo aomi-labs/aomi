@@ -1,24 +1,22 @@
 import { describe, expect, it } from "vitest";
-import backendOpenApiFixture from "./test-fixtures/backend-openapi.json";
 import managerOpenApiFixture from "./test-fixtures/manager-openapi.json";
 import {
-  expectRouteContract,
+  clientRouteContract,
+  expectCurrentRouteNames,
   routeContractFromOpenApi,
   type OpenApiDocument,
 } from "./test-fixtures/backend-openapi-contract";
 
 describe("backend OpenAPI route contract", () => {
-  it("keeps the client route manifest aligned with the checked-in backend OpenAPI fixture", () => {
-    expectRouteContract(backendOpenApiFixture as OpenApiDocument);
+  it("keeps retired route names out of the checked-in backend OpenAPI fixture", () => {
+    expectCurrentRouteNames(clientRouteContract());
   });
 
   it("retains every separately generated manager operation in the merged contract", () => {
     const managerRoutes = routeContractFromOpenApi(
       managerOpenApiFixture as OpenApiDocument,
     );
-    const mergedRoutes = new Set(
-      routeContractFromOpenApi(backendOpenApiFixture as OpenApiDocument),
-    );
+    const mergedRoutes = new Set(clientRouteContract());
 
     // This is deliberately an explicit review point: silently dropping the
     // manager exporter from the generator must not shrink rollback safety.

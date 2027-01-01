@@ -1,7 +1,6 @@
 import { ManagerClient } from "@aomi-labs/internal";
 
 import { edgeService, EDGE_SERVICE_NAME } from "../identity";
-import { config } from "../kernel/config";
 import { EdgeError, minted, unreachable } from "../kernel/errors";
 import { apiOrigins, isManagerPath } from "../kernel/manager";
 import { target } from "../kernel/proxy";
@@ -16,11 +15,6 @@ export function apiOrigin(request: Request, ctx: BuildContext, pathname: string)
   const [origin] = apiOrigins(request, ctx.env, pathname);
   if (!origin) throw unreachable(new Error("no manager or backend origin"));
   return origin;
-}
-
-/** The backend the CLI's `sdk fix` hint names; the first origin of the pool. */
-export function sdkBackendUrl(ctx: BuildContext): string {
-  return config(ctx.env).pool[0] ?? "";
 }
 
 /**

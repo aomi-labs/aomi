@@ -11,35 +11,9 @@ function at(method: string | undefined, ...paths: string[]) {
 const deployments = (name: string) => `/api/build/deployments/${name}`;
 const operate = (name: string) => `/api/build/operate/${name}`;
 
-export const deployRoute = (preflight: boolean) =>
-  preflight
-    ? at("POST", deployments("preflight"))
-    : at("POST", deployments("deploy"));
-export const activateRoute = at("POST", deployments("activate"));
-export const createRepoRoute = at("POST", deployments("create"));
 export const userProjectsRoute = at("GET", deployments("projects"));
-export const redeployRoute = at("POST", deployments("redeploy"));
-export const sdkStatusRoute = at("GET", deployments("sdk-status"));
-export const deploymentStatusRoute = at("GET", deployments("status"));
 export const deploymentAttemptsRoute = at(undefined, deployments("attempts"));
-export const deploymentDeactivateRoute = at("POST", deployments("deactivate"));
-export const deploymentFeedRoute = at("GET", deployments("feed"));
 export const githubAppInstallationsRoute = at("GET", deployments("github-app"));
-export const deploymentHistoryRoute = at("GET", deployments("history"));
-export const deploymentPromoteRoute = at("POST", deployments("promote"));
-export const deploymentRecordsRoute = at("GET", deployments("records"));
-export const requiredSecretsRoute = at("GET", deployments("required-secrets"));
-export const projectSdkUpgradeRoute = at("POST", deployments("sdk-upgrade"));
-export const projectSdkUpgradeStatusRoute = at(
-  "GET",
-  deployments("sdk-upgrade-status"),
-);
-export const deploymentSecretsRoute = at("GET", deployments("secrets"));
-export const deploymentSecretsWriteRoute = at("POST", deployments("secrets"));
-export const deploymentSecretsDeleteRoute = at(
-  "DELETE",
-  deployments("secrets"),
-);
 
 export const operateChannelsRoute = at("GET", operate("channels"));
 export const operateChannelsCreateRoute = at("POST", operate("channels"));
