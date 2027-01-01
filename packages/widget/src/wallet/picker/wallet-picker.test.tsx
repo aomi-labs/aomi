@@ -29,7 +29,11 @@ import {
   SheetChannelContext,
 } from "@/wallet/picker/picker-context";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  connectPrivy.mockClear();
+  channel.providerLogin = undefined;
+});
 
 const MAIN = "0xda65000000000000000000000000000000003cf0";
 const NEW = "0x77c100000000000000000000000000000000a20e";
@@ -295,7 +299,12 @@ describe("wallet sheet", () => {
         </Harness>
       );
       const { rerender } = render(view("chat"));
-      act(() => picker.openPicker({ continueKey: "chat/turn/positions" }));
+      act(() =>
+        picker.openPicker({
+          chooseSignIn: true,
+          continueKey: "chat/turn/positions",
+        }),
+      );
       if (result === "changed thread") {
         rerender(view("other"));
         rerender(view("chat"));
@@ -324,6 +333,68 @@ describe("wallet sheet", () => {
       );
     },
   );
+
+  it("lets a guest choose the second connected wallet and recover a conflict with Privy", async () => {
+    const linkWallet = vi
+      .fn()
+      .mockRejectedValue(
+        new AccountGraphApiError(409, { message: "identity_conflict" }, ""),
+      );
+    const initial = baseKit({
+      accountGuest: true,
+      accountGuestUserId: "guest",
+      accountStatus: "ready",
+      wallets: [
+        rabbyRow(MAIN),
+        rabbyRow(NEW, {
+          brand: "Phantom",
+          walletName: "Phantom",
+          connectionId: "phantom-uid",
+        }),
+      ],
+      linkWallet,
+    });
+    let picker!: ReturnType<typeof useWalletPicker>;
+    function Opener() {
+      picker = useWalletPicker();
+      return null;
+    }
+    render(
+      <Harness initial={initial} open={false}>
+        <Opener />
+      </Harness>,
+    );
+    act(() => picker.openPicker({ chooseSignIn: true, continueKey: "check" }));
+    expect(screen.getByText("Privy")).toBeVisible();
+    expect(screen.getByText("Rabby")).toBeVisible();
+    expect(linkWallet).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(screen.getByRole("region", { name: "EVM networks" })).getByText(
+        "Phantom",
+      ),
+    );
+    expect(
+      await screen.findByText(/Choose another wallet or sign-in method/),
+    ).toBeVisible();
+    expect(screen.queryByText(/identity_conflict/)).toBeNull();
+    expect(linkWallet).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ address: NEW, accountId: "phantom-uid" }),
+    );
+    expect(picker.takeLogin).toBeUndefined();
+    fireEvent.click(screen.getByText("Privy"));
+    await waitFor(() => expect(picker.open).toBe(false));
+    expect(connectPrivy).toHaveBeenCalledOnce();
+    expect(linkWallet).toHaveBeenCalledOnce();
+    act(() => channel.providerLogin?.("owner"));
+    expect(picker.takeLogin?.("check", "owner")).toBe(true);
+    expect(picker.takeLogin?.("check", "owner")).toBe(false);
+  });
+
+  it("still opens Verify for a connected guest wallet by default", () => {
+    render(<Harness initial={baseKit({ wallets: [rabbyRow(MAIN)] })} />);
+    expect(screen.getByText("Check Rabby")).toBeVisible();
+    expect(screen.getByText("Sign message")).toBeVisible();
+  });
 
   it("shows the opener's purpose under the header until the sheet closes", () => {
     let open!: ReturnType<typeof useWalletPicker>["openPicker"];

@@ -1003,38 +1003,72 @@ test("sign in and check my loans runs exactly one read in this thread", async ({
   expect(agent.starts()).toHaveLength(2);
 });
 
-test("wallet login returns the same thread to vertical chat without replaying the guest turn", async ({
+test("a connected guest can reopen Sign up to continue, recover from a wallet conflict and keep the same thread", async ({
   page,
   portal,
   widget,
   agent,
 }) => {
-  const wallet = await installBrowserWallet(page, {
-    family: "evm",
+  const options = {
+    family: "evm" as const,
     pageOrigin: portal,
-    evmPrivateKeys: [fixtureKeys.evm[0]!],
-  });
+    evmPrivateKeys: fixtureKeys.evm,
+    rejectSignatures: true,
+  };
+  const wallet = await installBrowserWallet(page, options);
   await page.reload();
   await widget.ready();
   await at(page, 0);
   agent.replies.set("Connect my wallet", invitation);
   await widget.submit("Connect my wallet");
   await at(page, 1);
-  await widget.replies
-    .getByRole("button", { name: "Sign up to continue", exact: true })
-    .click();
+  const thread = agent.sessions()[0]!.id;
+  const signup = widget.replies.getByRole("button", {
+    name: "Sign up to continue",
+    exact: true,
+  });
+  const dialog = page.getByRole("dialog");
+  const metamask = dialog.getByTestId(walletChoice.evm);
+
+  // Declining the signature leaves MetaMask connected to the guest.
+  await signup.click();
+  await metamask.click();
+  await expect(button(page, "Sign message")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  options.rejectSignatures = false;
+  await page.route(
+    "**/api/auth/siwe/verify",
+    (route) =>
+      route.fulfill({ status: 409, json: { message: "identity_conflict" } }),
+    { times: 1 },
+  );
+  await signup.click();
+  await expect(metamask).toBeVisible();
+  await hold(page, 2000);
+  expect(wallet.signatureCount).toBe(0);
+  await metamask.click();
+  const conflict = dialog.getByRole("alert");
+  await expect(conflict).toContainText(/choose another wallet/i);
+  await expect(conflict).not.toContainText("identity_conflict");
+  expect(wallet.signatureCount).toBe(1);
+  await wallet.switchAccount(1);
   const verify = page.waitForResponse(
     (r) =>
       new URL(r.url()).pathname === "/api/auth/siwe/verify" &&
       r.request().method() === "POST",
   );
   await hold(page);
-  await page
-    .getByRole("dialog", { name: "Sign in to Aomi" })
-    .getByTestId(walletChoice.evm)
-    .click();
-  expect((await verify).status()).toBe(200);
-  expect(wallet.signatureCount).toBe(1);
+  await expect(
+    page.getByRole("dialog", { name: "Sign in to Aomi" }),
+  ).toBeVisible();
+  await metamask.click();
+  const response = await verify;
+  expect(response.status()).toBe(200);
+  expect((await response.json()).user.walletAddress.toLowerCase()).toBe(
+    wallet.addresses[1]!.toLowerCase(),
+  );
+  expect(wallet.signatureCount).toBe(2);
   await expect(page.locator("[data-page][data-pages]")).toHaveCount(0);
   await expect(widget.userMessages).toHaveText("Connect my wallet");
   await expect(widget.replies).not.toContainText("{{offer_sign_in}}");
@@ -1051,7 +1085,7 @@ test("wallet login returns the same thread to vertical chat without replaying th
   expect(agent.starts()[1]?.userState?.ext?.onboardingContinue).toBe(true);
   expect(agent.starts()[1]?.message).not.toContain("Connect my wallet");
   await hold(page);
-  expect(agent.sessions()).toHaveLength(1);
+  expect(agent.sessions().map(({ id }) => id)).toEqual([thread]);
   expect(agent.starts()).toHaveLength(2);
   expect(agent.starts()[1]?.userState?.ext?.onboarding).not.toBe(true);
   await expect(widget.userMessages).toHaveCount(2);
