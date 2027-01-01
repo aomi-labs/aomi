@@ -83,7 +83,7 @@ export function callsLabel(calls: Package["calls"] | undefined, today = new Date
   const start = new Date(today.getTime() - (calls.days - 1) * 86_400_000).toISOString().slice(0, 10);
   return {
     count: `${formatCount(calls.calls)}${errors}`,
-    note: calls.coverage_from > start ? `Since ${formatDate(calls.coverage_from)}` : null,
+    note: calls.coverage_from > start ? `Since ${formatDate(calls.coverage_from, today)}` : null,
   };
 }
 

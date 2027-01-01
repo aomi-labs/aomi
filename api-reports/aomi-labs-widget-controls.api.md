@@ -125,7 +125,7 @@ export function formatCount(count: Value): string;
 export const formatCredits: (credits: Value) => string;
 
 // @public
-export function formatDate(at: At): string;
+export function formatDate(at: At, today?: Date): string;
 
 // @public
 export const formatDateTime: (at: At) => string;

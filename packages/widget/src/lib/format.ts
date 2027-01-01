@@ -123,15 +123,14 @@ export const formatTime = (at: At, seconds = false): string => {
   return date ? (seconds ? withSeconds : minutes).format(date) : NONE;
 };
 
-/** `Dec 24`, with the year when it is not this one. */
-export function formatDate(at: At): string {
+/** `Dec 24`, with the year when it is not the one of `today`. */
+export function formatDate(at: At, today = new Date()): string {
   const date = dateOf(at);
   if (!date) return NONE;
   return date.toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
-    year:
-      date.getFullYear() === new Date().getFullYear() ? undefined : "numeric",
+    year: date.getFullYear() === today.getFullYear() ? undefined : "numeric",
   });
 }
 
