@@ -296,6 +296,11 @@ await aomi.workflows.schedules.create(id, {
 });
 ```
 
+To edit a schedule in place, pass its `id` as `schedule_id` and its
+`schedule_version` from `schedules.get` or `schedules.list` to the same
+`schedules.create` call with the replacement settings. The workflow's
+`version` stays separate. Both writes return `{ id, schedule_version }`.
+
 Portfolio and price reads need no login for a public address. A login adds the
 account's own wallet ids (`w_...`) and token choices.
 

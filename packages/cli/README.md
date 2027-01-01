@@ -121,6 +121,12 @@ A schedule takes `--at` with an optional `--every`, or `--when <file.ts>` with
 `--summary`. It asks before each transaction. Automatic signing is set up in
 the Portal, and a schedule that uses it can only be changed there.
 
+To edit in place, read the schedule ID and version with `aomi workflows schedules --json`.
+Pass both with the new timing, run and inputs. For example, to move version 4
+of `sch_1` to 09:00 every day, run
+`aomi workflows schedule wf_1a2b --edit sch_1 --version 4 --input amount=50 --at 09:00 --every 1d`.
+If the schedule changed, review it again before retrying.
+
 ## Run TypeScript
 
 ```sh

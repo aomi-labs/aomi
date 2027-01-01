@@ -5452,7 +5452,13 @@ export type WorkflowRun = Omit<Backend$1["WorkflowRun"], "steps"> & Requested & 
 };
 
 // @public (undocumented)
-export type WorkflowSchedule = WorkflowBinding & {
+export type WorkflowSchedule = WorkflowBinding & ({
+    schedule_id?: never;
+    schedule_version?: never;
+} | {
+    schedule_id: string;
+    schedule_version: number;
+}) & {
     automatic_signer?: string;
 } & ({
     trigger_at: number;

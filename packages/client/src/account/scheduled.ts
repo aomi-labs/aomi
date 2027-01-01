@@ -72,10 +72,14 @@ export type WorkflowBinding = Pick<
   Backend["WorkflowBinding"],
   "version" | "run" | "request_id"
 > & { inputs: Record<string, string> };
-export type WorkflowSchedule = WorkflowBinding & {
-  /** Signs a script's transactions without asking. Wallet inputs go in inputs. */
-  automatic_signer?: string;
-} & (
+export type WorkflowSchedule = WorkflowBinding &
+  (
+    | { schedule_id?: never; schedule_version?: never }
+    | { schedule_id: string; schedule_version: number }
+  ) & {
+    /** Signs a script's transactions without asking. Wallet inputs go in inputs. */
+    automatic_signer?: string;
+  } & (
     | {
         trigger_at: number;
         recurrence_seconds?: number;

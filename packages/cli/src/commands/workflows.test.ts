@@ -133,7 +133,12 @@ beforeEach(() => {
         resume: calls.resume,
         list: async () =>
           [
-            { workflow_id: "wf_1", retired: null },
+            {
+              id: "sch_1",
+              schedule_version: 4,
+              workflow_id: "wf_1",
+              retired: null,
+            },
             { workflow_id: "wf_1", retired: "completed" },
             { workflow_id: "wf_2", retired: null },
             {
@@ -511,6 +516,27 @@ describe("schedule", () => {
     expect(bad.code).toBe(2);
   });
 
+  it("edits only the schedule version the caller saw", async () => {
+    const args = ["schedule", "wf_1", "--input", "amount=5", "--at", "08:00"];
+    for (const flags of [
+      ["--version", "4"],
+      ["--edit", "sch_1"],
+      ["--edit", "sch_1", "--version", "1.5"],
+    ])
+      expect((await cli(...args, ...flags)).code).toBe(2);
+    expect(calls.create).not.toHaveBeenCalled();
+    const edit = ["--edit", "sch_1", "--version", "4"];
+    expect((await cli(...args, ...edit)).code).toBe(0);
+    expect(calls.create).toHaveBeenCalledWith(
+      "wf_1",
+      expect.objectContaining({
+        version: 3,
+        schedule_id: "sch_1",
+        schedule_version: 4,
+      }),
+    );
+  });
+
   it("says where a Portal-only schedule is managed", async () => {
     calls.resume.mockRejectedValueOnce(
       new AomiApiError(403, "portal_required", "portal_required"),
@@ -530,7 +556,12 @@ it("sends someone who is not signed in to aomi login", async () => {
 
 it("lists schedules without the workflows that ran once", async () => {
   const { stdout } = await cli("schedules", "--json");
-  expect(stdout.trim().split("\n")).toHaveLength(3);
+  const rows = stdout.trim().split("\n");
+  expect(rows).toHaveLength(3);
+  expect(JSON.parse(rows[0]!)).toMatchObject({
+    id: "sch_1",
+    schedule_version: 4,
+  });
   expect(stdout).not.toContain('"job"');
 });
 

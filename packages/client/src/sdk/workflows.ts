@@ -258,7 +258,8 @@ export class AomiWorkflowSchedules {
     return runs;
   }
 
-  /** `automatic_signer` signs without asking and needs a Portal session. */
+  /** Pass schedule_id and schedule_version together to edit in place.
+   * `automatic_signer` signs without asking and needs a Portal session. */
   create(
     workflowId: string,
     schedule: WorkflowSchedule,

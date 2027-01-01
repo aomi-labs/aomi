@@ -16,7 +16,6 @@ import {
   type WorkflowDraft,
   type WorkflowInput,
   type WorkflowRun,
-  type WorkflowSchedule,
 } from "@aomi-labs/client";
 import { plural } from "@aomi-labs/client/trace";
 import {
@@ -538,20 +537,35 @@ export function parseSchedule(flags: When, now = Date.now()) {
 }
 
 export async function schedule(
-  flags: Starting & When,
+  flags: Starting & When & { edit?: string; version?: number },
   id: string,
 ): Promise<void> {
+  const { edit, version } = flags;
+  let target;
+  if (edit !== undefined || version !== undefined) {
+    if (
+      !edit?.trim() ||
+      version === undefined ||
+      !Number.isInteger(version) ||
+      version < 1 ||
+      version > 2_147_483_647
+    )
+      throw usage(
+        "Pass --edit <schedule-id> and --version <schedule-version> together",
+      );
+    target = { schedule_id: edit, schedule_version: version };
+  }
   const when = parseSchedule(flags);
   const aomi = await signedIn(flags);
   const bound = binding(flags, await saved(aomi, id));
-  const body: WorkflowSchedule = { ...bound, ...when };
+  const body = { ...bound, ...when };
   const made = await explained(
-    aomi.workflows.schedules.create(id, body),
+    aomi.workflows.schedules.create(id, target ? { ...body, ...target } : body),
     refusals(flags),
   );
   if (flags.json) return json(made);
   out(
-    `Scheduled ${made.id} · ${
+    `${edit ? "Updated" : "Scheduled"} ${made.id} · ${
       when.condition
         ? `when ${plain(when.condition.summary)}`
         : [
