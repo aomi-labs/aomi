@@ -27,7 +27,7 @@ export type Read = {
 export type Card = {
   /** A neutral price direction question can be answered on the first page. */
   askView?: true;
-  /** The story's headline, exactly as the search result gives it. */
+  /** The story's headline as the search result gives it, without the site's name. */
   label: string;
   /** The question a visitor sends by tapping the card. */
   prompt: string;
@@ -290,6 +290,22 @@ function publishedAt(age: unknown, at: number): number {
     : Date.parse(age);
 }
 
+/** Drops a closing "| TokenPost" or "- TipRanks.com" that names the page's own
+ * site. Any other ending belongs to the headline. */
+function withoutSite(title: string, url: string) {
+  const [, head, site] = /^(.*\S)\s+[|–—-]\s+([^|–—]+)$/u.exec(title) ?? [];
+  if (!head || !site) return title;
+  const name = site
+    .toLowerCase()
+    .replace(/\s+news$/, "")
+    .replace(/[^a-z0-9]/g, "");
+  const host = new URL(url).hostname.replace(/^www\./, "");
+  const own = [host, ...host.split(".").slice(0, -1)];
+  return own.some((part) => part.replace(/[^a-z0-9]/g, "") === name)
+    ? head
+    : title;
+}
+
 /** The headline a search gave for this page, when it is recent and names the asset. */
 function headline(
   reads: readonly Read[],
@@ -308,7 +324,10 @@ function headline(
         now - published < STORY_AGE &&
         mentions(`${row.title ?? ""} ${row.snippet ?? ""}`, asset)
       ) {
-        const title = typeof row.title === "string" ? row.title.trim() : "";
+        const title =
+          typeof row.title === "string"
+            ? withoutSite(row.title.trim(), url)
+            : "";
         // Shown and sent as it is, so one that could act as markup is dropped.
         if (
           title &&

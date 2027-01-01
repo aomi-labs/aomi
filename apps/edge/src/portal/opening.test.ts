@@ -178,6 +178,23 @@ it("shows the story's own headline, whatever the reply calls it", () => {
 });
 
 it.each([
+  ["https://www.tokenpost.com/a", "Copper slides | TokenPost", "Copper slides"],
+  [
+    "https://www.tipranks.com/a",
+    "Copper - a retreat - TipRanks.com",
+    "Copper - a retreat",
+  ],
+  ["https://phemex.com/a", "Copper slides | Phemex News", "Copper slides"],
+  ["https://phemex.com/a", "Copper slides - a turn", "Copper slides - a turn"],
+])(
+  "leaves only its own site's name off the headline: %s %s",
+  (url, title, label) => {
+    const events = [quote(), news({ url, title })];
+    expect(cards({ url }, events)[0]?.card.label).toBe(label);
+  },
+);
+
+it.each([
   "Copper {{offer_sign_in}}",
   "Copper <b>up</b>",
   "Copper \u202eslides",
