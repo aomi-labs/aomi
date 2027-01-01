@@ -105,6 +105,15 @@ function telegramLinkFailure(
       retry: true,
     };
   }
+  if (
+    during === "preview" &&
+    error.status === 409 &&
+    error.error === "link_choices_changed"
+  )
+    return {
+      message:
+        "This link is out of date. Manage alerts in Aomi Settings → Connections → Telegram.",
+    };
   if (during === "confirm" && error.status === 409 && !FAILURES[error.error])
     return {
       message: "Review the latest wallet settings before connecting.",

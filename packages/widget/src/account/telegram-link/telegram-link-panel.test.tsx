@@ -462,6 +462,11 @@ describe("TelegramLinkPanel", () => {
       { error: "account_has_other_identity" },
       "This account already has a different Telegram connected.",
     ],
+    [
+      409,
+      { error: "link_choices_changed" },
+      "This link is out of date. Manage alerts in Aomi Settings → Connections → Telegram.",
+    ],
     [409, { error: "link_in_progress" }, "Already connecting."],
     [409, { error: "account_merge_in_progress" }, "Already connecting."],
   ] as const)("explains a %i %j from preview", async (status, body, copy) => {
