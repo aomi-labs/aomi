@@ -64,6 +64,14 @@ export const protectedChains = ({ chains }: AomiProtection) =>
 export const openChains = ({ chains }: AomiProtection) =>
   chains.filter(({ state, offered }) => state === "off" && offered);
 
+/** Chains it may be on that don't answer now. Where it isn't offered and was
+ * never asked for, silence means nothing. */
+export const unreadChains = ({ chains }: AomiProtection) =>
+  chains.filter(
+    ({ state, offered, parts }) =>
+      state === "unread" && (offered || parts.length > 0),
+  );
+
 /** What the owner has to know about a wallet's protection, most urgent first. */
 export type ProtectionStanding =
   | { is: "sign"; chains: string[]; rules: boolean; text: string | null }
@@ -112,7 +120,7 @@ export function standingOf(
       .map(({ chain }) => chain),
   ]);
   if (moving.length) return { is: "wait", chains: moving };
-  const unread = chains.find(({ state }) => state === "unread");
+  const [unread] = unreadChains(protection);
   if (unread) return { is: "unread", chain: unread };
   const on = protectedChains(protection);
   return on.length ? { is: "on", chains: on } : { is: "off" };

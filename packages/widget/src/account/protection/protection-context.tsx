@@ -3,7 +3,7 @@
 import { createContext, useContext } from "react";
 import type { AomiProtectionChain } from "@aomi-labs/client";
 import type { ProtectionFlow } from "./use-protection-flow";
-import { openChains, protectedChains } from "./protection-model";
+import { openChains, protectedChains, unreadChains } from "./protection-model";
 
 /** What a rule on the page has to know about its wallet's protection. */
 export type Protected = {
@@ -37,15 +37,20 @@ export function protectedBy(
 ): Protected {
   if (!protection || !standing) return NONE;
   const more = openChains(protection);
+  const unread = unreadChains(protection).map(({ chain }) => chain);
   const which = (is: AomiProtectionChain["state"]) =>
     protection.chains
       .filter(({ state }) => state === is)
       .map(({ chain }) => chain);
   return {
-    shown: protection.chains.some(({ state }) => state !== "off"),
+    shown:
+      unread.length > 0 ||
+      protection.chains.some(
+        ({ state }) => state !== "off" && state !== "unread",
+      ),
     chains: protectedChains(protection),
     waiting: which("waiting"),
-    unread: which("unread"),
+    unread,
     everywhere: !more.length,
     turnOn:
       standing.is === "off" && more.length && !readOnly

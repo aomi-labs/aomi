@@ -20,6 +20,7 @@ import {
 } from "../../../../../tests/e2e/fake-backend/protection";
 import {
   ARBITRUM,
+  ETHEREUM,
   BASE,
   FakeRulesError,
   FakeWalletRules,
@@ -602,6 +603,15 @@ describe("a protected wallet", () => {
     protection.seed({ unread: [] });
     fireEvent.click(within(top).getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(top).toHaveTextContent("Protected by"));
+  });
+
+  it("can be turned on while a chain without it doesn’t answer", async () => {
+    protection.seed({ unread: [ETHEREUM] });
+    page();
+    const top = await line();
+    expect(top).toHaveTextContent("On-chain protection is off");
+    expect(within(top).getByRole("button", { name: "Turn on" })).toBeEnabled();
+    expect(screen.queryByText(/Can’t check/)).toBeNull();
   });
 
   it("says so when protection itself can’t be read", async () => {
