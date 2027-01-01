@@ -212,7 +212,6 @@ export function SignInOffer({
         >
           {check ? "Check now" : "Continue"}
         </AomiButton>
-        <p className="type-meta text-aomi-muted">{request}</p>
         {quiet}
       </div>
     );
@@ -259,14 +258,7 @@ export function Invite({
         className="h-10 px-5"
         onClick={() => {
           onInvite("started");
-          openPicker(
-            check
-              ? {
-                  purpose: { text: check.request },
-                  continueKey: check.key,
-                }
-              : undefined,
-          );
+          openPicker(check && { continueKey: check.key });
         }}
       >
         {check?.label ?? (exhausted ? "Sign in" : "Sign up to continue")}

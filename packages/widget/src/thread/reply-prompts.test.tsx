@@ -307,8 +307,7 @@ it.each([
     await screen.findByText("Ready.");
     expect(screen.getByText("What can go wrong?")).toBeVisible();
     expect(screen.queryByText(/verified|confirmed/i)).toBeNull();
-    // The whole message is on screen before it is sent.
-    expect(screen.getByText(CONTINUE_REQUEST)).toBeVisible();
+    expect(screen.queryByText(CONTINUE_REQUEST)).toBeNull();
     expect(CONTINUE_REQUEST).toMatch(/Don’t prepare, stage, sign or submit/);
     expect(onNew).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
@@ -568,7 +567,8 @@ it.each<["swap" | "lend" | "generic", string]>([
   state.account = { kind: "user", id: "u" };
   rerender(page(false));
   const button = await screen.findByRole("button", { name: "Continue" });
-  expect(screen.getByText(request)).toBeVisible();
+  // What the button sends is for the agent, so it stays off the page.
+  expect(screen.queryByText(request)).toBeNull();
   expect(takeLogin).not.toHaveBeenCalled();
   expect(onNew).not.toHaveBeenCalled();
   fireEvent.click(button);
@@ -688,10 +688,7 @@ it.each(["positions", "loans"])(
     });
     fireEvent.click(button);
     const key = JSON.stringify(["chat", "answer", target]);
-    const options = openPicker.mock.calls[0]![0];
-    expect(options.continueKey).toBe(key);
-    expect(options.purpose.text).toContain(`Read only: check my ${target}`);
-    expect(options.purpose.text).not.toContain(LURE);
+    expect(openPicker).toHaveBeenCalledExactlyOnceWith({ continueKey: key });
     expect(onNew).not.toHaveBeenCalled();
     state.account = { kind: "user", id: "u" };
     state.sendDisabled = true;
@@ -700,7 +697,9 @@ it.each(["positions", "loans"])(
     state.sendDisabled = false;
     takeLogin.mockReturnValueOnce(true);
     rerender(page(false));
-    await expectContinuation(options.purpose.text);
+    await expectContinuation(
+      `Read only: check my ${target} relevant to this question in authorized wallets. Explain any missing access. Don’t prepare, stage, sign or submit anything.`,
+    );
     expect(takeLogin).toHaveBeenCalledWith(key, "u");
     rerender(page(false));
     expect(onNew).toHaveBeenCalledOnce();
