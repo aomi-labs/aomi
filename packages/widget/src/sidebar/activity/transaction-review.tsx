@@ -909,6 +909,16 @@ function reviewChecks(
   };
 }
 
+/** A bound in two digits, never below it: `0.0012101` is `0.0013`. */
+function bound(amount: string) {
+  const places = 1 - Math.floor(Math.log10(Number(amount)));
+  if (!Number.isFinite(places) || places <= 0) return shownAmount(amount, "up");
+  const scale = 10 ** places;
+  return shownAmount(
+    (Math.ceil(Number(amount) * scale) / scale).toFixed(places),
+  );
+}
+
 /** The network fee beside the signer. Commit Service's word on who pays, and
  * the most it takes, goes before the simulation's estimate. */
 function shownFee(
@@ -919,7 +929,7 @@ function shownFee(
   if (maxFee?.payer === "wallet") {
     const coin = gasToken(requestChain(request) ?? "") ?? "gas";
     return {
-      text: `Up to ${shownAmount(maxFee.amount, "up")} ${coin}`,
+      text: `Up to ${bound(maxFee.amount)} ${coin}`,
       title: `Network fee: at most ${maxFee.amount} ${coin}, from this wallet`,
     };
   }

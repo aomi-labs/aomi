@@ -210,7 +210,7 @@ describe("TransactionReview labels", () => {
       screen.getByTitle(
         "Network fee: at most 0.000123411 ETH, from this wallet",
       ),
-    ).toHaveTextContent("Network feeUp to 0.0001235 ETH");
+    ).toHaveTextContent("Network feeUp to 0.00013 ETH");
     expect(screen.queryByText("Free")).toBeNull();
     cleanup();
     show(request("0.0000014 ETH"), {
