@@ -402,6 +402,8 @@ user identifiers belong to separate namespaces. On sign-in the runtime closes
 guest sessions and checks the signed-in thread list before reopening a linked
 guest conversation. It never submits a message on the user's behalf. A question
 the guest left open in that conversation is stopped once the account loads it.
+Choosing a wallet to sign in is allowed while only a question is open. It is
+refused beside an open approval, and in a signed-in account beside either.
 
 The opening is page zero. Each user message and settled user-input decision
 adds a page. Incomplete form fields, assistant streaming and tool revisions
