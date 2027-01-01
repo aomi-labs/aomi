@@ -50,7 +50,13 @@ import {
 } from "@/sidebar/activity/presentation";
 import { StatusPill } from "@/ui/aomi/status-pill";
 import { CommitTransactions, commitTransactions } from "./commit-transactions";
-import { networkFee, noTokensMoved, reverted, Settlement } from "./settlement";
+import {
+  networkFee,
+  noTokensMoved,
+  reverted,
+  Settlement,
+  walletAsked,
+} from "./settlement";
 import { sharedNetwork, signingState } from "@/sidebar/activity/transactions";
 import { SectionHeader } from "@/ui/aomi/section-header";
 import { ago, plural } from "@/lib/format";
@@ -84,6 +90,27 @@ function sourceOf(
   );
 }
 
+/** A condition's expired request gets its new price on the run's own page. */
+function RenewRequest({ run, fallback }: { run: string; fallback: ReactNode }) {
+  const { workflows } = useShellAomi();
+  const { data } = useDisplayQuery({
+    resource: "scheduled",
+    parameters: ["run", run],
+    staleTime: 0,
+    fetcher: (signal) => workflows.runs.get(run, { signal }),
+  });
+  if (!data?.request?.can_renew || data.request.check_wallet) return fallback;
+  return (
+    <a
+      href={`/workflows/runs/${encodeURIComponent(run)}`}
+      data-variant="primary"
+      className={`${aomiButton({ variant: "primary", size: "lg" })} w-full`}
+    >
+      Get a new price
+    </a>
+  );
+}
+
 export type CommitSignPanelProps = {
   /** The commit, opened with `aomi.commits.get(ref)`. */
   handle: CommitHandle;
@@ -100,8 +127,13 @@ export function CommitSignPanel({
   handle,
   onClose,
   embedded,
+  checkWallet = false,
   syncing = false,
-}: CommitSignPanelProps & { embedded?: boolean; syncing?: boolean }) {
+}: CommitSignPanelProps & {
+  embedded?: boolean;
+  checkWallet?: boolean;
+  syncing?: boolean;
+}) {
   const [, rerender] = useReducer((count: number) => count + 1, 0);
   useEffect(() => handle.subscribe(rerender), [handle]);
   const wallet = useAomiWalletKit();
@@ -167,11 +199,15 @@ export function CommitSignPanel({
     );
   const awaitingWallet = Boolean(view.action) && !terminal && !parkedOrSigning;
   const canSign = connected && leg.canSign(capabilities);
-  const checking = lifecycle.phase === "checking_submission";
+  const recovering = checkWallet || walletAsked(leg);
+  const checking =
+    lifecycle.phase === "checking_submission" ||
+    (view.state === "needs_signature" && !view.wallet_attempt && recovering);
   const unavailable =
     !parkedOrSigning &&
     !terminal &&
     view.state === "needs_signature" &&
+    !checking &&
     !view.action &&
     !view.review &&
     lifecycle.phase === "unavailable";
@@ -279,10 +315,12 @@ export function CommitSignPanel({
           <>
             <SectionHeader
               title={
-                (isAomiSigning(view) && view.approval?.state !== "approved"
-                  ? signingState([{ commit: view }])
-                  : STATES.toSign
-                ).label
+                checking
+                  ? "Wallet status"
+                  : (isAomiSigning(view) && view.approval?.state !== "approved"
+                      ? signingState([{ commit: view }])
+                      : STATES.toSign
+                    ).label
               }
               count={toSign.length}
               className="mb-2.5"
@@ -360,19 +398,19 @@ export function CommitSignPanel({
             // As the panel: only outcomes that need attention get a line.
             status={
               error ??
-              (checking ||
-              lifecycle.phase === "failed" ||
-              lifecycle.phase === "unavailable"
-                ? lifecycle.label
-                : undefined)
+              (checking && lifecycle.phase !== "checking_submission"
+                ? "Check your wallet before taking any further action."
+                : checking ||
+                    lifecycle.phase === "failed" ||
+                    lifecycle.phase === "unavailable"
+                  ? lifecycle.label
+                  : undefined)
             }
             statusIsError={Boolean(error) || lifecycle.phase === "failed"}
             statusAction={olderReviewLink(
               olderRef && `/sign/${encodeURIComponent(olderRef)}`,
             )}
-            recoveringExistingAttempt={Boolean(
-              view.wallet_attempt || leg.recoveryRecord?.attemptId,
-            )}
+            recoveringExistingAttempt={recovering}
             onApprove={approve}
             rejecting={pending === "reject"}
             onReject={() => void run(() => leg.reject(), "reject")}
@@ -411,6 +449,7 @@ export function CommitSignPanel({
               handle={handle}
               review={review}
               history={terminal}
+              checkWallet={checkWallet}
               network={message}
             />
           )}
@@ -464,6 +503,7 @@ export function CommitSignPanel({
     description: ReactNode,
     body: ReactNode,
     primary = false,
+    back: ReactNode = backButton(primary),
   ) => (
     <SheetStack depth={1} backdrop={false}>
       <SheetHeader title={title} description={description} onClose={onClose} />
@@ -473,7 +513,7 @@ export function CommitSignPanel({
         className={sheetBody}
       >
         {body}
-        {backButton(primary)}
+        {back}
       </div>
     </SheetStack>
   );
@@ -511,8 +551,8 @@ export function CommitSignPanel({
       true,
     );
   // The wallet was asked: what it did may still land.
-  const asked = members.some(
-    (member) => member.state === "expired" && member.wallet_attempt,
+  const asked = handle.members.some(
+    (member) => member.view.state === "expired" && walletAsked(member),
   );
   if (
     terminal &&
@@ -527,6 +567,10 @@ export function CommitSignPanel({
         {rows}
         {settlement}
       </>,
+      false,
+      !asked && view.origin === "cron" ? (
+        <RenewRequest run={view.thread_id} fallback={backButton(false)} />
+      ) : undefined,
     );
   if (allSent)
     return done(

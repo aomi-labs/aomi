@@ -275,6 +275,13 @@ A review-each-run script runs when the schedule fires and leaves a simulated
 transaction to sign. Review-each-run instructions wait until the viewer starts
 the run. Only eligible agent wallets can opt into automatic runs.
 
+`aomi.workflows.schedules.renew(id, runId)` replaces an expired or failed request for
+approval without waiting, and `dismiss(id, runId)` rejects one. Both require
+the displayed run’s `thread_id` as `runId` and return the run to show. A stale
+request refreshes the receipt without acting on its replacement.
+"Once, until you answer" labels a single run only when the schedule
+carries `last_reading_at`, which marks a server that renews requests.
+
 `aomi.workflows.schedules` reads schedules from
 `/v1/account/schedules` and each schedule's `/runs` history. Run history opens
 without switching the active conversation. The

@@ -492,8 +492,10 @@ export function TransactionCard({
 export function HistoryRow({
   transaction: tx,
   network: named = true,
+  checkWallet = false,
 }: {
   transaction: ActivityTransaction;
+  checkWallet?: boolean;
   /** Off where the network is named beside it. */
   network?: boolean;
 }) {
@@ -504,7 +506,7 @@ export function HistoryRow({
   const bridge = confirmed && !failed && !rejected ? tx.bridge : undefined;
   // An expired commit whose wallet request went out can still land: Commit
   // Service reconciles a late hash. "Expired" would invite a second payment.
-  const unresolved = Boolean(tx.commit?.wallet_attempt);
+  const unresolved = checkWallet || Boolean(tx.commit?.wallet_attempt);
   const status: StateLabel & { detail?: string } =
     receiptStatus(tx) ??
     (rejected

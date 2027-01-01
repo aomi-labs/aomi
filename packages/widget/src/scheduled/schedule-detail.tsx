@@ -44,18 +44,26 @@ import {
   runState,
   runTitle,
   SHOWN,
+  unreadableFor,
   type AnyRun,
 } from "./model";
-import { repeats } from "./plan";
+import { asksUntilAnswered, repeats } from "./plan";
 import { RecentRuns, RunRow, WaitingCard } from "./receipt";
 import { RemovalMenu } from "./removal-menu";
 import { RunFields } from "./run-details";
 import { scheduleStatus } from "./schedules";
 import { When } from "./when";
 
+const UNREADABLE_SECONDS = 5 * 60;
+
 /** The stored reason, or for a package release what to do about it. */
 function stopReason(task: ScheduledThreadView) {
   if (!task.last_error) return;
+  if (task.unreadable_since && !task.retired && !packageChanged(task))
+    // One missed check is not worth a word. The reading shows its own time.
+    return Date.now() / 1000 - task.unreadable_since < UNREADABLE_SECONDS
+      ? undefined
+      : { text: unreadableFor(task), review: false };
   if (!packageChanged(task)) return { text: task.last_error, review: false };
   return {
     text: `${task.paused ? "Paused" : "Stopped"} because a package it uses was updated. Review and save it again.`,
@@ -86,13 +94,18 @@ const paused = <span className="text-aomi-muted">Paused</span>;
 /** What a condition waits for, what it last read and when it looks again. */
 function ConditionCard({ task }: { task: ScheduledThreadView }) {
   const summary = task.condition_summary?.trim().replace(/\.$/, "");
-  const checked = task.last_checked_at;
+  // A failed check has a newer time than the value on screen.
+  const checked =
+    task.last_reading_at === undefined
+      ? task.last_checked_at
+      : task.last_reading_at;
+  const last = task.unreadable_since ? "Last reading" : "Last check";
   const value = reading(task.last_observed);
   const text = !value && task.last_observed?.trim();
   const next = task.paused
     ? paused
     : !task.retired && task.next_run_at && <When at={task.next_run_at} due />;
-  const label = checked ? "Next check" : "First check";
+  const label = task.last_checked_at ? "Next check" : "First check";
   const part = "border-aomi-border mt-3.5 border-t pt-3.5";
   return (
     <div className="bg-aomi-surface-2 rounded-card shrink-0 p-4">
@@ -108,7 +121,7 @@ function ConditionCard({ task }: { task: ScheduledThreadView }) {
         <>
           <div className={part}>
             <div className="type-meta text-aomi-muted">
-              Last check, <When at={checked} inline />
+              {last}, <When at={checked} inline />
             </div>
             <div className="mt-0.5 [overflow-wrap:anywhere]">{text}</div>
           </div>
@@ -130,14 +143,14 @@ function ConditionCard({ task }: { task: ScheduledThreadView }) {
                   <Value
                     label={
                       <>
-                        Last check, <When at={checked} inline />
+                        {last}, <When at={checked} inline />
                       </>
                     }
                   >
                     {value}
                   </Value>
                 ) : (
-                  <Value label="Last check">
+                  <Value label={last}>
                     <When at={checked} />
                   </Value>
                 ))}
@@ -259,7 +272,7 @@ export function ScheduleDetail({
               ? task.condition_recurring
                 ? "Tells you every time"
                 : "Tells you once"
-              : repeats(task.condition_recurring)}
+              : repeats(task.condition_recurring, asksUntilAnswered(task))}
         </span>
       }
       leading={<Mark workflow={workflow} kind={task.action_kind} />}

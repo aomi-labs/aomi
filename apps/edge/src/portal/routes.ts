@@ -495,7 +495,7 @@ export async function handlePortalRequest(request: Request, ctx: PortalContext):
     pathname === "/start" ? answerStart(request) : pathname === "/" ? answerHome(request) : null;
   if (start) return start;
   if (pathname === "/api/onboarding")
-    return opening(request, ctx, (own) => handlePortalRequest(own, ctx));
+    return opening(request, ctx);
   if (pathname === "/api/developer/projects") {
     try {
       if (request.headers.has("authorization") || (request.method !== "GET" && request.headers.get("origin") !== new URL(request.url).origin))

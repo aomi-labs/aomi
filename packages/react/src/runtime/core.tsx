@@ -172,6 +172,7 @@ export function AomiRuntimeCore({
     snapshot,
     getSession,
     ensureInitialState,
+    markGuestQuestion,
     isLoading,
     isLoaded,
     hasLoadFailed,
@@ -324,10 +325,10 @@ export function AomiRuntimeCore({
       previous.account === null && owner.account
         ? previous.sdk?.raw.guestIdentity()
         : null;
-    const change = accountChange(
-      guest ? { ...previous, account: { kind: "guest", id: guest } } : previous,
-      owner,
-    );
+    const from: RuntimeOwner = guest
+      ? { ...previous, account: { kind: "guest", id: guest } }
+      : previous;
+    const change = accountChange(from, owner);
     previousOwner.current = { ...owner, sdk: displayCache?.aomi };
     if (change !== "keep") {
       // Only forget a guest memo. Account and OAuth grants have their own lifecycle.
@@ -337,6 +338,11 @@ export function AomiRuntimeCore({
           previous.account?.id !== owner.account?.id)
       )
         void previous.sdk.auth.logout();
+      markGuestQuestion(
+        change === "sign-in" && from.account?.kind === "guest"
+          ? threadContextRef.current.currentThreadId
+          : undefined,
+      );
       resetConversation(change === "sign-in");
     }
     if (

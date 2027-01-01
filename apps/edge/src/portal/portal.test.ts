@@ -2173,6 +2173,14 @@ describe("portal surface: on-chain protection", () => {
   });
 });
 
+it.each(["renew", "dismiss"])("forwards %s only for a specific schedule request", async (action) => {
+  const path = `/v1/account/schedules/job-1/requests/run-2/${action}`;
+  for (const name of ["portal user", "OAuth user"])
+    expect((await call(name, "POST", path)).status).toBe(200);
+  expect((await call("portal user", "POST", `/v1/account/schedules/job-1/${action}`)).status).toBe(404);
+  expect(seen.map((record) => record.url)).toEqual(Array(2).fill(`${BACKEND}${path}`));
+});
+
 describe("portal surface: thread-less commits", () => {
   it.each([
     "/v1/commits/c-1/sign",

@@ -33,6 +33,11 @@ import {
 } from "./runtime/svm/transactions";
 import { createPublicClient, http } from "viem";
 
+export function useCommitRecovery() {
+  const storage = useWidgetStorage();
+  return useMemo(() => browserCommitRecoveryStore(storage), [storage]);
+}
+
 export function useCommitCapabilities(): CommitCapabilities {
   // A refusal and its expiry change the transport without changing wallets.
   useSyncExternalStore(
@@ -41,14 +46,10 @@ export function useCommitCapabilities(): CommitCapabilities {
     batchRevision,
   );
   const wallet = useAomiWalletKit();
-  const storage = useWidgetStorage();
+  const recovery = useCommitRecovery();
   return useMemo(
-    () =>
-      commitCapabilities(
-        localWallets(wallet, "commit"),
-        browserCommitRecoveryStore(storage),
-      ),
-    [wallet, storage],
+    () => commitCapabilities(localWallets(wallet, "commit"), recovery),
+    [wallet, recovery],
   );
 }
 

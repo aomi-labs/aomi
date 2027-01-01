@@ -212,6 +212,28 @@ export class AomiWorkflowRuns {
   }
 }
 
+/** Bind the action to the displayed run. Never fall back to the latest request. */
+async function requestAction(
+  transport: RequestResponse,
+  id: string,
+  runId: string,
+  action: "renew" | "dismiss",
+): Promise<{ id: string }> {
+  for (const part of [id, runId]) {
+    if (
+      typeof part !== "string" ||
+      !part.trim() ||
+      part === "." ||
+      part === ".."
+    )
+      throw new TypeError("Schedule and run IDs are required");
+  }
+  const requests = `${at(SCHEDULES, id)}/requests`;
+  return accountRequest(transport, `${at(requests, runId)}/${action}`, {
+    method: "POST",
+  });
+}
+
 /** `aomi.workflows.schedules`: workflows that start on their own. */
 export class AomiWorkflowSchedules {
   constructor(private readonly transport: RequestResponse) {}
@@ -254,6 +276,18 @@ export class AomiWorkflowSchedules {
 
   resume(id: string): Promise<void> {
     return this.setPaused(id, false);
+  }
+
+  /** Check the condition now and replace a request that expired or failed.
+   * Returns the run to show: a new one, or the old one when its condition no
+   * longer holds. Takes up to about 15 s. */
+  renew(id: string, runId: string): Promise<{ id: string }> {
+    return requestAction(this.transport, id, runId, "renew");
+  }
+
+  /** Reject a request that already expired or failed. */
+  dismiss(id: string, runId: string): Promise<{ id: string }> {
+    return requestAction(this.transport, id, runId, "dismiss");
   }
 
   remove(id: string): Promise<{ deleted: boolean }> {

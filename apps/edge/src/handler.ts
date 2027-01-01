@@ -16,6 +16,7 @@ import { wait, type FetchLike, type WaitLike } from "./kernel/proxy";
 import { startTrace } from "./kernel/trace";
 import { handleLandingRequest, isLandingHost } from "./landing";
 import { portalContext, type PortalContext } from "./portal/context";
+import { refreshOpening } from "./portal/opening";
 import { handlePortalRequest } from "./portal/routes";
 
 export type { EdgeEnv } from "./env";
@@ -99,4 +100,21 @@ export async function handleRequest(
         ? await handleLandingRequest(request, env, fetchImpl)
         : await handleApiRequest(request, env, fetchImpl, waitImpl);
   return withSecurityHeaders(response);
+}
+
+/** The cron: refresh the stories every Portal visitor reads (portal/opening.ts). */
+export async function handleScheduled(
+  env: EdgeEnv,
+  waitUntil: (promise: Promise<unknown>) => void,
+): Promise<void> {
+  const database = env.HYPERDRIVE?.connectionString;
+  const portal =
+    env.BETTER_AUTH_URL &&
+    portalContext(new Request(env.BETTER_AUTH_URL), env, (input, init) => fetch(input, init));
+  if (!portal || !database) return;
+  await withDatabase(
+    database,
+    () => refreshOpening(portal, (own) => handlePortalRequest(own, portal)),
+    waitUntil,
+  );
 }
