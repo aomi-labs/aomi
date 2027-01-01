@@ -1347,6 +1347,11 @@ test("a result's next step is in view on a laptop", async ({
     // No scrolling first.
     await expect(next).toBeInViewport({ ratio: 1 });
   }
+  // On a phone the picture leaves room for the whole headline.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(
+    page.getByRole("heading", { name: /^Cautiously bullish/ }),
+  ).toBeInViewport({ ratio: 1 });
 });
 
 test("the opening scene moves with the guest's motion preference", async ({

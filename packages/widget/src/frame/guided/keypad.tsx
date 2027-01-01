@@ -22,7 +22,8 @@ type GuidedKeypadProps = {
   value: string;
   unit: string;
   min: string;
-  max: string;
+  /** Missing when the question sets no limit. */
+  max?: string;
   decimals: number;
   /** Why the amount cannot be sent. */
   problem?: string;
@@ -65,9 +66,9 @@ function useShape(group: RefObject<HTMLElement | null>) {
 
 type NamedKey = PadKey & { name: string };
 
-/** There is a point when whole numbers are not enough: for a small limit, or
- * one that is not whole itself. In two rows it takes half of the delete key's
- * room, and on a phone its place stays empty without it. */
+/** There is a point when whole numbers are not enough: for a small limit, for
+ * one that is not whole itself, or without any. In two rows it takes half of
+ * the delete key's room, and on a phone its place stays empty without it. */
 function keysFor(
   shape: Shape,
   { min, max, decimals }: GuidedKeypadProps,
@@ -87,7 +88,9 @@ function keysFor(
   const digits = (text: string) => [...text].map((name) => [name] as const);
   const point =
     decimals > 0 &&
-    (Number(max) < 100 || [min, max].some((text) => Number(text) % 1 !== 0));
+    (!max ||
+      Number(max) < 100 ||
+      [min, max].some((text) => Number(text) % 1 !== 0));
   if (shape === "tall")
     return [
       ...row(4, digits("123")),
@@ -106,6 +109,9 @@ function keysFor(
   ];
 }
 
+/** Without a limit, where the digits stop. */
+const MOST = 1e12;
+
 /** The draft after one more key. A draft that is already too large or too
  * fine takes no more digits. */
 function typed(
@@ -119,13 +125,18 @@ function typed(
     return (value || "0") + ".";
   }
   const fine = value.split(".")[1]?.length ?? 0;
-  if (Number(value) > Number(max) || fine > decimals) return value;
+  if (fine > decimals) return value;
+  if (max ? Number(value) > Number(max) : Number(value + name) >= MOST)
+    return value;
   return value === "0" ? name : value + name;
 }
 
-/** How far the pearl has grown, from 0 to 1. Its area follows the amount. */
-export const grownBy = (value: string, max: string) =>
-  Math.sqrt(clamp(Number(value) / Number(max) || 0));
+/** How far the pearl has grown, from 0 to 1. Its area follows the amount up to
+ * the limit. Without one it grows with every amount, and never gets to 1. */
+export const grownBy = (value: string, max?: string) =>
+  max
+    ? Math.sqrt(clamp(Number(value) / Number(max) || 0))
+    : 1 - (1 + (Number(value) || 0)) ** -0.15;
 
 /** The pearl stands behind the keyboard like a moon, and rises as it grows. On
  * a wide page it has the sky beside the words, on a tall one the strip between
@@ -268,7 +279,10 @@ export function GuidedKeypad(props: GuidedKeypadProps) {
         {/* Both lines keep their room, so the keys never move while typing. */}
         <div className="aomi-guided-hint">
           <p data-hidden={Boolean(problem)}>
-            {hint ?? `Type an amount, up to ${groupedExact(max)} ${unit}`}
+            {hint ??
+              (max
+                ? `Type an amount, up to ${groupedExact(max)} ${unit}`
+                : "Type an amount")}
           </p>
           {problem && <p role="alert">{problem}</p>}
         </div>

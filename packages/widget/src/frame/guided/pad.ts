@@ -113,7 +113,12 @@ export function createPad() {
     const { canvas } = context;
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
-    const geometry = [canvas.width, canvas.height, ...Object.values(room)];
+    const geometry = [
+      slope,
+      canvas.width,
+      canvas.height,
+      ...Object.values(room),
+    ];
     const wide = geometry.join();
     const state = [
       wide,
@@ -130,14 +135,23 @@ export function createPad() {
     const middle = width / 2;
     const short = slope && isShort(height, room);
     const horizon = Math.round(horizonOf(height, room, slope));
-    const end = room.y + room.height - height * (slope ? 0.012 : 0.035);
+    const flat = Math.min(width - 120, height * 1.2);
+    // The feet of a flat board leave the page, but stand clear of the message
+    // box when that is under them.
+    const bottom = room.y + room.height;
+    const box = !slope && height - bottom > height * 0.05;
+    const end =
+      bottom -
+      (box
+        ? (flat / columns) * (0.62 - up - foot)
+        : height * (slope ? 0.012 : 0.035));
     const rows = Math.max(...keys.map(({ row }) => row)) + 1;
     const [cos, sin] = [Math.cos(lean), Math.sin(lean)];
     /** The height of the white keys when the board slopes. */
     const tall = Math.min(end - horizon - height * (short ? 0.032 : 0.08), 500);
     const front = slope
       ? Math.min(width - 28, (tall / rows / 0.53) * columns)
-      : Math.min(width - 120, height * 1.2);
+      : flat;
     const lens = (front * near) / columns;
     /** How deep a row is, in keys. On a slope the rows fill the height. */
     const depth = slope

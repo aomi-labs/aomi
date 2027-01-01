@@ -225,7 +225,9 @@ function Question({
     choices.length <= 5 &&
     guidedKeys(choices);
   const amount =
-    simple && q && q.max && Number(q.max) > Number(q.min ?? 0) ? q : undefined;
+    simple && q && (q.max == null || Number(q.max) > Number(q.min ?? 0))
+      ? q
+      : undefined;
   const pick = (value: (typeof drafts)[number]) => {
     update(value);
     if (help && replies[step] === HELP) setReplies({ ...replies, [step]: "" });
@@ -275,7 +277,7 @@ function Question({
                 value={String(drafts[step] ?? "")}
                 unit={amount.token}
                 min={amount.min ?? "0"}
-                max={amount.max!}
+                max={amount.max ?? undefined}
                 decimals={amount.decimals}
                 problem={problem}
                 hint={field.description}
