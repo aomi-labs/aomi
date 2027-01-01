@@ -22,24 +22,89 @@ type Opening = {
   suggestions: Suggestion[];
   expiresAt: string;
 };
-/** Always on the dial. A question goes live only after a staging check, and
- * deleting its entry takes it off. */
+/** Always on the dial. The agent answers each one live and picks its own
+ * picture and action, so a question must not claim news that can go stale.
+ * Neighbours ask for different kinds of answers, so turning stays varied. */
 export const QUESTIONS: Suggestion[] = [
   {
     label: "Is the crowd right about Bitcoin?",
     prompt: "Is everyone shorting BTC, and are they right?",
   },
   {
+    label: "Your first $100 in crypto",
+    prompt: "I have $100. Where should I start?",
+  },
+  {
     label: "Idle dollars could be earning",
     prompt: "Where should 5,000 USDT earn?",
+  },
+  {
+    label: "How safe is your ETH loan?",
+    prompt: "Is my ETH loan at risk of liquidation?",
+  },
+  {
+    label: "Is Chainlink just getting started?",
+    prompt: "Does LINK still have room to run?",
+  },
+  {
+    label: "Bold or careful?",
+    prompt: "What kind of investor am I?",
+  },
+  {
+    label: "Is the Hyperliquid crowd too sure?",
+    prompt: "Is everyone too bullish on HYPE?",
+  },
+  {
+    label: "What will the Fed do next?",
+    prompt: "Will the Fed cut rates at its next meeting?",
   },
   {
     label: "High yields, real or not?",
     prompt: "Which stablecoin yields above 8% are real?",
   },
   {
-    label: "Is Chainlink just getting started?",
-    prompt: "Does LINK still have room to run?",
+    label: "Is Dogecoin a bargain yet?",
+    prompt: "Has DOGE fallen too far?",
+  },
+  {
+    label: "A friend’s hot tip",
+    prompt: "My friend says a new memecoin will 10x. How do I check it?",
+  },
+  {
+    label: "Is gold still shining?",
+    prompt: "Is gold near its high?",
+  },
+  {
+    label: "So many coins, one first pick",
+    prompt: "What should I buy first?",
+  },
+  {
+    label: "Who is betting against Solana?",
+    prompt: "Are traders betting against SOL?",
+  },
+  {
+    label: "Keep your ETH and earn on it",
+    prompt: "Can I earn on my ETH without selling it?",
+  },
+  {
+    label: "Is a digital dollar always a dollar?",
+    prompt: "Is USDe holding its dollar peg?",
+  },
+  {
+    label: "Are Bitcoin funds still buying?",
+    prompt: "Is money flowing into Bitcoin ETFs this week?",
+  },
+  {
+    label: "Bitcoin, up or down?",
+    prompt: "Should I bet on BTC going up or down?",
+  },
+  {
+    label: "Is Ethereum cheap to use today?",
+    prompt: "Are Ethereum fees low right now?",
+  },
+  {
+    label: "How low can Solana go?",
+    prompt: "Is SOL near its low?",
   },
 ];
 /** A story first, then a question after each story. */
