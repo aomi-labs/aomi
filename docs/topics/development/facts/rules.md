@@ -240,7 +240,11 @@ approved or prepared. Where the fee went up, or is known only now, it answers 40
 signature is only reused for the same rules, owner and maximum fee.
 
 `rules.loans` is what a trade borrows and pays back at once. Each has its own
-line with the server's `text`, outside the limits, because none counts it.
+line with the server's `text`, outside the limits, because none counts it. With
+one and full coverage, `rules.moves` is what the trade comes to, and the card
+starts with its texts and the permissions that stay (`loanResult`). An address
+that gets money always shows. "Every step" has the simulated changes. Without
+`moves` they show from the start: the page never works out a result of its own.
 
 Who gets the money is always on the card, also when something comes back. The
 server names them (`review.details`, "Recipient"); the client hides none.

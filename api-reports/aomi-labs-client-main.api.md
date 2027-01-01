@@ -1221,7 +1221,9 @@ export type AomiClientOptions = {
 export type AomiClientType = "ts_cli" | "web_ui" | (string & {});
 
 // @public
-export type AomiCommitRules = components["schemas"]["CommitRules"];
+export type AomiCommitRules = components["schemas"]["CommitRules"] & {
+    moves?: AomiRuleMove[];
+};
 
 // @public
 export class AomiCommits {
@@ -2123,6 +2125,19 @@ export type AomiRuleLimitCover = {
 // @public
 export type AomiRuleLimitDraft = Omit<AomiRuleLimit, "id" | "since"> & {
     id?: string;
+};
+
+// @public (undocumented)
+export type AomiRuleMove = {
+    deed: string;
+    chain: string;
+    token: string;
+    symbol: string;
+    amount: string;
+    app?: string | null;
+    address?: string | null;
+    name?: string | null;
+    text: string;
 };
 
 // @public
@@ -3586,6 +3601,9 @@ export type LinkWalletMove = {
     address: string;
     label: string;
 };
+
+// @public
+export const loanResult: (rules: AomiCommitRules | null | undefined) => AomiRuleMove[];
 
 // @public
 export type Logger = {

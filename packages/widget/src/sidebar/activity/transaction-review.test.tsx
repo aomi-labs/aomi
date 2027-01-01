@@ -577,6 +577,92 @@ describe("TransactionReview labels", () => {
     }
   });
 
+  describe("a trade with a loan that is paid back at once", () => {
+    const stranger = "0x9999999999999999999999999999999999999999";
+    const loan = (rules: object = {}) => {
+      const request = transactions(1);
+      const change = (direction: string, amount: string) => ({
+        asset: SPENDER,
+        direction,
+        amount,
+        symbol: "USDC",
+        decimals: 0,
+      });
+      const allow = (amount: string, spender: string) => ({
+        standard: "erc20",
+        kind: "allowance",
+        asset: SPENDER,
+        symbol: "USDC",
+        decimals: 0,
+        amount,
+        spender,
+      });
+      Object.assign(request.simulation!, {
+        balanceChanges: [change("in", "450"), change("out", "450")],
+        approvals: [
+          allow("450", SPENDER),
+          allow("7", stranger),
+          allow("0", SPENDER),
+        ],
+      });
+      show(request, {
+        rules: {
+          verdict: "go",
+          revision: 1,
+          title: "Within your rules",
+          coverage: "full",
+          reasons: [],
+          access: [],
+          checks: [],
+          loans: [{ text: "Borrowed for a moment: 450 USDC from Morpho" }],
+          moves: [
+            { text: "450 USDC borrowed on Aave", symbol: "USDC", token: "u" },
+            {
+              text: "5 USDC to Rent",
+              symbol: "USDC",
+              token: "u",
+              address: stranger,
+            },
+          ],
+          ...rules,
+        } as never,
+      });
+    };
+
+    it("starts with what the rules say, who gets money and what may still be spent", () => {
+      loan();
+      const lines = screen.getAllByTestId("result-line");
+      expect(lines.map((line) => line.textContent)).toEqual([
+        expect.stringContaining("450 USDC borrowed on Aave"),
+        expect.stringContaining("5 USDC to Rent0x9999…9999"),
+      ]);
+      expect(screen.queryByTestId("asset-effect")).toBeNull();
+      const [stays, ...gone] = screen.getAllByTestId("approval-effect");
+      expect(stays).toHaveTextContent("0x9999…9999 can spend");
+      expect(gone).toEqual([]);
+      fireEvent.click(screen.getByRole("button", { name: "Every step" }));
+      expect(screen.queryByTestId("result-line")).toBeNull();
+      expect(
+        screen.getByLabelText("Simulated wallet impact").dataset.changeCount,
+      ).toBe("2");
+      fireEvent.click(screen.getByRole("button", { name: "Result" }));
+      expect(screen.getAllByTestId("result-line")).toHaveLength(2);
+    });
+
+    it.each([
+      ["the server doesn’t tell", { moves: undefined }],
+      ["the rules don’t know all of it", { coverage: "partial" }],
+      ["it has no loan", { loans: undefined }],
+    ])("shows its steps when %s", (_, rules) => {
+      loan(rules);
+      expect(screen.queryByTestId("result-line")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Every step" })).toBeNull();
+      expect(screen.getAllByTestId("approval-effect").length).toBeGreaterThan(
+        1,
+      );
+    });
+  });
+
   const aave = (asked: string, over: boolean) => ({
     limit: "aave",
     name: "Aave today",

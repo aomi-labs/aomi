@@ -6,6 +6,8 @@ import { type ReactNode, useContext, useState } from "react";
 import { ExactAmount } from "@/ui/exact-amount";
 import type {
   ActionRequest,
+  AomiCommitRules,
+  AomiRuleMove,
   AomiPositionChange,
   AomiServiceLocation,
   MessageActionReview,
@@ -46,6 +48,7 @@ import {
   focusRing,
 } from "./presentation";
 import {
+  loanResult,
   normalizeSolanaCluster,
   positionDelta,
   shortAddress,
@@ -114,6 +117,7 @@ export function ImpactPanel({
   balanceChanges,
   approvals: allowed,
   positions = [],
+  rules,
   details,
   chips,
   message,
@@ -126,6 +130,8 @@ export function ImpactPanel({
   approvals: Simulation["approvals"];
   /** Positions the request changes. */
   positions?: readonly AomiPositionChange[];
+  /** With a loan it pays back at once, what they say it comes to is first. */
+  rules?: AomiCommitRules;
   /** The commit card's decoded details, which name approved spenders and a
    * plain send's recipient. */
   details?: Display["details"];
@@ -139,6 +145,7 @@ export function ImpactPanel({
   failed: boolean;
 }) {
   const [page, setPage] = useState(0);
+  const [everyStep, setEveryStep] = useState(false);
   const size = PAGE_SIZE;
   const approvals = allowed.filter(
     (approval) => !spentInBatch(approval, balanceChanges, request),
@@ -146,6 +153,8 @@ export function ImpactPanel({
   // A position's receipt token moving is the position: its own row, with the
   // token's mark and the app's in its corner, already shows it.
   const moved = new Set(balanceChanges.map(({ asset }) => asset));
+  const result = action || message || failed ? [] : loanResult(rules);
+  const brief = result.length > 0 && !everyStep;
   const entries: Array<
     | { type: "balance"; value: BalanceChange }
     | { type: "position"; value: AomiPositionChange }
@@ -202,8 +211,62 @@ export function ImpactPanel({
   const recipient = action
     ? undefined
     : details?.find(({ label }) => label === "Recipient")?.chip;
+  const toggle = result.length ? (
+    <button
+      type="button"
+      onClick={() => {
+        setEveryStep(brief);
+        setPage(0);
+      }}
+      className={cn(
+        focusRing,
+        "type-meta text-aomi-muted hover:text-aomi-fg shrink-0 rounded-sm transition-colors",
+      )}
+    >
+      {brief ? "Every step" : "Result"}
+    </button>
+  ) : null;
   const move = (direction: -1 | 1) =>
     setPage((current) => (current + direction + pages) % pages);
+
+  if (brief)
+    return (
+      <section aria-label="Simulated wallet impact" className="min-w-0">
+        <div className="mb-1 flex items-center gap-2">
+          <p className="type-meta text-aomi-muted flex-1 font-medium">
+            Wallet changes
+          </p>
+          {toggle}
+        </div>
+        {recipient ? (
+          <p
+            className="type-meta text-aomi-muted mb-1 truncate"
+            title={addressOf(recipient)}
+          >
+            {`To ${chipName(recipient)}`}
+          </p>
+        ) : null}
+        {result.map((value, index) => (
+          <ResultLine
+            key={`${value.chain}:${value.token}:${index}`}
+            move={value}
+            icon={
+              balanceChanges.find(({ asset }) =>
+                sameAccount(asset, value.token),
+              )?.icon
+            }
+          />
+        ))}
+        {lasting(approvals).map((approval, index) => (
+          <ApprovalEffect
+            key={`${approval.asset}-${approval.spender}-${index}`}
+            approval={approval}
+            request={request}
+            spender={spenderChip(details, approval)}
+          />
+        ))}
+      </section>
+    );
 
   return (
     <section
@@ -223,6 +286,7 @@ export function ImpactPanel({
           {elsewhere > 0 &&
             ` · ${elsewhere} permission${elsewhere === 1 ? "" : "s"} on other pages`}
         </p>
+        {toggle}
         {pages > 1 ? (
           <ReviewPager
             current={safePage}
@@ -338,6 +402,48 @@ export function ImpactPanel({
         ) : null}
       </div>
     </section>
+  );
+}
+
+/** One thing the trade comes to, in the server's words. An address that gets
+ * the money always shows. */
+function ResultLine({ move, icon }: { move: AomiRuleMove; icon?: string }) {
+  return (
+    <div data-testid="result-line" className={rowClass}>
+      <AssetMark icon={icon} symbol={move.symbol} />
+      <div className="min-w-0">
+        <p className="type-control font-medium wrap-anywhere">{move.text}</p>
+        {move.address ? (
+          <p
+            className="type-meta text-aomi-muted truncate"
+            title={move.address}
+          >
+            {shortAddress(move.address)}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/** The permissions still there after the last step. */
+function lasting(approvals: readonly ApprovalChange[]) {
+  const last = new Map<string, ApprovalChange>();
+  for (const approval of approvals)
+    last.set(
+      JSON.stringify([
+        approval.account,
+        approval.chainId,
+        approval.cluster,
+        approval.kind,
+        approval.tokenId,
+        addressKey(approval.asset),
+        addressKey(approval.spender),
+      ]),
+      approval,
+    );
+  return [...last.values()].filter(
+    (approval) => !approvalValue(approval).revoked,
   );
 }
 

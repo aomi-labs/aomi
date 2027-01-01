@@ -9,6 +9,8 @@
   made for the lower fee is not used.
 - `CommitRules.loans` is what a trade borrows and pays back at once. The card and
   `aomi tx review` show it, away from the limits.
+- `CommitRules.moves` is what such a trade comes to. The card starts with it, and
+  "Every step" has the rest. Without it every step shows as before.
 - `withdrawAgentWallet` returns `stays`, the prepaid network fee that "max" can't
   move, and the send says it.
 - A trade that waits to be sent says "Trying again" with its reason. The step in

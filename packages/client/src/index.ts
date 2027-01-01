@@ -521,6 +521,7 @@ export {
   perWords,
   positionDelta,
   rulesDraft,
+  loanResult,
 } from "./account/rules";
 export {
   AccountProtectionTransport,
@@ -571,6 +572,7 @@ export type {
   AomiRuleChainUse,
   AomiRuleLimitCover,
   AomiRuleLimitDraft,
+  AomiRuleMove,
   AomiRulePer,
   AomiRulePlace,
   AomiRuleReason,

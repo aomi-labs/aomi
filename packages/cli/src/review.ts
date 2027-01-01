@@ -1,6 +1,7 @@
 import {
   CHAIN_NAMES,
   isMessageReview,
+  loanResult,
   positionDelta,
   reviewEligibility,
   type CommitRefView,
@@ -32,9 +33,14 @@ type Asset = {
 export const askLines = (view: Pick<CommitRefView, "rules">): string[] =>
   (view.rules?.reasons ?? []).map(({ text }) => plain(text));
 
-/** What it borrows and pays back at once, which no limit counts. */
-const loanLines = (view: Pick<CommitRefView, "rules">): string[] =>
-  (view.rules?.loans ?? []).map(({ text }) => plain(text));
+/** What it borrows and pays back at once, which no limit counts, after what
+ * the trade comes to. */
+const loanLines = (view: Pick<CommitRefView, "rules">): string[] => [
+  ...loanResult(view.rules).map(({ text, address }) =>
+    plain(address ? `${text} · ${address}` : text),
+  ),
+  ...(view.rules?.loans ?? []).map(({ text }) => plain(text)),
+];
 
 /** How the wallet's rules judged the request and whether everything was
  * checked; without rules, whether guards cover it, and why not. */
