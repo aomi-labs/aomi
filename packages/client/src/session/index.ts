@@ -131,6 +131,8 @@ export class ClientSession {
   private events: Event[] = [];
   private readonly epoch = new StreamEpoch();
   private replaying = false;
+  /** @internal The last page read said that more events or commits follow. */
+  hasMore = false;
   private streamThrough = 0;
   private eventIds = new Set<string>();
   private messages: MessageEvent[] = [];
@@ -518,8 +520,15 @@ export class ClientSession {
     return this.fetchPage();
   }
 
-  async fetchCurrentState(): Promise<void> {
-    const page = await this.sync();
+  /** Read the latest page, or with `all` every page the server still has. */
+  async fetchCurrentState(options: { all?: boolean } = {}): Promise<void> {
+    let page = await this.sync();
+    while (options.all && page.has_more && !this.closed) {
+      const { cursor } = this;
+      page = await this.sync();
+      if (page.has_more && this.cursor === cursor)
+        throw new TypeError("Agent event history is incomplete");
+    }
     // An older history completion cannot settle a still-unacknowledged send.
     if (this.isSubmitting || this.startOperation?.uncertain) return;
     if (this.isTerminal() && !this.hasWalletWait()) this.finish();
@@ -1167,6 +1176,7 @@ export class ClientSession {
       if (advance) {
         this.cursor = page.cursor;
         this.replaying &&= page.has_more;
+        this.hasMore = page.has_more;
         this.error = undefined;
       }
     } finally {

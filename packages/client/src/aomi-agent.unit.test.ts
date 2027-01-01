@@ -145,6 +145,46 @@ describe("high-level Aomi Agent", () => {
     },
   );
 
+  it("hands off every waiting commit when they come over several pages", async () => {
+    const [first, later] = ["commit-1", "commit-2"].map((commit_id) => ({
+      ...pendingCommit(),
+      commit_id,
+    }));
+    const start: EventPage = {
+      ...page("agent-commit", [
+        {
+          type: "turn_state_changed",
+          event_id: "event-awaiting-commit",
+          sequence: 2,
+          turn_id: "turn-commit",
+          occurred_at: occurredAt,
+          state: "awaiting_action",
+        },
+      ]),
+      commits: [first],
+      has_more: true,
+    };
+    const rest = { ...page("agent-commit", [], "cursor-2b"), commits: [later] };
+    const fetch = vi.fn(async (url: string) =>
+      url.includes("/stream")
+        ? new Response(`event: page\ndata: ${JSON.stringify(rest)}\n\n`, {
+            headers: { "content-type": "text/event-stream" },
+          })
+        : Response.json(start),
+    );
+    const aomi = new Aomi({
+      baseUrl: "https://api.example",
+      fetch: fetch as typeof globalThis.fetch,
+      guest: false,
+    });
+
+    const result = await aomi.agent.run("Prepare transfers", {
+      sessionId: "agent-commit",
+    });
+
+    expect(result.commits).toEqual([first, later]);
+  });
+
   it("emits the latest commit view, returns it, and wires wallet signing", async () => {
     const commit = pendingCommit();
     const fetch = vi.fn().mockResolvedValue(

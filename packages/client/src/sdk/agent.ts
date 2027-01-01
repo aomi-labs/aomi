@@ -146,6 +146,8 @@ export class AgentRun
         if (
           snapshot.turnState !== "awaiting_action" ||
           this.session.actions.isBlocking() ||
+          // Commits of a later page belong to the hand-off too.
+          this.session.hasMore ||
           !snapshot.commits.some((commit) => !isTerminalCommit(commit))
         )
           return;
@@ -296,7 +298,8 @@ export class AomiAgent {
       getUserState: () => userState,
     });
     try {
-      await session.fetchCurrentState();
+      // A caller reads the session's commits once: bring them all.
+      await session.fetchCurrentState({ all: true });
       return session;
     } catch (error) {
       session.close();
