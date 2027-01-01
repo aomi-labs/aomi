@@ -555,8 +555,20 @@ export async function schedule(
       );
     target = { schedule_id: edit, schedule_version: version };
   }
-  const when = parseSchedule(flags);
   const aomi = await signedIn(flags);
+  let { tz } = flags;
+  if (target) {
+    const current = await explained(
+      aomi.workflows.schedules.get(target.schedule_id),
+      refusals(flags),
+    );
+    if (current.schedule_version !== target.schedule_version)
+      throw new CliError(
+        "Schedule changed. Review it with aomi workflows schedules --json",
+      );
+    if (flags.at !== undefined) tz ??= current.tz ?? undefined;
+  }
+  const when = parseSchedule({ ...flags, tz });
   const bound = binding(flags, await saved(aomi, id));
   const body = { ...bound, ...when };
   const made = await explained(
@@ -565,7 +577,7 @@ export async function schedule(
   );
   if (flags.json) return json(made);
   out(
-    `${edit ? "Updated" : "Scheduled"} ${made.id} · ${
+    `${edit ? "Updated" : "Scheduled"} ${made.id} v${made.schedule_version} · ${
       when.condition
         ? `when ${plain(when.condition.summary)}`
         : [
@@ -594,9 +606,10 @@ export async function schedules(flags: Flags): Promise<void> {
   if (flags.json) return rows.forEach((item) => json(item));
   if (!rows.length) return out("No schedules");
   print([
-    ["ID", "NAME", "WHEN", "NEXT", "STATE"],
+    ["ID", "VERSION", "NAME", "WHEN", "NEXT", "STATE"],
     ...rows.map((item) => [
       item.id,
+      String(item.schedule_version),
       item.intent.slice(0, 50),
       timing(item),
       item.next_run_at && !item.paused ? localTime(item.next_run_at) : "-",

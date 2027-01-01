@@ -102,7 +102,7 @@ const calls = {
   })),
   run: vi.fn(async () => ({ id: "job" })),
   remove: vi.fn(async () => ({ removed: true })),
-  create: vi.fn(async () => ({ id: "sch_1" })),
+  create: vi.fn(async () => ({ id: "sch_1", schedule_version: 5 })),
   resume: vi.fn(async () => undefined),
   prepare: vi.fn(async (id: string) => ({ id })),
   follow: vi.fn(async function* () {
@@ -130,6 +130,7 @@ beforeEach(() => {
       },
       schedules: {
         create: calls.create,
+        get: async () => ({ schedule_version: 4, tz: "Asia/Tokyo" }),
         resume: calls.resume,
         list: async () =>
           [
@@ -147,7 +148,7 @@ beforeEach(() => {
               retired: "completed",
               manual: true,
             },
-          ] as ScheduledThreadView[],
+          ] satisfies Partial<ScheduledThreadView>[],
       },
     },
   } as unknown as Aomi;
@@ -517,23 +518,41 @@ describe("schedule", () => {
   });
 
   it("edits only the schedule version the caller saw", async () => {
-    const args = ["schedule", "wf_1", "--input", "amount=5", "--at", "08:00"];
+    const args = [
+      "schedule",
+      "wf_1",
+      "--input",
+      "amount=5",
+      "--at",
+      "2099-01-03 08:00",
+    ];
     for (const flags of [
       ["--version", "4"],
       ["--edit", "sch_1"],
       ["--edit", "sch_1", "--version", "1.5"],
     ])
       expect((await cli(...args, ...flags)).code).toBe(2);
+    const stale = await cli(...args, "--edit", "sch_1", "--version", "3");
+    expect(stale.stderr).toContain("Schedule changed");
     expect(calls.create).not.toHaveBeenCalled();
     const edit = ["--edit", "sch_1", "--version", "4"];
-    expect((await cli(...args, ...edit)).code).toBe(0);
+    const { stdout, code } = await cli(...args, ...edit);
+    expect(code).toBe(0);
+    expect(stdout).toContain("Updated sch_1 v5");
     expect(calls.create).toHaveBeenCalledWith(
       "wf_1",
       expect.objectContaining({
         version: 3,
         schedule_id: "sch_1",
         schedule_version: 4,
+        tz: "Asia/Tokyo",
+        trigger_at: Date.parse("2099-01-02T23:00Z") / 1000,
       }),
+    );
+    await cli(...args, ...edit, "--tz", "UTC");
+    expect(calls.create).toHaveBeenLastCalledWith(
+      "wf_1",
+      expect.objectContaining({ tz: "UTC" }),
     );
   });
 

@@ -570,7 +570,7 @@ const commands = {
             parse: workflows.parseEvery,
             placeholder: "duration",
           }),
-          tz: text("Time zone of --at (default: this machine's)", {
+          tz: text("Time zone of --at (saved zone or local time)", {
             placeholder: "zone",
           }),
           when: text("TypeScript condition to wait for", {

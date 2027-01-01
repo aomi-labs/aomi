@@ -149,6 +149,13 @@ export interface components {
         /** @default false */
         recurring?: boolean;
       } | null;
+      /** @description Supply both fields to replace an existing schedule in place. */
+      schedule_id?: string | null;
+      /** Format: int32 */
+      schedule_version?: number | null;
+    };
+    AlertChange: {
+      level: "off" | "all" | "approvals";
     };
     PortfolioTokenPreference: {
       chain: string;
@@ -283,6 +290,8 @@ export interface components {
       /** @description A script's bounded return value, only when one run is read. */
       data: unknown;
       steps: components["schemas"]["WorkflowStep"][];
+      /** @description For a condition run that asks for approval, how it is renewed. */
+      request: components["schemas"]["RunRequest"] | null;
     };
     /** @enum {string} */
     WorkflowKind: "instructions" | "notify" | "script";
@@ -385,6 +394,50 @@ export interface components {
       at?: number | null;
       detail?: string | null;
     };
+    /**
+     * @description A request for approval and the readings around it. One danger is one run in
+     *     a list: the newest, which counts the requests it replaced.
+     */
+    RunRequest: {
+      /**
+       * Format: int64
+       * @description How many times it was renewed.
+       */
+      updates: number;
+      reading: components["schemas"]["RequestReading"];
+      /** @description The request it replaced. */
+      previous: components["schemas"]["PreviousRequest"] | null;
+      /** @description The first reading after it ended. */
+      after: components["schemas"]["ReadingAfter"] | null;
+      /**
+       * Format: int64
+       * @description When the next request comes if the condition still holds.
+       */
+      next_request_at: number | null;
+      can_renew: boolean;
+      /**
+       * @description It ended, but a wallet was prompted, its outcome is unknown or part of
+       *     it landed. It is never replaced.
+       */
+      check_wallet: boolean;
+    };
+    RequestReading: {
+      /** Format: int64 */
+      at: number;
+      observed: string | null;
+    };
+    PreviousRequest: {
+      /** Format: int64 */
+      at: number;
+      observed: string | null;
+      summary: string | null;
+    };
+    ReadingAfter: {
+      /** Format: int64 */
+      at: number;
+      observed: string | null;
+      matched: boolean;
+    };
     WorkflowBalance: {
       balance: string;
       /** Format: uint8 */
@@ -393,6 +446,7 @@ export interface components {
     };
     WorkflowRunRead: {
       run: components["schemas"]["WorkflowRun"] | null;
+      activity?: components["schemas"]["WorkflowStep"][];
     };
     /** @description The job a launch or schedule created, or the thread being prepared. */
     WorkflowStarted: {
@@ -400,6 +454,11 @@ export interface components {
     };
     WorkflowRemoved: {
       removed: boolean;
+    };
+    ScheduleSaved: {
+      id: string;
+      /** Format: int32 */
+      schedule_version: number;
     };
     SchedulePause: {
       paused: boolean;
@@ -410,6 +469,11 @@ export interface components {
     ScheduledThreadView: {
       /** @description The cron job id. */
       id: string;
+      /**
+       * Format: int32
+       * @description Supply with the job id when replacing this schedule.
+       */
+      schedule_version: number;
       user_id: string;
       /** @description The thread this schedule was created from. */
       root_thread_id: string;
@@ -442,10 +506,21 @@ export interface components {
        */
       last_checked_at: number | null;
       last_observed: string | null;
+      /**
+       * Format: int64
+       * @description When `last_observed` was read. A later failed check does not move it.
+       */
+      last_reading_at: number | null;
+      /**
+       * Format: int64
+       * @description The first failed check since the last good one.
+       */
+      unreadable_since: number | null;
       /** Format: int64 */
       trigger_at: number;
       /** Format: int64 */
       recurrence_seconds: number | null;
+      tz?: string | null;
       /** Format: int64 */
       last_run_at: number | null;
       /** @enum {string|null} */
@@ -497,6 +572,8 @@ export interface components {
       transaction_count: number;
       /** Format: int64 */
       confirmed_count: number;
+      /** @description What it asked the owner to approve and how that went. */
+      request: components["schemas"]["RunRequest"] | null;
     };
     ScheduledRuns: {
       runs: components["schemas"]["ScheduledRun"][];
@@ -504,6 +581,28 @@ export interface components {
     DeleteScheduledThreadResponse: {
       deleted: boolean;
     };
+    Alerts: {
+      /** @description False when this deployment has no official bot. */
+      available: boolean;
+      bot_username: string | null;
+      /** @description The owner turned alerts on in Telegram. */
+      connected: boolean;
+      /** @description False once Telegram refuses the bot's messages, until the next Start. */
+      reachable: boolean;
+      /** @description `off` while not connected. */
+      level: components["schemas"]["AlertLevel"];
+      /** @description Where each wallet's requests are approved once connected. */
+      wallets: components["schemas"]["AlertWallet"][];
+    };
+    AlertLevel: "off" | "all" | "approvals";
+    AlertWallet: {
+      id: string;
+      name: string;
+      address: string;
+      approve_in: components["schemas"]["ApproveIn"];
+    };
+    /** @enum {string} */
+    ApproveIn: "telegram" | "aomi";
     PortfolioUpdate:
       | components["schemas"]["PortfolioResponse"]
       | {

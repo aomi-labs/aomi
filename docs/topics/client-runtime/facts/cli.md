@@ -67,7 +67,8 @@ code of its own.
   Ctrl-C stopped following; the run itself goes on.
 - `schedule` takes a time or a condition. With `--edit <schedule-id> --version <n>`
   it replaces the schedule at the version shown by `schedules --json`. The CLI sends
-  the workflow's current version separately. A schedule made here always asks
+  the workflow's current version separately. Edits use the saved time zone
+  for `--at` unless `--tz` overrides it. A schedule made here always asks
   before it signs. Automatic signing is turned on and resumed in the Portal only.
 - `aomi portfolio` prints stored balances, positions and exchange balances;
   `--refresh` reads every chain again. The chat's `/portfolio` uses the same

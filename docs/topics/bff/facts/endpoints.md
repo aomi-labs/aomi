@@ -57,7 +57,7 @@ token is forwarded when it is `initialize`, `ping`, `tools/list`,
 api-server checks). Every other call needs an exact-resource OAuth token with
 the tool's one rung from `MCP_TOOL_SCOPES`, generated from the contract's
 `x-aomi-operations` (`pnpm generate:contracts`): `aomi_read` and `aomi_wallet` need
-`aomi:read`; `aomi_wallet_set`, `aomi_chat` and `aomi_retrieve` need
+`aomi:read`; `aomi_wallet_set`, `aomi_workflow`, `aomi_chat` and `aomi_retrieve` need
 `aomi:act`; `aomi_commit` needs `aomi:execute`. A higher rung satisfies a
 lower one, and the Edge forwards the grant's scopes with the lower rungs added.
 The Edge reads only the JSON-RPC method and tool name, never tool arguments.

@@ -1183,6 +1183,54 @@
         ]
       }
     },
+    "/v1/account/schedules/{id}/requests/{run_id}/renew": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowStarted"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accountBearer": []
+          }
+        ],
+        "x-aomi-auth": [
+          "account"
+        ]
+      }
+    },
+    "/v1/account/schedules/{id}/requests/{run_id}/dismiss": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowStarted"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accountBearer": []
+          }
+        ],
+        "x-aomi-auth": [
+          "account"
+        ]
+      }
+    },
     "/v1/account/wallets": {
       "get": {
         "responses": {
@@ -3428,6 +3476,18 @@
         ],
         "x-aomi-auth": [
           "account"
+        ],
+        "parameters": [
+          {
+            "name": "activity",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Include a snapshot of the live activity stream while processing.",
+              "default": false
+            }
+          }
         ]
       }
     },
@@ -3556,7 +3616,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WorkflowStarted"
+                  "$ref": "#/components/schemas/ScheduleSaved"
                 }
               }
             }
@@ -3610,6 +3670,62 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/SchedulePause"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/account/alerts": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Alerts"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accountBearer": []
+          }
+        ],
+        "x-aomi-auth": [
+          "account"
+        ]
+      },
+      "patch": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Alerts"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accountBearer": []
+          }
+        ],
+        "x-aomi-auth": [
+          "account"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlertChange"
               }
             }
           }
@@ -5524,6 +5640,9 @@
       "WorkflowSchedule": {
         "type": "object",
         "additionalProperties": false,
+        "required": [
+          "version"
+        ],
         "properties": {
           "version": {
             "type": "integer",
@@ -5604,10 +5723,49 @@
               "program",
               "summary"
             ]
+          },
+          "schedule_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Supply both fields to replace an existing schedule in place."
+          },
+          "schedule_version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "AlertChange": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "off"
+                ]
+              },
+              {
+                "type": "string",
+                "const": "all",
+                "description": "Approvals, results, and a condition that cannot be read."
+              },
+              {
+                "type": "string",
+                "const": "approvals",
+                "description": "Approvals, and a condition that cannot be read."
+              }
+            ]
           }
         },
         "required": [
-          "version"
+          "level"
         ]
       },
       "PortfolioTokenPreference": {
@@ -6022,6 +6180,17 @@
             "items": {
               "$ref": "#/components/schemas/WorkflowStep"
             }
+          },
+          "request": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunRequest"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a condition run that asks for approval, how it is renewed."
           }
         },
         "required": [
@@ -6047,7 +6216,8 @@
           "transactions",
           "can_prepare_again",
           "data",
-          "steps"
+          "steps",
+          "request"
         ],
         "description": "One run of a workflow or schedule, with its steps and transactions."
       },
@@ -6318,6 +6488,134 @@
         ],
         "description": "A finished step, or a running one in the activity stream."
       },
+      "RunRequest": {
+        "type": "object",
+        "properties": {
+          "updates": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many times it was renewed."
+          },
+          "reading": {
+            "$ref": "#/components/schemas/RequestReading"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PreviousRequest"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The request it replaced."
+          },
+          "after": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadingAfter"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first reading after it ended."
+          },
+          "next_request_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "When the next request comes if the condition still holds."
+          },
+          "can_renew": {
+            "type": "boolean"
+          },
+          "check_wallet": {
+            "type": "boolean",
+            "description": "It ended, but a wallet was prompted, its outcome is unknown or part of\nit landed. It is never replaced."
+          }
+        },
+        "required": [
+          "updates",
+          "reading",
+          "previous",
+          "after",
+          "next_request_at",
+          "can_renew",
+          "check_wallet"
+        ],
+        "description": "A request for approval and the readings around it. One danger is one run in\na list: the newest, which counts the requests it replaced."
+      },
+      "RequestReading": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "observed": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "at",
+          "observed"
+        ]
+      },
+      "PreviousRequest": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "observed": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "at",
+          "observed",
+          "summary"
+        ]
+      },
+      "ReadingAfter": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "observed": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "matched": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "at",
+          "observed",
+          "matched"
+        ]
+      },
       "WorkflowBalance": {
         "type": "object",
         "properties": {
@@ -6352,6 +6650,12 @@
                 "type": "null"
               }
             ]
+          },
+          "activity": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkflowStep"
+            }
           }
         },
         "required": [
@@ -6379,6 +6683,22 @@
         },
         "required": [
           "removed"
+        ]
+      },
+      "ScheduleSaved": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "schedule_version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "id",
+          "schedule_version"
         ]
       },
       "SchedulePause": {
@@ -6412,6 +6732,11 @@
           "id": {
             "type": "string",
             "description": "The cron job id."
+          },
+          "schedule_version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Supply with the job id when replacing this schedule."
           },
           "user_id": {
             "type": "string"
@@ -6533,6 +6858,22 @@
               "null"
             ]
           },
+          "last_reading_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "When `last_observed` was read. A later failed check does not move it."
+          },
+          "unreadable_since": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The first failed check since the last good one."
+          },
           "trigger_at": {
             "type": "integer",
             "format": "int64"
@@ -6543,6 +6884,12 @@
               "null"
             ],
             "format": "int64"
+          },
+          "tz": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "last_run_at": {
             "type": [
@@ -6594,6 +6941,7 @@
         },
         "required": [
           "id",
+          "schedule_version",
           "user_id",
           "root_thread_id",
           "agent_id",
@@ -6603,6 +6951,8 @@
           "condition_summary",
           "last_checked_at",
           "last_observed",
+          "last_reading_at",
+          "unreadable_since",
           "trigger_at",
           "recurrence_seconds",
           "last_run_at",
@@ -6666,6 +7016,17 @@
           "confirmed_count": {
             "type": "integer",
             "format": "int64"
+          },
+          "request": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunRequest"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it asked the owner to approve and how that went."
           }
         },
         "required": [
@@ -6676,7 +7037,8 @@
           "summary",
           "notify",
           "transaction_count",
-          "confirmed_count"
+          "confirmed_count",
+          "request"
         ]
       },
       "ScheduledRuns": {
@@ -6702,6 +7064,98 @@
         },
         "required": [
           "deleted"
+        ]
+      },
+      "Alerts": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "False when this deployment has no official bot."
+          },
+          "bot_username": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "connected": {
+            "type": "boolean",
+            "description": "The owner turned alerts on in Telegram."
+          },
+          "reachable": {
+            "type": "boolean",
+            "description": "False once Telegram refuses the bot's messages, until the next Start."
+          },
+          "level": {
+            "$ref": "#/components/schemas/AlertLevel",
+            "description": "`off` while not connected."
+          },
+          "wallets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlertWallet"
+            },
+            "description": "Where each wallet's requests are approved once connected."
+          }
+        },
+        "required": [
+          "available",
+          "bot_username",
+          "connected",
+          "reachable",
+          "level",
+          "wallets"
+        ]
+      },
+      "AlertLevel": {
+        "oneOf": [
+          {
+            "type": "string",
+            "enum": [
+              "off"
+            ]
+          },
+          {
+            "type": "string",
+            "const": "all",
+            "description": "Approvals, results, and a condition that cannot be read."
+          },
+          {
+            "type": "string",
+            "const": "approvals",
+            "description": "Approvals, and a condition that cannot be read."
+          }
+        ]
+      },
+      "AlertWallet": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "approve_in": {
+            "$ref": "#/components/schemas/ApproveIn"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "address",
+          "approve_in"
+        ]
+      },
+      "ApproveIn": {
+        "type": "string",
+        "enum": [
+          "telegram",
+          "aomi"
         ]
       },
       "PortfolioUpdate": {

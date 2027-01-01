@@ -288,18 +288,27 @@ for await (const run of aomi.workflows.runs.follow(job.id, {
   if (runNeedsDecision(run) || run.status === "review") break; // the person's turn
 }
 
-await aomi.workflows.schedules.create(id, {
+const { schedules } = aomi.workflows;
+const daily = {
   version,
   inputs: {},
   trigger_at: Math.floor(Date.now() / 1000) + 3600,
   recurrence_seconds: 86_400,
+};
+const saved = await schedules.create(id, daily);
+
+// Move the first run an hour later, keeping the same schedule.
+const updated = await schedules.create(id, {
+  ...daily,
+  trigger_at: daily.trigger_at + 3600,
+  schedule_id: saved.id,
+  schedule_version: saved.schedule_version,
 });
 ```
 
-To edit a schedule in place, pass its `id` as `schedule_id` and its
-`schedule_version` from `schedules.get` or `schedules.list` to the same
-`schedules.create` call with the replacement settings. The workflow's
-`version` stays separate. Both writes return `{ id, schedule_version }`.
+Both writes return a `ScheduleSaved` with `id` and `schedule_version`.
+For a later edit, use the version you reviewed in `schedules.get` or
+`schedules.list`. The workflow's `version` stays separate.
 
 Portfolio and price reads need no login for a public address. A login adds the
 account's own wallet ids (`w_...`) and token choices.

@@ -1,4 +1,5 @@
 import type {
+  ScheduleSaved,
   ScheduledRun,
   ScheduledThreadView,
   Workflow,
@@ -263,7 +264,7 @@ export class AomiWorkflowSchedules {
   create(
     workflowId: string,
     schedule: WorkflowSchedule,
-  ): Promise<{ id: string }> {
+  ): Promise<ScheduleSaved> {
     return accountRequest(
       this.transport,
       `${at(WORKFLOWS, workflowId)}/schedule`,

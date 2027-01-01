@@ -925,7 +925,7 @@ describe("portal surface: MCP", () => {
       jsonrpc: "2.0", id,
       result: {
         nextCursor: "next",
-        tools: ["run_code", "aomi_read", "aomi_retrieve", "aomi_wallet", "aomi_chat", "aomi_commit", "unknown"]
+        tools: ["run_code", "aomi_read", "aomi_retrieve", "aomi_wallet", "aomi_workflow", "aomi_chat", "aomi_commit", "unknown"]
           .map(name => ({ name, _meta: { label: name } })),
       },
     });
@@ -950,6 +950,7 @@ describe("portal surface: MCP", () => {
           descriptor("aomi_read", noauth, oauth("aomi:read")),
           descriptor("aomi_retrieve", noauth, oauth("aomi:act")),
           descriptor("aomi_wallet", oauth("aomi:read")),
+          descriptor("aomi_workflow", oauth("aomi:act")),
           descriptor("aomi_chat", oauth("aomi:act")),
           descriptor("aomi_commit", oauth("aomi:execute")),
           { name: "unknown", _meta: { label: "unknown" } },
@@ -1174,6 +1175,7 @@ describe("portal surface: per-tool scopes on the one Aomi MCP", () => {
     ["offline_access", "aomi_wallet", "aomi:read offline_access"],
     ["aomi:read offline_access", "aomi_chat", "aomi:act offline_access"],
     ["aomi:read", "aomi_wallet_set", "aomi:act"],
+    ["aomi:read", "aomi_workflow", "aomi:act"],
     ["aomi:read", "aomi_retrieve", "aomi:act"],
     ["aomi:act", "aomi_commit", "aomi:execute"],
   ])("steps a %s grant up before %s reaches api-server", async (scope, name, challenge) => {
@@ -1193,6 +1195,7 @@ describe("portal surface: per-tool scopes on the one Aomi MCP", () => {
     ["aomi:read", "aomi_wallet", "aomi:read"],
     ["aomi:act", "aomi_read", "aomi:act aomi:read"],
     ["aomi:act", "aomi_chat", "aomi:act aomi:read"],
+    ["aomi:act", "aomi_workflow", "aomi:act aomi:read"],
     ["aomi:act", "aomi_retrieve", "aomi:act aomi:read"],
     ["aomi:execute", "aomi_wallet_set", "aomi:execute aomi:read aomi:act"],
     ["aomi:execute", "aomi_commit", "aomi:execute aomi:read aomi:act"],
@@ -1217,7 +1220,7 @@ describe("portal surface: per-tool scopes on the one Aomi MCP", () => {
       method: "tools/call",
       params: { name: "aomi_retrieve", arguments: { build: "bld_0", cap: "cap_x" } },
     });
-    for (const name of ["aomi_wallet", "aomi_wallet_set", "aomi_chat", "aomi_commit", "constructor"]) {
+    for (const name of ["aomi_wallet", "aomi_wallet_set", "aomi_workflow", "aomi_chat", "aomi_commit", "constructor"]) {
       const response = await call(null, name);
       expect(response.status).toBe(401);
       expect(response.headers.get("www-authenticate")).toContain('error="invalid_token"');
