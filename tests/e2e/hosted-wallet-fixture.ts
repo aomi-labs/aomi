@@ -1,5 +1,6 @@
 import { createRequire } from "node:module";
 import type { Page } from "@playwright/test";
+import type { TypedDataDefinition } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 
 const portalRequire = createRequire(
@@ -109,6 +110,9 @@ export async function installHostedWallet(
   });
 }
 
+const isLoopback = (origin: string) =>
+  ["127.0.0.1", "localhost"].includes(new URL(origin).hostname);
+
 type BrowserWallet = Awaited<ReturnType<typeof installWallet>>;
 
 /** Pages that already carry a fixture wallet; a page installs one only once. */
@@ -137,11 +141,18 @@ async function installWallet(
     pageOrigin: string;
     chainId?: number;
     evmPrivateKeys?: string[];
+    /** A second browser wallet, Rabby, with this key. */
+    rabbyPrivateKey?: string;
     svmSecretKey?: string;
     rejectSignatures?: boolean;
+    /** Against the fake backend only: the EVM wallet switches chains, and signs
+     * the messages that backend makes up for on-chain protection. */
+    fakeProtection?: boolean;
   },
 ) {
   const family = options.family;
+  if (options.fakeProtection && !isLoopback(options.pageOrigin))
+    throw new Error("Only a local Portal may ask for protection signatures");
   const chainId = options.chainId ?? 84532;
   const accounts =
     family === "evm"
@@ -149,16 +160,22 @@ async function installWallet(
       : [svmAccount(options.svmSecretKey)];
   if (accounts.length === 0) throw new Error("Wallet fixture has no accounts");
   const address = accounts[0].address;
+  const rabby =
+    options.rabbyPrivateKey && family === "evm"
+      ? evmAccount(options.rabbyPrivateKey)
+      : undefined;
   const blocked: string[] = [];
   let signatures = 0;
+  let rejects = 0;
 
   await page.exposeBinding(
     "__aomiHostedWallet",
     async (
       { frame },
       request: {
-        kind: "evm-sign" | "svm-sign" | "blocked";
+        kind: "evm-sign" | "evm-typed" | "svm-sign" | "blocked";
         message?: string;
+        signer?: string;
         method?: string;
       },
     ) => {
@@ -172,6 +189,25 @@ async function installWallet(
         );
       }
       const message = request.message ?? "";
+      if (request.kind === "evm-typed") {
+        const typed = JSON.parse(message) as TypedDataDefinition;
+        const signer = [...accounts, ...(rabby ? [rabby] : [])].find(
+          ({ address }) =>
+            address.toLowerCase() === request.signer?.toLowerCase(),
+        );
+        if (
+          !options.fakeProtection ||
+          typed.domain?.name !== "Fake protection" ||
+          !signer
+        )
+          throw new Error("Only the fake backend's own messages may be signed");
+        if (rejects > 0) {
+          rejects--;
+          throw new Error("User rejected the request.");
+        }
+        signatures++;
+        return (signer as ReturnType<typeof evmAccount>).signTypedData(typed);
+      }
       if (options.rejectSignatures) {
         throw new Error("User rejected the wallet signature");
       }
@@ -194,8 +230,9 @@ async function installWallet(
       }
       signatures++;
       if (family === "evm" && request.kind === "evm-sign") {
-        const signer = accounts.find((candidate) =>
-          message.toLowerCase().includes(candidate.address.toLowerCase()),
+        const signer = [...accounts, ...(rabby ? [rabby] : [])].find(
+          (candidate) =>
+            message.toLowerCase().includes(candidate.address.toLowerCase()),
         );
         if (!signer) throw new Error("Sign-in challenge address mismatch");
         return (signer as ReturnType<typeof evmAccount>).signMessage({
@@ -217,31 +254,43 @@ async function installWallet(
   );
 
   await page.addInitScript(
-    ({ family, addresses, chainId }) => {
+    ({ family, addresses: own, rabbyAddress, chainId: first, local }) => {
       type WalletBridge = (request: {
         kind: string;
         message?: string;
+        signer?: string;
         method?: string;
       }) => Promise<unknown>;
+      // Pinned, unless the page is a local one with the fake backend.
+      let chainId = first;
       const bridge = (window as unknown as { __aomiHostedWallet: WalletBridge })
         .__aomiHostedWallet;
-      const storageKey = `__aomi_browser_contract_wallet_${family}`;
-      const rememberedAddress = (() => {
-        try {
-          return window.sessionStorage.getItem(storageKey);
-        } catch {
-          return null;
-        }
-      })();
-      const rememberAddress = (value: string | null) => {
-        try {
-          if (value) window.sessionStorage.setItem(storageKey, value);
-          else window.sessionStorage.removeItem(storageKey);
-        } catch {
-          // An opaque initial document has no storage; the real page does.
-        }
+      const memory = (key: string) => {
+        const storageKey = `__aomi_browser_contract_wallet_${key}`;
+        const rememberedAddress = (() => {
+          try {
+            return window.sessionStorage.getItem(storageKey);
+          } catch {
+            return null;
+          }
+        })();
+        const rememberAddress = (value: string | null) => {
+          try {
+            if (value) window.sessionStorage.setItem(storageKey, value);
+            else window.sessionStorage.removeItem(storageKey);
+          } catch {
+            // An opaque initial document has no storage; the real page does.
+          }
+        };
+        return { rememberedAddress, rememberAddress };
       };
-      if (family === "evm") {
+      const installEvm = (
+        addresses: string[],
+        key: string,
+        info: { uuid: string; name: string; rdns: string },
+      ) => {
+        const { rememberedAddress, rememberAddress } = memory(key);
+        const main = info.name === "MetaMask";
         const listeners = new Map<string, Set<(...args: unknown[]) => void>>();
         let activeIndex = Math.max(
           0,
@@ -252,7 +301,7 @@ async function installWallet(
         const emit = (name: string, value: unknown) =>
           listeners.get(name)?.forEach((listener) => listener(value));
         const provider = {
-          isMetaMask: true,
+          ...(main ? { isMetaMask: true } : { isRabby: true }),
           isConnected: () => connected,
           on(name: string, listener: (...args: unknown[]) => void) {
             const set = listeners.get(name) ?? new Set();
@@ -288,6 +337,18 @@ async function installWallet(
             )
               return [{ parentCapability: "eth_accounts", caveats: [] }];
             if (method === "wallet_getCapabilities") return {};
+            if (method === "wallet_switchEthereumChain" && local) {
+              const next = (params?.[0] as { chainId: string }).chainId;
+              chainId = Number(next);
+              emit("chainChanged", next);
+              return null;
+            }
+            if (method === "eth_signTypedData_v4" && local)
+              return bridge({
+                kind: "evm-typed",
+                signer: String(params?.[0]),
+                message: String(params?.[1]),
+              });
             if (method === "wallet_switchEthereumChain") {
               if (
                 (params?.[0] as { chainId?: string })?.chainId !==
@@ -314,34 +375,34 @@ async function installWallet(
             return bridge({ kind: "blocked", method });
           },
         };
-        Object.defineProperty(window, "ethereum", {
-          configurable: true,
-          value: provider,
-        });
-        Object.defineProperty(window, "__aomiWalletFixtureSwitch", {
-          configurable: true,
-          value: (index: number) => {
-            if (
-              !Number.isInteger(index) ||
-              index < 0 ||
-              index >= addresses.length
-            )
-              throw new Error("Wallet fixture account index is out of range");
-            activeIndex = index;
-            connected = true;
-            rememberAddress(activeAddress());
-            emit("accountsChanged", [activeAddress()]);
-          },
-        });
+        if (main) {
+          Object.defineProperty(window, "ethereum", {
+            configurable: true,
+            value: provider,
+          });
+          Object.defineProperty(window, "__aomiWalletFixtureSwitch", {
+            configurable: true,
+            value: (index: number) => {
+              if (
+                !Number.isInteger(index) ||
+                index < 0 ||
+                index >= addresses.length
+              )
+                throw new Error("Wallet fixture account index is out of range");
+              activeIndex = index;
+              connected = true;
+              rememberAddress(activeAddress());
+              emit("accountsChanged", [activeAddress()]);
+            },
+          });
+        }
         const announce = () =>
           window.dispatchEvent(
             new CustomEvent("eip6963:announceProvider", {
               detail: {
                 info: {
-                  uuid: "a0b1c2d3-e4f5-4678-9000-000000000001",
-                  name: "MetaMask",
+                  ...info,
                   icon: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4=",
-                  rdns: "io.metamask",
                 },
                 provider,
               },
@@ -349,10 +410,24 @@ async function installWallet(
           );
         window.addEventListener("eip6963:requestProvider", announce);
         announce();
+      };
+      if (family === "evm") {
+        installEvm(own, "evm", {
+          uuid: "a0b1c2d3-e4f5-4678-9000-000000000001",
+          name: "MetaMask",
+          rdns: "io.metamask",
+        });
+        if (rabbyAddress)
+          installEvm([rabbyAddress], "evm-rabby", {
+            uuid: "a0b1c2d3-e4f5-4678-9000-000000000002",
+            name: "Rabby Wallet",
+            rdns: "io.rabby",
+          });
         return;
       }
 
-      const address = addresses[0];
+      const { rememberedAddress, rememberAddress } = memory(family);
+      const address = own[0];
       const publicKey = Uint8Array.from(addressBytes(address));
       const account = Object.freeze({
         address,
@@ -450,13 +525,23 @@ async function installWallet(
         return out;
       }
     },
-    { family, addresses: accounts.map((account) => account.address), chainId },
+    {
+      family,
+      addresses: accounts.map((account) => account.address),
+      rabbyAddress: rabby?.address,
+      chainId,
+      local: options.fakeProtection ?? false,
+    },
   );
 
   return {
     address,
     addresses: accounts.map((account) => account.address),
     blocked,
+    /** The next protection signature is refused in the wallet. */
+    rejectNext: () => {
+      rejects++;
+    },
     switchAccount: async (index: number) => {
       await page.evaluate((nextIndex) => {
         (

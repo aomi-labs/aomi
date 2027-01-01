@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Locator } from "@playwright/test";
+import { privateKeyToAccount } from "viem/accounts";
 import {
   expectVerifiedAppRecord,
   portalAccount,
@@ -212,6 +213,126 @@ test("explicit UI wallet linking adds a second key to the same canonical user", 
   expect(wallet.signatureCount).toBe(2);
 });
 
+/** A transaction the CLI made for one of the owner's own wallets. */
+const walletTrade = (ref: string, signer: string) => ({
+  version: 1,
+  commit_id: ref,
+  thread_id: "cli-thread",
+  stage_id: "direct:contract:0",
+  chain_family: "evm",
+  chain_ref: "84532",
+  signer,
+  broadcaster: "wallet",
+  state: "needs_signature",
+  transaction_id: null,
+  failure_code: null,
+  batch: null,
+  wallet_attempt: null,
+  action: {
+    kind: "sign",
+    payload: {
+      kind: "evm_transaction",
+      chain_id: 84532,
+      signer,
+      transaction: {
+        to: "0x2222222222222222222222222222222222222222",
+        data: "0x",
+        value: "0",
+        nonce: 0,
+        gas: "21000",
+        max_fee_per_gas: "1",
+        max_priority_fee_per_gas: "1",
+      },
+    },
+  },
+  review: {
+    version: 1,
+    revision: 1,
+    digest: "contract-digest",
+    request: {
+      type: "execute_evm",
+      transactions: [
+        {
+          chain_id: 84532,
+          from: signer,
+          to: "0x2222222222222222222222222222222222222222",
+          data: "0x",
+          label: "Contract transfer",
+          kind: "transaction",
+        },
+      ],
+      simulation: {
+        status: "passed",
+        balanceChanges: [],
+        approvals: [],
+        warnings: [],
+        fees: [],
+        guards: [],
+        gas: null,
+        logs: [],
+      },
+    },
+    legs: [],
+  },
+  origin: "cli",
+  origin_agent_id: null,
+  initiator: "cli",
+  notify: "cli",
+  sign_url: `${portalOrigin}/sign/${ref}`,
+  created_at: Math.floor(Date.now() / 1000) - 120,
+});
+
+test("a trade names the wallet to switch to, and switching never signs", async ({
+  page,
+}) => {
+  const { wallet } = await signInThroughUi(page, {
+    family: "evm",
+    pageOrigin: portalOrigin,
+    challengeOrigin: portalOrigin,
+    privateKeys: [keys.evm[0]!],
+    rabbyPrivateKey: keys.evm[1]!,
+  });
+  const owner = (await portalAccount(page)).user!.id!;
+  await page.getByRole("button", { name: "Open account menu" }).click();
+  await page.getByRole("button", { name: "Add a wallet" }).click();
+  await page
+    .getByRole("dialog", { name: "Add a wallet" })
+    .getByTestId("aomi-sign-in-choice-evm-rabby")
+    .click();
+  await expect
+    .poll(async () => (await portalAccount(page)).wallets?.length, {
+      timeout: 30_000,
+    })
+    .toBe(2);
+  const signatures = wallet.signatureCount;
+
+  // Rabby is the active wallet now; the trade is MetaMask's.
+  const ref = "cmt_other_wallet";
+  await seedCommit(ref, owner, walletTrade(ref, keys.evmAddress));
+  await page.goto(`${portalOrigin}/sign/${ref}`);
+  const request = page.getByRole("region", { name: "Transaction request" });
+  await request
+    .getByRole("button", { name: "Switch to MetaMask", exact: true })
+    .click({ timeout: 30_000 });
+  await expect(
+    request.getByRole("button", { name: "Sign transaction", exact: true }),
+  ).toBeEnabled();
+
+  // And back, for a trade of Rabby's.
+  const back = "cmt_other_wallet_back";
+  await seedCommit(
+    back,
+    owner,
+    walletTrade(back, privateKeyToAccount(keys.evm[1]!).address),
+  );
+  await page.goto(`${portalOrigin}/sign/${back}`);
+  await expect(
+    request.getByRole("button", { name: "Switch to Rabby", exact: true }),
+  ).toBeEnabled({ timeout: 30_000 });
+  expect(wallet.signatureCount).toBe(signatures);
+  expect(wallet.blocked).toEqual([]);
+});
+
 test("sign-out and account switching isolate agent history", async ({
   page,
 }) => {
@@ -259,73 +380,7 @@ test("a sign link is login-only and returns to its review after sign-in", async 
     privateKeys: [keys.evm[0]!],
   });
   const owner = (await portalAccount(page)).user!.id!;
-  const seeded = {
-    version: 1,
-    commit_id: ref,
-    thread_id: "cli-thread",
-    stage_id: "direct:contract:0",
-    chain_family: "evm",
-    chain_ref: "84532",
-    signer,
-    broadcaster: "wallet",
-    state: "needs_signature",
-    transaction_id: null,
-    failure_code: null,
-    batch: null,
-    wallet_attempt: null,
-    action: {
-      kind: "sign",
-      payload: {
-        kind: "evm_transaction",
-        chain_id: 84532,
-        signer,
-        transaction: {
-          to: "0x2222222222222222222222222222222222222222",
-          data: "0x",
-          value: "0",
-          nonce: 0,
-          gas: "21000",
-          max_fee_per_gas: "1",
-          max_priority_fee_per_gas: "1",
-        },
-      },
-    },
-    review: {
-      version: 1,
-      revision: 1,
-      digest: "contract-digest",
-      request: {
-        type: "execute_evm",
-        transactions: [
-          {
-            chain_id: 84532,
-            from: signer,
-            to: "0x2222222222222222222222222222222222222222",
-            data: "0x",
-            label: "Contract transfer",
-            kind: "transaction",
-          },
-        ],
-        simulation: {
-          status: "passed",
-          balanceChanges: [],
-          approvals: [],
-          warnings: [],
-          fees: [],
-          guards: [],
-          gas: null,
-          logs: [],
-        },
-      },
-      legs: [],
-    },
-    origin: "cli",
-    origin_agent_id: null,
-    initiator: "cli",
-    notify: "cli",
-    sign_url: `${portalOrigin}/sign/${ref}`,
-    created_at: Math.floor(Date.now() / 1000) - 120,
-  };
+  const seeded = walletTrade(ref, signer);
   await seedCommit(ref, owner, seeded);
   await signOutThroughUi(page);
   await page.close();
@@ -371,7 +426,7 @@ test("a sign link is login-only and returns to its review after sign-in", async 
   ).toBeVisible();
   await expect(request.getByText("Simulation passed")).toBeVisible();
   await expect(
-    request.getByRole("button", { name: "Send transaction", exact: true }),
+    request.getByRole("button", { name: "Sign transaction", exact: true }),
   ).toBeVisible();
   await expect(
     request.getByRole("button", { name: "Reject", exact: true }),
@@ -465,6 +520,7 @@ test("a portal session approves a parked agent-wallet commit on its sign page", 
     transaction_id: null,
     failure_code: null,
     batch: null,
+    max_network_fee: { amount: "0", payer: "sponsor" },
     wallet_attempt: null,
     action: null,
     approval: {
@@ -512,14 +568,14 @@ test("a portal session approves a parked agent-wallet commit on its sign page", 
   await page.goto(`${portalOrigin}/sign/${ref}`);
   const request = page.getByRole("region", { name: "Transaction request" });
   await expect(request).toBeVisible({ timeout: 30_000 });
-  // No wallet to connect: Aomi signs with the agent wallet after Approve.
+  // No wallet to connect: Aomi signs with the agent wallet.
   await expect(
     request.getByRole("button", { name: /Connect wallet|Switch to/ }),
   ).toHaveCount(0);
   await request
-    .getByRole("button", { name: "Approve transaction", exact: true })
+    .getByRole("button", { name: "Sign transaction", exact: true })
     .click();
-  // Approve spins in place while Aomi signs; there is no "Signing…" screen.
+  // Sign spins in place while Aomi signs; there is no "Signing…" screen.
   await expect(request.getByRole("button", { name: /Signing…/ })).toBeVisible({
     timeout: 30_000,
   });

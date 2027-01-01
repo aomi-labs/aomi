@@ -58,13 +58,14 @@ async function main() {
           "ba_users",
           "ba_verifications",
           "ba_wallet_addresses",
+          "operating_accounts",
           "public_keys",
           "rate_limits",
           "users",
         ],
       ],
     )) as { rowCount: number | null; rows: Array<{ table_name: string }> };
-    if (required.rowCount !== 9) {
+    if (required.rowCount !== 10) {
       throw new Error(
         `Browser contract schema incomplete: ${required.rows
           .map((row) => row.table_name)

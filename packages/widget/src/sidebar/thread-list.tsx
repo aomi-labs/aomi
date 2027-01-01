@@ -6,6 +6,7 @@ import {
   type FC,
   type RefObject,
   type PointerEvent,
+  type ReactNode,
   useEffect,
   useMemo,
   useRef,
@@ -30,6 +31,7 @@ import {
   PencilSimpleIcon,
   PlugIcon,
   PlusIcon,
+  ScrollIcon,
   TerminalIcon,
   XIcon,
 } from "@/icons/ui-icons";
@@ -74,7 +76,7 @@ export { sidebarRowClass };
 const sessionPending = (kit: ReturnType<typeof useAomiWalletKit>) =>
   kit.isReady === false || kit.accountStatus === "loading";
 
-// New chat, Workflows and Portfolio stay put; only the threads scroll, with
+// New chat and the pages stay put; only the threads scroll, with
 // the same edge fades as the To sign well. A guest sees only New chat.
 export const ThreadList: FC = () => {
   const walletKit = useAomiWalletKit();
@@ -117,6 +119,14 @@ export const ThreadList: FC = () => {
           <ThreadListNew />
           {signedIn && <ScheduledRow />}
           {signedIn && <PortfolioRow />}
+          {signedIn && (
+            <PageRow
+              name="rules"
+              label="Rules"
+              Icon={ScrollIcon}
+              testId={testIds.rulesNav}
+            />
+          )}
         </div>
         <div className="relative flex min-h-0 flex-1 flex-col">
           <div
@@ -173,48 +183,62 @@ const ThreadListNew: FC = () => {
   );
 };
 
-const ScheduledRow: FC = () => {
+/** A page under New chat. */
+function PageRow({
+  name,
+  label,
+  Icon,
+  testId,
+  children,
+}: {
+  name: Exclude<AomiPage["name"], "chat">;
+  label: string;
+  Icon: IconComponent;
+  testId?: string;
+  children?: ReactNode;
+}) {
   const { page, go } = useSidebarNavigation();
-  const scheduled = useContext(ScheduledContext);
-  if (!scheduled) return null;
+  const active = page.name === name;
   return (
     <button
       type="button"
+      data-testid={testId}
+      data-active={active ? "true" : undefined}
+      aria-current={active ? "page" : undefined}
+      onClick={() => go({ name })}
       className={cn(sidebarNewClass, "max-md:type-body max-md:h-11")}
-      data-active={page.name === "workflows" ? "true" : undefined}
-      aria-current={page.name === "workflows" ? "page" : undefined}
-      onClick={() => go({ name: "workflows" })}
     >
-      {page.name === "workflows" && <SidebarMarker />}
-      <FlowArrowIcon className="size-4" /> Workflows
+      {active && <SidebarMarker />}
+      <Icon className="size-4" />
+      {label}
+      {children}
+    </button>
+  );
+}
+
+const ScheduledRow: FC = () => {
+  const scheduled = useContext(ScheduledContext);
+  if (!scheduled) return null;
+  return (
+    <PageRow name="workflows" label="Workflows" Icon={FlowArrowIcon}>
       <NewCount
         value={scheduled.unread}
         label={plural(scheduled.unread, "new report")}
         className="ml-auto"
       />
-    </button>
+    </PageRow>
   );
 };
 
-const PortfolioRow: FC = () => {
-  const { page, go } = useSidebarNavigation();
-  const portfolio = useOptionalPortfolio();
-  if (!portfolio) return null;
-  return (
-    <button
-      type="button"
-      data-testid={testIds.portfolioNav}
-      data-active={page.name === "portfolio" ? "true" : undefined}
-      aria-current={page.name === "portfolio" ? "page" : undefined}
-      onClick={() => go({ name: "portfolio" })}
-      className={cn(sidebarNewClass, "max-md:type-body max-md:h-11")}
-    >
-      {page.name === "portfolio" && <SidebarMarker />}
-      <ChartPieSliceIcon className="size-4" />
-      Portfolio
-    </button>
-  );
-};
+const PortfolioRow: FC = () =>
+  useOptionalPortfolio() ? (
+    <PageRow
+      name="portfolio"
+      label="Portfolio"
+      Icon={ChartPieSliceIcon}
+      testId={testIds.portfolioNav}
+    />
+  ) : null;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 

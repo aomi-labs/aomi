@@ -1,6 +1,7 @@
 "use client";
 
 import { SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
+import { getAddress, isAddress } from "viem";
 import { useEffect, useState } from "react";
 import {
   ArchiveIcon,
@@ -19,7 +20,6 @@ import {
   shortAddress,
   type AomiAgentWallet,
   type AomiAgentWalletDelegation,
-  type AomiWalletPolicies,
 } from "@aomi-labs/client";
 import { SheetStack } from "@/ui/aomi/sheet-stack";
 import { AomiButton, aomiButton } from "@/ui/aomi/button";
@@ -44,13 +44,19 @@ import {
 } from "@/account/account-management/wallet-model";
 import { Mono } from "@/account/account-management/labels";
 import { ConnectionAskModes } from "@/account/connections/connection-ask-modes";
-import { PoliciesRow } from "@/account/policies/policies-row";
+import { RulesRow } from "@/account/rules/rules-row";
+import { ProtectionRow } from "@/account/protection/protection-line";
+import { useProtectionFlow } from "@/account/protection/use-protection-flow";
+import { useRuleCatalog } from "@/account/rules/rule-sheet";
+import { useRules } from "@/account/rules/use-rules";
+import { useShellAomi } from "@/account/transport";
 import { explorerUrl } from "@/thread/explorer-links";
 import { AddressQr } from "./address-qr";
 import {
-  EVM_NETWORKS,
+  AGENT_NETWORKS,
   familyName,
   walletCapabilities,
+  type EvmNetwork,
 } from "./agent-wallet-model";
 import { useRenameWallet, type AgentWalletActions } from "./agent-wallet-row";
 import { ago } from "@/lib/format";
@@ -58,10 +64,9 @@ import { CopyButton } from "@/ui/aomi/copy-button";
 
 /**
  * Account › agent wallet › Manage: Receive and Send, every connection with its
- * ask mode, then Policies, Rename and Pause, and Archive alone at the bottom.
- * Changes save at once; an ask mode that needs the admin wallet's signature is
- * filed as a policy change, reviewed in Settings › Policies. An exchange's
- * trading key holds no funds: its owner, who can use it, Pause and Disconnect.
+ * ask mode, Rules, Rename and Pause, and Archive alone at the bottom.
+ * Changes save at once. An exchange's trading key holds no funds: its owner,
+ * who can use it, Pause and Disconnect.
  */
 export function AgentWalletManage({
   wallet,
@@ -69,6 +74,7 @@ export function AgentWalletManage({
   error,
   pausedAll,
   pending,
+  stopped,
   onClose,
   onSend,
   onRename,
@@ -82,6 +88,8 @@ export function AgentWalletManage({
   pausedAll: boolean;
   /** A wallet write is in flight. */
   pending: boolean;
+  /** Families nobody should pay in to for now. */
+  stopped?: readonly WalletFamily[];
   onClose: () => void;
   onSend: () => void;
   onRename: AgentWalletActions["onRename"];
@@ -91,12 +99,17 @@ export function AgentWalletManage({
 }) {
   const { renameWallet, dialog: renameDialog } = useRenameWallet(onRename);
   const [receive, setReceive] = useState<WalletFamily | null>(null);
-  // An ask mode made Instant on a wallet-admin wallet files a rule change instead.
-  const [filed, setFiled] = useState<AomiWalletPolicies | null>(null);
   const { confirm, dialog } = useConfirmDialog();
   const { delegation } = wallet;
   const can = walletCapabilities(wallet);
   const archived = wallet.archived_at !== null;
+  const { rules } = useRules(useShellAomi(), can.rules ? wallet.id : undefined);
+  const protection = useProtectionFlow({
+    walletId: can.rules ? wallet.id : undefined,
+    rules: rules && rules !== "failed" ? rules : null,
+    catalog: useRuleCatalog().data,
+    readOnly: archived,
+  });
   const disconnect = async () => {
     if (!delegation || !can.disconnect || pending) return;
     if (
@@ -111,20 +124,13 @@ export function AgentWalletManage({
       onDisconnect();
   };
   const paused = wallet.paused || pausedAll;
-  // Deposits go where the funds live: under on-chain limits that is the
-  // policy's operating address, not the key.
-  const addresses = can.funds
-    ? wallet.addresses.map((entry) => ({
-        ...entry,
-        address: entry.operating_address ?? entry.address,
-      }))
-    : [];
+  const places = can.funds ? receivePlaces(wallet, stopped) : [];
 
   if (receive && can.funds)
     return (
       <SheetStack depth={1} onClose={onClose}>
         <ReceiveStep
-          wallet={{ name: wallet.name, addresses }}
+          wallet={{ name: wallet.name, places }}
           family={receive}
           onFamily={setReceive}
           onBack={() => setReceive(null)}
@@ -132,6 +138,8 @@ export function AgentWalletManage({
         />
       </SheetStack>
     );
+
+  if (protection.sheet) return protection.sheet;
 
   return (
     <SheetStack depth={0} onClose={onClose}>
@@ -163,19 +171,18 @@ export function AgentWalletManage({
         {delegation && <DelegationOwner delegation={delegation} rows={rows} />}
         {can.funds && (
           <ListGroup>
-            {addresses.length ? (
-              <ActionRow
-                icon={QrCodeIcon}
-                label="Receive"
-                description={<AddressLine addresses={addresses} />}
-                step
-                onClick={() => setReceive(addresses[0].family)}
-              />
-            ) : null}
+            <ActionRow
+              icon={QrCodeIcon}
+              label="Receive"
+              description={<AddressLine addresses={wallet.addresses} />}
+              step
+              onClick={() => setReceive(places[0].family)}
+            />
             <ActionRow
               icon={ArrowUpRightIcon}
               label="Send"
               step
+              disabled={!wallet.addresses.length}
               onClick={onSend}
             />
           </ListGroup>
@@ -183,21 +190,23 @@ export function AgentWalletManage({
 
         {can.permissions && (
           <ConnectionAskModes
-            agentWallet={archived ? undefined : wallet}
+            agentWallet={wallet}
             disabled={paused || pending}
             onClose={onClose}
-            onPoliciesFiled={setFiled}
           />
+        )}
+        {can.rules && (
+          <ListGroup>
+            <RulesRow
+              walletId={wallet.id}
+              rules={rules === "failed" ? undefined : rules}
+              onClose={onClose}
+            />
+            <ProtectionRow flow={protection} readOnly={archived} />
+          </ListGroup>
         )}
         {(can.pause || can.disconnect) && (
           <ListGroup>
-            {can.policies && (
-              <PoliciesRow
-                walletId={wallet.id}
-                filed={filed}
-                onClose={onClose}
-              />
-            )}
             {can.rename && (
               <ActionRow
                 icon={PencilSimpleIcon}
@@ -342,36 +351,64 @@ export const AddressLine = ({
   addresses,
 }: {
   addresses: readonly { address: string }[];
-}) => (
-  <span className="type-address">
-    {addresses.map(({ address }) => shortAddress(address)).join(" · ")}
-  </span>
-);
+}) =>
+  addresses.length ? (
+    <span className="type-address">
+      {addresses.map(({ address }) => shortAddress(address)).join(" · ")}
+    </span>
+  ) : null;
+
+/** Where money can come in, by family. */
+export type ReceivePlace = {
+  family: WalletFamily;
+  /** Absent while the wallet is still being made. */
+  address?: string;
+  /** Nobody should pay in here now. */
+  stopped?: boolean;
+};
+
+export const receivePlaces = (
+  wallet: AomiAgentWallet,
+  stopped: readonly WalletFamily[] = [],
+): ReceivePlace[] => [
+  ...wallet.addresses.map(({ family, address, deposits_stopped }) => ({
+    family,
+    address,
+    stopped: deposits_stopped || stopped.includes(family),
+  })),
+  ...(wallet.pending ?? []).map((family) => ({
+    family,
+    stopped: stopped.includes(family),
+  })),
+];
 
 /** Receive: a tab per family (only with two), the QR, the address, its networks. */
 export function ReceiveStep({
   wallet,
   family,
+  networks = AGENT_NETWORKS,
   onFamily,
   onBack,
   onClose,
 }: {
   wallet: {
     name: string;
-    addresses: readonly { family: WalletFamily; address: string }[];
+    places: readonly ReceivePlace[];
   };
   family: WalletFamily;
+  /** Where its EVM address works; an agent wallet's by default. */
+  networks?: readonly EvmNetwork[];
   onFamily: (family: WalletFamily) => void;
-  onBack: () => void;
+  onBack?: () => void;
   onClose: () => void;
 }) {
-  const address = wallet.addresses.find((entry) => entry.family === family);
+  const place = wallet.places.find((entry) => entry.family === family);
+  const given = place?.stopped ? undefined : place?.address;
+  // Its checksum casing, as everywhere else it is shown.
+  const address =
+    given && isAddress(given, { strict: false }) ? getAddress(given) : given;
   const explorer = address
-    ? explorerUrl(
-        family === "evm" ? 1 : "solana:mainnet",
-        "address",
-        address.address,
-      )
+    ? explorerUrl(family === "evm" ? 1 : "solana:mainnet", "address", address)
     : null;
   return (
     <>
@@ -382,13 +419,13 @@ export function ReceiveStep({
         onClose={onClose}
       />
       <div className={sheetBody}>
-        {wallet.addresses.length > 1 ? (
+        {wallet.places.length > 1 ? (
           <Segmented
             label="Address family"
             fullWidth
             value={family}
             onChange={onFamily}
-            options={wallet.addresses.map((entry) => ({
+            options={wallet.places.map((entry) => ({
               value: entry.family,
               label: familyName(entry.family),
             }))}
@@ -398,24 +435,24 @@ export function ReceiveStep({
           <>
             <ListGroup>
               <div className="flex flex-col items-center gap-3 px-4 py-5">
-                <AddressQr address={address.address} />
+                <AddressQr address={address} />
                 {/* Whole: it is what you check before you send. */}
                 <p className="type-address text-aomi-fg text-center break-all">
-                  {address.address}
+                  {address}
                 </p>
               </div>
               <div className="flex flex-col items-center gap-2.5 px-4 py-3.5">
                 <p className="type-meta text-aomi-muted">
                   Only send on{" "}
                   {family === "evm"
-                    ? `these ${EVM_NETWORKS.length} networks`
+                    ? `these ${networks.length} networks`
                     : "Solana"}
                 </p>
-                <Networks family={family} />
+                <Networks family={family} evm={networks} />
               </div>
             </ListGroup>
             <div className="flex gap-2">
-              <CopyAddress address={address.address} />
+              <CopyAddress address={address} />
               {explorer ? (
                 <a
                   href={explorer}
@@ -429,17 +466,32 @@ export function ReceiveStep({
               ) : null}
             </div>
           </>
-        ) : null}
+        ) : place?.stopped ? (
+          <Notice tone="warning">
+            {family === "evm" ? "EVM" : "Solana"} deposits are stopped for now.
+          </Notice>
+        ) : (
+          <Notice tone="neutral">
+            Its {family === "evm" ? "EVM" : "Solana"} address is being made.
+            This takes a few seconds.
+          </Notice>
+        )}
       </div>
     </>
   );
 }
 
 /** One row of logos on either family, so the sheet keeps its height. */
-function Networks({ family }: { family: WalletFamily }) {
+function Networks({
+  family,
+  evm,
+}: {
+  family: WalletFamily;
+  evm: readonly EvmNetwork[];
+}) {
   const networks =
     family === "evm"
-      ? EVM_NETWORKS.map(({ id, name }) => ({ name, Icon: getChainIcon(id) }))
+      ? evm.map(({ id, name }) => ({ name, Icon: getChainIcon(id) }))
       : [{ name: "Solana", Icon: SolanaIcon }];
   return (
     <div className="flex flex-wrap justify-center gap-1">

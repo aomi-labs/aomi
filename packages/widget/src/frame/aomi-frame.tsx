@@ -55,6 +55,7 @@ import {
 } from "./navigation";
 import { PortfolioProvider } from "@/portfolio/portfolio-context";
 import { PortfolioPage } from "@/portfolio/portfolio-page";
+import { RulesPage } from "@/account/rules/rules-page";
 import { usePageFade } from "@/ui/aomi/motion";
 
 // =============================================================================
@@ -331,8 +332,8 @@ const Header: FC<HeaderProps> = ({
   const marked = useAgentIncludesUnverified();
   const meta = getThreadMetadata(currentThreadId);
   const { page } = useFrameNavigation();
-  // Portfolio is named here and Workflows over its content; a chat shows its
-  // own title.
+  // Portfolio is named here, the other pages over their content; a chat shows
+  // its own title.
   const onPage = page.name !== "chat";
   const chatTitle =
     !onPage && meta?.title && meta.title.toLowerCase() !== "new chat"
@@ -422,6 +423,8 @@ const Composer: FC<ComposerProps> = ({
           <ScheduledView tab={page.tab} id={page.id} />
         ) : page.name === "portfolio" ? (
           <PortfolioPage />
+        ) : page.name === "rules" ? (
+          <RulesPage wallet={page.wallet} />
         ) : null}
         {/* The chat stays mounted under the page, so its draft and scroll
           survive a visit to either page. */}

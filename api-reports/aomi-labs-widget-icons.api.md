@@ -4,6 +4,7 @@
 
 ```ts
 
+import { AddressBookIcon } from '@phosphor-icons/react/dist/icons/AddressBook';
 import { ArchiveIcon } from '@phosphor-icons/react/dist/icons/Archive';
 import { ArrowClockwiseIcon } from '@phosphor-icons/react/dist/icons/ArrowClockwise';
 import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react/dist/icons/ArrowCounterClockwise';
@@ -27,6 +28,8 @@ import { BoxArrowUpIcon } from '@phosphor-icons/react/dist/icons/BoxArrowUp';
 import { BracketsCurlyIcon } from '@phosphor-icons/react/dist/icons/BracketsCurly';
 import { BroadcastIcon } from '@phosphor-icons/react/dist/icons/Broadcast';
 import { CalendarBlankIcon } from '@phosphor-icons/react/dist/icons/CalendarBlank';
+import { CalendarDotIcon } from '@phosphor-icons/react/dist/icons/CalendarDot';
+import { CalendarDotsIcon } from '@phosphor-icons/react/dist/icons/CalendarDots';
 import { CardholderIcon } from '@phosphor-icons/react/dist/icons/Cardholder';
 import { CaretDownIcon } from '@phosphor-icons/react/dist/icons/CaretDown';
 import { CaretLeftIcon } from '@phosphor-icons/react/dist/icons/CaretLeft';
@@ -171,6 +174,8 @@ import { WrenchIcon } from '@phosphor-icons/react/dist/icons/Wrench';
 import { XCircleIcon } from '@phosphor-icons/react/dist/icons/XCircle';
 import { XIcon } from '@phosphor-icons/react/dist/icons/X';
 
+export { AddressBookIcon }
+
 export { ArchiveIcon }
 
 export { ArrowClockwiseIcon }
@@ -216,6 +221,10 @@ export { BracketsCurlyIcon }
 export { BroadcastIcon }
 
 export { CalendarBlankIcon }
+
+export { CalendarDotIcon }
+
+export { CalendarDotsIcon }
 
 export { CardholderIcon }
 

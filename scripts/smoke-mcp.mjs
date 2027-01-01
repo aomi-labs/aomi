@@ -20,7 +20,6 @@ const baseline = {
       "build",
       "cap",
       "agent",
-      "transactionSafetyMode",
       "agent_wallet_id",
       "sender",
       "intent",

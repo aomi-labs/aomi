@@ -9,7 +9,6 @@
  */
 import {
   agentMcpName,
-  FRESH_LOGIN_SECONDS,
   ROUTES,
   type Method,
   type Need,
@@ -106,14 +105,8 @@ function mayApprove(principal: Exclude<Principal, { kind: "none" }>): boolean {
   return principal.kind !== "widget" && !principal.guest;
 }
 
-/** Whether a JSON body carries a wallet `signature`; the forwarded request keeps its body. */
-async function carriesSignature(request: Request): Promise<boolean> {
-  const body = (await request
-    .clone()
-    .json()
-    .catch(() => null)) as { signature?: unknown } | null;
-  return typeof body?.signature === "string" && body.signature.length > 0;
-}
+/** How recent a sign-in must be to change a developer project. */
+const FRESH_LOGIN_SECONDS = 10 * 60;
 
 /** A sign-in within `FRESH_LOGIN_SECONDS`; one with no readable creation time is stale. */
 function signedInRecently(
@@ -339,15 +332,6 @@ async function serve(
       { status: 403 },
     );
   }
-  // Approving with a click is only as strong as the login: an old session signs in again. A session sent as a
-  // bearer is the cookie's own token, so it gets no exemption.
-  if (
-    row.freshLogin &&
-    (principal.kind === "cookie" || principal.kind === "session_bearer") &&
-    !(await carriesSignature(request)) &&
-    !signedInRecently(principal, ctx.now())
-  )
-    return Response.json({ error: "login_stale" }, { status: 403 });
   const authMs = Date.now() - started;
   const refusal = isRunCall(call) && "accountId" in principal && (await admitRun(ctx.env, request, principal));
   if (refusal) return runRateLimited(refusal, { rpc: call!, signIn: resource && protectedResourceMetadataUrl(resource) });

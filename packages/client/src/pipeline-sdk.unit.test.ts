@@ -343,42 +343,6 @@ describe("Pipeline SDK lifecycle", () => {
     }
   });
 
-  it("sends the safety-mode override on every step of both families", async () => {
-    const fetch = vi
-      .fn()
-      .mockImplementation(async () => Response.json(evmSimulated));
-    const pipeline = new AomiClient({
-      baseUrl: "https://api.example",
-      fetch,
-      guest: false,
-    }).pipeline;
-    const options = { transactionSafetyMode: "strict" as const };
-    const input = {
-      operation: "/v1/pipeline/operations/tool",
-      arguments: {},
-    };
-    await pipeline.svm.build(input, options);
-    await pipeline.svm.stage(
-      { kind: "transaction", transaction: { tx: "AQ==" } },
-      options,
-    );
-    await pipeline.svm.simulate(svmStaged, options);
-    await pipeline.svm.commit(svmSimulated, options);
-    await pipeline.evm.simulate(evmStaged, options);
-    expect(
-      fetch.mock.calls.map(([url, init]) => [
-        new URL(url).pathname,
-        JSON.parse(init.body).transactionSafetyMode,
-      ]),
-    ).toEqual([
-      ["/v1/pipeline/svm/build", "strict"],
-      ["/v1/pipeline/svm/stage", "strict"],
-      ["/v1/pipeline/svm/simulate", "strict"],
-      ["/v1/pipeline/svm/commit", "strict"],
-      ["/v1/pipeline/evm/simulate", "strict"],
-    ]);
-  });
-
   it("validates live operation arguments and keeps invocation runtime-typed", async () => {
     const descriptor = {
       kind: "operation",

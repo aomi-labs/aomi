@@ -4,6 +4,8 @@ import {
   projectCommitLifecycle,
   reviewEligibility,
   serviceAnswer,
+  commitReason,
+  signingTrouble,
   verifiedMessageAction,
 } from "./commit-lifecycle";
 
@@ -41,6 +43,95 @@ const ready: CommitView = {
     },
   },
 };
+
+describe("what keeps an approved commit from going out", () => {
+  const approved = (approved_at: number, patch: Partial<CommitView> = {}) =>
+    ({
+      ...ready,
+      approval: { state: "approved", approved_at },
+      ...patch,
+    }) as CommitView;
+
+  it.each([
+    [undefined, "needs_signature", null],
+    ["slow", "needs_signature", "commit_paymaster_data_unavailable"],
+    ["no_key", "needs_signature", "commit_wallet_key_missing"],
+    ["unsignable", "needs_signature", "commit_invalid_payload"],
+    ["no_key", "failed", "commit_wallet_key_missing"],
+    ["no_gas", "failed", "commit_send_insufficient_funds"],
+    ["no_sol", "failed", "commit_wallet_needs_sol"],
+    [undefined, "failed", "commit_sol_too_little"],
+    [undefined, "failed", "execution_reverted"],
+  ] as const)("is %s when %s with %s", (trouble, state, failure_code) => {
+    expect(signingTrouble(approved(100, { state, failure_code }), 110)).toBe(
+      trouble,
+    );
+  });
+
+  it("is slow once signing takes longer than it should", () => {
+    expect(signingTrouble(approved(100), 131)).toBe("slow");
+  });
+
+  const auto = (extra: Partial<CommitView>) =>
+    ({ ...ready, action: null, signing_mode: "auto", ...extra }) as CommitView;
+
+  it("says what Aomi tries again by itself is not for the person", () => {
+    const view = auto({ failure_code: "commit_bundler_quote_unavailable" });
+    expect(signingTrouble(view)).toBe("retrying");
+    expect(projectCommitLifecycle(view)).toMatchObject({
+      phase: "signing",
+      label: "Trying again",
+    });
+  });
+
+  it.each([
+    auto({ state: "awaiting_broadcast" }),
+    approved(100, { state: "awaiting_broadcast" }),
+  ])("says it is tried again when the network didn't take it yet", (view) => {
+    expect(signingTrouble(view)).toBeUndefined();
+    expect(projectCommitLifecycle(view)).toMatchObject({ label: "Signing…" });
+    const refused = {
+      ...view,
+      failure_code: "commit_send_insufficient_funds",
+    };
+    expect(signingTrouble(refused)).toBe("retrying");
+    expect(projectCommitLifecycle(refused)).toMatchObject({
+      phase: "signing",
+      label: "Trying again",
+    });
+  });
+
+  it.each(["failed", "expired"] as const)(
+    "names why Aomi did not send one that %s",
+    (state) => {
+      const view = auto({ state, failure_code: "commit_wallet_gas_limit" });
+      expect(signingTrouble(view)).toBe("refused");
+      expect(commitReason(view.failure_code)).toBe(
+        "Aomi paid all the gas it does in a day.",
+      );
+      expect(
+        signingTrouble(auto({ state, failure_code: "commit_expired" })),
+      ).toBeUndefined();
+    },
+  );
+
+  it("is nothing for a commit the person signs", () => {
+    expect(
+      signingTrouble({ ...ready, failure_code: "commit_invalid_payload" }),
+    ).toBeUndefined();
+  });
+
+  it("says a wallet without gas sent nothing", () => {
+    expect(
+      projectCommitLifecycle(
+        approved(100, {
+          state: "failed",
+          failure_code: "commit_send_insufficient_funds",
+        }),
+      ).label,
+    ).toBe("The wallet can’t pay the network fee · nothing was sent");
+  });
+});
 
 it("reads only this commit's own answer from a service", () => {
   const answer = (receipt?: object) =>

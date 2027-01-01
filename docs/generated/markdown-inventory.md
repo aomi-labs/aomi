@@ -36,7 +36,7 @@ review_after_days: 7
 - `docs/topics/client-runtime/facts/transport-client.md` via `topics`
 - `docs/topics/deploy/facts/projects.md` via `topics`
 - `docs/topics/development/facts/frontend-invariants.md` via `topics`
-- `docs/topics/development/facts/transaction-safety.md` via `topics`
+- `docs/topics/development/facts/rules.md` via `topics`
 - `docs/topics/development/facts/workspace.md` via `topics`
 - `docs/topics/index.md` via `topics-index`
 - `specs/DEMO-SCENARIOS.md` via `specs`

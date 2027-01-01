@@ -6,7 +6,6 @@ import type {
   AomiAccountConnection,
   AomiAgentWallet,
   AomiAskMode,
-  AomiWalletPolicies,
 } from "@aomi-labs/client";
 import { useDisplayQuery } from "@aomi-labs/react";
 import { ListGroup, ListRow } from "@/ui/aomi/list-group";
@@ -46,20 +45,17 @@ export function ConnectionAskModes({
   agentWallet,
   disabled = false,
   onClose,
-  onPoliciesFiled,
 }: {
   /** The agent wallet whose ask modes this sets; omitted, the ask modes are fixed. */
   agentWallet?: AomiAgentWallet;
   disabled?: boolean;
   /** Close the sheet before "Connections" moves the page. */
   onClose: () => void;
-  /** Instant needed the admin wallet's signature: the change waits in these rules. */
-  onPoliciesFiled?: (policies: AomiWalletPolicies) => void;
 }) {
   const aomi = useShellAomi();
   const connections = useDisplayQuery(connectionsQuery(aomi));
   const goTo = useContext(SettingsNavContext);
-  const { write, saving, error, dialog } = useAccessWrite(onPoliciesFiled);
+  const { write, saving, error, dialog } = useAccessWrite();
   const all = connections.data?.connections ?? [];
   // The connected ones only. The wallet's own `connections` also keep the
   // settings of clients that are gone, by raw key, so they only give the modes.

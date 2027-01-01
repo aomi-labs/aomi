@@ -13,6 +13,7 @@ import { cn } from "@/lib/cn";
 import { RowCaret } from "@/ui/aomi/action-row";
 import { PendingMark } from "@/ui/aomi/status-pill";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
+import type { WalletFamily } from "@/wallet/types";
 import { BrandMark, addressColumn } from "./controls";
 import { familyTag, type SignInWallet } from "./wallet-model";
 
@@ -77,6 +78,7 @@ export function WalletLine({
   minorNote = false,
   status,
   detail,
+  making,
   dim = false,
   busy = false,
   pending,
@@ -94,6 +96,8 @@ export function WalletLine({
   status?: WalletStatus | ReactNode;
   /** In place of the addresses. */
   detail?: ReactNode;
+  /** In place of an address the wallet doesn't have yet. */
+  making?: Partial<Record<WalletFamily, string>>;
   /** Greys the mark, e.g. a paused wallet. */
   dim?: boolean;
   busy?: boolean;
@@ -154,9 +158,20 @@ export function WalletLine({
             return (
               <span
                 key={family}
-                className={cn(addressColumn[family], !row && "@max-lg:hidden")}
+                className={cn(
+                  "flex items-center",
+                  addressColumn[family],
+                  !row && !making?.[family] && "@max-lg:hidden",
+                )}
               >
-                {row ? <Address row={row} /> : null}
+                {row ? (
+                  <Address row={row} />
+                ) : making?.[family] ? (
+                  // Over the address, past its dot.
+                  <span className="type-meta text-aomi-muted pl-3 whitespace-nowrap">
+                    {making[family]}
+                  </span>
+                ) : null}
               </span>
             );
           })}

@@ -10,11 +10,13 @@ import type {
   Event,
 } from "@aomi-labs/client";
 import {
+  isAomiSigning,
   isMessageReview,
   parseChainId,
   serviceAnswer,
   verifiedMessageAction,
   normalizeSolanaCluster,
+  signingTrouble,
   summarizeSimulation,
 } from "@aomi-labs/client";
 import { STATES, type StateLabel } from "@/ui/aomi/states";
@@ -47,6 +49,17 @@ export type ActivityTransaction = {
   bridge?: BridgeStatus | "unverified";
 };
 
+/** Where a commit Aomi signs and sends stands, in the word the chat and the
+ * panel both use. Nothing for one that the person signs, or that is over in
+ * a way its own record tells best. */
+export function aomiSignedState(commit: CommitView): StateLabel | undefined {
+  const trouble = signingTrouble(commit);
+  if (trouble === "retrying") return STATES.retrying;
+  // It ended, or never goes on, without having been sent.
+  if (trouble && trouble !== "slow") return STATES.notSent;
+  return isAomiSigning(commit) ? STATES.signing : undefined;
+}
+
 /** Commits awaiting the wallet or the user's approval, in signing order:
  * whole groups in the order they were committed, each by its own leg index.
  * A later group (another chain, say) never cuts in while an earlier one still
@@ -70,8 +83,10 @@ export function selectReviewQueue(
       (commit) =>
         !(commit.batch?.index && controller.plan?.(commit).atomic) &&
         (commit.state === "awaiting_approval" ||
+          // What Aomi signs by itself waits for nobody.
           ((commit.state === "needs_signature" ||
             commit.state === "awaiting_broadcast") &&
+            commit.signing_mode !== "auto" &&
             commit.approval?.state !== "approved")) &&
         controller.review(commit.commit_id) !== undefined,
     )
@@ -79,6 +94,35 @@ export function selectReviewQueue(
       (a, b) =>
         order(a) - order(b) || (a.batch?.index ?? 0) - (b.batch?.index ?? 0),
     );
+}
+
+/** The commit each group Aomi signs by itself is at: its first that has not
+ * landed, with what stops it for good. `partly`: an earlier one did land. */
+export function selectSigning(commits: readonly CommitView[]) {
+  const groups = new Map<string, CommitView[]>();
+  for (const commit of commits) {
+    if (commit.signing_mode !== "auto" && commit.approval?.state !== "approved")
+      continue;
+    const id = commit.batch?.batch_id ?? commit.commit_id;
+    groups.set(id, [...(groups.get(id) ?? []), commit]);
+  }
+  return [...groups.values()].flatMap((members) => {
+    const ordered = members.sort(
+      (a, b) => (a.batch?.index ?? 0) - (b.batch?.index ?? 0),
+    );
+    const at = ordered.findIndex(({ state }) => state !== "confirmed");
+    if (at < 0) return [];
+    const commit = ordered[at]!;
+    const trouble = signingTrouble(commit);
+    return [
+      {
+        commit,
+        trouble:
+          trouble === "slow" || trouble === "retrying" ? undefined : trouble,
+        partly: at > 0,
+      },
+    ];
+  });
 }
 
 function record(value: unknown): RecordValue | undefined {
@@ -111,6 +155,16 @@ const stagedIds = (tx: RecordValue): number[] => {
   const id = number(tx.pending_tx_id) ?? number(tx.pending_ix_id);
   return id == null ? [] : [id];
 };
+/** The pending ids a staged wrap, such as a flash loan, holds now (`call:4`,
+ * `ix:4`): they go out inside it, never by themselves. A stage tool names them
+ * on its result, a prepare tool on the entry it staged. */
+const consumedIds = (value: RecordValue): number[] =>
+  Array.isArray(value.consumed)
+    ? value.consumed.flatMap((step) => {
+        const id = /^(?:call|ix|tx):(\d+)$/.exec(String(step))?.[1];
+        return id ? [Number(id)] : [];
+      })
+    : [];
 /** A direct svm_stage_ix call's instructions: one transaction to the user. */
 function instructionBundle(items: unknown[]): RecordValue | undefined {
   const records = items
@@ -260,28 +314,16 @@ function requestCard(
 }
 
 /** Changes this chat's agent filed with `rules_propose`, oldest first; the server says which still wait. */
-export function selectPolicyChangeIds(events: readonly Event[]): string[] {
+export function selectRuleChangeIds(events: readonly Event[]): string[] {
   const ids: string[] = [];
   for (const event of events) {
     const tool = toolRecord(event);
     if (tool?.name !== "rules_propose") continue;
-    const id = string(record(tool.result.waiting_for_admin)?.id);
+    if (tool.result.status !== "waiting") continue;
+    const id = string(record(record(tool.result.rules)?.waiting)?.id);
     if (id && !ids.includes(id)) ids.push(id);
   }
   return ids;
-}
-
-/** The wallet of each `rules_propose`/`rules_tighten` filing in this chat, oldest first. */
-export function selectPolicyFilings(events: readonly Event[]): string[] {
-  const wallets: string[] = [];
-  for (const event of events) {
-    const tool = toolRecord(event);
-    if (tool?.name !== "rules_propose" && tool?.name !== "rules_tighten")
-      continue;
-    const id = string(tool.result.agent_wallet_id);
-    if (id) wallets.push(id);
-  }
-  return wallets;
 }
 
 function sameInstruction(raw: RecordValue, ix: RecordValue): boolean {
@@ -340,6 +382,36 @@ function sameTransaction(
   }
   return false;
 }
+
+/** What a draft does, to tell whether it was prepared again. A name alone is
+ * not enough: on EVM it is the same call to the same contract, on Solana the
+ * same step of a package, whose record names the trade and its amount. */
+const workOf = (tx: ActivityTransaction) => {
+  const does =
+    tx.family === "evm"
+      ? [string(tx.raw.to)?.toLowerCase(), string(tx.raw.data)?.slice(0, 10)]
+      : [tx.kind === "transaction" ? undefined : tx.kind];
+  return tx.label && does.every(Boolean)
+    ? [tx.turnId, tx.chainId, tx.cluster, tx.label, ...does].join("|")
+    : undefined;
+};
+
+/** Without the drafts a later preparation replaced: the same work, prepared
+ * again in the same turn, and that one went to be signed. A draft that goes to
+ * be signed itself stays, so two equal trades are two. */
+const withoutReplaced = (transactions: ActivityTransaction[]) => {
+  const last = new Map<string, number>();
+  for (const tx of transactions) {
+    const work = tx.action || tx.commit ? workOf(tx) : undefined;
+    if (work) last.set(work, Math.max(last.get(work) ?? 0, tx.sequence ?? 0));
+  }
+  return transactions.filter(
+    (tx) =>
+      tx.action ||
+      tx.commit ||
+      (tx.sequence ?? 0) >= (last.get(workOf(tx) ?? "") ?? 0),
+  );
+};
 
 export function selectActivity(
   events: readonly Event[],
@@ -470,6 +542,7 @@ export function selectActivity(
       discard(family, ids(result.discarded));
       continue;
     }
+    discard(family, consumedIds(result));
     // Protocol staging tools list their pending txs under `staged`; the
     // chain stage tools return one record (SVM wraps it in `tx` or `ix`).
     const stagedRecords = Array.isArray(result.staged)
@@ -485,6 +558,7 @@ export function selectActivity(
       const members = stagedIds(tx);
       const pendingId = members[0];
       const txFamily = familyOf(tx, family);
+      discard(txFamily, consumedIds(tx));
       if (pendingId != null && tx.current_lifecycle === "queued") {
         const id = `${event.turn_id}:${txFamily}:${pendingId}`;
         const previous = staged.get(id);
@@ -751,16 +825,17 @@ export function selectActivity(
     return sources.every((source) => staged.includes(source));
   };
   for (const tx of transactions) tx.face = faceOf(tx, owns(tx));
+  const shown = withoutReplaced(transactions);
   const runs = Object.values(selectTaskRuns(ordered));
   return {
     turnId,
     agents: runs.filter((run) => run.toolName !== "run_workflow"),
     workflows: runs.filter((run) => run.toolName === "run_workflow"),
     packages: [...packages],
-    history: transactions.filter((tx) =>
+    history: shown.filter((tx) =>
       tx.action ? tx.action.state !== "pending" : tx.turnId !== turnId,
     ),
-    transactions: transactions.filter(
+    transactions: shown.filter(
       (tx) => tx.turnId === turnId || tx.action?.state === "pending",
     ),
   };

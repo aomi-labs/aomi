@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import publicApi from "../../../apps/portal/openapi/aomi-agent-v1.json";
-import { authorize, mcpGrantBudget, MCP_TOOL_SCOPES, OWNER_SESSION, PORTAL_SESSION, resourcePolicies, resourcesFor, ROUTES, withScopeLadder } from "./policy";
+import { authorize, mcpGrantBudget, MCP_TOOL_SCOPES, OWNER_SESSION, OWNER_SIGNATURE, PORTAL_SESSION, resourcePolicies, resourcesFor, ROUTES, withScopeLadder } from "./policy";
 
 const resources = resourcesFor("https://aomi.chat", "mcp.aomi.dev");
 const policyFor = (resource: string) =>
@@ -107,7 +107,7 @@ describe("workflows and schedules", () => {
     expect(served("POST", `/v1/account/schedules/s1/requests//${action}`)).toBeUndefined();
   });
   it("no longer answers under the backend's names", () => {
-    for (const path of ["workflows", "workflows/w1/run", "scheduled-intents", "scheduled-intents/s1", "transaction-safety"])
+    for (const path of ["workflows", "workflows/w1/run", "scheduled-intents", "scheduled-intents/s1"])
       expect(served("GET", `/api/account/${path}`)).toBeUndefined();
     for (const path of ["", "/packages", "/workflows-other"]) expect(served("GET", `/api/account${path}`)).toBeDefined();
   });
@@ -120,10 +120,13 @@ describe("workflows and schedules", () => {
 const NO_OAUTH: Record<string, string> = {
   "GET account.bearer /v1/account/bearer": "a raw backend token would carry more than the grant",
   "POST account.wallets /v1/account/agent-wallets/x/withdraw": "moves funds out: the owner in the Portal",
-  "POST account.policy /v1/account/agent-wallets/x/policy": "only the owner changes an agent wallet's rules",
-  "POST account.policy /v1/account/agent-wallets/x/policy/enforcement/swig/confirm": "only the owner changes an agent wallet's rules",
-  "POST account.policy /v1/account/policy-changes/x/approve": "only the owner answers a proposed rule change",
-  "POST account.policy /v1/account/policy-changes/x/decline": "only the owner answers a proposed rule change",
+  "POST account.rules /v1/account/wallets/x/rules": "only the owner saves a wallet's rules",
+  "POST account.rules /v1/account/wallets/x/rules/preview": "the owner's form; a client proposes",
+  "GET account.rules /v1/account/wallets/x/rules/changes": "the owner's list, with what other clients asked for",
+  "GET account.rules /v1/account/rule-changes/x": "the owner reads a change; a client sees its own in the rules",
+  "POST account.rules /v1/account/rule-changes/x": "only the owner answers a rule change",
+  "POST account.protection /v1/account/wallets/x/protection/submit": "only the owner signs their wallet's protection",
+  "POST account.protection /v1/account/commits/x/owner-sign": "the owner signs this trade themselves",
   "PUT account.wallets /v1/account/pause-all": "the owner's stop switch, also over this client",
   "PUT account.wallets /v1/account/connection-settings/x": "a client must not widen its own connection",
   "PUT account.wallets /v1/account/connections/x/wallets": "a client must not widen its own connection",
@@ -161,7 +164,7 @@ it("lists every route an OAuth login cannot call, with the reason", () => {
   const listed = Object.keys(NO_OAUTH).map((key) => key.split(" ") as [string, string, string]);
   const closed = ROUTES.flatMap((route) =>
     Object.entries(route.methods).flatMap(([method, need]) =>
-      (typeof need === "object" ? !need.oauthScope : need === PORTAL_SESSION || need === OWNER_SESSION)
+      (typeof need === "object" ? !need.oauthScope : need === PORTAL_SESSION || need === OWNER_SESSION || need === OWNER_SIGNATURE)
         ? [{ method, route }]
         : [],
     ),

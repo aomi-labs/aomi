@@ -44,7 +44,6 @@ export type ControlBarProps = {
     className?: string;
     children?: ReactNode;
     hideModel?: boolean;
-    hideSafety?: boolean;
     hideAgent?: boolean;
     routing?: AomiRoutingConfig;
     initialAgentTag?: AgentTagRequest;
@@ -71,14 +70,6 @@ export type NetworkSelectProps = {
     className?: string;
     chains?: readonly Chain[];
     flat?: boolean;
-};
-
-// @public
-export const SafetySelect: FC<SafetySelectProps>;
-
-// @public (undocumented)
-export type SafetySelectProps = {
-    className?: string;
 };
 
 // @public (undocumented)

@@ -38,32 +38,14 @@ CREATE UNIQUE INDEX signing_delegations_active_key_provider_uidx
 CREATE INDEX signing_delegations_user_history_idx
     ON signing_delegations(user_id, created_at DESC, id DESC);
 
-CREATE TABLE operating_accounts (
-    id BIGSERIAL PRIMARY KEY,
-    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    owner_public_key_id BIGINT NOT NULL,
-    chain_family TEXT NOT NULL CHECK (chain_family IN ('evm', 'svm')),
-    -- Decimal EVM chain id or canonical SVM cluster.
-    chain_ref TEXT NOT NULL CHECK (btrim(chain_ref) <> ''),
-    operating_address TEXT NOT NULL CHECK (btrim(operating_address) <> ''),
-    provider TEXT NOT NULL CHECK (btrim(provider) <> ''),
-    kind TEXT NOT NULL CHECK (btrim(kind) <> ''),
-    status TEXT NOT NULL CHECK (status IN ('provisioning', 'active', 'unavailable')),
-    version BIGINT NOT NULL DEFAULT 1 CHECK (version > 0),
-    created_at BIGINT NOT NULL DEFAULT extract(epoch FROM now())::BIGINT,
-    updated_at BIGINT NOT NULL DEFAULT extract(epoch FROM now())::BIGINT,
-    CONSTRAINT operating_accounts_owner_same_user_fk
+ALTER TABLE operating_accounts
+    ADD CONSTRAINT operating_accounts_owner_same_user_fk
         FOREIGN KEY (owner_public_key_id, user_id)
         REFERENCES public_keys(id, user_id),
-    CONSTRAINT operating_accounts_id_user_id_key UNIQUE (id, user_id),
-    CONSTRAINT operating_accounts_owner_provider_kind_key
-        UNIQUE (owner_public_key_id, chain_family, chain_ref, provider, kind),
-    CONSTRAINT operating_accounts_address_key
-        UNIQUE (chain_family, chain_ref, operating_address)
-);
-
-CREATE INDEX operating_accounts_user_history_idx
-    ON operating_accounts(user_id, created_at DESC, id DESC);
+    ADD CONSTRAINT operating_accounts_wallet_same_user_fk
+        FOREIGN KEY (agent_wallet_id, user_id)
+        REFERENCES agent_wallets(id, user_id) DEFERRABLE INITIALLY DEFERRED,
+    ADD CONSTRAINT operating_accounts_id_user_id_key UNIQUE (id, user_id);
 
 CREATE TABLE onchain_policy_bindings (
     id BIGSERIAL PRIMARY KEY,

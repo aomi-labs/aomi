@@ -132,12 +132,10 @@ describe("signer is not the active wallet", () => {
     stage(1);
     const { rerender } = render(<ActivitySidebar />);
     expect(
-      screen.queryByRole("button", { name: "Send transaction" }),
+      screen.queryByRole("button", { name: "Sign transaction" }),
     ).toBeNull();
     await act(async () => {
-      fireEvent.click(
-        screen.getByRole("button", { name: "Switch to My Privy" }),
-      );
+      fireEvent.click(screen.getByRole("button", { name: "Switch to Privy" }));
     });
     expect(walletKit.activateWallet).toHaveBeenCalledWith(`evm:${SIGNER}`);
     expect(runtime.commitController!.execute).not.toHaveBeenCalled();
@@ -145,7 +143,7 @@ describe("signer is not the active wallet", () => {
     rerender(<ActivitySidebar />);
     expect(screen.queryByRole("button", { name: /Switch to/ })).toBeNull();
     expect(
-      screen.getByRole("button", { name: "Send transaction" }),
+      screen.getByRole("button", { name: "Sign transaction" }),
     ).toBeEnabled();
     expect(runtime.commitController!.execute).not.toHaveBeenCalled();
   });
@@ -154,17 +152,47 @@ describe("signer is not the active wallet", () => {
     stage(2);
     const { rerender } = render(<ActivitySidebar />);
     expect(
-      screen.getByRole("button", { name: "Switch to My Privy" }),
+      screen.getByRole("button", { name: "Switch to Privy" }),
     ).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Send/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Sign/ })).toBeNull();
     await act(async () => {
-      fireEvent.click(
-        screen.getByRole("button", { name: "Switch to My Privy" }),
-      );
+      fireEvent.click(screen.getByRole("button", { name: "Switch to Privy" }));
     });
     rerender(<ActivitySidebar />);
     expect(
-      screen.getByRole("button", { name: "Send 2 transactions" }),
+      screen.getByRole("button", { name: "Sign 2 transactions" }),
+    ).toBeEnabled();
+  });
+
+  it.each([
+    ["a name over 12 characters", { brand: "Trust Wallet X" }, "Switch wallet"],
+    [
+      "a wallet without a name",
+      { brand: undefined, provider: undefined },
+      "Switch wallet",
+    ],
+  ])("says no name for %s", (_case, row, label) => {
+    walletKit.wallets = [privyRow({ kind: "external", ...row })];
+    stage(1);
+    render(<ActivitySidebar />);
+    expect(screen.getByRole("button", { name: label })).toBeEnabled();
+  });
+
+  it("says Switch account within the same wallet", () => {
+    walletKit.wallets = [
+      privyRow({ kind: "external", brand: "Rabby" }),
+      privyRow({
+        kind: "external",
+        brand: "Rabby",
+        key: `evm:${ACTIVE}`,
+        address: ACTIVE,
+        state: "ready",
+      }),
+    ];
+    stage(1);
+    render(<ActivitySidebar />);
+    expect(
+      screen.getByRole("button", { name: "Switch account" }),
     ).toBeEnabled();
   });
 
@@ -182,9 +210,9 @@ describe("signer is not the active wallet", () => {
     ];
     stage(1);
     render(<ActivitySidebar />);
-    expect(screen.getByText("Connect Rabby to submit")).toBeInTheDocument();
+    expect(screen.getByText("Connect Rabby to sign")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Send transaction" }),
+      screen.getByRole("button", { name: "Sign transaction" }),
     ).toBeDisabled();
     expect(screen.queryByRole("button", { name: /Switch to/ })).toBeNull();
     expect(walletKit.activateWallet).not.toHaveBeenCalled();
@@ -195,9 +223,7 @@ describe("signer is not the active wallet", () => {
     stage(1);
     render(<ActivitySidebar />);
     await act(async () => {
-      fireEvent.click(
-        screen.getByRole("button", { name: "Switch to My Privy" }),
-      );
+      fireEvent.click(screen.getByRole("button", { name: "Switch to Privy" }));
     });
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Couldn’t switch.",

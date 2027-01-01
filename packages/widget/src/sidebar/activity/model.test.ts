@@ -6,11 +6,12 @@ import {
   type Event,
 } from "@aomi-labs/client";
 import {
+  aomiSignedState,
   selectActivity,
   selectLegacyReviewAction,
-  selectPolicyChangeIds,
-  selectPolicyFilings,
+  selectRuleChangeIds,
   selectReviewQueue,
+  selectSigning,
 } from "./model";
 
 const tx = {
@@ -209,6 +210,57 @@ describe("activity projection", () => {
     expect(committed.transactions[0].commit?.state).toBe("confirmed");
   });
 
+  it("shows one card for a swap that was prepared again", () => {
+    // As `swap_prepare` reports it. The agent did not discard the first two.
+    const prepare = (sequence: number, members: number[], what: string) =>
+      tool(sequence, "swap_prepare", {
+        staged: [
+          {
+            pending_ix_ids: members,
+            cluster: "mainnet-beta",
+            description: what,
+            kind: "jupiter_swap",
+            current_lifecycle: "queued",
+            chain_kind: "svm",
+          },
+        ],
+      });
+    const swap = "Swap 120 USDC to PYTH";
+    const commit = (members: string) =>
+      durableCommit(1, 0, {
+        commit_id: members,
+        chain_family: "svm",
+        chain_ref: "mainnet-beta",
+        stage_id: `svm:${members}`,
+        batch: null,
+      });
+    const cards = (events: Event[], commits: CommitView[]) =>
+      selectActivity(events, [], commits).transactions.map((card) => [
+        card.label,
+        card.commit?.commit_id,
+      ]);
+    const events = [
+      prepare(1, [1, 2], swap),
+      prepare(2, [3, 4], "Swap 5 USDC to SOL"),
+      prepare(3, [5, 6], swap),
+      prepare(4, [7, 8], swap),
+    ];
+    // Nothing went to be signed yet, so nothing was replaced.
+    expect(cards(events, [])).toHaveLength(4);
+    expect(cards(events, [commit("7,8")])).toEqual([
+      ["Swap 5 USDC to SOL", undefined],
+      [swap, "7,8"],
+    ]);
+    // Two equal swaps that both went to be signed are two.
+    expect(cards(events, [commit("5,6"), commit("7,8")])).toEqual([
+      ["Swap 5 USDC to SOL", undefined],
+      [swap, "5,6"],
+      [swap, "7,8"],
+    ]);
+    // A draft prepared after the one to sign is new work.
+    expect(cards(events, [commit("1,2")])).toHaveLength(4);
+  });
+
   it("binds an unbatched commit by its own stage id, also a later turn's", () => {
     // As svm_stage_ix reports it; the commit tool's model-facing result names
     // no sources, so the commit's own stage id is the link.
@@ -356,6 +408,28 @@ describe("activity projection", () => {
     if (other.request.type === "execute_evm")
       other.request.transactions = [{ ...tx, to: "0x999" }];
     expect(selectActivity([stage, other]).transactions).toHaveLength(2);
+  });
+  it("shows one card for the same call prepared again with a new quote", () => {
+    const again = (data: string, patch = {}) =>
+      tool(2, "evm_stage_tx", {
+        ...tx,
+        ...patch,
+        data,
+        pending_tx_id: 2,
+        current_lifecycle: "queued",
+      });
+    const first = tool(1, "evm_stage_tx", {
+      ...tx,
+      data: "0xabcdef0100",
+      pending_tx_id: 1,
+      current_lifecycle: "queued",
+    });
+    const count = (event: Event) =>
+      selectActivity([first, event], [], [durableCommit(2, 1)]).transactions
+        .length;
+    expect(count(again("0xabcdef0199"))).toBe(1);
+    expect(count(again("0x1234567899"))).toBe(2);
+    expect(count(again("0xabcdef0199", { to: "0x999" }))).toBe(2);
   });
   it("handles repeated identical transactions one-to-one", () => {
     const batch = action(3);
@@ -879,6 +953,13 @@ describe("selectReviewQueue", () => {
     expect(queue([{ ...leader, state: "submitted" }, later], true)).toEqual([]);
   });
 
+  it("leaves out what Aomi signs by itself, also while it tries again", () => {
+    const auto = (failure_code: string | null) =>
+      member(0, { signing_mode: "auto", batch: null, failure_code });
+    expect(queue([auto(null)], false)).toEqual([]);
+    expect(queue([auto("commit_rpc_unavailable")], false)).toEqual([]);
+  });
+
   it("steps through groups in order across chains", () => {
     const other = (index: number) =>
       member(index, {
@@ -905,6 +986,48 @@ describe("selectReviewQueue", () => {
     expect(
       queue([lone, member(1), member(0)], false).map((view) => view.commit_id),
     ).toEqual(["lone", "cmt-0", "cmt-1"]);
+  });
+});
+
+describe("selectSigning", () => {
+  const leg = (index: number, patch: Partial<CommitView>) =>
+    ({
+      commit_id: `cmt-${index}`,
+      state: "needs_signature",
+      failure_code: null,
+      approval: { state: "approved", approved_at: Date.now() / 1000 },
+      batch: { batch_id: "batch", index },
+      ...patch,
+    }) as CommitView;
+
+  it("is at the first step that has not landed", () => {
+    const failed = {
+      state: "failed",
+      failure_code: "commit_send_insufficient_funds",
+    } as const;
+    expect(selectSigning([leg(1, failed), leg(0, failed)])).toMatchObject([
+      { commit: { commit_id: "cmt-0" }, trouble: "no_gas", partly: false },
+    ]);
+    expect(
+      selectSigning([leg(0, { state: "confirmed" }), leg(1, failed)]),
+    ).toMatchObject([
+      { commit: { commit_id: "cmt-1" }, trouble: "no_gas", partly: true },
+    ]);
+  });
+
+  it("leaves out what landed, what waits for approval and what the person signs", () => {
+    expect(
+      selectSigning([
+        leg(0, { state: "confirmed", batch: null }),
+        leg(1, { approval: undefined, batch: null }),
+      ]),
+    ).toEqual([]);
+  });
+
+  it("is not stopped while it is only slow", () => {
+    expect(
+      selectSigning([leg(0, { failure_code: "commit_rpc_unavailable" })])[0],
+    ).toMatchObject({ trouble: undefined });
   });
 });
 
@@ -1027,6 +1150,131 @@ describe("discarded staged transactions", () => {
     ).toEqual(["turn-1:evm:1"]);
   });
 
+  describe("steps a flash loan takes in", () => {
+    const names = (events: Event[], commits: CommitView[] = []) =>
+      selectActivity(events, [], commits).transactions.map(
+        ({ label, commit }) => [label, commit?.state],
+      );
+    const call = (sequence: number, id: number, label: string, more = {}) =>
+      tool(sequence, "evm_stage_tx", {
+        ...tx,
+        label,
+        pending_tx_id: id,
+        current_lifecycle: "queued",
+        step: `call:${id}`,
+        steps: [`call:${id}`],
+        ...more,
+      });
+
+    it("are not steps of their own on EVM, before and after it is confirmed", () => {
+      const events = [
+        call(1, 1, "Approve USDC"),
+        call(2, 2, "Supply cbBTC"),
+        call(3, 3, "Send 1 USDC"),
+        call(4, 4, "Flash loan", { consumed: ["call:1", "call:2"] }),
+      ];
+      // What nothing took in and nothing sent still shows.
+      expect(names(events)).toEqual([
+        ["Send 1 USDC", undefined],
+        ["Flash loan", undefined],
+      ]);
+      const sent = durableCommit(4, 0, { state: "confirmed", batch: null });
+      expect(names(events, [sent])).toEqual([
+        ["Send 1 USDC", undefined],
+        ["Flash loan", "confirmed"],
+      ]);
+    });
+
+    it("are not steps of their own on Solana, a whole bundle at a time", () => {
+      const ix = (sequence: number, ids: number[], label: string, more = {}) =>
+        tool(sequence, "svm_stage_ix", {
+          ix_ids: ids,
+          steps: ids.map((id) => `ix:${id}`),
+          instructions: ids.map((id) => ({
+            pending_ix_id: id,
+            cluster: "mainnet",
+            label,
+            current_lifecycle: "queued",
+          })),
+          ...more,
+        });
+      expect(
+        names([
+          // The same number on another chain is another step.
+          call(1, 1, "Approve USDC"),
+          ix(2, [1, 2], "Swap"),
+          ix(3, [3], "Send SOL"),
+          ix(4, [4, 5], "Flash loan", { consumed: ["ix:1", "ix:2"] }),
+        ]),
+      ).toEqual([
+        ["Approve USDC", undefined],
+        ["Send SOL", undefined],
+        ["Flash loan", undefined],
+      ]);
+    });
+
+    // The events of two real chats: a package prepares the swap and the loan,
+    // a program stages what is between them.
+    const entry = (id: number, kind: string, label: string, more = {}) => ({
+      pending_tx_id: id,
+      step: `call:${id}`,
+      kind,
+      label,
+      chain_id: 8453,
+      chain_kind: "evm",
+      current_lifecycle: "queued",
+      ...more,
+    });
+    const prepared = (sequence: number, name: string, staged: unknown[]) =>
+      tool(sequence, name, { staged });
+    const attempt = (sequence: number, first: number) => [
+      prepared(sequence, "swap_prepare", [
+        entry(first, "erc20_approve", "Approve USDC for swap"),
+        entry(first + 1, "swap", "Swap 100 USDC to WETH"),
+      ]),
+      prepared(sequence + 1, "run_code", [
+        entry(first + 2, "erc20_approve", "Approve WETH for Aave"),
+        entry(first + 3, "contract_call", "Supply WETH to Aave"),
+        entry(first + 4, "contract_call", "Borrow USDC from Aave"),
+      ]),
+      prepared(sequence + 2, "flash_flash_loan", [
+        entry(first + 5, "flash_loan", "Flash loan from Morpho", {
+          consumed: [0, 1, 2, 3, 4].map((index) => `call:${first + index}`),
+        }),
+      ]),
+    ];
+
+    it("leave one card for a loan that packages and a program staged", () => {
+      const sent = durableCommit(6, 0, { state: "confirmed", batch: null });
+      expect(names(attempt(1, 1), [sent])).toEqual([
+        ["Flash loan from Morpho", "confirmed"],
+      ]);
+    });
+
+    it("do not come back when the loan is given up for a better one", () => {
+      const events = [
+        ...attempt(1, 1),
+        tool(4, "evm_discard_tx", { discarded: [6], discarded_count: 1 }),
+        ...attempt(5, 7),
+      ];
+      const sent = durableCommit(12, 0, { state: "confirmed", batch: null });
+      expect(names(events)).toEqual([["Flash loan from Morpho", undefined]]);
+      expect(names(events, [sent])).toEqual([
+        ["Flash loan from Morpho", "confirmed"],
+      ]);
+    });
+
+    it("stay when staging the loan failed", () => {
+      const failed = tool(2, "evm_stage_tx", {
+        error: "staged id 1 changed",
+        consumed: ["call:1"],
+      });
+      expect(names([call(1, 1, "Approve USDC"), failed])).toEqual([
+        ["Approve USDC", undefined],
+      ]);
+    });
+  });
+
   it("keeps drafts for failed or incomplete discards and ignores lookalike tools", () => {
     for (const [name, result] of [
       ["evm_discard_tx", { is_error: true, discarded: [1] }],
@@ -1064,7 +1312,39 @@ describe("discarded staged transactions", () => {
   });
 });
 
-describe("selectPolicyChangeIds", () => {
+describe("aomiSignedState", () => {
+  const word = (extra: Partial<CommitView>) =>
+    aomiSignedState({ signing_mode: "auto", ...extra } as CommitView)?.label;
+  const failure_code = "commit_send_insufficient_funds";
+
+  it("has one word for what Aomi signs and sends", () => {
+    expect(word({ state: "needs_signature" })).toBe("Signing…");
+    expect(word({ state: "awaiting_broadcast" })).toBe("Signing…");
+    expect(word({ state: "awaiting_broadcast", failure_code })).toBe(
+      "Trying again",
+    );
+    expect(
+      word({ state: "failed", failure_code, transaction_id: "0xmade" }),
+    ).toBe("Not sent");
+  });
+
+  it("leaves the rest to their own record", () => {
+    for (const state of [
+      "awaiting_approval",
+      "submitted",
+      "confirmed",
+    ] as const)
+      expect(word({ state })).toBeUndefined();
+    expect(
+      word({ state: "failed", failure_code: "commit_chain_reverted" }),
+    ).toBeUndefined();
+    expect(
+      word({ state: "needs_signature", signing_mode: undefined }),
+    ).toBeUndefined();
+  });
+});
+
+describe("selectRuleChangeIds", () => {
   const propose = (
     sequence: number,
     waiting: object | null,
@@ -1072,7 +1352,8 @@ describe("selectPolicyChangeIds", () => {
   ) =>
     tool(sequence, name, {
       status: waiting ? "waiting" : "applied",
-      waiting_for_admin: waiting,
+      rules: { revision: 3, waiting },
+      next: "…",
     });
 
   it("lists the changes the agent filed and left waiting, oldest first, once each", () => {
@@ -1082,28 +1363,20 @@ describe("selectPolicyChangeIds", () => {
       propose(3, { id: "c2" }),
       propose(4, { id: "c1" }),
     ];
-    expect(selectPolicyChangeIds(events)).toEqual(["c1", "c2"]);
+    expect(selectRuleChangeIds(events)).toEqual(["c1", "c2"]);
+  });
+
+  it("ignores a request that was there before a stricter change held at once", () => {
+    const applied = tool(1, "rules_propose", {
+      status: "applied",
+      rules: { revision: 4, waiting: { id: "c0" } },
+    });
+    expect(selectRuleChangeIds([applied])).toEqual([]);
   });
 
   it("ignores other tools, even when they carry a waiting change", () => {
     expect(
-      selectPolicyChangeIds([propose(1, { id: "c1" }, "rules_get")]),
+      selectRuleChangeIds([propose(1, { id: "c1" }, "rules_get")]),
     ).toEqual([]);
-  });
-});
-
-describe("selectPolicyFilings", () => {
-  const filed = (sequence: number, wallet: string | null, name: string) =>
-    tool(sequence, name, wallet ? { agent_wallet_id: wallet } : {});
-
-  it("lists the wallet of every rules_propose and rules_tighten result, once per filing", () => {
-    const events: Event[] = [
-      filed(1, "w1", "rules_propose"),
-      filed(2, "w1", "rules_tighten"),
-      filed(3, "w2", "rules_propose"),
-      filed(4, null, "rules_propose"),
-      filed(5, "w3", "rules_get"),
-    ];
-    expect(selectPolicyFilings(events)).toEqual(["w1", "w1", "w2"]);
   });
 });

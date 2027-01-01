@@ -60,6 +60,30 @@ Authorization and bind requests name the exact operating signer. A mode stays pe
 succeeds; no UI availability check replaces backend linked-owner, exact-wallet,
 expiry, or version checks.
 
+## Agent wallets
+
+Settings › Account lists them under the sign-in wallets, each with its address
+per family. The code is in `packages/widget/src/account/agent-wallets/`.
+
+- An address is always the wallet's own, never that of the key that signs for
+  it. The EVM one is there at once and can receive before the wallet is on
+  chain; its first trade puts it there.
+- A Solana wallet is made a few seconds later. Until then its family is in the
+  wallet's `pending`, the row and Receive say it is being made, and the list is
+  read again every five seconds.
+- `deposits_stopped` names the families that take no deposits for now. Receive
+  then shows no address, and New agent wallet offers only the others. Send
+  still works.
+- An account makes at most five a day. The sixth is a 429 `agent_wallet_limit`.
+- `AGENT_NETWORKS` lists the EVM networks they work on. Sign-in wallets have
+  their own list, `EVM_NETWORKS`.
+- Gas is free except on Ethereum, where it comes from the wallet's own ETH
+  (`paysOwnGas`). Send and the transaction review warn only there.
+- Send is the owner's own action: no rule or limit applies to it, and it works
+  while a wallet is paused or archived. From a chain with on-chain protection
+  the owner's wallet signs it.
+- An archived wallet keeps Receive, Send and Restore.
+
 ## Delegated agent wallets
 
 Portal Manage opts in with `agentWallets({includeDelegations: true})`. Its
@@ -197,8 +221,11 @@ Once the wallet accepts a batch, the browser saves its calls ID with the
 attempt. Check status can recover receipt hashes for verification by Commit
 Service without opening another send. If the wallet returns no outcome and
 the model turn has ended, the composer accepts a new message while Aomi
-waits for the receipt. Dismiss hides an unresolved review in
-the sidebar while the controller keeps polling. It cannot cancel a wallet send.
+waits for the receipt. A reload while the wallet prompt is open loses its
+answer: the review then offers Check status and Reject, and Reject closes the
+request on its wallet attempt. Once the wallet accepted a batch or returned a
+hash, Dismiss replaces Reject. It hides the review in the sidebar while the
+controller keeps polling. Neither can cancel a wallet send.
 
 - UI prompts only for Manual. Auto never returns a caller-signature prompt.
 - CLI selects EVM with `--public-key` and SVM with `--solana-public-key`.

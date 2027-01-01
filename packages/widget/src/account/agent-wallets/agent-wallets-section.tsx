@@ -2,7 +2,7 @@
 
 import { Notice } from "@/ui/aomi/notice";
 import { cn } from "@/lib/cn";
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { shortAddress, type AomiAgentWallet } from "@aomi-labs/client";
 import { useDisplayQuery } from "@aomi-labs/react";
 import { AomiButton } from "@/ui/aomi/button";
@@ -38,6 +38,9 @@ const AgentWalletWithdraw = lazy(() =>
     default: module.AgentWalletWithdraw,
   })),
 );
+
+/** How often the list is read again while a wallet is being made. */
+const MAKING = 5_000;
 
 type Sheet =
   | { kind: "manage" | "withdraw"; wallet: AomiAgentWallet }
@@ -84,6 +87,17 @@ export function AgentWalletsSection({
   const [allOpen, setAllOpen] = useState(false);
   const data = query.data;
   const pending = busy ?? kitPending;
+  const stopped = data?.deposits_stopped ?? [];
+  const making = data?.wallets.some(
+    ({ archived_at, pending: families = [] }) =>
+      archived_at === null &&
+      families.some((family) => !stopped.includes(family)),
+  );
+  useEffect(() => {
+    if (!making) return;
+    const timer = window.setInterval(() => void refresh(), MAKING);
+    return () => window.clearInterval(timer);
+  }, [making, refresh]);
 
   const run = async (key: string, write: () => Promise<unknown>) => {
     if (pending) return false;
@@ -152,7 +166,7 @@ export function AgentWalletsSection({
     .sort((a, b) => Number(!!a.delegation) - Number(!!b.delegation));
   // An archived wallet without a key can never be restored, so it is not shown.
   const archived = data.wallets.filter(
-    (wallet) => wallet.archived_at !== null && wallet.addresses.length > 0,
+    (wallet) => wallet.archived_at !== null && walletCapabilities(wallet).funds,
   );
   const shown = shownWallets(live, (wallet) =>
     walletRows(wallet, rows).some((row) => row.active),
@@ -166,6 +180,7 @@ export function AgentWalletsSection({
       owner={ownerName(wallet, rows)}
       pausedAll={data.pause_all}
       pending={pending}
+      stopped={stopped}
       onManage={() => {
         setError(null);
         setSheet({ kind: "manage", wallet });
@@ -248,6 +263,7 @@ export function AgentWalletsSection({
             error={error}
             pausedAll={data.pause_all}
             pending={pending !== null}
+            stopped={stopped}
             onClose={() => setSheet(null)}
             onSend={() => setSheet({ kind: "withdraw", wallet: current })}
             onRename={actions.onRename}

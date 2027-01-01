@@ -110,7 +110,7 @@ test("wallet handoff failure, rejection, replay, and reload preserve one durable
   await expect(review).toBeVisible({ timeout: 30_000 });
   await expect(review).toContainText("−0.000000000000000001 ETH");
   await expect(
-    review.getByRole("button", { name: "Send transaction" }),
+    review.getByRole("button", { name: "Sign transaction" }),
   ).toBeEnabled();
   await assertSidebarDoesNotCoverComposer(page, sidebar);
   // One card, titled and marked by the stage step's display.
@@ -128,7 +128,7 @@ test("wallet handoff failure, rejection, replay, and reload preserve one durable
     screenshot(),
   );
 
-  await review.getByRole("button", { name: "Send transaction" }).click();
+  await review.getByRole("button", { name: "Sign transaction" }).click();
   await expect.poll(() => wallet.blocked.length, { timeout: 15_000 }).toBe(1);
   await expect(
     page.getByText(/signing and broadcasting are forbidden/i),

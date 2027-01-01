@@ -22,6 +22,7 @@ import {
   AddressLine,
   ReceiveStep,
 } from "@/account/agent-wallets/agent-wallet-manage";
+import { EVM_NETWORKS } from "@/account/agent-wallets/agent-wallet-model";
 import { ConnectionAskModes } from "@/account/connections/connection-ask-modes";
 import { BrandMark } from "./controls";
 import {
@@ -96,8 +97,9 @@ export function SignInWalletManage({
     return (
       <SheetStack depth={1} onClose={onClose}>
         <ReceiveStep
-          wallet={{ name: wallet.name, addresses }}
+          wallet={{ name: wallet.name, places: addresses }}
           family={receive}
+          networks={EVM_NETWORKS}
           onFamily={setReceive}
           onBack={() => setReceive(null)}
           onClose={onClose}

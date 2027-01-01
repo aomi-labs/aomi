@@ -26,6 +26,7 @@ import {
   placeMoves,
   settleFailures,
   showToolStep,
+  namedDisplay,
   stepOutcome,
   unopenedWallet,
   isFinished,
@@ -111,6 +112,12 @@ function step(item: Item, wallets: readonly PortfolioWalletInfo[]) {
     else if (stepOutcome(display, tool.result) === "success")
       display = portfolioReadDisplay(display, tool.result, wallets);
   }
+  if (tool && display)
+    display = namedDisplay(
+      tool.toolName,
+      display,
+      done && stepOutcome(display, tool.result) === "failed",
+    );
   const unopened = done && display && unopenedWallet(display, tool?.result);
   if (unopened) display = { ...display!, details: unopened.details };
   const view: StepView = {

@@ -77,13 +77,9 @@ export function actionReview(
         limitations: [],
       },
       decision: {
-        mode: "strict",
-        policyRevision: 1,
         assessmentDigest: "assessment",
         eligibility: "eligible",
         reasonCode: "eligible",
-        bypassedFindingIds: [],
-        bypassedRequirements: [],
       },
       authority: { eligibility: "eligible", reasonCode: "authority_valid" },
       simulationStatus: "unavailable",

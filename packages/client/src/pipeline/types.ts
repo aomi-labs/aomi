@@ -1,5 +1,4 @@
 import type { components } from "../generated/agent-v1/types";
-import type { TransactionSafetyMode } from "../transaction-safety";
 
 type Schemas = components["schemas"];
 
@@ -52,10 +51,6 @@ export interface PipelineOperationInvocation<
 }
 
 export interface PipelineExecutionScope {
-  /** Preparation policy, EVM and Solana. An explicit value overrides; when
-   * omitted, the backend uses the thread's saved policy, else the account
-   * default. */
-  transactionSafetyMode?: TransactionSafetyMode;
   /** The agent the Build runs as, `publisher/name`; none is `aomi/main`. */
   agent?: string;
   /** Packages, `publisher/name`, active for the Build beside the agent's. */
@@ -74,8 +69,6 @@ export type PipelineOperationBuildInput<
 export type PipelineBuildOrigin = Schemas["PipelineBuild"]["origin"];
 
 export interface PipelineMutationOptions {
-  /** Request-boundary override; later omission inherits the sealed Build mode. */
-  transactionSafetyMode?: TransactionSafetyMode;
   idempotencyKey?: string;
   paymentSignature?: string;
 }

@@ -8,7 +8,6 @@ import type {
   WorkflowRun,
 } from "@aomi-labs/client";
 import {
-  ArrowUpRightIcon,
   BinocularsIcon,
   CaretDownIcon,
   ChatCircleIcon,
@@ -23,12 +22,12 @@ import {
 import { cn } from "@/lib/cn";
 import { AomiButton } from "@/ui/aomi/button";
 import { EmptyState } from "@/ui/aomi/empty-state";
-import { ledgerTable } from "@/ui/aomi/ledger-table";
+import { LedgerRow, ledgerTable } from "@/ui/aomi/ledger-table";
 import { PageTools } from "@/ui/aomi/page-bar";
-import { SectionHeader } from "@/ui/aomi/section-header";
 import { Menu } from "@/ui/aomi/menu";
+import { StartCards } from "@/ui/aomi/start-cards";
 import type { Ask } from "./ask";
-import { LedgerRow, State } from "./ledger";
+import { State } from "./ledger";
 import { Mark } from "./mark";
 import { cadence, mainRun, runKind, runState, runText } from "./model";
 import { When } from "./when";
@@ -100,40 +99,15 @@ function scheduleHint(tasks: ScheduledThreadView[]) {
   return first.kind === "condition" ? "On a condition" : cadence(first);
 }
 
-function Templates({ ask }: { ask: Ask }) {
-  return (
-    <section className="flex flex-col gap-3">
-      <SectionHeader title="Start with a template" />
-      <div className="grid gap-3 @2xl:grid-cols-3">
-        {templates.map(({ name, hint, kind, prompt, Icon }) => (
-          <button
-            type="button"
-            key={name}
-            onClick={() => ask(prompt)}
-            className="border-aomi-border bg-aomi-raised hover:border-aomi-muted-soft focus-visible:ring-aomi-ring rounded-card group flex min-w-0 items-center gap-3 border p-3 text-left transition-colors outline-none focus-visible:ring-2 @2xl:flex-col @2xl:items-stretch @2xl:p-4"
-          >
-            <span className="type-meta text-aomi-muted flex items-center gap-1">
-              <span className="bg-aomi-accent-subtle text-aomi-accent-strong rounded-control grid size-8 shrink-0 place-items-center">
-                <Icon size={18} />
-              </span>
-              <span className="ml-auto hidden @2xl:inline">{kind}</span>
-              <ArrowUpRightIcon
-                size={14}
-                className="group-hover:text-aomi-fg hidden transition-colors @2xl:block"
-              />
-            </span>
-            <span className="min-w-0">
-              <span className="type-row block">{name}</span>
-              <span className="type-meta text-aomi-muted mt-1 block">
-                {hint}
-              </span>
-            </span>
-          </button>
-        ))}
-      </div>
-    </section>
-  );
-}
+const Templates = ({ ask }: { ask: Ask }) => (
+  <StartCards
+    title="Start with a template"
+    cards={templates.map(({ prompt, ...card }) => ({
+      ...card,
+      onPick: () => ask(prompt),
+    }))}
+  />
+);
 
 export function Saved({
   workflows,

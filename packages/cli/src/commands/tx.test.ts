@@ -69,3 +69,20 @@ it("states the network fee only when the wallet paid it", () => {
   expect(paid("wallet")).toBe("Confirmed · 0xdone · network fee 0.0000013 ETH");
   expect(paid("sponsor")).toBe("Confirmed · 0xdone");
 });
+
+it("says what Aomi still sends, and that it is tried again", () => {
+  const view = (extra: object) =>
+    outcome({
+      commit_id: "cmt_1",
+      state: "awaiting_broadcast",
+      signing_mode: "auto",
+      ...extra,
+    } as unknown as CommitRefView);
+  const failure_code = "commit_send_insufficient_funds";
+  expect(view({})).toMatch(/^Aomi is signing;/);
+  expect(view({ failure_code })).toMatch(/^Trying again;/);
+  // It was made, and never went out.
+  expect(
+    view({ state: "failed", failure_code, transaction_id: "0xmade" }),
+  ).toContain("The wallet can’t pay the network fee.");
+});

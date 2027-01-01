@@ -4,7 +4,10 @@ import {
   CommitExpiredError,
   CommitNotFoundError,
   CommitStaleError,
+  commitReason,
+  isAomiSigning,
   isTerminalCommit,
+  signingTrouble,
   type Aomi,
   type CommitHandle,
   type CommitRefView,
@@ -54,8 +57,15 @@ export function outcome(view: CommitRefView): string {
     return view.signature
       ? `Signed · ${view.signature}`
       : `Confirmed · ${view.transaction_url ?? view.transaction_id ?? ""}${fee(view)}`;
-  if (isTerminalCommit(view))
-    return `${view.state} · ${view.failure_code ?? "no failure code"}${fee(view)}`;
+  if (isTerminalCommit(view)) {
+    const code = view.failure_code ?? "no failure code";
+    const why =
+      (!view.transaction_id || signingTrouble(view)) &&
+      commitReason(view.failure_code);
+    return `${view.state} · ${why ? `${why} (${code})` : code}${fee(view)}`;
+  }
+  if (isAomiSigning(view))
+    return `${view.failure_code ? "Trying again" : "Aomi is signing"}; aomi tx review ${view.commit_id}`;
   return `Still ${view.state}; aomi tx review ${view.commit_id}`;
 }
 
@@ -90,7 +100,7 @@ function finish(flags: Flags, view: CommitRefView) {
     process.exitCode = answer === "rejected" || answer === "not_sent" ? 1 : 4;
 }
 
-/** `aomi tx`: what the current thread left to sign or approve. */
+/** `aomi tx`: what the current thread left to sign. */
 export async function list(flags: Flags & { thread?: string }): Promise<void> {
   const thread = flags.thread ?? loadState().thread;
   if (!thread) return out("No thread yet");
@@ -101,7 +111,7 @@ export async function list(flags: Flags & { thread?: string }): Promise<void> {
       .all()
       .filter((view) => !isTerminalCommit(view));
     if (flags.json) return commits.forEach((item) => json(item));
-    if (!commits.length) return out("Nothing to sign or approve");
+    if (!commits.length) return out("Nothing to sign");
     for (const view of commits)
       out(
         `${view.commit_id}  ${view.chain_family} · ${view.state} · ${view.signer}`,
@@ -137,9 +147,22 @@ function shown(handle: CommitHandle): Card {
   return card;
 }
 
-/** A yes to the version drawn: a person's, or --yes for the one it names. */
+/**
+ * A yes to the version drawn: a person's, or --yes for the one it names. A
+ * commit over the rules is signed once, by a person only: outside a
+ * terminal it exits as needing them, its reasons printed.
+ */
 async function agreed(flags: Decide, verb: string, card: Card): Promise<void> {
   const { version } = card.view;
+  if (card.asks.length && verb === "Sign") {
+    if (!process.stdin.isTTY)
+      throw new CliError(
+        `It asks you: sign it in a terminal or at ${card.view.sign_url}`,
+        3,
+      );
+    verb = "Sign once";
+    flags = { ...flags, yes: false };
+  }
   if (flags.yes && flags.version === undefined)
     throw usage("--yes needs --version <n>, as aomi tx review --json shows it");
   if (flags.version !== undefined && flags.version !== version)
@@ -170,7 +193,7 @@ export async function act(
   } catch (error) {
     if (error instanceof CommitApprovalForbiddenError)
       throw new CliError(
-        `This sign-in can't approve it; approve at ${view.sign_url}`,
+        `This sign-in can't sign it; sign at ${view.sign_url}`,
         3,
       );
     if (error instanceof CommitExpiredError)
@@ -196,7 +219,7 @@ function expired(how: Parameters<typeof act>[2], view: CommitRefView): string {
     : "Expired";
 }
 
-/** Approve a commit parked for you; Aomi then signs with the agent wallet. */
+/** The owner's yes to a parked commit: Aomi signs it with the agent wallet. */
 export async function approve(
   flags: Decide & { wait?: boolean },
   ref: string,
@@ -206,19 +229,21 @@ export async function approve(
   try {
     const { view } = handle;
     if (view.state !== "awaiting_approval")
+      throw new CliError(`This commit isn't waiting for you (${view.state})`);
+    // What only the owner's wallet can sign, no sign-in approves: that is said
+    // under its card.
+    if (view.can_approve === false && view.rules?.verdict !== "owner")
       throw new CliError(
-        `This commit isn't waiting for approval (${view.state})`,
-      );
-    if (view.can_approve === false)
-      throw new CliError(
-        `This sign-in can't approve this wallet's trades; approve at ${view.sign_url}`,
+        `This sign-in can't sign for this wallet; sign at ${view.sign_url}`,
         3,
       );
     const card = shown(handle);
-    await agreed(flags, "Approve", card);
+    if (card.owner)
+      throw new CliError(`Your own wallet signs it: ${view.sign_url}`, 3);
+    await agreed(flags, "Sign", card);
     await act(aomi, card.view, "approve");
-    if (flags.wait === false) return out("Approved · Aomi is signing");
-    err("Approved · signing…");
+    if (flags.wait === false) return out("Aomi is signing");
+    err("Signing…");
     finish(flags, await follow(handle));
   } finally {
     handle.close();
@@ -268,7 +293,10 @@ export async function sign(flags: Decide, ref: string): Promise<void> {
   const { aomi, handle } = await signable(flags, ref);
   try {
     if (handle.state === "awaiting_approval")
-      throw new CliError(`It waits for approval: aomi tx approve ${ref}`, 3);
+      throw new CliError(
+        `Its agent wallet signs it: aomi tx approve ${ref}`,
+        3,
+      );
     const card = shown(handle);
     if (!handle.canSign())
       throw new CliError(

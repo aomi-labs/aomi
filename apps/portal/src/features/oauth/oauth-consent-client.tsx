@@ -42,7 +42,7 @@ const BUDGET =
 const SIGN = "Aomi can sign and send trades within your wallet rules.";
 const ACT = [
   READ,
-  "Chat with Aomi, change wallet settings and request rule changes.",
+  "Chat with Aomi and change wallet settings. It can tighten your wallet rules; loosening them asks you.",
   BUDGET,
 ];
 
@@ -61,8 +61,6 @@ const SCOPE_LINES: Record<string, string[]> = {
   "account:credits:read": ["See your credits"],
   "account:credits:fund": ["Add funds to your account"],
   "account:usage:read": ["See your usage"],
-  "account:transaction-safety:read": ["See your trade safety settings"],
-  "account:transaction-safety:write": ["Change your trade safety settings"],
   offline_access: ["Stay connected without signing in again."],
   openid: ["Identify your account"],
   profile: ["Read your profile"],
@@ -177,7 +175,7 @@ function WalletApprovals({
 
 type Outcome =
   | { kind: "restart"; title: string }
-  | { kind: "return"; redirect: string; note?: string };
+  | { kind: "return"; redirect: string };
 
 export function ConsentSheet({
   name,
@@ -210,10 +208,9 @@ export function ConsentSheet({
     return () => next.abort();
   }, []);
 
-  const handBack = (redirect: string, note?: string) => {
+  const handBack = (redirect: string) => {
     if (controller.current?.signal.aborted) return;
-    setOutcome({ kind: "return", redirect, note });
-    if (note) return;
+    setOutcome({ kind: "return", redirect });
     performance.mark?.("aomi:oauth-callback");
     try {
       window.location.assign(redirect);
@@ -239,7 +236,6 @@ export function ConsentSheet({
     locked.current = true;
     setPending(true);
     performance.mark?.(accept ? "aomi:oauth-allow" : "aomi:oauth-deny");
-    let note: string | undefined;
     if (accept && constrained) {
       const expires = Number(params.get("exp"));
       if (expires && expires * 1000 <= Date.now()) {
@@ -259,7 +255,6 @@ export function ConsentSheet({
         );
         return;
       }
-      note = result.note;
     }
     const response = await fetch("/api/auth/oauth2/consent", {
       method: "POST",
@@ -289,16 +284,12 @@ export function ConsentSheet({
       });
       return;
     }
-    handBack(redirect, note);
+    handBack(redirect);
   };
 
   if (outcome) {
     const title =
-      outcome.kind === "restart"
-        ? outcome.title
-        : outcome.note
-          ? "Wallet approval needed"
-          : `Returning to ${name}`;
+      outcome.kind === "restart" ? outcome.title : `Returning to ${name}`;
     return (
       <AomiSheet backdrop={false}>
         <SheetHeader title={title} onClose={() => window.close()} />
@@ -313,14 +304,11 @@ export function ConsentSheet({
               </AomiButton>
             </>
           ) : (
-            <>
-              {outcome.note && <Notice>{outcome.note}</Notice>}
-              <AomiButton
-                onClick={() => window.location.assign(outcome.redirect)}
-              >
-                Return to {name}
-              </AomiButton>
-            </>
+            <AomiButton
+              onClick={() => window.location.assign(outcome.redirect)}
+            >
+              Return to {name}
+            </AomiButton>
           )}
         </div>
       </AomiSheet>

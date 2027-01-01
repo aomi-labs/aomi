@@ -102,4 +102,47 @@ export function simulation(): Extract<
   };
 }
 
+type Safety = NonNullable<
+  Extract<Action["request"], { type: "execute_evm" }>["transactionSafety"]
+>;
+
+/** A guard assessment as the host sends it; `says` per operation, in order. */
+export function transactionSafety(
+  says: readonly (readonly string[])[],
+  assessment: Partial<Safety["assessment"]> = {},
+): Safety {
+  return {
+    assessment: {
+      version: 1,
+      candidateDigest: "candidate",
+      assessmentDigest: "assessment",
+      registryVersion: "1",
+      state: "complete",
+      coverage: "supported",
+      supportedOperationCount: says.length,
+      totalOperationCount: says.length,
+      checks: says.flatMap((lines, operation) =>
+        lines.map((line, index) => ({
+          guardId: `guard-${operation}-${index}`,
+          operationIds: [String(operation)],
+          state: "complete" as const,
+          evidenceIds: [],
+          ruleVersion: "1",
+          says: line,
+        })),
+      ),
+      findings: [],
+      limitations: [],
+      ...assessment,
+    },
+    decision: {
+      assessmentDigest: "assessment",
+      eligibility: "eligible",
+      reasonCode: "checks_passed",
+    },
+    authority: { eligibility: "eligible", reasonCode: "authority_valid" },
+    simulationStatus: "passed",
+  };
+}
+
 export { runtime, walletKit };

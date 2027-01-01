@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import {
   afterEach,
+  beforeAll,
   beforeEach,
   describe,
   expect,
@@ -22,8 +23,10 @@ import {
   createScopedStorage,
   type CommitHandle,
   type CommitRefView,
+  type AomiRulesDraft,
   type WorkflowRun,
 } from "@aomi-labs/client";
+import { CATALOG, entry, limit, rulesOf } from "@/account/rules/test-fixtures";
 import { actionReview } from "@/test/message-action";
 import { setDetailLevel } from "@/ui/aomi/detail-level";
 import { reviewState, RunReview } from "@/scheduled/run-review";
@@ -195,6 +198,11 @@ async function open(
   return { handle, writes };
 }
 
+// The panel loads its card on demand; the first test shouldn't time that.
+beforeAll(async () => {
+  await import("./approval");
+});
+
 /** The page's own read: the account's connections. */
 beforeEach(() => {
   vi.stubGlobal(
@@ -237,7 +245,7 @@ describe("CommitSignPanel", () => {
     const { handle } = await open(initial);
     render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
     expect(
-      await screen.findByRole("button", { name: "Approve order" }),
+      await screen.findByRole("button", { name: "Sign order" }),
     ).toBeEnabled();
     expect(screen.getByText("Open ETH long")).toBeVisible();
     expect(screen.getByTitle("Example Testnet")).toBeVisible();
@@ -249,7 +257,10 @@ describe("CommitSignPanel", () => {
       "metamask",
     );
     act(() => setDetailLevel("pro"));
-    fireEvent.click(screen.getByRole("button", { name: "Order details" }));
+    // The card may not listen to the level yet: it catches up once it does.
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Order details" }),
+    );
     expect(screen.getByText("Agent key").nextSibling).toHaveTextContent(signer);
     expect(line).not.toHaveTextContent("Aomi");
     expect(screen.queryByRole("button", { name: "Connect wallet" })).toBeNull();
@@ -355,7 +366,7 @@ describe("CommitSignPanel", () => {
     expect(screen.getByRole("region", { name: "Wallet impact" })).toBeTruthy();
     expect(screen.queryByText(/Approve/)).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: /Send/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Sign/ }));
     await waitFor(() => expect(writes).toHaveLength(1));
     expect(writes[0]).toEqual({
       path: `/v1/commits/${ref}/sign`,
@@ -505,7 +516,7 @@ describe("CommitSignPanel", () => {
       older_commit_ref: "cmt_older",
     });
     render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: /Send/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Sign/ }));
     expect(
       await screen.findByRole("link", { name: "Open the earlier review" }),
     ).toHaveAttribute("href", "/sign/cmt_older");
@@ -613,7 +624,7 @@ describe("CommitSignPanel", () => {
     render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
 
     // The Submit slot connects the wallet first.
-    expect(screen.queryByRole("button", { name: /Send/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Sign/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Connect wallet" }));
     await waitFor(() =>
       expect(kit.connect).toHaveBeenCalledWith({ family: "evm" }),
@@ -628,7 +639,7 @@ describe("CommitSignPanel", () => {
     const { handle } = await open(view());
     render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Use MetaMask" }));
+    fireEvent.click(screen.getByRole("button", { name: "Switch to MetaMask" }));
     await waitFor(() =>
       expect(kit.activateWallet).toHaveBeenCalledWith("evm:signer"),
     );
@@ -705,7 +716,7 @@ describe("CommitSignPanel · sequential batch", () => {
 
   /** Each leg needs its own signature; the second asks once the first lands. */
   // The idle send button, not its in-flight "Signing…".
-  const SEND = /^Send( \d+)? transactions?$/;
+  const SEND = /^Sign( \d+)? transactions?$/;
   async function openBatch(
     secondOutcome: CommitRefView["state"],
     secondOnceSignable: Partial<CommitRefView> = {},
@@ -858,11 +869,9 @@ describe("CommitSignPanel · sequential batch", () => {
       if (scenario === "request ID only") recover({});
       const onExpiry = scenario === "no callback" ? undefined : vi.fn();
       await beforeExpiry(parked(), onExpiry);
-      expect(
-        screen.getByRole("button", { name: /Approve transaction/ }),
-      ).toBeEnabled();
+      expect(screen.getByRole("button", { name: SEND })).toBeEnabled();
       await expire();
-      expect(screen.queryByRole("button", { name: /Approve|Send/ })).toBeNull();
+      expect(screen.queryByRole("button", { name: SEND })).toBeNull();
       if (onExpiry) expect(onExpiry).toHaveBeenLastCalledWith("expired");
       else expect(screen.getByText("Request expired.")).toBeVisible();
     },
@@ -914,7 +923,7 @@ describe("CommitSignPanel · sequential batch", () => {
       const { writes } = openReview([auto ? parked() : view()]);
       const reject = await screen.findByRole("button", { name: "Reject" });
       expect(
-        screen.queryByRole("button", { name: /Approve|Send|Check status/ }),
+        screen.queryByRole("button", { name: /Sign|Check status/ }),
       ).toBeNull();
       fireEvent.click(reject);
       await waitFor(() =>
@@ -1073,9 +1082,7 @@ describe("CommitSignPanel · sequential batch", () => {
       status: "awaiting_approval",
     };
     render(<RunReview run={run} close={vi.fn()} />);
-    expect(
-      await screen.findByRole("button", { name: /^Approve/ }),
-    ).toBeTruthy();
+    expect(await screen.findByRole("button", { name: SEND })).toBeTruthy();
     expect(screen.getByRole("button", { name: /^Reject/ })).toBeTruthy();
     expect(screen.queryByText(/no review to show/)).toBeNull();
   });
@@ -1143,7 +1150,7 @@ describe("CommitSignPanel · sequential batch", () => {
       <RunReview run={{ ...receipt, transactions: [row] }} close={vi.fn()} />,
     );
     expect(
-      await screen.findByRole("button", { name: "Approve order" }),
+      await screen.findByRole("button", { name: "Sign order" }),
     ).toBeEnabled();
     expect(screen.getByText("Open ETH long")).toBeVisible();
     expect(screen.queryByText(/eip155|offchain/i)).toBeNull();
@@ -1239,7 +1246,7 @@ describe("CommitSignPanel · sequential batch", () => {
     expect(
       await screen.findByRole(
         "button",
-        { name: "Send transaction" },
+        { name: "Sign transaction" },
         { timeout: 3000 },
       ),
     ).toBeTruthy();
@@ -1324,7 +1331,7 @@ describe("CommitSignPanel · approvals", () => {
     render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
 
     const approve = await screen.findByRole("button", {
-      name: "Approve transaction",
+      name: "Sign transaction",
     });
     expect(screen.queryByRole("button", { name: "Connect wallet" })).toBeNull();
     fireEvent.click(approve);
@@ -1340,6 +1347,41 @@ describe("CommitSignPanel · approvals", () => {
     expect(signTransaction).not.toHaveBeenCalled();
   });
 
+  it("says that Aomi tries one again that runs by itself", async () => {
+    const { handle, writes } = await open(
+      parked({
+        state: "needs_signature",
+        can_approve: false,
+        approval: null,
+        failure_code: "commit_rpc_unavailable",
+      }),
+    );
+    render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
+    expect(
+      await screen.findByRole("button", { name: "Trying again" }),
+    ).toHaveProperty("disabled", true);
+    expect(screen.getByText("The network doesn’t answer.")).toBeTruthy();
+    expect(screen.getByText("Nothing was sent yet.")).toBeTruthy();
+    expect(screen.queryByText("To sign")).toBeNull();
+    expect(writes).toHaveLength(0);
+  });
+
+  it("names why one that runs by itself failed", async () => {
+    const { handle } = await open(
+      parked({
+        state: "failed",
+        can_approve: false,
+        approval: null,
+        failure_code: "commit_wallet_gas_limit",
+      }),
+    );
+    render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
+    expect(
+      await screen.findByText("Aomi paid all the gas it does in a day."),
+    ).toBeTruthy();
+    expect(screen.getByText("Nothing was sent")).toBeTruthy();
+  });
+
   it("shows the sponsorship failure while an approved commit waits for signing", async () => {
     const waiting = {
       ...approved,
@@ -1348,9 +1390,9 @@ describe("CommitSignPanel · approvals", () => {
     const { handle, writes } = await open(waiting);
     render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
     expect(
-      await screen.findByRole("button", { name: "Retrying…" }),
+      await screen.findByRole("button", { name: "Signing…" }),
     ).toHaveProperty("disabled", true);
-    expect(screen.getByText(/Gas sponsorship is unavailable/)).toBeTruthy();
+    expect(screen.getByText("Signing is slower than usual")).toBeTruthy();
     expect(writes).toHaveLength(0);
   });
 
@@ -1364,7 +1406,7 @@ describe("CommitSignPanel · approvals", () => {
     const { handle } = await open(parked(), refusal);
     render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
     fireEvent.click(
-      await screen.findByRole("button", { name: "Approve transaction" }),
+      await screen.findByRole("button", { name: "Sign transaction" }),
     );
     expect(await screen.findByText(message)).toBeTruthy();
   });
@@ -1378,42 +1420,132 @@ describe("CommitSignPanel · approvals", () => {
     expect(
       await screen.findByText(/^From @HooditBot · expires in/),
     ).toBeTruthy();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Approve transaction" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Sign transaction" }));
     expect(
       await screen.findByText("This wallet is paused. Nothing was signed."),
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Resume" })).toBeNull();
   });
 
-  it("shows the rule that refused an approval, with no Approve left", async () => {
-    const message =
-      "Over limit: 170 of 200 USDC on Base used today, and this spends 50.";
-    const { handle } = await open(parked(), {
-      code: "commit_rule_over_cap",
-      status: 403,
-      agent_wallet_id: "g-1",
-      wallet_name: "Trading",
-      rule: { message, cap: "200000000", used: "170000000" },
-    });
-    render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Approve transaction" }),
+  it("lets a request over a limit go once, or raises the limit while it waits", async () => {
+    const held = (amount: string) =>
+      rulesOf(
+        { apps: [entry("uniswap", { limits: [limit("uni", { amount })] })] },
+        { uni: "120" },
+        { wallet: { id: "g-1", name: "Trading", standing: "active" } },
+      );
+    const saved: AomiRulesDraft[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const path = String(input);
+        if (path.endsWith("/agent-wallets"))
+          return Response.json({
+            pause_all: false,
+            wallets: [
+              {
+                id: "g-1",
+                name: "Trading",
+                addresses: [{ family: "evm", address: signer, wallet_id: "w" }],
+                connections: [],
+              },
+            ],
+          });
+        if (path.endsWith("/rules/catalog")) return Response.json(CATALOG);
+        if (path.endsWith("/rules/preview"))
+          return Response.json({
+            direction: "looser",
+            lines: [],
+            notes: [],
+            sign: [],
+          });
+        if (path.endsWith("/g-1/rules")) {
+          if (init?.method !== "POST") return Response.json(held("200"));
+          saved.push(JSON.parse(String(init.body)));
+          return Response.json({
+            status: "applied",
+            rules: held("270"),
+            sign: [],
+          });
+        }
+        return Response.json({ connections: [] });
+      }),
     );
-    expect(await screen.findByRole("alert")).toHaveTextContent(message);
-    expect(
-      screen.queryByRole("button", { name: "Approve transaction" }),
-    ).toBeNull();
-    expect(screen.getByRole("button", { name: "Reject request" })).toBeTruthy();
+    const { handle, writes } = await open(
+      parked({
+        rules: {
+          verdict: "ask",
+          revision: 7,
+          title: "70 USDC over Uniswap limit",
+          coverage: "full",
+          reasons: [
+            {
+              kind: "limit",
+              needs: "tap",
+              text: "Over the limit",
+              chain: null,
+              limit: "uni",
+              raise: { limit: "uni", amount: "270" },
+            },
+          ],
+          access: [],
+          checks: [
+            {
+              limit: "uni",
+              name: "Uniswap limit",
+              token: "usdc",
+              symbol: "USDC",
+              amount: "200",
+              used: "120",
+              asked: "150",
+              over: true,
+              on_chain: false,
+            },
+          ],
+        },
+      } as Partial<CommitRefView>),
+    );
+    const refresh = vi.spyOn(handle, "refresh");
+    render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
+    await screen.findByRole("button", {
+      name: "70 USDC over Uniswap limit",
+      expanded: true,
+    });
+    expect(screen.getByRole("list", { name: "Rules" })).toHaveTextContent(
+      "Uniswap limit270 / 200 USDC",
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Raise limit" }));
+    // The limit's own form, with the amount this needs.
+    expect(await screen.findByDisplayValue("270")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(saved).toMatchObject([
+        {
+          revision: 7,
+          rules: {
+            apps: [{ who: "uniswap", limits: [{ id: "uni", amount: "270" }] }],
+          },
+        },
+      ]),
+    );
+    // A higher limit is no yes to this trade: it is read again and waits.
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(writes).toEqual([]);
+    fireEvent.click(await screen.findByRole("button", { name: "Sign once" }));
+    await waitFor(() =>
+      expect(writes.map((write) => write.path)).toEqual([
+        expect.stringContaining("/approve"),
+      ]),
+    );
   });
-
   it("asks a session that cannot approve to sign in on Aomi", async () => {
     const { handle } = await open(parked({ can_approve: false }));
     render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
-    expect(await screen.findByText("Sign in on Aomi to approve.")).toBeTruthy();
     expect(
-      screen.queryByRole("button", { name: "Approve transaction" }),
+      await screen.findByText("Sign in on Aomi to sign this."),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Sign transaction" }),
     ).toBeNull();
   });
 });

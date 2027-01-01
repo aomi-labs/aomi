@@ -705,7 +705,6 @@ export function AomiRuntimeCore({
   const aomiRuntimeApi: AomiRuntimeApi = useMemo(
     () => ({
       account: aomiClient.account,
-      transactionSafety: aomiClient.transactionSafety,
       refreshAccountData,
       refreshThread,
       // User API
@@ -770,7 +769,6 @@ export function AomiRuntimeCore({
     [
       userContext,
       aomiClient.account,
-      aomiClient.transactionSafety,
       refreshAccountData,
       refreshThread,
       currentThreadId,

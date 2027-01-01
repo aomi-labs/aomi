@@ -24,6 +24,7 @@ sources_of_truth:
 - `packages/client` publishes `@aomi-labs/client`, the platform-agnostic client plus the `aomi` CLI binary.
 - `packages/widget` publishes `@aomi-labs/widget`, the UI layer and shadcn-style registry surface.
 - `apps/landing`, `apps/base`, and `apps/portal` are validation and integration apps that consume the workspace packages.
+- `apps/owner-page` is plain static files with no build and no package: the page an owner can open without Aomi.
 
 ## Common Build Flows
 
@@ -45,3 +46,4 @@ sources_of_truth:
 - [client-runtime/facts/transport-client.md](../../client-runtime/facts/transport-client.md)
 - [apps/facts/app-surfaces.md](../../apps/facts/app-surfaces.md)
 - [frontend-invariants.md](frontend-invariants.md) — protected consumer compatibility and CI ownership.
+- [rules.md](rules.md) — agent wallet rules, rule changes and what a trade asks on To sign.

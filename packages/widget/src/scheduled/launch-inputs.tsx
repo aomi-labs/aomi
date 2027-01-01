@@ -21,11 +21,12 @@ import { Menu } from "@/ui/aomi/menu";
 import { fieldClass, FormField as Field } from "@/ui/aomi/form-field";
 import { useAomiWalletKit } from "@/wallet/context";
 import { agentWalletsQuery } from "@/account/account-queries";
-import { type ChosenToken, TokenField, useWorkflowNetworks } from "./assets";
+import type { useNetworkOptions } from "@/controls/network-options";
+import { type ChosenToken, TokenField } from "./assets";
 import { inputLabel } from "./inputs";
 import { WorkflowAmount, WorkflowOptions, deployment } from "./quantity";
 
-type Networks = ReturnType<typeof useWorkflowNetworks>;
+type Networks = ReturnType<typeof useNetworkOptions>;
 
 /** Input choices and signing authorization are independent. */
 export function useLaunchWallets(scriptsCanSign: boolean, run: WorkflowEntry) {

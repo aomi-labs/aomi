@@ -523,7 +523,8 @@ export async function listWalletsForUser(
             ap.provider as wallet_provider,
             ap.provider_metadata as wallet_provider_metadata,
             aw.id::text as agent_wallet_id,
-            aw.name as agent_wallet_name
+            aw.name as agent_wallet_name,
+            account.operating_address as agent_wallet_address
        from public_keys pk
        left join auth_providers ap on ap.id = pk.auth_provider_id
        ${AGENT_WALLET_JOIN}
@@ -769,7 +770,8 @@ export async function findWalletById(
             ap.provider as wallet_provider,
             ap.provider_metadata as wallet_provider_metadata,
             aw.id::text as agent_wallet_id,
-            aw.name as agent_wallet_name
+            aw.name as agent_wallet_name,
+            account.operating_address as agent_wallet_address
        from public_keys pk
        left join auth_providers ap on ap.id = pk.auth_provider_id
        ${AGENT_WALLET_JOIN}
@@ -1435,19 +1437,28 @@ function mapIdentity(row: Row): DbAomiAuthIdentity {
 }
 
 /**
- * An `agent_wallet_keys` row makes a key an agent wallet, named after its
- * agent wallet. Unavailable and detached keys stay out of the account UI.
+ * An `agent_wallet_keys` row makes a key an agent wallet, under the wallet's
+ * own name and address: the key only signs, nothing is ever sent to it. A
+ * wallet without an address yet, and unavailable and detached keys, stay out
+ * of the account UI.
  */
 const AGENT_WALLET_JOIN = `left join agent_wallet_keys awk on awk.public_key_id = pk.id
-       left join agent_wallets aw on aw.id = awk.agent_wallet_id`;
+       left join agent_wallets aw on aw.id = awk.agent_wallet_id
+       left join lateral (
+         select operating_address from operating_accounts
+          where agent_wallet_id = aw.id and chain_family = pk.chain_type
+            and kind in ('hybrid_delegator', 'swig') and status <> 'closed'
+            and operating_address is not null
+          order by id limit 1
+       ) account on true`;
 
-const VISIBLE_KEY = `(aw.id is not null or
+const VISIBLE_KEY = `(aw.delegation is not null or account.operating_address is not null or
   (not pk.provider_managed and coalesce(ap.method, '') <> 'agent'
     and (pk.auth_provider_id is null or ap.provider in (${WALLET_PROVIDERS}))))`;
 
 function mapWallet(row: Row, provider: string | null): DbAomiWallet {
   const family = walletFamily(String(row.chain_type));
-  const address = String(row.address);
+  const address = String(row.agent_wallet_address ?? row.address);
   const walletMetadata = asRecord(row.authorization_metadata);
   const agent = row.agent_wallet_id != null;
   return {

@@ -25,6 +25,7 @@ import {
   useRuntimeAccount,
   useSettingsOpenRequest,
   type AomiPage,
+  type OpenSettings,
   type SettingsTab,
   type WalletAccountMenuOptions,
   AomiButton,
@@ -53,8 +54,6 @@ const SETTINGS_TABS: readonly SettingsTab[] = [
   "general",
   "account",
   "connections",
-  "policies",
-  "policy",
   "usage",
 ];
 
@@ -180,7 +179,7 @@ function PortalFrameContents({
   signedOut,
   ...chat
 }: {
-  openSettings: (tab: SettingsTab) => void;
+  openSettings: OpenSettings;
   onWalletAccountMenuChange: (
     menu: WalletAccountMenuOptions | undefined,
   ) => void;
@@ -289,12 +288,6 @@ export function PortalAomiFrame() {
   const requestedTab = params.get("settings") as SettingsTab | null;
   const settingsTab =
     requestedTab && SETTINGS_TABS.includes(requestedTab) ? requestedTab : null;
-  const policyWallet = params.get("wallet");
-  const policy = params.get("policy") ?? undefined;
-  const policyFocus = useMemo(
-    () => (policyWallet ? { wallet: policyWallet, policy } : undefined),
-    [policyWallet, policy],
-  );
   const [initialTopUp, setInitialTopUp] = useState(false);
   const [handoffMismatch, setHandoffMismatch] = useState(false);
   const [handoffOwner, setHandoffOwner] = useState<string | null>(null);
@@ -338,13 +331,12 @@ export function PortalAomiFrame() {
   }, [handoffLost, settingsTab, setSearch]);
   const [walletAccountMenu, setWalletAccountMenu] =
     useState<WalletAccountMenuOptions>();
-  const showTab = useCallback(
-    (tab: SettingsTab) =>
-      setSearch({ settings: tab, wallet: undefined, policy: undefined }),
+  const showTab = useCallback<OpenSettings>(
+    (tab) => setSearch({ settings: tab }),
     [setSearch],
   );
-  const openSettings = useCallback(
-    (tab: SettingsTab) => {
+  const openSettings = useCallback<OpenSettings>(
+    (tab) => {
       setHandoffOwner(null);
       showTab(tab);
     },
@@ -353,13 +345,13 @@ export function PortalAomiFrame() {
   const closeSettings = useCallback(() => {
     setHandoffOwner(null);
     setInitialTopUp(false);
-    setSearch({ settings: undefined, wallet: undefined, policy: undefined });
+    setSearch({ settings: undefined });
   }, [setSearch]);
   const closeLibrary = useCallback(
     () => setSearch({ library: undefined }),
     [setSearch],
   );
-  // In-chat controls (the composer's safety menu) deep-link into Settings.
+  // In-chat controls deep-link into Settings.
   useSettingsOpenRequest(openSettings);
   if (
     accountKnown &&
@@ -533,7 +525,6 @@ export function PortalAomiFrame() {
                 tab={settingsTab}
                 onTabChange={showTab}
                 initialTopUp={initialTopUp}
-                policyFocus={policyFocus}
                 onClose={closeSettings}
               />
             </OverlayPortal>

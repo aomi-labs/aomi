@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { testIds } from "@/test-ids";
 import { WidgetStorageProvider } from "@/lib/widget-storage";
@@ -725,7 +725,7 @@ describe("sidebar wallet disclosures", () => {
     expect(warning).toHaveClass("text-aomi-warning-ink");
     expect(warning).toHaveAttribute("role", "alert");
     expect(
-      screen.getByRole("button", { name: "Send transaction" }),
+      screen.getByRole("button", { name: "Sign transaction" }),
     ).toBeEnabled();
   });
 
@@ -800,6 +800,80 @@ describe("sidebar wallet disclosures", () => {
       "title",
       `aArbUSDCn · ${asset}`,
     );
+  });
+
+  it("names a receipt token by its position, and drops an allowance the batch uses up", () => {
+    const usdc = "0x4444444444444444444444444444444444444444";
+    const change = (
+      direction: "in" | "out",
+      token: string,
+      symbol: string,
+    ) => ({
+      account,
+      asset: token,
+      symbol,
+      amount: "40000",
+      decimals: 6,
+      direction,
+      chainId: 8453,
+      step: 2,
+    });
+    const request = (allowed: string): Action["request"] => ({
+      type: "execute_evm",
+      transactions: [
+        { to: usdc, kind: "approval" },
+        { to: spender, kind: "call" },
+      ].map((call) => ({
+        chain_id: 8453,
+        from: account,
+        data: "0x",
+        label: call.kind,
+        ...call,
+      })),
+      simulation: {
+        ...simulation(),
+        balanceChanges: [
+          change("out", usdc, "USDC"),
+          change("in", asset, "aBasUSDC"),
+        ],
+        approvals: [
+          {
+            kind: "allowance",
+            asset: usdc,
+            owner: account,
+            spender,
+            amount: allowed,
+            unlimited: false,
+            chainId: 8453,
+            step: 1,
+          },
+        ] as unknown as ApprovalChange[],
+        positions: [
+          {
+            app: "aave",
+            id: "usdc",
+            label: "USDC supplied",
+            chain: "eip155:8453",
+            side: "assets",
+            asset: usdc,
+            symbol: "USDC",
+            decimals: 6,
+            before: "0",
+            after: "40000",
+            tokens: [asset],
+          },
+        ],
+      },
+    });
+    review(request("40000"));
+    const rows = screen.getAllByTestId("asset-effect");
+    expect(rowText(rows[1]!)[0]).toBe("USDC");
+    expect(rowText(rows[1]!)[1]).toMatch(/^In Aave/);
+    expect(screen.getByText("Balance changes")).toBeInTheDocument();
+    cleanup();
+    // More than the batch spends stays allowed afterwards, so it shows.
+    review(request("50000"));
+    expect(screen.getByText("Wallet changes")).toBeInTheDocument();
   });
 
   it("describes a cleared NFT approval without inventing a recipient", () => {

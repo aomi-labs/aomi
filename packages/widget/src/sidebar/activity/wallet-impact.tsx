@@ -6,6 +6,9 @@ import { type ReactNode, useContext, useState } from "react";
 import { ExactAmount } from "@/ui/exact-amount";
 import type {
   ActionRequest,
+  AomiCommitRules,
+  AomiRuleMove,
+  AomiPositionChange,
   AomiServiceLocation,
   MessageActionReview,
   MessageActionEffect,
@@ -44,7 +47,13 @@ import {
   SaidNetwork,
   focusRing,
 } from "./presentation";
-import { normalizeSolanaCluster, shortAddress } from "@aomi-labs/client";
+import {
+  loanResult,
+  normalizeSolanaCluster,
+  positionDelta,
+  shortAddress,
+} from "@aomi-labs/client";
+import { sameAccount } from "@/account/account-management/wallet-model";
 import { useTraceAttribution } from "@/thread/trace-attribution";
 import { traceIcon } from "@/thread/trace-icons";
 import {
@@ -106,7 +115,9 @@ function ReviewPager({
 export function ImpactPanel({
   request,
   balanceChanges,
-  approvals,
+  approvals: allowed,
+  positions = [],
+  rules,
   details,
   chips,
   message,
@@ -117,6 +128,10 @@ export function ImpactPanel({
   request: ActionRequest;
   balanceChanges: Simulation["balanceChanges"];
   approvals: Simulation["approvals"];
+  /** Positions the request changes. */
+  positions?: readonly AomiPositionChange[];
+  /** With a loan it pays back at once, what they say it comes to is first. */
+  rules?: AomiCommitRules;
   /** The commit card's decoded details, which name approved spenders and a
    * plain send's recipient. */
   details?: Display["details"];
@@ -130,9 +145,19 @@ export function ImpactPanel({
   failed: boolean;
 }) {
   const [page, setPage] = useState(0);
+  const [everyStep, setEveryStep] = useState(false);
   const size = PAGE_SIZE;
+  const approvals = allowed.filter(
+    (approval) => !spentInBatch(approval, balanceChanges, request),
+  );
+  // A position's receipt token moving is the position: its own row, with the
+  // token's mark and the app's in its corner, already shows it.
+  const moved = new Set(balanceChanges.map(({ asset }) => asset));
+  const result = action || message || failed ? [] : loanResult(rules);
+  const brief = result.length > 0 && !everyStep;
   const entries: Array<
     | { type: "balance"; value: BalanceChange }
+    | { type: "position"; value: AomiPositionChange }
     | { type: "approval"; value: ApprovalChange }
     | { type: "message"; value: MessageReviewRow }
     | {
@@ -153,6 +178,9 @@ export function ImpactPanel({
             type: "balance" as const,
             value,
           })),
+          ...positions
+            .filter(({ tokens }) => !tokens?.some((token) => moved.has(token)))
+            .map((value) => ({ type: "position" as const, value })),
           ...approvals.map((value) => ({ type: "approval" as const, value })),
         ];
   // Only reorder a paged summary. Preserve relative order within each
@@ -183,8 +211,62 @@ export function ImpactPanel({
   const recipient = action
     ? undefined
     : details?.find(({ label }) => label === "Recipient")?.chip;
+  const toggle = result.length ? (
+    <button
+      type="button"
+      onClick={() => {
+        setEveryStep(brief);
+        setPage(0);
+      }}
+      className={cn(
+        focusRing,
+        "type-meta text-aomi-muted hover:text-aomi-fg shrink-0 rounded-sm transition-colors",
+      )}
+    >
+      {brief ? "Every step" : "Result"}
+    </button>
+  ) : null;
   const move = (direction: -1 | 1) =>
     setPage((current) => (current + direction + pages) % pages);
+
+  if (brief)
+    return (
+      <section aria-label="Simulated wallet impact" className="min-w-0">
+        <div className="mb-1 flex items-center gap-2">
+          <p className="type-meta text-aomi-muted flex-1 font-medium">
+            Wallet changes
+          </p>
+          {toggle}
+        </div>
+        {recipient ? (
+          <p
+            className="type-meta text-aomi-muted mb-1 truncate"
+            title={addressOf(recipient)}
+          >
+            {`To ${chipName(recipient)}`}
+          </p>
+        ) : null}
+        {result.map((value, index) => (
+          <ResultLine
+            key={`${value.chain}:${value.token}:${index}`}
+            move={value}
+            icon={
+              balanceChanges.find(({ asset }) =>
+                sameAccount(asset, value.token),
+              )?.icon
+            }
+          />
+        ))}
+        {lasting(approvals).map((approval, index) => (
+          <ApprovalEffect
+            key={`${approval.asset}-${approval.spender}-${index}`}
+            approval={approval}
+            request={request}
+            spender={spenderChip(details, approval)}
+          />
+        ))}
+      </section>
+    );
 
   return (
     <section
@@ -204,6 +286,7 @@ export function ImpactPanel({
           {elsewhere > 0 &&
             ` · ${elsewhere} permission${elsewhere === 1 ? "" : "s"} on other pages`}
         </p>
+        {toggle}
         {pages > 1 ? (
           <ReviewPager
             current={safePage}
@@ -243,11 +326,19 @@ export function ImpactPanel({
               change={entry.value}
               request={request}
               supportedChains={supportedChains}
+              position={positions.find(({ tokens }) =>
+                tokens?.includes(entry.value.asset),
+              )}
               recipient={
                 entry.value.direction === "out" && !entry.value.debt
                   ? recipient
                   : undefined
               }
+            />
+          ) : entry.type === "position" ? (
+            <PositionEffect
+              key={`${entry.value.id}-${entry.value.asset}-${index}`}
+              change={entry.value}
             />
           ) : entry.type === "approval" ? (
             <ApprovalEffect
@@ -314,15 +405,112 @@ export function ImpactPanel({
   );
 }
 
+/** One thing the trade comes to, in the server's words. An address that gets
+ * the money always shows. */
+function ResultLine({ move, icon }: { move: AomiRuleMove; icon?: string }) {
+  return (
+    <div data-testid="result-line" className={rowClass}>
+      <AssetMark icon={icon} symbol={move.symbol} />
+      <div className="min-w-0">
+        <p className="type-control font-medium wrap-anywhere">{move.text}</p>
+        {/* Without a name the words have it already. */}
+        {move.address && move.name ? (
+          <p
+            className="type-meta text-aomi-muted truncate"
+            title={move.address}
+          >
+            {shortAddress(move.address)}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/** The permissions still there after the last step. */
+function lasting(approvals: readonly ApprovalChange[]) {
+  const last = new Map<string, ApprovalChange>();
+  for (const approval of approvals)
+    last.set(
+      JSON.stringify([
+        approval.account,
+        approval.chainId,
+        approval.cluster,
+        approval.kind,
+        approval.tokenId,
+        addressKey(approval.asset),
+        addressKey(approval.spender),
+      ]),
+      approval,
+    );
+  return [...last.values()].filter(
+    (approval) => !approvalValue(approval).revoked,
+  );
+}
+
+/** An allowance the batch itself uses up: a later step calls the spender, and
+ * at least the whole of it leaves the wallet there. Nothing is left to allow. */
+function spentInBatch(
+  { kind, amount, unlimited, step, asset, spender }: ApprovalChange,
+  changes: readonly BalanceChange[],
+  request: ActionRequest,
+): boolean {
+  if (
+    kind !== "allowance" ||
+    unlimited ||
+    !step ||
+    !/^[1-9]\d*$/.test(amount ?? "")
+  )
+    return false;
+  if (request.type !== "execute_evm") return false;
+  let spent = BigInt(0);
+  for (const change of changes)
+    if (
+      change.direction === "out" &&
+      change.step &&
+      change.step > step &&
+      sameAccount(change.asset, asset) &&
+      sameAccount(request.transactions[change.step - 1]?.to ?? "", spender) &&
+      /^\d+$/.test(change.amount)
+    )
+      spent += BigInt(change.amount);
+  return spent >= BigInt(amount!);
+}
+
+/** A position no token of the wallet stands for: `USDC / Aave · USDC supplied`. */
+function PositionEffect({ change }: { change: AomiPositionChange }) {
+  const network = useUnsaid(tokenChainLabel(change.chain));
+  const delta = positionDelta(change);
+  return (
+    <ChangeRow
+      testId="position-effect"
+      mark={<AssetMark symbol={change.symbol ?? undefined} />}
+      title={change.symbol ?? change.label}
+      line={change.side === "debt" ? `Debt · ${change.label}` : change.label}
+      network={network}
+      tone="neutral"
+    >
+      {!delta
+        ? "Changes"
+        : delta.startsWith("-")
+          ? `−${delta.slice(1)}`
+          : `+${delta}`}
+    </ChangeRow>
+  );
+}
+
 function AssetChange({
   change: effect,
   request,
   supportedChains,
+  position,
   recipient,
 }: {
   change: BalanceChange;
   request: ActionRequest;
   supportedChains?: readonly SupportedChain[];
+  /** The position this token stands for. */
+  position?: AomiPositionChange;
   /** Who an outgoing change pays, from the card's `Recipient` detail. */
   recipient?: DisplayChip;
 }) {
@@ -401,11 +589,15 @@ function AssetChange({
     change.name.trim().toLocaleLowerCase() !== symbol.toLocaleLowerCase()
       ? change.name.trim()
       : undefined;
-  const source = change.badge?.startsWith("package:")
-    ? change.badge.slice("package:".length)
-    : undefined;
+  const source =
+    position?.app ??
+    (change.badge?.startsWith("package:")
+      ? change.badge.slice("package:".length)
+      : undefined);
   const underlying =
-    change.debt || recipient ? undefined : underlyingTicker(change);
+    change.debt || recipient
+      ? undefined
+      : (position?.symbol ?? underlyingTicker(change));
   // One short thing: who gets it, how a debt moved, where a deposit sits, or
   // the token's own name.
   const place = recipient
@@ -413,7 +605,7 @@ function AssetChange({
     : change.debt
       ? presentation.verb
       : source
-        ? `In ${packages?.find(({ id }) => id === source)?.label ?? packageName(source)}`
+        ? `In ${packages?.find(({ id }) => id === source || id.endsWith(`/${source}`))?.label ?? packageName(source)}`
         : assetName;
 
   const tone = incoming ? "in" : outgoing ? "out" : "neutral";
@@ -516,8 +708,8 @@ function underlyingTicker({ symbol, icon, badge }: BalanceChange) {
 /** One Wallet changes row: the asset's mark, its title over one muted line
  * (the title and what the line says ellipsize; a network the heading has not
  * named never does), and its value at the end in `tone`'s colour, always
- * whole. Balance changes and permissions share it. */
-function ChangeRow({
+ * whole. Balance changes, permissions and rule changes share it. */
+export function ChangeRow({
   testId,
   mark,
   title,

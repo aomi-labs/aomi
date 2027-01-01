@@ -43,7 +43,7 @@ export function WidgetShell({
     ...features,
   });
   useEffect(() => onAccountMenuChange(menu), [menu, onAccountMenuChange]);
-  // In-chat controls (the composer's safety menu) deep-link into Settings.
+  // In-chat controls deep-link into Settings.
   useSettingsOpenRequest((tab) => {
     if (features?.settings !== false) setSettingsTab(tab);
   });

@@ -8,6 +8,7 @@ import {
 } from "@aomi-labs/client";
 import { tokenChainLabel } from "@/lib/format";
 import { groupedExact, shownAmount } from "@aomi-labs/client/trace";
+import { isTooLargeForWallet } from "@/wallet/runtime/svm/signing-errors";
 
 /**
  * Commit Service holds the transaction the wallet sent: it is submitted, or
@@ -22,6 +23,9 @@ export function commitSent(view: CommitView): boolean {
     view.wallet_attempt?.state === "observing"
   );
 }
+
+/** A request a review shows: all but a question to the user. */
+export type ReviewedRequest = Exclude<ActionRequest, { type: "user_input" }>;
 
 export type Simulation = Extract<
   ActionRequest,
@@ -55,21 +59,6 @@ export function pageRangeLabel(
   const start = startIndex + 1;
   const end = start + visible - 1;
   return `${start}${end > start ? `–${end}` : ""} of ${total}`;
-}
-
-export function simulationCostSummary(
-  simulation: Simulation | undefined,
-): string {
-  if (!simulation) return "No network fee";
-  if (simulation.fees.length) {
-    return `~${formatFeeSummary(simulation.fees)} fee`;
-  }
-  if (simulation.gas?.units) {
-    return `Estimated gas · ${Number(simulation.gas.units).toLocaleString("en-US")} units`;
-  }
-  return simulation.status === "failed"
-    ? "No gas will be spent"
-    : "Gas estimate unavailable";
 }
 
 export function assetChangePresentation(
@@ -271,25 +260,31 @@ export function visibleSimulationWarnings(
   );
 }
 
-/** `exact`: the simulated amount in full; else cut like chips. */
-export function formatFeeSummary(
-  fees: Simulation["fees"],
-  exact = false,
-): string {
-  const first = fees[0];
-  if (!first) return "Unavailable";
-  const decimals =
-    first.decimals ?? (first.asset === "native" ? 18 : undefined);
+/** What a simulated request costs, in full. */
+export function formatFeeSummary([first, ...others]: Simulation["fees"]):
+  | string
+  | undefined {
+  if (!first) return undefined;
+  const native = first.asset === "native";
+  const amount = formatAssetAmount(
+    first.amount,
+    first.decimals ?? (native ? 18 : undefined),
+  );
   const symbol =
-    first.symbol ??
-    (first.asset === "native" ? "native" : assetFallback(first.asset));
-  const suffix = fees.length > 1 ? ` + ${fees.length - 1} more` : "";
-  const amount = formatAssetAmount(first.amount, decimals);
-  return `${exact ? amount : shownAmount(amount)} ${symbol}${suffix}`;
+    first.symbol ?? (native ? "native" : assetFallback(first.asset));
+  return `${amount} ${symbol}${others.length ? ` + ${others.length} more` : ""}`;
 }
 
 /** Commit Service refused the signature: nothing was sent. */
 const REFUSED_SIGNED: Record<string, string> = {
+  commit_send_insufficient_funds:
+    "The wallet can’t pay the network fee. Add gas and ask again.",
+  commit_wallet_needs_sol:
+    "This wallet has too little SOL. Send it about 0.005 SOL and ask again.",
+  commit_sol_too_little:
+    "The address would hold too little SOL. Send it at least 0.001 SOL.",
+  commit_wallet_key_missing:
+    "Aomi has no key for this wallet. Use another wallet.",
   commit_signed_out_of_compute: "Wallet checks timed out. Nothing was sent.",
   commit_signed_would_fail:
     "This transaction would fail now, so nothing was sent. Ask for a fresh quote.",
@@ -321,6 +316,8 @@ export function olderReviewRef(error: unknown): string | undefined {
 /** A failed send or signature as one readable line: a transaction the
  * network refused in its preflight check keeps its reason, not its logs. */
 export function reviewErrorTitle(error: unknown): string {
+  if (isTooLargeForWallet(error))
+    return "This trade is too large for this wallet. Ask Aomi to look for a smaller one.";
   const message =
     error instanceof Error ? error.message : "Action response failed";
   // Ref routes type the code; thread routes leave it in the response body.

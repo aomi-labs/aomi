@@ -23,8 +23,6 @@ import { askModesOf, knownAskModes, useWalletRows } from "./use-wallet-rows";
 export type ConsentWalletsState = {
   ready: boolean;
   update: AomiConnectionWalletsUpdate | null;
-  /** The wallet ids `update` newly makes Instant. */
-  instant?: string[];
 };
 
 export type ConsentWalletsProps = {
@@ -120,12 +118,6 @@ export function ConsentWallets({
     if (!changed && !agent && !askOnly) return { ready: true, update: null };
     return {
       ready: true,
-      instant: wallets
-        .filter(
-          ({ id, ask_mode }) =>
-            ask_mode === "instant" && known[id] !== "instant",
-        )
-        .map(({ id }) => id),
       update: {
         wallets,
         ...(agent

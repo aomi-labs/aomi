@@ -12,7 +12,6 @@ import { dataTable } from "@/ui/aomi/data-table";
 import { StatusPill } from "@/ui/aomi/status-pill";
 import { formatDate, formatUsd } from "@/lib/format";
 
-
 const NETWORKS: Record<string, { name: string; explorer: string }> = {
   "eip155:1": { name: "Ethereum", explorer: "https://etherscan.io" },
   "eip155:10": {
@@ -48,21 +47,27 @@ export function PaymentsTable({
             role="row"
             className={cn(
               dataTable.head,
-              "border-aomi-border @[560px]:grid sticky top-0 hidden h-9 items-center border-b px-4",
+              "border-aomi-border sticky top-0 hidden h-9 items-center border-b px-4 @[560px]:grid",
               COLS,
             )}
           >
-            <span role="columnheader" aria-colindex={1}>Date</span>
-            <span role="columnheader" aria-colindex={2}>Description</span>
-            <span role="columnheader" aria-colindex={3}>Method</span>
-            <span
-              role="columnheader"
-              aria-colindex={4}
-              className="text-right"
-            >
+            <span role="columnheader" aria-colindex={1}>
+              Date
+            </span>
+            <span role="columnheader" aria-colindex={2}>
+              Description
+            </span>
+            <span role="columnheader" aria-colindex={3}>
+              Method
+            </span>
+            <span role="columnheader" aria-colindex={4} className="text-right">
               Amount
             </span>
-            <span role="columnheader" aria-colindex={5} className="@[560px]:pl-3">
+            <span
+              role="columnheader"
+              aria-colindex={5}
+              className="@[560px]:pl-3"
+            >
               Status
             </span>
             <span role="columnheader" aria-colindex={6} aria-label="Link" />
@@ -93,33 +98,29 @@ function PaymentRow({ entry }: { entry: CreditLedgerEntry }) {
     <div
       role="row"
       className={cn(
-        "@[560px]:h-11 @[560px]:py-0 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-y-0.5 px-4 py-2.5 type-meta",
+        "type-meta grid grid-cols-[minmax(0,1fr)_auto] items-center gap-y-0.5 px-4 py-2.5 @[560px]:h-11 @[560px]:py-0",
         COLS,
       )}
     >
-      <span
-        role="cell"
-        aria-colindex={2}
-        className="@[560px]:order-2 truncate"
-      >
+      <span role="cell" aria-colindex={2} className="truncate @[560px]:order-2">
         {description(entry.entry_kind)}
       </span>
       <span
         role="cell"
         aria-colindex={4}
         className={cn(
-          "@[560px]:order-4 text-right font-medium tabular-nums",
+          "text-right font-medium tabular-nums @[560px]:order-4",
           refunded && "text-aomi-muted",
         )}
       >
         {added ? "" : "−"}
         {formatUsd(Math.abs(entry.amount_microusd) / 1_000_000)}
       </span>
-      <span className="text-aomi-muted type-meta @[560px]:contents @[560px]:type-meta flex min-w-0 items-center gap-1.5">
+      <span className="text-aomi-muted type-meta @[560px]:type-meta flex min-w-0 items-center gap-1.5 @[560px]:contents">
         <span
           role="cell"
           aria-colindex={1}
-          className="@[560px]:order-1 shrink-0 tabular-nums"
+          className="shrink-0 tabular-nums @[560px]:order-1"
         >
           {formatDate(entry.created_at)}
         </span>
@@ -129,11 +130,11 @@ function PaymentRow({ entry }: { entry: CreditLedgerEntry }) {
         <span
           role="cell"
           aria-colindex={3}
-          className="@[560px]:order-3 flex min-w-0 items-center gap-1.5"
+          className="flex min-w-0 items-center gap-1.5 @[560px]:order-3"
         >
           <Icon
             size={14}
-            className="@[560px]:block hidden shrink-0"
+            className="hidden shrink-0 @[560px]:block"
             aria-hidden
           />
           <span className="truncate">
@@ -145,8 +146,12 @@ function PaymentRow({ entry }: { entry: CreditLedgerEntry }) {
           </span>
         </span>
       </span>
-      <span className="@[560px]:contents flex items-center justify-end gap-1">
-        <span role="cell" aria-colindex={5} className="@[560px]:order-5 @[560px]:pl-3">
+      <span className="flex items-center justify-end gap-1 @[560px]:contents">
+        <span
+          role="cell"
+          aria-colindex={5}
+          className="@[560px]:order-5 @[560px]:pl-3"
+        >
           <StatusPill
             tone={entry.entry_kind === "purchase" ? "success" : "neutral"}
           >
@@ -159,12 +164,12 @@ function PaymentRow({ entry }: { entry: CreditLedgerEntry }) {
             target="_blank"
             rel="noreferrer"
             aria-label="View transaction"
-            className="text-aomi-muted hover:text-aomi-fg @[560px]:order-6 @[560px]:size-5 flex size-6 items-center justify-center rounded-chip transition-colors"
+            className="text-aomi-muted hover:text-aomi-fg rounded-chip flex size-6 items-center justify-center transition-colors @[560px]:order-6 @[560px]:size-5"
           >
             <ArrowSquareOutIcon size={14} />
           </a>
         ) : (
-          <span className="@[560px]:order-6 @[560px]:block hidden" />
+          <span className="hidden @[560px]:order-6 @[560px]:block" />
         )}
       </span>
     </div>

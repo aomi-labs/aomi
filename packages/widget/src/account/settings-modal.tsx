@@ -13,8 +13,6 @@ import {
 import {
   CreditCardIcon,
   PlugsIcon,
-  ScrollIcon,
-  ShieldCheckIcon,
   SlidersHorizontalIcon,
   UserCircleIcon,
 } from "@/icons/ui-icons";
@@ -31,15 +29,12 @@ import {
 } from "@/ui/aomi/modal-shell";
 import { GeneralSettings } from "./general-settings";
 import { BillingSettings } from "@/account/usage/billing-settings";
-import { PolicyPage } from "@/account/policy/policy-page";
 import { useAomiSession, type AomiSessionStatus } from "./aomi-session-bridge";
-/**
- * Tab ids are stable deep-link keys; "policy" is labelled Safety and
- * "policies" holds the agent wallets' policies.
- */
+/** Tab ids are stable deep-link keys. */
 import {
+  CloseSettingsContext,
   SettingsNavContext,
-  type PolicyFocus,
+  type OpenSettings,
   type SettingsTab,
 } from "./settings-events";
 
@@ -54,13 +49,8 @@ const ConnectionsSettings = lazy(() =>
     default: module.ConnectionsSettings,
   })),
 );
-const PoliciesSettings = lazy(() =>
-  import("@/account/policies/policies-settings").then((module) => ({
-    default: module.PoliciesSettings,
-  })),
-);
 
-export type { PolicyFocus, SettingsTab };
+export type { SettingsTab };
 
 const NAV: {
   id: SettingsTab;
@@ -81,16 +71,6 @@ const NAV: {
     id: "connections",
     label: "Connections",
     Icon: PlugsIcon,
-  },
-  {
-    id: "policies",
-    label: "Policies",
-    Icon: ScrollIcon,
-  },
-  {
-    id: "policy",
-    label: "Safety",
-    Icon: ShieldCheckIcon,
   },
   {
     id: "usage",
@@ -171,15 +151,12 @@ export function SettingsModal({
   onTabChange,
   accountOnly = false,
   initialTopUp = false,
-  policyFocus,
 }: {
   onClose: () => void;
   initialTab?: SettingsTab;
   /** The open tab, for a host that keeps it in its URL. */
   tab?: SettingsTab;
-  onTabChange?: (tab: SettingsTab) => void;
-  /** The wallet and policy the Policies tab opens on. */
-  policyFocus?: PolicyFocus;
+  onTabChange?: OpenSettings;
   accountOnly?: boolean;
   initialTopUp?: boolean;
 }) {
@@ -198,7 +175,7 @@ export function SettingsModal({
   const adapter = useAomiWalletKit();
   const [visited, setVisited] = useState<SettingsTab[]>([tab]);
   if (!visited.includes(tab)) setVisited([...visited, tab]);
-  const selectTab = (next: SettingsTab) => {
+  const selectTab: OpenSettings = (next) => {
     setOwn(next);
     onTabChange?.(next);
   };
@@ -287,19 +264,8 @@ export function SettingsModal({
               >
                 <ConnectionsSettings active={tab === "connections"} />
               </Suspense>
-            ) : id === "policies" ? (
-              <Suspense
-                fallback={<LoadingRows label="Loading policies" rows={4} />}
-              >
-                <PoliciesSettings
-                  active={tab === "policies"}
-                  focus={policyFocus}
-                />
-              </Suspense>
-            ) : id === "usage" ? (
-              <BillingSettings initialTopUp={initialTopUp} />
             ) : (
-              <PolicyPage />
+              <BillingSettings initialTopUp={initialTopUp} />
             )}
           </div>
         ))}
@@ -361,9 +327,11 @@ export function SettingsModal({
           />
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
             <SettingsNavContext.Provider value={accountOnly ? null : selectTab}>
-              <ModalToolsContext.Provider value={tools}>
-                {renderContent()}
-              </ModalToolsContext.Provider>
+              <CloseSettingsContext.Provider value={onClose}>
+                <ModalToolsContext.Provider value={tools}>
+                  {renderContent()}
+                </ModalToolsContext.Provider>
+              </CloseSettingsContext.Provider>
             </SettingsNavContext.Provider>
           </div>
         </section>

@@ -20,17 +20,73 @@ export function stepOutcome(
     : "success";
 }
 
+/** The rule tools in words: a host without its own for them only takes the
+ * tool's name apart ("Rules propose"). */
+const RULE_TOOLS: Readonly<Record<string, [string, string, string]>> = {
+  rules_get: ["Reading the rules", "Read the rules", "Couldn’t read the rules"],
+  rules_propose: [
+    "Suggesting a rule",
+    "Suggested a rule",
+    "Couldn’t suggest a rule",
+  ],
+  rules_tighten: [
+    "Making a rule stricter",
+    "Made a rule stricter",
+    "Couldn’t make the rule stricter",
+  ],
+  rules_pause: [
+    "Pausing the wallet",
+    "Paused the wallet",
+    "Couldn’t pause the wallet",
+  ],
+};
+/** `w_2` only means something to the tools. */
+const withoutIds = (text: string) =>
+  text
+    .replace(
+      /\b(of|in|for|from|to|on|with|into|by|via|at) w_\d+\b/gi,
+      "$1 the wallet",
+    )
+    .replace(/ ?\bw_\d+\b(?:[’']s)?/g, "")
+    .trim();
+
+/** The display with a title a person would use. */
+export function namedDisplay(
+  tool: string,
+  display: Display,
+  failed = false,
+): Display {
+  if (/\bw_\d/.test(display.title.done + display.title.running))
+    display = {
+      ...display,
+      title: {
+        ...display.title,
+        done: withoutIds(display.title.done),
+        running: withoutIds(display.title.running),
+      },
+    };
+  const words = Object.hasOwn(RULE_TOOLS, tool) ? RULE_TOOLS[tool] : undefined;
+  if (!words || !/^rules /i.test(display.title.done)) return display;
+  const [running, done, not] = words;
+  return {
+    ...display,
+    title: { ...display.title, running, done: failed ? not : done },
+  };
+}
+
 const NO_ANSWER = "Aomi’s transaction service didn’t answer";
 const REFUSED = "Aomi’s transaction service refused it";
 const CHECK_FAILED = "The transaction failed its last check";
 const NO_CHECK = "The last check before signing couldn’t run";
 
-/** Why a signature request stopped before the wallet, by the host's code. */
+/** Why a signature request stopped before the wallet, by the host's code.
+ * `{chain}` is where it was meant to run. */
 const UNOPENED: Readonly<Record<string, string>> = {
   commit_service_unavailable: NO_ANSWER,
   commit_service_rate_limited: "Aomi’s transaction service was too busy",
   commit_service_rejected: REFUSED,
   commit_service_authorization_failed: REFUSED,
+  commit_steps_protected: "Flash loans don’t run while {chain} is protected",
   commit_chain_unavailable: "Aomi can’t send on this network right now",
   commit_rpc_unavailable: "The network didn’t answer",
   commit_account_merging: "Your account is still being linked",
@@ -70,15 +126,25 @@ export function unopenedWallet(
   const why = said.find((code) => Object.hasOwn(UNOPENED, code));
   if (!why && said.some((code) => UNSURE.has(code))) return undefined;
   const wallet = display.chips.find((chip) => chip.kind === "wallet");
-  const name = wallet?.icon.startsWith("wallet:") ? wallet.label : undefined;
+  const chain = display.chips.find((chip) => chip.kind === "chain");
+  const known =
+    why && UNOPENED[why]!.replace("{chain}", chain?.label ?? "this chain");
   const unsent = "Nothing was sent";
   return {
-    title: `Couldn’t open ${name ?? "your wallet"}`,
-    chips: [{ kind: "text", icon: "glyph:x", label: unsent }],
+    title: "Not prepared",
+    // A failed status is the one pill a narrow line never hides.
+    chips: [
+      {
+        kind: "status",
+        status: "failed",
+        icon: "glyph:x",
+        label: known ?? unsent,
+      },
+    ],
     details: [
       {
         label: "Why",
-        value: why ? UNOPENED[why]! : "Aomi couldn’t prepare the request",
+        value: known ?? "Aomi couldn’t prepare the request",
       },
       { label: "Money", value: unsent },
       ...(wallet ? [{ label: "Wallet", chip: wallet }] : []),

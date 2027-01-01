@@ -22,6 +22,8 @@
 --     connections route reads linked_from/linked_at from it)
 --   20261224180000_privy_agent_wallets.sql (agent_wallets.para_subject is
 --     renamed to subject; its data changes do not apply to an empty schema)
+--   20261231100000_agent_wallet_accounts.sql (operating_accounts, without the
+--     composite same-user foreign keys)
 -- Keep this provenance list and the post-migration assertions in
 -- migrate-browser-contract-db.ts aligned when the backend graph changes.
 
@@ -142,6 +144,42 @@ create table if not exists agent_wallet_keys (
   primary key (agent_wallet_id, chain_type)
 );
 create index if not exists agent_wallet_keys_user on agent_wallet_keys (user_id);
+
+-- An agent wallet on one network. Its key signs for it and is never its
+-- address; a Solana one has none until the wallet exists.
+create table if not exists operating_accounts (
+  id bigserial primary key,
+  user_id text not null references users(id),
+  agent_wallet_id uuid,
+  owner_public_key_id bigint not null,
+  chain_family text not null check (chain_family in ('evm', 'svm')),
+  chain_ref text not null check (btrim(chain_ref) <> ''),
+  operating_address text,
+  kind text not null,
+  status text not null
+    check (status in ('provisioning', 'active', 'unavailable', 'closed')),
+  version bigint not null default 1,
+  first_owner text,
+  salt bytea,
+  creation_code bytea,
+  swig_id bytea unique,
+  swig_roles jsonb,
+  created_at bigint not null default extract(epoch from now())::bigint,
+  updated_at bigint not null default extract(epoch from now())::bigint,
+  constraint operating_accounts_kind_check check (status = 'closed' or (
+    agent_wallet_id is not null and case
+      when kind in ('hybrid_delegator', 'app_wallet') then
+        chain_family = 'evm' and operating_address is not null
+        and first_owner is not null and octet_length(salt) = 32
+        and creation_code is not null and swig_id is null
+      when kind in ('swig', 'swig_second') then
+        chain_family = 'svm' and octet_length(swig_id) = 32
+        and (operating_address is null) = (status = 'provisioning')
+      else false end))
+);
+create unique index if not exists operating_accounts_wallet_chain_kind
+  on operating_accounts (agent_wallet_id, chain_ref, kind)
+  where status <> 'closed';
 
 -- Each connection's label, agent lock, Ask-only and last use, and which agent
 -- wallets each connection may use.

@@ -147,8 +147,10 @@ function FamilySlot({
           />
         ) : (
           <>
-            <span>{pendingVerb(current) ?? "Pick one"}</span>
-            <span aria-hidden>·</span>
+            {/* On a phone the grey name and the arrow say it. */}
+            <span className="@max-lg:hidden">
+              {pendingVerb(current) ?? "Pick one"} <span aria-hidden>·</span>
+            </span>
           </>
         )}
         {tag}

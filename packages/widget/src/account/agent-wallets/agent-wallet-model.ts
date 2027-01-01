@@ -1,4 +1,5 @@
 import {
+  CHAIN_NAMES,
   CHAINS_BY_ID,
   SUPPORTED_CHAINS,
   parseWalletRef,
@@ -14,6 +15,10 @@ export const SHOWN_AGENT_WALLETS = 3;
 export const familyName = (family: WalletFamily) =>
   family === "evm" ? "EVM" : "SVM";
 
+/** What an agent wallet's network fee costs the user: only Ethereum's comes
+ * from the wallet's own coin, Aomi pays the rest. */
+export const paysOwnGas = (chain: number | string) => String(chain) === "1";
+
 /** Shared by the wallet menu and Manage, even if a key has no deposit address. */
 export function walletCapabilities(wallet: AomiAgentWallet) {
   const { delegation } = wallet;
@@ -23,12 +28,13 @@ export function walletCapabilities(wallet: AomiAgentWallet) {
   const disconnected =
     delegation?.status === "disabled" || delegation?.status === "revoked";
   return {
-    funds: !delegation && wallet.addresses.length > 0,
+    funds:
+      !delegation && (wallet.addresses.length > 0 || Boolean(wallet.pending)),
     rename: !delegation && !archived,
     archive: !delegation,
     pause: !archived && !expired && !disconnected,
-    permissions: !delegation || (!archived && active),
-    policies: !delegation && !archived,
+    permissions: !archived && active,
+    rules: !delegation && !archived,
     disconnect: Boolean(delegation && !archived && !disconnected),
     attention:
       delegation?.status === "revoked"
@@ -74,11 +80,25 @@ export function shownWallets(
   return [...shown.slice(0, limit - 1), active];
 }
 
-/** The mainnets an EVM agent address works on, from the SDK's chain list. */
-export const EVM_NETWORKS: readonly { id: number; name: string }[] =
-  SUPPORTED_CHAINS.filter(
-    (chain) => !CHAINS_BY_ID[chain.id]?.testnet && chain.id !== 31337,
-  ).map(({ id, name }) => ({ id, name }));
+export type EvmNetwork = { id: number; name: string };
+
+/** The mainnets an EVM address of the user's own works on. */
+export const EVM_NETWORKS: readonly EvmNetwork[] = SUPPORTED_CHAINS.filter(
+  (chain) => !CHAINS_BY_ID[chain.id]?.testnet && chain.id !== 31337,
+).map(({ id, name }) => ({ id, name }));
+
+/** The networks an EVM agent wallet works on. */
+export const AGENT_NETWORKS: readonly EvmNetwork[] = [
+  1, 8453, 42161, 10, 137, 56, 43114, 4663, 143, 4326, 5042,
+].map((id) => ({ id, name: CHAIN_NAMES[id]! }));
+
+/** `networks` without those an agent wallet can't send on. */
+export const walletNetworks = (balances: AomiAgentWalletBalances) =>
+  balances.networks.filter(
+    ({ chain_id }) =>
+      typeof chain_id === "string" ||
+      AGENT_NETWORKS.some(({ id }) => id === chain_id),
+  );
 
 /** Any asset with a nonzero amount on a network that could be read. */
 export const holdsFunds = (balances: readonly AomiAgentWalletBalances[]) =>

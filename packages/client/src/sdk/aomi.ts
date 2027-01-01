@@ -33,7 +33,6 @@ import {
 } from "./auth";
 import { AomiCommits } from "./commits";
 import { AomiWallets } from "./wallets";
-import type { TransactionSafetyTransport } from "../transaction-safety";
 import { AomiAccount } from "./account";
 import { createPaymentClient, type PaymentTerms } from "../payment";
 import { AomiBuilder } from "./builder";
@@ -142,7 +141,6 @@ export class Aomi {
   readonly workflows: AomiWorkflows;
   readonly portfolio: AomiPortfolio;
   readonly builder: AomiBuilder;
-  readonly transactionSafety: TransactionSafetyTransport;
   readonly auth: AomiAuthController;
   readonly wallet?: Wallets;
 
@@ -271,7 +269,6 @@ export class Aomi {
         init,
       ),
     );
-    this.transactionSafety = this.raw.transactionSafety;
     this.#code = new CodeMode(
       this.commits,
       { ...paidClientOptions, fetch: fetchImpl },

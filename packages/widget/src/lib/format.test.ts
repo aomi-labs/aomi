@@ -30,6 +30,9 @@ describe("values", () => {
   it("adds the year only when it is not this one", () => {
     expect(formatDate("2026-12-01")).toBe("Dec 1");
     expect(formatDate("2025-12-01")).toBe("Dec 1, 2025");
+    expect(formatDate("2025-12-01", new Date("2025-12-24T12:00:00Z"))).toBe(
+      "Dec 1",
+    );
     expect(formatDateTime(Date.now() / 1000)).toMatch(/^Dec 24, 12:00/);
     expect(formatDate(undefined)).toBe("–");
     expect(formatDate("soon")).toBe("–");

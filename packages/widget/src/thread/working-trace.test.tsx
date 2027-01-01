@@ -2,7 +2,12 @@ import { act, fireEvent, render, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ToolCallMessagePart } from "@assistant-ui/react";
 
-import { type Event, type Display, type DisplayChip } from "@aomi-labs/client";
+import {
+  type CommitView,
+  type Event,
+  type Display,
+  type DisplayChip,
+} from "@aomi-labs/client";
 import type { TaskRunState } from "@aomi-labs/react";
 import { ChatViewContext } from "../../../react/src/state/use-chat-view";
 import { createChatViewStore } from "../../../react/src/state/chat-view-store";
@@ -41,6 +46,7 @@ import {
   count,
   step,
   ETHEREUM,
+  status,
   wallet,
 } from "@/test/trace-fixtures";
 import { stepView } from "./trace-display";
@@ -1671,4 +1677,61 @@ it("retires the cursor during a gap in live narration and restores it on new tex
   } finally {
     vi.useRealTimers();
   }
+});
+
+describe("a step that had Aomi sign", () => {
+  const show = (commit: Partial<CommitView>, chip: DisplayChip) =>
+    render(
+      <TraceAttributionContext.Provider
+        value={{
+          commits: [
+            { commit_id: "c1", signing_mode: "auto", ...commit },
+          ] as never,
+        }}
+      >
+        <WorkingTrace
+          running={false}
+          outcome="complete"
+          items={buildTraceItems(
+            [
+              {
+                type: "tool-call",
+                toolName: "evm_commit",
+                toolCallId: "sign",
+                args: {},
+                argsText: "{}",
+                result: { commits: [{ commit_id: "c1" }] },
+                display: {
+                  title: { running: "Supply", done: "Supply", source: "host" },
+                  icon: "glyph:sign",
+                  chips: [chip],
+                  details: [],
+                  refs: [],
+                },
+              } as never,
+            ],
+            [],
+          )}
+        />
+      </TraceAttributionContext.Provider>,
+    );
+  const failure_code = "commit_send_insufficient_funds";
+
+  it("says Trying again, never To sign, while it waits to be sent", () => {
+    const { container } = show(
+      { state: "awaiting_broadcast", failure_code },
+      status("awaiting_signature", "Awaiting signature"),
+    );
+    expect(container).toHaveTextContent("Trying again");
+    expect(container).not.toHaveTextContent(/To sign|Awaiting/);
+  });
+
+  it("says Not sent, never Reverted, when it never went out", () => {
+    const { container } = show(
+      { state: "failed", failure_code, transaction_id: "0xmade" },
+      status("failed", "Reverted"),
+    );
+    expect(container).toHaveTextContent("Not sent");
+    expect(container).not.toHaveTextContent("Reverted");
+  });
 });

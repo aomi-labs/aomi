@@ -105,6 +105,8 @@ beforeEach(() => {
 it.each([
   ["/", { name: "chat" }],
   ["/portfolio", { name: "portfolio" }],
+  ["/rules", { name: "rules" }],
+  ["/rules?wallet=w1", { name: "rules", wallet: "w1" }],
   ["/workflows", { name: "workflows" }],
   ["/workflows/runs/r1", { name: "workflows", tab: "runs", id: "r1" }],
 ])("opens %s on a reload and stays there", async (path, page) => {

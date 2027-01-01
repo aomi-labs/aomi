@@ -6,7 +6,8 @@ import { AomiButton } from "@/ui/aomi/button";
 import { cn } from "@/lib/cn";
 import { PlusIcon, XIcon } from "@/icons/ui-icons";
 import { inputLabel } from "./inputs";
-import { TokenField, useWorkflowNetworks, type ChosenToken } from "./assets";
+import { useNetworkOptions } from "@/controls/network-options";
+import { TokenField, type ChosenToken } from "./assets";
 import { AmountAsset } from "./quantity";
 
 /** Under the name, in line with its text. */
@@ -49,7 +50,7 @@ export function replaceInput(
 }
 
 function AmountOptions({ field, fields, change }: Props) {
-  const networks = useWorkflowNetworks();
+  const networks = useNetworkOptions();
   const [picked, pick] = useState<ChosenToken>();
   const fixed = typeof field.asset === "string";
   const wallets = choices(fields, "wallet");

@@ -89,8 +89,8 @@ describe("interactive turn display", () => {
         ],
       }),
     );
-    expect(shown).toContain("Couldn’t open Rabby");
-    expect(shown).toContain("Nothing was sent");
+    expect(shown).toContain("Not prepared");
+    expect(shown).toContain("Aomi’s transaction service didn’t answer");
     expect(shown).not.toContain("Requested swap");
   });
   it("keeps a late tool completion from swallowing the final answer or duplicating the draft", () => {

@@ -1482,7 +1482,7 @@ describe("portal surface: backend /api allowlist, payment and public routes", ()
     });
     expect(guest.status).toBe(403);
     // The /api names are gone; the pages answer them.
-    for (const path of ["/api/secrets", "/api/account/transaction-safety"]) {
+    for (const path of ["/api/secrets"]) {
       const old = await portal(path, {
         headers: { cookie: "session=user" },
         origin: PORTAL,
@@ -2074,51 +2074,29 @@ describe("portal surface: wallets, agent wallets and connection ask modes", () =
   });
 });
 
-describe("portal surface: wallet policies", () => {
-  const READS = ["/v1/account/agent-wallets/g-1/policy", "/v1/account/policy/catalog", "/v1/account/policy-changes/ch-1"];
-  const WRITES = [
-    "/v1/account/agent-wallets/g-1/policy",
-    "/v1/account/agent-wallets/g-1/policy/enforcement/swig/prepare",
-    "/v1/account/agent-wallets/g-1/policy/enforcement/swig/confirm",
-    "/v1/account/policy-changes/ch-1/approve",
-    "/v1/account/policy-changes/ch-1/decline",
-  ];
-  const approve = (headers: Record<string, string>, body: unknown) =>
-    portal("/v1/account/policy-changes/ch-1/approve", {
-      method: "POST",
-      origin: "authorization" in headers ? undefined : PORTAL,
-      headers: { ...headers, "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
+describe("portal surface: wallet rules", () => {
+  const RULES = "/v1/account/wallets/g-1/rules";
+  const CHANGE = "/v1/account/rule-changes/ch-1";
+  const READS = [RULES, "/v1/account/rules/catalog"];
+  const OWNER_READS = [`${RULES}/changes`, `${RULES}/changes?before=ch-9`, CHANGE];
+  const WRITES = [RULES, `${RULES}/preview`, CHANGE];
+  const SESSIONS = ["portal user", "widget user", "CLI session"];
 
-  it.each(READS)(
-    "reads %s from the backend for any session and an OAuth aomi:read grant",
-    async (path) => {
-      for (const name of [
-        "portal user",
-        "widget user",
-        "CLI session",
-        "OAuth user",
-      ])
-        expect((await call(name, "GET", path)).status).toBe(200);
-      expect(seen.map((record) => record.url)).toEqual(
-        Array(4).fill(`${BACKEND}${path}`),
-      );
-      const rungless = await oauthToken({
-        sub: "user",
-        scope: "offline_access",
-        aud: `${PORTAL}/v1/agent`,
-      });
-      expect(
-        (
-          await portal(path, {
-            headers: { authorization: `Bearer ${rungless}` },
-          })
-        ).status,
-      ).toBe(403);
-      expect(seen).toHaveLength(4);
-    },
-  );
+  it.each(READS)("reads %s from the backend for any session and an OAuth aomi:read grant", async (path) => {
+    for (const name of [...SESSIONS, "OAuth user"]) expect((await call(name, "GET", path)).status).toBe(200);
+    expect(seen.map((record) => record.url)).toEqual(Array(4).fill(`${BACKEND}${path}`));
+    const rungless = await oauthToken({ sub: "user", scope: "offline_access", aud: `${PORTAL}/v1/agent` });
+    expect((await portal(path, { headers: { authorization: `Bearer ${rungless}` } })).status).toBe(403);
+    expect(seen).toHaveLength(4);
+  });
+
+  it.each(OWNER_READS)("reads %s for the owner's sessions only", async (path) => {
+    for (const name of SESSIONS) expect((await call(name, "GET", path)).status).toBe(200);
+    expect(seen.map((record) => record.url)).toEqual(Array(3).fill(`${BACKEND}${path}`));
+    for (const [name, status] of [["OAuth user", 401], ["portal guest", 403], ["widget guest", 403]] as const)
+      expect([name, (await call(name, "GET", path)).status]).toEqual([name, status]);
+    expect(seen).toHaveLength(3);
+  });
 
   it.each(WRITES)("lets the portal session and a CLI session POST %s, and nobody else", async (path) => {
     for (const [name, source] of [
@@ -2130,17 +2108,15 @@ describe("portal surface: wallet policies", () => {
       expect(record).toMatchObject({ url: `${BACKEND}${path}`, method: "POST" });
       expect((await upstreamBearer(record)).payload).toMatchObject({ auth_source: source, principal_class: "user" });
     }
-    for (const name of ["portal guest", "widget user", "widget guest"]) {
+    for (const name of ["portal guest", "widget user", "widget guest", "OAuth user"]) {
       const refused = await call(name, "POST", path);
       expect([name, refused.status, await refused.json()]).toEqual([name, 403, { error: "owner_session_required" }]);
     }
-    // An OAuth grant never reaches a policy change.
-    expect((await call("OAuth user", "POST", path)).status).toBe(401);
     expect(seen).toHaveLength(2);
   });
 
   it("lets an aomi:act grant propose a change, and never an aomi:read one", async () => {
-    const path = "/v1/account/agent-wallets/g-1/policy/propose";
+    const path = `${RULES}/propose`;
     expect((await call("OAuth user", "POST", path)).status).toBe(200);
     expect(seen[0]).toMatchObject({ url: `${BACKEND}${path}`, method: "POST" });
     const rungless = await oauthToken({ sub: "user", scope: "aomi:read", aud: `${PORTAL}/v1/agent` });
@@ -2150,81 +2126,48 @@ describe("portal surface: wallet policies", () => {
     expect(seen).toHaveLength(1);
   });
 
-  it("forwards the approval body and its signature unchanged", async () => {
-    expect(
-      (await approve({ cookie: "session=user" }, { signature: "0xsigned" }))
-        .status,
-    ).toBe(200);
-    expect(seen[0].body).toBe(JSON.stringify({ signature: "0xsigned" }));
-  });
-
-  it("asks an old portal sign-in to sign in again before a click approves", async () => {
-    account.sessionAgeMs = 10 * 60_000 + 1_000;
-    const stale = await approve({ cookie: "session=user" }, {});
-    expect([stale.status, await stale.json()]).toEqual([
-      403,
-      { error: "login_stale" },
-    ]);
-    // No creation time on the session row reads as stale, never as fresh.
-    account.sessionAgeMs = null;
-    expect((await approve({ cookie: "session=user" }, {})).status).toBe(403);
-    // An empty signature is no signature.
-    account.sessionAgeMs = 60 * 60_000;
-    expect(
-      (await approve({ cookie: "session=user" }, { signature: "" })).status,
-    ).toBe(403);
-    expect(seen).toHaveLength(0);
-  });
-
-  it("lets a sign-in within ten minutes approve with a click", async () => {
-    account.sessionAgeMs = 9 * 60_000;
-    expect((await approve({ cookie: "session=user" }, {})).status).toBe(200);
-    expect(seen).toHaveLength(1);
-  });
-
-  it("holds a session sent as a bearer to the same recent sign-in", async () => {
-    // The bearer is the cookie's own token, so an old one gets no way round.
+  it("decides and files a change at any age of sign-in", async () => {
     account.sessionAgeMs = 24 * 60 * 60_000;
-    const stale = await approve({ authorization: "Bearer user" }, {});
-    expect([stale.status, await stale.json()]).toEqual([
-      403,
-      { error: "login_stale" },
-    ]);
-    expect(seen).toHaveLength(0);
-    account.sessionAgeMs = 9 * 60_000;
-    expect((await approve({ authorization: "Bearer user" }, {})).status).toBe(
-      200,
-    );
-    expect(seen).toHaveLength(1);
-  });
-
-  it("exempts a wallet signature from the recent sign-in", async () => {
-    account.sessionAgeMs = 24 * 60 * 60_000;
-    expect(
-      (await approve({ cookie: "session=user" }, { signature: "0xsigned" }))
-        .status,
-    ).toBe(200);
-    expect(
-      (
-        await approve(
-          { authorization: "Bearer user" },
-          { signature: "0xsigned" },
-        )
-      ).status,
-    ).toBe(200);
-    // Declining and filing a change take power away or wait for the admin: any age.
-    expect((await call("portal user", "POST", "/v1/account/policy-changes/ch-1/decline")).status).toBe(200);
-    expect((await call("portal user", "POST", "/v1/account/agent-wallets/g-1/policy")).status).toBe(200);
-    expect(seen).toHaveLength(4);
+    for (const name of ["portal user", "CLI session"]) for (const path of WRITES) expect((await call(name, "POST", path)).status).toBe(200);
+    expect(seen).toHaveLength(6);
   });
 
   it.each([
-    ["PUT", "/v1/account/agent-wallets/g-1/policy"],
-    ["POST", "/v1/account/policy/catalog"],
-    ["POST", "/v1/account/policy-changes/ch-1"],
-    ["GET", "/v1/account/policy-changes/ch-1/approve"],
+    ["PUT", RULES],
+    ["POST", `${RULES}/changes`],
+    ["POST", "/v1/account/rules/catalog"],
   ] as const)("answers %s %s with 404 before identifying the caller", async (method, path) => {
     expect((await call("portal user", method, path)).status).toBe(404);
+    expect(seen).toHaveLength(0);
+    expect(account.lookups).toBe(0);
+  });
+});
+
+describe("portal surface: on-chain protection", () => {
+  const PROTECTION = "/v1/account/wallets/g-1/protection";
+  const SIGN = "/v1/account/commits/c-1/owner-sign";
+  const WRITES = [`${PROTECTION}/prepare`, `${PROTECTION}/submit`, SIGN, `${SIGN}/submit`];
+
+  it("reads it for any session and an OAuth aomi:read grant", async () => {
+    for (const name of ["portal user", "widget user", "CLI session", "OAuth user"])
+      expect((await call(name, "GET", PROTECTION)).status).toBe(200);
+    expect(seen.map((record) => record.url)).toEqual(Array(4).fill(`${BACKEND}${PROTECTION}`));
+  });
+
+  it.each(WRITES)("lets only the owner's session in the Portal POST %s", async (path) => {
+    expect((await call("portal user", "POST", path)).status).toBe(200);
+    expect(seen.map((record) => record.url)).toEqual([`${BACKEND}${path}`]);
+    expect((await upstreamBearer(seen[0]!)).payload).toMatchObject({ auth_source: "session", principal_class: "user" });
+    for (const name of ["CLI session", "portal guest", "widget user", "widget guest", "OAuth user"]) {
+      const refused = await call(name, "POST", path);
+      expect([name, refused.status, await refused.json()]).toEqual([name, 403, { error: "owner_session_required" }]);
+    }
+    expect(seen).toHaveLength(1);
+  });
+
+  it("answers anything else with 404 before identifying the caller", async () => {
+    for (const [method, path] of [["PUT", PROTECTION], ["GET", SIGN]] as const)
+      expect((await call("portal user", method, path)).status).toBe(404);
     expect(seen).toHaveLength(0);
     expect(account.lookups).toBe(0);
   });
@@ -2430,6 +2373,12 @@ describe("portal surface: removed routes", () => {
     ["GET", "/api/widget/v1/execution-profile"],
     ["PUT", "/api/widget/v1/aa-accounts/8453"],
     ["POST", "/api/widget/v1/signing-requests/sign%3Aabc"],
+    ["GET", "/v1/account/agent-wallets/g-1/rules"],
+    ["POST", "/v1/account/agent-wallets/g-1/rules"],
+    ["GET", "/v1/account/agent-wallets/g-1/rules/history"],
+    ["POST", "/v1/account/agent-wallets/g-1/rules/propose"],
+    ["POST", "/v1/account/rule-changes/ch-1/approve"],
+    ["POST", "/v1/account/rule-changes/ch-1/decline"],
   ] as const)("no longer serves %s %s at the edge", async (method, path) => {
     const response = await call("portal user", method, path);
     expect(((await response.json()) as { tag: string }).tag).toBe("vercel");

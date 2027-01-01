@@ -23,7 +23,6 @@ type PlaygroundState = {
   walletPosition: WalletPosition;
   controlPlacement: ControlPlacement;
   showModel: boolean;
-  showSafety: boolean;
   showApiKey: boolean;
   showWallet: boolean;
   showNetwork: boolean;
@@ -34,7 +33,6 @@ const DEFAULT_STATE: PlaygroundState = {
   walletPosition: "footer",
   controlPlacement: "header",
   showModel: true,
-  showSafety: true,
   showApiKey: false,
   showWallet: false,
   showNetwork: true,
@@ -50,7 +48,6 @@ function generateCode(s: PlaygroundState): string {
 
   const hasAnyControl =
     s.showModel ||
-    s.showSafety ||
     s.showApiKey ||
     s.showWallet ||
     s.showNetwork;
@@ -58,7 +55,6 @@ function generateCode(s: PlaygroundState): string {
   const controlBarEntries: string[] = [];
   if (!s.showNetwork) controlBarEntries.push("hideNetwork: true");
   if (!s.showModel) controlBarEntries.push("hideModel: true");
-  if (!s.showSafety) controlBarEntries.push("hideSafety: true");
   if (!s.showApiKey) controlBarEntries.push("hideApiKey: true");
   if (s.showWallet) controlBarEntries.push("hideWallet: false");
 
@@ -185,11 +181,6 @@ const LayoutPanel: FC<{
           onChange={(v) => update({ showModel: v })}
         />
         <Checkbox
-          label="Safety"
-          checked={state.showSafety}
-          onChange={(v) => update({ showSafety: v })}
-        />
-        <Checkbox
           label="API Key"
           checked={state.showApiKey}
           onChange={(v) => update({ showApiKey: v })}
@@ -257,7 +248,6 @@ export function PlaygroundConfigurator({
     () => ({
       hideNetwork: !state.showNetwork,
       hideModel: !state.showModel,
-      hideSafety: !state.showSafety,
       hideApiKey: !state.showApiKey,
       hideWallet: !state.showWallet,
     }),
@@ -266,7 +256,6 @@ export function PlaygroundConfigurator({
 
   const hasAnyControl =
     state.showModel ||
-    state.showSafety ||
     state.showApiKey ||
     state.showWallet ||
     state.showNetwork;

@@ -14,11 +14,10 @@ import * as account from "./commands/account";
 import * as build from "./commands/build";
 import * as packages from "./commands/packages";
 import { chat } from "./commands/chat";
-import { guard } from "./commands/guard";
 import * as pipeline from "./commands/pipeline";
 import * as release from "./commands/release";
-import * as policy from "./commands/policy";
 import { portfolio } from "./commands/portfolio";
+import * as rules from "./commands/rules";
 import * as settings from "./commands/settings";
 import * as threads from "./commands/threads";
 import * as tx from "./commands/tx";
@@ -134,37 +133,25 @@ const builder = {
   keyFile: text("Read the builder key from this file; env AOMI_BUILDER_KEY", {
     placeholder: "path",
   }),
-  buildUrl: text(
-    "Build URL (default https://aomi.build); env AOMI_BUILD_URL",
-    {
-      hidden: true,
-      placeholder: "url",
-    },
-  ),
+  buildUrl: text("Build URL (default https://aomi.build); env AOMI_BUILD_URL", {
+    hidden: true,
+    placeholder: "url",
+  }),
 };
 const many = (brief: string, placeholder: string) =>
   text(brief, { placeholder, variadic: true });
 
-const policyFlags = {
+const rulesFlags = {
   ...json,
   ...conn,
-  wallet: text("Agent wallet (default: the account's only one)", {
+  wallet: text("Agent wallet, by id or name (default: the only one)", {
     placeholder: "id",
   }),
 };
-const policyWrite = {
-  ...policyFlags,
-  yes: yes("Approve it too, when you are the authority"),
-};
-
-const policyEnforce = {
-  ...policyFlags,
-  rpcUrl: signing.rpcUrl,
-  provider: text("The on-chain provider, when several hold it", {
-    placeholder: "id",
-  }),
-  yes: yes("Sign and send without asking"),
-};
+const ruleAction = text(
+  "What it counts: spend (default), take-out or borrow in an app",
+  { placeholder: "action" },
+);
 
 const arg = (brief: string, placeholder: string, optional = false) => ({
   brief,
@@ -252,9 +239,8 @@ const BRIEFS = {
   wallets: "Agent wallets, local signer",
   portfolio: "What your wallets hold",
   workflows: "Saved workflows, runs and schedules",
-  policy: "What the agent may sign",
-  tx: "Review, approve, sign, export",
-  guard: "Spending limits for signing",
+  rules: "What the agent may do without asking",
+  tx: "Review, sign, export",
   library: "Find packages, turn them on or off, add your secrets",
   pipeline: "Call operations directly",
   build: "Make, check and publish packages and agents",
@@ -613,73 +599,72 @@ const commands = {
     },
     { default: "list" },
   ),
-  policy: routes(
-    BRIEFS.policy,
+  rules: routes(
+    BRIEFS.rules,
     {
-      list: command(
-        "Each agent wallet's policies and where they stand on chain",
-        policyFlags,
-        [],
-        policy.list,
-      ),
-      catalog: command(
-        "The apps and tokens a policy can name",
-        {
-          ...policyFlags,
-          chain: text("Only this chain: a name or an id", {
-            placeholder: "chain",
-          }),
-        },
-        [],
-        policy.catalog,
-      ),
+      list: command("Each agent wallet's rules", rulesFlags, [], rules.list),
       set: command(
-        "Add or replace one policy",
-        policyWrite,
-        [arg("Policy JSON or its file", "policy")],
-        policy.set,
+        "Set a limit, or whether a place asks you every time",
+        {
+          ...rulesFlags,
+          action: ruleAction,
+          market: text("Only in this market of the app", {
+            placeholder: "id",
+          }),
+          on: many("Only on this chain (repeatable; default: all)", "chain"),
+          name: text("Name an address", { placeholder: "name" }),
+          ask: yes("Ask me every time (--no-ask: run without asking)"),
+        },
+        [
+          arg("everywhere, other-apps, an app or an address", "place"),
+          arg("At most this much", "amount", true),
+          arg("Of this token", "token", true),
+          arg("Every transaction, day, week or in total", "per", true),
+        ],
+        rules.set,
+        {
+          fullDescription:
+            "aomi rules set everywhere 200 USDC week\naomi rules set aave 100 USDC week\naomi rules set aave --ask",
+        },
+      ),
+      raise: command(
+        "Change one limit's amount, as a trade over it names it",
+        rulesFlags,
+        [arg("Limit id", "limit-id"), arg("New amount", "amount")],
+        rules.raise,
       ),
       remove: command(
-        "Remove one policy",
-        policyWrite,
-        [arg("Policy id, or the start of one", "policy-id")],
-        policy.remove,
+        "Remove an app or address, or only its limits on a token",
+        { ...rulesFlags, action: ruleAction },
+        [
+          arg("everywhere, an app or an address", "place"),
+          arg("Only the limits on this token", "token", true),
+        ],
+        rules.remove,
       ),
-      mode: command(
-        "Allow only what policies list, or all they don't cap",
-        policyWrite,
-        [arg("whitelist or blacklist", "mode")],
-        policy.mode,
+      protection: command(
+        "Which chains check the rules, and where you sign for them",
+        rulesFlags,
+        [],
+        rules.protection,
       ),
-      authority: command(
-        "Who approves a change that loosens",
-        policyWrite,
-        [arg("self, or a linked wallet's address", "self|address")],
-        policy.authority,
-      ),
-      deploy: command(
-        "Put a policy on chain with the local signer",
-        policyEnforce,
-        [arg("Policy id, or the start of one", "policy-id")],
-        policy.deploy,
-      ),
-      undeploy: command(
-        "Take a policy off the chain with the local signer",
-        policyEnforce,
-        [arg("Policy id, or the start of one", "policy-id")],
-        policy.undeploy,
+      changes: command(
+        "What changed, and who changed it",
+        rulesFlags,
+        [],
+        rules.changes,
       ),
       approve: command(
-        "Approve a policy change waiting for you",
-        policyFlags,
+        "Save a rule change waiting for you",
+        rulesFlags,
         [arg("Change id", "change-id")],
-        policy.approve,
+        rules.approve,
       ),
       decline: command(
-        "Decline a policy change",
-        policyFlags,
+        "Reject a rule change",
+        rulesFlags,
         [arg("Change id", "change-id")],
-        policy.decline,
+        rules.decline,
       ),
     },
     { default: "list" },
@@ -688,7 +673,7 @@ const commands = {
     BRIEFS.tx,
     {
       list: command(
-        "What the thread left to sign or approve",
+        "What the thread left to sign",
         {
           ...json,
           ...conn,
@@ -704,7 +689,7 @@ const commands = {
         tx.review,
       ),
       approve: command(
-        "Approve a commit waiting for you",
+        "Sign a commit waiting for you with its agent wallet",
         {
           ...json,
           ...conn,
@@ -737,17 +722,6 @@ const commands = {
       ),
     },
     { default: "list" },
-  ),
-  guard: command(
-    BRIEFS.guard,
-    {
-      ...json,
-      ...conn,
-      account: yes("The account default"),
-      thread: text("This thread", { placeholder: "id" }),
-    },
-    [arg("strict, balanced or yolo", "mode", true)],
-    guard,
   ),
   library: routes(
     BRIEFS.library,
@@ -894,124 +868,131 @@ const commands = {
     },
     { default: "ops" },
   ),
-  build: routes(BRIEFS.build, {
-    guide: command(
-      "Print the guide an AI agent follows to build a package",
-      {},
-      [],
-      build.guide,
-    ),
-    init: command(
-      "Start a project and its first package",
-      {
-        ...json,
-        publisher: text("Your publisher slug", {
-          optional: false,
-          placeholder: "slug",
-        }),
-        name: text("The first package (default: the folder's name)", {
-          placeholder: "name",
-        }),
-      },
-      [arg("Project folder (default .)", "dir", true)],
-      build.init,
-    ),
-    manifest: command(
-      "List package folders or show the project manifest as JSON",
-      { ...json, root: rootFlag },
-      [],
-      build.manifest,
-    ),
-    new: routes("Add a package or an agent to the project", {
-      package: command(
-        "A text-only package under packages/",
-        { ...json, root: rootFlag },
-        [arg("Package name", "name")],
-        build.create("package"),
+  build: routes(
+    BRIEFS.build,
+    {
+      guide: command(
+        "Print the guide an AI agent follows to build a package",
+        {},
+        [],
+        build.guide,
       ),
-      agent: command(
-        "An agent with every package of the project",
-        { ...json, root: rootFlag },
-        [arg("Agent name", "name")],
-        build.create("agent"),
-      ),
-    }),
-    contracts: routes("A package's contracts", {
-      add: command(
-        "Add an ABI or IDL from Aomi's registry, or --file",
+      init: command(
+        "Start a project and its first package",
         {
           ...json,
-          ...conn,
-          chain: text("Chain word (base, solana) or decimal EVM id (8453)", {
-            parse: parseChain,
-            placeholder: "chain",
+          publisher: text("Your publisher slug", {
+            optional: false,
+            placeholder: "slug",
           }),
-          file: text("ABI or IDL JSON file", { placeholder: "path" }),
-          address: many("A deployment (repeatable)", "chain=address"),
-          root: rootFlag,
-          package: packageFlag,
+          name: text("The first package (default: the folder's name)", {
+            placeholder: "name",
+          }),
         },
-        [
-          arg("Label, [a-z0-9-]", "label"),
-          arg("Address or program id to look up", "address", true),
-        ],
-        build.addContract,
+        [arg("Project folder (default .)", "dir", true)],
+        build.init,
       ),
-    }),
-    tool: routes("A package's tools", {
-      add: command(
-        "Add a tool stub to src/lib.rs",
+      manifest: command(
+        "List package folders or show the project manifest as JSON",
+        { ...json, root: rootFlag },
+        [],
+        build.manifest,
+      ),
+      new: routes("Add a package or an agent to the project", {
+        package: command(
+          "A text-only package under packages/",
+          { ...json, root: rootFlag },
+          [arg("Package name", "name")],
+          build.create("package"),
+        ),
+        agent: command(
+          "An agent with every package of the project",
+          { ...json, root: rootFlag },
+          [arg("Agent name", "name")],
+          build.create("agent"),
+        ),
+      }),
+      contracts: routes("A package's contracts", {
+        add: command(
+          "Add an ABI or IDL from Aomi's registry, or --file",
+          {
+            ...json,
+            ...conn,
+            chain: text("Chain word (base, solana) or decimal EVM id (8453)", {
+              parse: parseChain,
+              placeholder: "chain",
+            }),
+            file: text("ABI or IDL JSON file", { placeholder: "path" }),
+            address: many("A deployment (repeatable)", "chain=address"),
+            root: rootFlag,
+            package: packageFlag,
+          },
+          [
+            arg("Label, [a-z0-9-]", "label"),
+            arg("Address or program id to look up", "address", true),
+          ],
+          build.addContract,
+        ),
+      }),
+      tool: routes("A package's tools", {
+        add: command(
+          "Add a tool stub to src/lib.rs",
+          { ...json, root: rootFlag, package: packageFlag },
+          [arg("Tool name, [a-z][a-z0-9_]*", "name")],
+          build.addTool,
+        ),
+      }),
+      gen: command(
+        "Write generated/ from the package's contracts",
         { ...json, root: rootFlag, package: packageFlag },
-        [arg("Tool name, [a-z][a-z0-9_]*", "name")],
-        build.addTool,
+        [],
+        build.gen,
       ),
-    }),
-    gen: command(
-      "Write generated/ from the package's contracts",
-      { ...json, root: rootFlag, package: packageFlag },
-      [],
-      build.gen,
-    ),
-    migrate: command(
-      "Convert a 1.x package or project (aomi.toml) to aomi.yaml",
-      {
-        ...json,
-        out: text("Write the converted copy here instead of in place", {
-          placeholder: "dir",
-        }),
-      },
-      [arg("Package or project folder (default .)", "dir", true)],
-      build.migrate,
-    ),
-    check: command(
-      "Check a package folder or bundle and show its version and provenance",
-      { ...json, wasm: text("Built component for a package folder", { placeholder: "path" }) },
-      [arg("Package folder or tar bundle (default .)", "path", true)],
-      build.check,
-    ),
-    doctor: command(
-      "Run publish's checks without building",
-      {
-        ...json,
-        root: rootFlag,
-        package: many("Only this package (repeatable)", "name"),
-      },
-      [],
-      build.doctor,
-    ),
-    test: command(
-      "Build each package and run its fixture cases in the sandbox",
-      {
-        ...json,
-        ...building,
-        root: rootFlag,
-        package: many("Only this package (repeatable)", "name"),
-        case: many("Only this fixture file stem (repeatable)", "stem"),
-      },
-      [],
-      build.test,
-    ),
-    record: command(
+      migrate: command(
+        "Convert a 1.x package or project (aomi.toml) to aomi.yaml",
+        {
+          ...json,
+          out: text("Write the converted copy here instead of in place", {
+            placeholder: "dir",
+          }),
+        },
+        [arg("Package or project folder (default .)", "dir", true)],
+        build.migrate,
+      ),
+      check: command(
+        "Check a package folder or bundle and show its version and provenance",
+        {
+          ...json,
+          wasm: text("Built component for a package folder", {
+            placeholder: "path",
+          }),
+        },
+        [arg("Package folder or tar bundle (default .)", "path", true)],
+        build.check,
+      ),
+      doctor: command(
+        "Run publish's checks without building",
+        {
+          ...json,
+          root: rootFlag,
+          package: many("Only this package (repeatable)", "name"),
+        },
+        [],
+        build.doctor,
+      ),
+      test: command(
+        "Build each package and run its fixture cases in the sandbox",
+        {
+          ...json,
+          ...building,
+          root: rootFlag,
+          package: many("Only this package (repeatable)", "name"),
+          case: many("Only this fixture file stem (repeatable)", "stem"),
+        },
+        [],
+        build.test,
+      ),
+      record: command(
         "Write a test case from one live tool call",
         {
           ...json,
@@ -1040,145 +1021,160 @@ const commands = {
         build.record,
       ),
       pack: command(
-      "Write each package's checked bundle",
-      {
-        ...json,
-        ...building,
-        root: rootFlag,
-        package: many("Only this package (repeatable)", "name"),
-        out: text("Folder for the bundles (default .)", {
-          placeholder: "dir",
-        }),
-      },
-      [],
-      build.pack,
-    ),
-    publish: command(
-      "Build and upload packages and agents",
-      {
-        ...builder,
-        ...building,
-        root: rootFlag,
-        package: many("Only this package (repeatable)", "name"),
-        agent: many("Only this agent (repeatable)", "name"),
-        list: yes("List each published package in the Library"),
-        promote: yes("Make each new release live"),
-      },
-      [],
-      release.publish,
-    ),
-    list: command(
-      "List a package in the public Library",
-      builder,
-      [arg("Package name", "package")],
-      (flags, name) => release.setListing(flags, name, true),
-    ),
-    unlist: command(
-      "Remove a package from the public Library",
-      builder,
-      [arg("Package name", "package")],
-      (flags, name) => release.setListing(flags, name, false),
-    ),
-    archive: command(
-      "Stop a package or agent; its name and releases stay yours",
-      builder,
-      [arg("package or agent", "kind"), arg("Name", "name")],
-      (flags, kind, name) => release.setArchived(flags, kind, name, true),
-    ),
-    restore: command(
-      "Bring back an archived package or agent",
-      builder,
-      [arg("package or agent", "kind"), arg("Name", "name")],
-      (flags, kind, name) => release.setArchived(flags, kind, name, false),
-    ),
-    sites: command(
-      "Show or replace the extra sites that may embed an agent",
-      { ...builder, clear: yes("Remove every extra site") },
-      { rest: arg("Agent name, then the sites' origins", "agent|site") },
-      release.sites,
-    ),
-    promote: command(
-      "Promote a package version or release, or an agent config",
-      { ...builder, keepLive: yes("Promote the package version without moving live") },
-      [
-        arg("Package name, or explicit kind (package or agent)", "package-or-kind"),
-        arg("Release number or version, or name after an explicit kind", "release-or-name"),
-        arg("Release number or package version after an explicit kind", "release", true),
-      ],
-      release.promote,
-    ),
-    rollback: command(
-      "Make an earlier release live",
-      builder,
-      [
-        arg("package or agent", "kind"),
-        arg("Name", "name"),
-        arg("Release to go back to (see releases)", "number"),
-      ],
-      release.promote,
-    ),
-    releases: command(
-      "A package's or agent's releases",
-      builder,
-      [arg("package or agent", "kind"), arg("Name", "name")],
-      release.releases,
-    ),
-    secret: routes("Builder secrets for a package", {
-      set: command(
-        "Set a builder secret's value (from stdin or a prompt)",
-        builder,
-        [arg("Package name", "package"), arg("Slot name", "slot")],
-        release.setSecret,
-      ),
-      clear: command(
-        "Remove a builder secret's value",
-        builder,
-        [arg("Package name", "package"), arg("Slot name", "slot")],
-        release.clearSecret,
-      ),
-      list: command(
-        "A package's secret slots and whether each is set",
-        builder,
-        [arg("Package name", "package")],
-        release.listSecrets,
-      ),
-    }),
-    whoami: command(
-      "Your publisher, what this key may do, your packages and agents",
-      builder,
-      [],
-      release.whoami,
-      {
-        fullDescription:
-          "Build identity; for your Chat sign-in use aomi whoami",
-      },
-    ),
-    codes: routes("Activation codes for a private package", {
-      create: command(
-        "Make a code (shown once)",
+        "Write each package's checked bundle",
         {
-          ...builder,
-          agent: text("Give the package to this agent too", {
-            placeholder: "publisher/name",
+          ...json,
+          ...building,
+          root: rootFlag,
+          package: many("Only this package (repeatable)", "name"),
+          out: text("Folder for the bundles (default .)", {
+            placeholder: "dir",
           }),
         },
-        [arg("Package", "package")],
-        release.createCode,
+        [],
+        build.pack,
+      ),
+      publish: command(
+        "Build and upload packages and agents",
+        {
+          ...builder,
+          ...building,
+          root: rootFlag,
+          package: many("Only this package (repeatable)", "name"),
+          agent: many("Only this agent (repeatable)", "name"),
+          list: yes("List each published package in the Library"),
+          promote: yes("Make each new release live"),
+        },
+        [],
+        release.publish,
       ),
       list: command(
-        "Codes and who holds them",
+        "List a package in the public Library",
         builder,
-        [arg("Package", "package")],
-        release.listCodes,
+        [arg("Package name", "package")],
+        (flags, name) => release.setListing(flags, name, true),
       ),
-      revoke: command(
-        "End a code for everyone who used it",
+      unlist: command(
+        "Remove a package from the public Library",
         builder,
-        [arg("Package", "package"), arg("Code id", "id")],
-        release.revokeCode,
+        [arg("Package name", "package")],
+        (flags, name) => release.setListing(flags, name, false),
       ),
-    }),
-  }, { hidden: ["rollback"] }),
+      archive: command(
+        "Stop a package or agent; its name and releases stay yours",
+        builder,
+        [arg("package or agent", "kind"), arg("Name", "name")],
+        (flags, kind, name) => release.setArchived(flags, kind, name, true),
+      ),
+      restore: command(
+        "Bring back an archived package or agent",
+        builder,
+        [arg("package or agent", "kind"), arg("Name", "name")],
+        (flags, kind, name) => release.setArchived(flags, kind, name, false),
+      ),
+      sites: command(
+        "Show or replace the extra sites that may embed an agent",
+        { ...builder, clear: yes("Remove every extra site") },
+        { rest: arg("Agent name, then the sites' origins", "agent|site") },
+        release.sites,
+      ),
+      promote: command(
+        "Promote a package version or release, or an agent config",
+        {
+          ...builder,
+          keepLive: yes("Promote the package version without moving live"),
+        },
+        [
+          arg(
+            "Package name, or explicit kind (package or agent)",
+            "package-or-kind",
+          ),
+          arg(
+            "Release number or version, or name after an explicit kind",
+            "release-or-name",
+          ),
+          arg(
+            "Release number or package version after an explicit kind",
+            "release",
+            true,
+          ),
+        ],
+        release.promote,
+      ),
+      rollback: command(
+        "Make an earlier release live",
+        builder,
+        [
+          arg("package or agent", "kind"),
+          arg("Name", "name"),
+          arg("Release to go back to (see releases)", "number"),
+        ],
+        release.promote,
+      ),
+      releases: command(
+        "A package's or agent's releases",
+        builder,
+        [arg("package or agent", "kind"), arg("Name", "name")],
+        release.releases,
+      ),
+      secret: routes("Builder secrets for a package", {
+        set: command(
+          "Set a builder secret's value (from stdin or a prompt)",
+          builder,
+          [arg("Package name", "package"), arg("Slot name", "slot")],
+          release.setSecret,
+        ),
+        clear: command(
+          "Remove a builder secret's value",
+          builder,
+          [arg("Package name", "package"), arg("Slot name", "slot")],
+          release.clearSecret,
+        ),
+        list: command(
+          "A package's secret slots and whether each is set",
+          builder,
+          [arg("Package name", "package")],
+          release.listSecrets,
+        ),
+      }),
+      whoami: command(
+        "Your publisher, what this key may do, your packages and agents",
+        builder,
+        [],
+        release.whoami,
+        {
+          fullDescription:
+            "Build identity; for your Chat sign-in use aomi whoami",
+        },
+      ),
+      codes: routes("Activation codes for a private package", {
+        create: command(
+          "Make a code (shown once)",
+          {
+            ...builder,
+            agent: text("Give the package to this agent too", {
+              placeholder: "publisher/name",
+            }),
+          },
+          [arg("Package", "package")],
+          release.createCode,
+        ),
+        list: command(
+          "Codes and who holds them",
+          builder,
+          [arg("Package", "package")],
+          release.listCodes,
+        ),
+        revoke: command(
+          "End a code for everyone who used it",
+          builder,
+          [arg("Package", "package"), arg("Code id", "id")],
+          release.revokeCode,
+        ),
+      }),
+    },
+    { hidden: ["rollback"] },
+  ),
   model: routes(
     BRIEFS.model,
     {
@@ -1289,7 +1285,7 @@ export const app = buildApplication(root, {
 const GROUPS: [string, (keyof typeof BRIEFS)[]][] = [
   ["CHAT", ["chat", "threads"]],
   ["ACCOUNT", ["login", "logout", "whoami", "account"]],
-  ["WALLETS & TRADES", ["wallets", "portfolio", "policy", "tx", "guard"]],
+  ["WALLETS & TRADES", ["wallets", "portfolio", "rules", "tx"]],
   ["AGENTS", ["library", "workflows", "pipeline"]],
   ["BUILD", ["build"]],
 ];

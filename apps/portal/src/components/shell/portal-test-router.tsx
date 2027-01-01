@@ -53,6 +53,7 @@ export async function mountPortal(Frame: ComponentType) {
         page("agent/$publisher/$name/{-$thread}"),
         page("chat/$thread"),
         page("portfolio"),
+        page("rules"),
         page("workflows/{-$tab}/{-$id}"),
       ]),
     ]),

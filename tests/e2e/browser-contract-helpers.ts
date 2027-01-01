@@ -5,6 +5,7 @@ import {
   walletChoice,
   type WalletFamily,
 } from "./hosted-wallet-fixture";
+import type { FakeTrade } from "./fake-backend/rules";
 import type { UpstreamRecord } from "./fake-backend/upstream";
 
 export type AccountSnapshot = {
@@ -85,21 +86,24 @@ export async function resetContractState(): Promise<void> {
   }
 }
 
-/** Seed a commit the fake backend serves at `/v1/commits/:ref` to its owner. */
+/** Seed a commit the fake backend serves at `/v1/commits/:ref` to its owner. One
+ * with a `trade` is judged by the owner's rules; answers whether it still waits. */
 export async function seedCommit(
   ref: string,
   owner: string,
   view: unknown,
-): Promise<void> {
+  trade?: FakeTrade,
+): Promise<"waiting" | "confirmed"> {
   const response = await fetch(
     `${requiredOrigin("BROWSER_CONTRACT_UPSTREAM_URL")}/__commits`,
     {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ ref, owner, view }),
+      body: JSON.stringify({ ref, owner, view, trade }),
     },
   );
   if (!response.ok) throw new Error(`Commit seed failed: ${response.status}`);
+  return ((await response.json()) as { state: "waiting" | "confirmed" }).state;
 }
 
 export async function upstreamRecords(): Promise<UpstreamRecord[]> {
@@ -124,8 +128,10 @@ export async function signInThroughUi(
     pageOrigin: string;
     challengeOrigin: string;
     privateKeys?: string[];
+    rabbyPrivateKey?: string;
     svmSecretKey?: string;
     rejectSignatures?: boolean;
+    fakeProtection?: boolean;
     navigate?: boolean;
     /** Page to open first; the portal root unless set. */
     path?: string;
@@ -137,8 +143,10 @@ export async function signInThroughUi(
     family: input.family,
     pageOrigin: input.pageOrigin,
     evmPrivateKeys: input.privateKeys,
+    rabbyPrivateKey: input.rabbyPrivateKey,
     svmSecretKey: input.svmSecretKey,
     rejectSignatures: input.rejectSignatures,
+    fakeProtection: input.fakeProtection,
   });
   if (input.navigate !== false) {
     await page.goto(`${input.pageOrigin}${input.path ?? ""}`, {

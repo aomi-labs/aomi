@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { OPERATION_SCOPE, OWNER_SESSION, PORTAL_SESSION, ROUTES, resourcesFor } from "../packages/account/src/policy";
+import { OPERATION_SCOPE, OWNER_SESSION, OWNER_SIGNATURE, PORTAL_SESSION, ROUTES, resourcesFor } from "../packages/account/src/policy";
 
 type Operation = {
   tool: string;
@@ -42,7 +42,7 @@ const rows = ROUTES.flatMap((r) => {
   if (!r.on || r.to === "mcp") return [];
   const methods = Object.entries(r.methods).flatMap(([method, need]) => {
     const scope = typeof need === "string" ? need : need.oauthScope;
-    return scope && !["public", PORTAL_SESSION, OWNER_SESSION, OPERATION_SCOPE].includes(scope) ? [`${method}: ${JSON.stringify(scope)}`] : [];
+    return scope && !["public", PORTAL_SESSION, OWNER_SESSION, OWNER_SIGNATURE, OPERATION_SCOPE].includes(scope) ? [`${method}: ${JSON.stringify(scope)}`] : [];
   });
   const { GET } = r.methods;
   const open = typeof GET === "object" && Boolean(GET.anonymous);

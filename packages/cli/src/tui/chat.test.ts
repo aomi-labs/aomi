@@ -93,7 +93,6 @@ vi.mock("../context", () => ({
   ) => ({ sessionId: options.thread }),
 }));
 vi.mock("../commands/account", () => ({ signIn: vi.fn() }));
-vi.mock("../commands/guard", () => ({ guardMode: vi.fn() }));
 vi.mock("../commands/packages", () => ({
   keeps: (row: { id: string }, filter: { search: string }) =>
     row.id.includes(filter.search),
@@ -220,7 +219,7 @@ describe("a commit that waits for you", () => {
         findings: [],
         limitations: [{ message: "The spender is not known" }],
       },
-      decision: { eligibility: "eligible", bypassedFindingIds: [] },
+      decision: { eligibility: "eligible" },
       authority: { eligibility: "eligible" },
     },
   });
@@ -331,13 +330,13 @@ describe("a commit that waits for you", () => {
     expect(drawn()).toContain("00bb, amount: 2000000)");
     expect(drawn()).not.toContain("to: wallet");
     expect(drawn()).toContain("- send 2 USDC [2K (0x833589fCD6eDb6E08f4c");
-    expect(drawn()).toContain("Partly covered: The spender is not known");
+    expect(drawn()).toContain("Partial coverage: The spender is not known");
     await close();
   });
 
   it.each([
     ["s", "sign", "Sign", {}, review()],
-    ["a", "approve", "Approve", parked, hosted()],
+    ["s", "approve", "Sign", parked, hosted()],
     ["r", "reject", "Reject", {}, review()],
     ["r", "reject", "Reject", parked, hosted()],
   ])(
@@ -372,10 +371,10 @@ describe("a commit that waits for you", () => {
   it("says one decision is for the whole batch", async () => {
     const batch = { ordered_commit_ids: ["c1", "c2"] };
     const { drawn, close } = await open({ ...parked, batch }, hosted(2));
-    expect(drawn()).toContain("Approve all 2");
+    expect(drawn()).toContain("Sign all 2");
     expect(drawn()).toContain("2. Pay");
-    screen.input!("a");
-    expect(screen.list!.items[1]).toMatchObject({ label: "Approve all 2" });
+    screen.input!("s");
+    expect(screen.list!.items[1]).toMatchObject({ label: "Sign all 2" });
     await close();
   });
 
@@ -398,6 +397,25 @@ describe("a commit that waits for you", () => {
     expect(drawn()).not.toMatch(/Reject|s.{0,20} Sign\b/);
     for (const key of ["a", "s", "r", "d"])
       expect(screen.input!(key)).toBeUndefined();
+    expect(screen.list).toBeUndefined();
+    await close();
+  });
+
+  it("leaves a trade only the owner's own wallet signs to its page", async () => {
+    const rules = {
+      verdict: "owner",
+      revision: 3,
+      title: "Morpho isn't in your apps",
+      coverage: "full",
+      reasons: [],
+      access: [],
+      checks: [],
+    };
+    const { drawn, close } = await open({ ...parked, rules }, hosted(1));
+    expect(drawn()).toContain("Reject");
+    expect(drawn()).toContain("Open sign page");
+    expect(drawn()).not.toContain("Sign once");
+    expect(screen.input!("s")).toBeUndefined();
     expect(screen.list).toBeUndefined();
     await close();
   });
@@ -486,7 +504,6 @@ describe("packages and agents", () => {
       auth: { mode: "account" },
       account: {
         packages: store,
-        guard: { get: async () => ({ mode: "balanced" }) },
         wallets: { list: async () => [] },
         credits: { get: async () => null },
       },

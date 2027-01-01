@@ -17,7 +17,7 @@ import { SearchField } from "./search-field";
  * The one line under a page's title: its tabs at the left, its tools at the
  * right. It stays in reach while a long list scrolls; the bleed covers the
  * rows' hover fill, which hangs outside the column. On a phone the tools take
- * their own line.
+ * their own line. It paints the page's colour, or the dialog's inside one.
  */
 export function PageBar({
   tabs,
@@ -34,7 +34,7 @@ export function PageBar({
   children?: ReactNode;
 }) {
   return (
-    <div className="bg-aomi-bg @container sticky top-0 z-10 -mx-2 px-2">
+    <div className="@container sticky top-0 z-10 -mx-2 bg-[var(--aomi-surface-under,var(--aomi-bg))] px-2">
       <div className="@xl:border-aomi-border flex flex-wrap items-stretch @xl:min-h-11 @xl:flex-nowrap @xl:items-center @xl:gap-x-1 @xl:border-b">
         {tabs ? (
           <div

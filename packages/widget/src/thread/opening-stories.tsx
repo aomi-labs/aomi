@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { useThread, useThreadRuntime } from "@assistant-ui/react";
 import { useGuestQuestion } from "@/composer/guest-questions";
 import { useCapabilityComposer } from "@/composer/capability-composer/provider";
-import { useThreadSafety } from "@/controls/safety-select";
 import { useComposerControl } from "@/frame/aomi-frame";
 import { GuidedChoice, GuidedStories } from "@/frame/guided";
 import { HELP } from "@/frame/guided-rates";
@@ -83,23 +82,16 @@ export function OpeningStories({
   const thread = useThreadRuntime();
   const { hostError } = useCapabilityComposer();
   const { sendDisabled } = useComposerControl();
-  const safety = useThreadSafety();
   const busy = useThread(
     (thread) => thread.isDisabled || thread.isLoading || thread.isRunning,
   );
   const first = useThread((state) => state.messages.length === 0);
   const [sent, setSent] = useState(false);
-  const disabled = Boolean(
-    busy || sendDisabled || safety?.busy || hostError || sent,
-  );
+  const disabled = Boolean(busy || sendDisabled || hostError || sent);
 
-  async function send(story: Story, answer?: string) {
+  function send(story: Story, answer?: string) {
     if (disabled) return;
     setSent(true);
-    if (safety?.hasHeld() && !(await safety.commitHeld())) {
-      setSent(false);
-      return;
-    }
     onboarding.onSuggestion?.();
     const text = ideaMessage(story);
     thread.append({
@@ -139,10 +131,7 @@ export function OpeningStories({
           ]}
           disabled={disabled}
           onPick={(choice) =>
-            void send(
-              story,
-              choice === "help" ? HELP_REQUEST : `My view: ${choice}`,
-            )
+            send(story, choice === "help" ? HELP_REQUEST : `My view: ${choice}`)
           }
         >
           <p>
@@ -153,9 +142,7 @@ export function OpeningStories({
         <div className="my-3 flex gap-2">
           <AomiButton
             disabled={disabled}
-            onClick={() =>
-              void send(story, "Skip my view. Just show me the facts.")
-            }
+            onClick={() => send(story, "Skip my view. Just show me the facts.")}
           >
             Skip
           </AomiButton>
@@ -186,7 +173,7 @@ export function OpeningStories({
           if (!filled) return guest?.pick(story.prompt);
           onIndex(at);
           if (first && viewQuestion(story)) select(story);
-          else void send(story);
+          else send(story);
         }}
       />
     </section>

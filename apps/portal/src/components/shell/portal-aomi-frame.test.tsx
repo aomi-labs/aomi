@@ -896,12 +896,12 @@ describe("PortalAomiFrame account bootstrap", () => {
     await show();
 
     await act(async () => {
-      settingsOpenRequest.current?.("policy");
+      settingsOpenRequest.current?.("connections");
     });
 
     expect(screen.getByTestId("settings-modal")).toHaveAttribute(
       "data-tab",
-      "policy",
+      "connections",
     );
   });
 

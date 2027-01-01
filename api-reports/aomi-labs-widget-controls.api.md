@@ -125,7 +125,7 @@ export function formatCount(count: Value): string;
 export const formatCredits: (credits: Value) => string;
 
 // @public
-export function formatDate(at: At): string;
+export function formatDate(at: At, today?: Date): string;
 
 // @public
 export const formatDateTime: (at: At) => string;
@@ -414,6 +414,9 @@ export const STATES: {
     signing: {
         label: string;
     };
+    retrying: {
+        label: string;
+    };
     confirming: {
         label: string;
     };
@@ -459,6 +462,9 @@ export function Switch(input: Omit<ComponentProps<"button">, "onChange"> & {
     checked: boolean;
     onCheckedChange: (checked: boolean) => void;
 }): JSX.Element;
+
+// @public
+export function timeUntil(unixSeconds: number, now?: number): string | null;
 
 export { tokenChainLabel }
 

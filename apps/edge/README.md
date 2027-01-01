@@ -40,7 +40,7 @@ venue-specific URL.
   - `@aomi-labs/account/policy`: shared session capabilities, OAuth resource
     policies and the one `authorize` check.
   - `routes.ts`: the route table. `/v1/agent/**`, `/v1/pipeline/**`,
-    `/v1/account/{packages,transaction-safety,credits,statement}`, the account's
+    `/v1/account/{packages,credits,statement}`, the account's
     wallets, agent wallets, ask modes and platform links (`/v1/account/{wallets,
 agent-wallets,pause-all,connection-settings,connections/:key/wallets,
 link}`), thread-less commits (`/v1/commits/:ref/**`), the agent, pipeline

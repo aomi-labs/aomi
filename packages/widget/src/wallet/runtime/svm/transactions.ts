@@ -12,7 +12,7 @@ import {
 } from "@solana/web3.js";
 import { DEFAULT_SVM_CLUSTER } from "@/wallet/catalog/svm-networks";
 import type { AomiWalletKit } from "@/wallet/types";
-import { requestSignature, signingFailure } from "./signing-errors";
+import { NO_V1, requestSignature, signingFailure } from "./signing-errors";
 import type { SafeSvmWalletState } from "./wallet-runtime";
 
 export function decodeBase64(value: string): Uint8Array {
@@ -123,7 +123,7 @@ export function extractPayerSignature(
 async function signV1(wallet: SafeSvmWalletState, txs: Uint8Array[]) {
   const sign = wallet.signV1Transactions;
   if (!sign) {
-    throw new Error("The connected SVM wallet cannot sign v1 transactions.");
+    throw new Error(NO_V1);
   }
   const signed = await requestSignature(() => sign(txs));
   if (signed.length !== txs.length) throw signingFailure("signature");

@@ -15,7 +15,10 @@ import {
   isAomiError,
   isMessageCommit,
   isTerminalCommit,
+  isWalletAttemptUnanswered,
   normalizeSolanaCluster,
+  commitReason,
+  isAomiSigning,
   projectCommitLifecycle,
   verifiedMessageAction,
   type AomiAccountConnection,
@@ -27,7 +30,7 @@ import { useDisplayQuery } from "@aomi-labs/react";
 import { AomiButton, aomiButton } from "@/ui/aomi/button";
 import { SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
 import { SheetStack } from "@/ui/aomi/sheet-stack";
-import { BrandMark } from "@/wallet/picker/sheet-parts";
+import { SwitchTo } from "@/sidebar/activity/signer-switch";
 import { useAomiWalletKit } from "@/wallet/context";
 import { walletKey } from "@/wallet/wallet-utils";
 import { useCommitCapabilities } from "@/wallet/use-action-capabilities";
@@ -54,7 +57,7 @@ import {
   Settlement,
   walletAsked,
 } from "./settlement";
-import { sharedNetwork } from "@/sidebar/activity/transactions";
+import { sharedNetwork, signingState } from "@/sidebar/activity/transactions";
 import { SectionHeader } from "@/ui/aomi/section-header";
 import { ago, plural } from "@/lib/format";
 import { STATES } from "@/ui/aomi/states";
@@ -118,16 +121,19 @@ export type CommitSignPanelProps = {
 /**
  * The sign page's sheet for one commit: the review, then a tick, an expiry
  * or a refusal. Asks for exactly the commit's signer, then signs through the
- * handle; an agent-wallet commit only needs Approve.
+ * handle; an agent-wallet commit only needs its owner's yes.
  */
 export function CommitSignPanel({
   handle,
   onClose,
   embedded,
   checkWallet = false,
+  expired = false,
   syncing = false,
 }: CommitSignPanelProps & {
   embedded?: boolean;
+  /** Its time is over: only what the wallet did still counts. */
+  expired?: boolean;
   checkWallet?: boolean;
   syncing?: boolean;
 }) {
@@ -242,10 +248,10 @@ export function CommitSignPanel({
     }
   };
 
-  // One Send covers the whole batch, as in the sidebar: each later member
+  // One click covers the whole batch, as in the sidebar: each later member
   // goes out once the one before it lands, against its own version and the
-  // review digest it had when Send was clicked. A member whose review is
-  // missing or changed stops the batch for another Send.
+  // review digest it had at that click. A member whose review is
+  // missing or changed stops the batch for another click.
   const [sending, setSending] = useState(false);
   const sent = useRef(new Set<string>());
   const approved = useRef(new Map<string, string | undefined>());
@@ -311,7 +317,14 @@ export function CommitSignPanel({
         {review && !unavailable ? (
           <>
             <SectionHeader
-              title={checking ? "Wallet status" : STATES.toSign.label}
+              title={
+                checking
+                  ? "Wallet status"
+                  : (isAomiSigning(view) && view.approval?.state !== "approved"
+                      ? signingState([{ commit: view }])
+                      : STATES.toSign
+                    ).label
+              }
               count={toSign.length}
               className="mb-2.5"
             />
@@ -348,33 +361,35 @@ export function CommitSignPanel({
               )
             }
             approveDisabled={(!canSign && !checking) || syncing}
-            rejectDisabled={syncing || checking}
+            rejectDisabled={
+              syncing ||
+              (checking &&
+                (expired ||
+                  !isWalletAttemptUnanswered(view, leg.recoveryRecord)))
+            }
             pendingLabel={checking ? "Checking…" : undefined}
             approveLabel={
               checking
                 ? "Check status"
                 : !message && remaining > 0 && remaining < handle.batch.length
                   ? remaining === 1
-                    ? "Send transaction"
-                    : `Send ${remaining} transactions`
+                    ? "Sign transaction"
+                    : `Sign ${remaining} transactions`
                   : undefined
             }
             connect={
               awaitingWallet && !checking && !connected
                 ? {
-                    label: (
+                    label: signerRow ? (
+                      // A wallet the account already has is only switched to.
+                      <SwitchTo row={signerRow} />
+                    ) : (
                       <>
-                        {signerRow?.brand ? (
-                          <BrandMark brand={signerRow.brand} size={16} />
-                        ) : (
-                          <WalletIcon />
-                        )}
-                        {/* A wallet the account already has is only switched to. */}
-                        {signerRow
-                          ? `Use ${signerRow.brand ?? "this wallet"}`
-                          : "Connect wallet"}
+                        <WalletIcon />
+                        Connect wallet
                       </>
                     ),
+                    variant: "primary",
                     disabled: busy || (!signerRow && !wallet.canConnect),
                     onClick: () =>
                       void run(async () => {
@@ -576,7 +591,10 @@ export function CommitSignPanel({
       </>,
     );
   if (terminal) {
-    const refused = refusedSigned(settled.failed?.failure_code);
+    const why =
+      !settled.failed?.transaction_id &&
+      commitReason(settled.failed?.failure_code);
+    const refused = refusedSigned(settled.failed?.failure_code) || why;
     const failed = !message && settled.failed?.state === "failed";
     return done(
       landed.length

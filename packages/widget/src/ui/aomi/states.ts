@@ -13,6 +13,8 @@ export const STATES = {
   toSign: { label: "To sign", tone: "warning" },
   /** The wallet is open, or Aomi signs. */
   signing: { label: "Signing…" },
+  /** Aomi was refused and goes on by itself; nobody has to do anything. */
+  retrying: { label: "Trying again" },
   /** It is out, but not final. */
   confirming: { label: "Confirming" },
   /** A transaction landed. */

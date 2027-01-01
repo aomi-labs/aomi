@@ -10,11 +10,13 @@ import {
   AOMI_CANONICAL_USER_CLAIM,
   AOMI_GRANT_BUDGET_CLAIM,
   AOMI_PRINCIPAL_CLASS_CLAIM,
+  grantDenial,
   guestScopesFor,
   OFFLINE_ACCESS_SCOPE,
   OPERATION_SCOPE,
   type GrantBudget,
   OWNER_SESSION,
+  OWNER_SIGNATURE,
   PORTAL_SESSION,
   scopesOn as heldScopes,
   type Need,
@@ -89,7 +91,10 @@ export async function resolvePrincipal(
 ): Promise<Principal> {
   if (hasWidgetSessionBearer(request)) return widgetPrincipal(request);
   if (isOAuthCredential(request)) {
-    if (!("resource" in need)) throw new PrincipalError(401, "invalid_token");
+    if (!("resource" in need)) {
+      const { status, code } = grantDenial(need.capability);
+      throw new PrincipalError(status, code);
+    }
     return oauthRequestPrincipal(request, need.resource, need.scopes, ctx);
   }
   const kind = request.headers.has("authorization") ? "session_bearer" : "cookie";
@@ -412,6 +417,7 @@ export function needOf(
   if (requirement === OPERATION_SCOPE) return { resource: resource!, scopes: [] };
   if (requirement === PORTAL_SESSION) return { capability: "portal_session" };
   if (requirement === OWNER_SESSION) return { capability: "owner_session" };
+  if (requirement === OWNER_SIGNATURE) return { capability: "owner_signature" };
   if (typeof requirement !== "string") {
     // Fuzzer setup accepts Agent grants; browser and widget sessions retain
     // their existing capability policy, including each route's guest access.

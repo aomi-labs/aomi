@@ -78,11 +78,6 @@ import { AomiMark } from "@/ui/aomi-mark";
 import { AssistantMessageRow } from "./assistant-message-row";
 import { ActivitySidebar } from "@/sidebar/activity/activity-sidebar";
 import { ModelSelect } from "@/controls/model-select";
-import {
-  SafetySelect,
-  ThreadSafetyProvider,
-  useThreadSafety,
-} from "@/controls/safety-select";
 import { ApiKeyInput } from "@/controls/api-key-input";
 import { NetworkSelect } from "@/controls/network-select";
 import { ConnectButton } from "@/wallet/connect-button";
@@ -205,56 +200,52 @@ const ThreadBody = memo(function ThreadBody({
       routing={controlBarProps.routing}
       initialAgentTag={controlBarProps.initialAgentTag}
     >
-      <ThreadSafetyProvider
-        enabled={composerControl.enabled && !controlBarProps.hideSafety}
-      >
-        <TraceAttributionProvider>
-          <LazyMotion features={domMax}>
-            <MotionConfig reducedMotion="user">
-              <ThreadPrimitive.Root
-                data-restoring={restoring || undefined}
-                className="aui-root aui-thread-root bg-aomi-bg text-aomi-fg @container relative flex h-full flex-col data-[restoring]:[&_.animate-in]:animate-none"
-                style={{
-                  ["--thread-max-width" as string]: "45rem",
-                }}
-              >
-                <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden @[900px]:flex-row">
-                  <div
-                    className={cn(
-                      onboarding && "aomi-guided-page",
-                      "aui-chat-column flex min-h-0 max-w-full min-w-0 flex-1 flex-col @[900px]:ml-auto @[900px]:max-w-[var(--activity-chat-max-width,100%)]",
-                    )}
-                  >
-                    {onboarding ? (
-                      <GuestQuestionProvider>
-                        <PagedTranscript
-                          viewportProps={viewportProps}
-                          onboarding={onboarding}
-                          questionRef={setQuestionSlot}
-                        >
-                          {footer}
-                        </PagedTranscript>
-                      </GuestQuestionProvider>
-                    ) : (
-                      <>
-                        <ThreadPrimitive.Viewport
-                          {...viewportProps}
-                          data-testid={testIds.messageList}
-                          className="aui-thread-viewport relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-4 pt-2 md:px-6"
-                        >
-                          <Transcript />
-                        </ThreadPrimitive.Viewport>
+      <TraceAttributionProvider>
+        <LazyMotion features={domMax}>
+          <MotionConfig reducedMotion="user">
+            <ThreadPrimitive.Root
+              data-restoring={restoring || undefined}
+              className="aui-root aui-thread-root bg-aomi-bg text-aomi-fg @container relative flex h-full flex-col data-[restoring]:[&_.animate-in]:animate-none"
+              style={{
+                ["--thread-max-width" as string]: "45rem",
+              }}
+            >
+              <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden @[900px]:flex-row">
+                <div
+                  className={cn(
+                    onboarding && "aomi-guided-page",
+                    "aui-chat-column flex min-h-0 max-w-full min-w-0 flex-1 flex-col @[900px]:ml-auto @[900px]:max-w-[var(--activity-chat-max-width,100%)]",
+                  )}
+                >
+                  {onboarding ? (
+                    <GuestQuestionProvider>
+                      <PagedTranscript
+                        viewportProps={viewportProps}
+                        onboarding={onboarding}
+                        questionRef={setQuestionSlot}
+                      >
                         {footer}
-                      </>
-                    )}
-                  </div>
-                  {hasRuntime && !onboarding && <ThreadActivity />}
+                      </PagedTranscript>
+                    </GuestQuestionProvider>
+                  ) : (
+                    <>
+                      <ThreadPrimitive.Viewport
+                        {...viewportProps}
+                        data-testid={testIds.messageList}
+                        className="aui-thread-viewport relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-4 pt-2 md:px-6"
+                      >
+                        <Transcript />
+                      </ThreadPrimitive.Viewport>
+                      {footer}
+                    </>
+                  )}
                 </div>
-              </ThreadPrimitive.Root>
-            </MotionConfig>
-          </LazyMotion>
-        </TraceAttributionProvider>
-      </ThreadSafetyProvider>
+                {hasRuntime && !onboarding && <ThreadActivity />}
+              </div>
+            </ThreadPrimitive.Root>
+          </MotionConfig>
+        </LazyMotion>
+      </TraceAttributionProvider>
     </CapabilityComposerProvider>
   );
 });
@@ -267,10 +258,7 @@ const ThreadActivity = memo(ActivitySidebar);
 function FollowUpGate({ children }: { children: React.ReactNode }) {
   const { sendDisabled, opening } = useComposerControl();
   const { hostError } = useCapabilityComposer();
-  const safety = useThreadSafety();
-  const blocked = Boolean(
-    sendDisabled || opening || hostError || (safety?.pending && safety.busy),
-  );
+  const blocked = Boolean(sendDisabled || opening || hostError);
   return (
     <ReplySendBlocked.Provider value={blocked}>
       {children}
@@ -311,7 +299,6 @@ function PagedTranscript({
   const runtime = useOptionalAomiRuntime();
   const messages = useThread((state) => state.messages);
   const loading = useThread((state) => state.isLoading);
-  const safety = useThreadSafety();
   const pages = useMemo(
     () => conversationPages(messages, runtime?.events ?? []),
     [messages, runtime?.events],
@@ -439,7 +426,6 @@ function PagedTranscript({
             <button
               type="button"
               aria-label="Back"
-              disabled={!index && safety?.busy}
               onClick={() =>
                 index ? select(index - 1) : setPreview(undefined)
               }
@@ -731,7 +717,6 @@ const ThreadSuggestions: FC = () => {
   const composerRuntime = useComposerRuntime();
   const { hintsEnabled, selectedAgent } = useCapabilityComposer();
   const { sendDisabled, suggestions } = useComposerControl();
-  const safety = useThreadSafety();
   // The default prompts are Aomi's own; a chat's fixed agent may do none of them.
   const fixed = !hintsEnabled && selectedAgent;
   if (suggestions?.length === 0 || (!suggestions && fixed)) return null;
@@ -841,15 +826,7 @@ const ThreadSuggestions: FC = () => {
                     send
                     asChild
                     onClick={(event) => {
-                      if (sendDisabled) return event.preventDefault();
-                      // A held safety level must be saved before turn one.
-                      if (!safety?.hasHeld()) return;
-                      event.preventDefault();
-                      void safety.commitHeld().then((saved) => {
-                        if (!saved) return;
-                        composerRuntime.setText(suggestedAction.action);
-                        composerRuntime.send();
-                      });
+                      if (sendDisabled) event.preventDefault();
                     }}
                   >
                     <button
@@ -882,25 +859,12 @@ const ThreadSuggestions: FC = () => {
 const ComposerBox: FC<{ placeholder: string }> = ({ placeholder }) => {
   const { prepareSubmit, mentions } = useCapabilityComposer();
   const { sendDisabled, placeholder: hostPlaceholder } = useComposerControl();
-  const safety = useThreadSafety();
   const guest = useGuestQuestion();
-  const committing = useRef(false);
   const submit = (event: FormEvent<HTMLFormElement>) => {
     if (sendDisabled) return event.preventDefault();
     guest?.guard(event);
     if (event.defaultPrevented) return;
     prepareSubmit(event);
-    if (event.defaultPrevented || !safety?.hasHeld()) return;
-    // Save a new chat's held safety level first so turn one runs under it.
-    event.preventDefault();
-    // Another Enter during that save waits for it; only the first resubmits.
-    if (committing.current) return;
-    committing.current = true;
-    const form = event.currentTarget;
-    void safety.commitHeld().then((saved) => {
-      committing.current = false;
-      if (saved) form.requestSubmit();
-    });
   };
   const box = (
     <div className="border-aomi-border bg-aomi-well rounded-card shadow-lift duration-base ease-aomi focus-within:shadow-popover relative flex w-full flex-col border transition-shadow">
@@ -941,7 +905,6 @@ const ComposerBox: FC<{ placeholder: string }> = ({ placeholder }) => {
                 )}
               />
               <ComposerAction reply={reply} />
-              <ComposerSafetyStatus />
             </ComposerPrimitive.Root>
           );
         }}
@@ -951,19 +914,17 @@ const ComposerBox: FC<{ placeholder: string }> = ({ placeholder }) => {
   return guest ? <GuestComposer>{box}</GuestComposer> : box;
 };
 
-// The send button follows text, running and safety state on every turn; the
+// The send button follows text and running state on every turn; the
 // controls beside it read their own state, so those renders skip them.
 const ComposerControls = memo(function ComposerControls({
   hideNetwork,
   hideModel,
-  hideSafety,
   hideWallet,
   hideApiKey,
   agent,
 }: {
   hideNetwork: boolean;
   hideModel: boolean;
-  hideSafety: boolean;
   hideWallet: boolean;
   hideApiKey: boolean;
   agent?: ComponentProps<typeof AgentIndicator>["agent"];
@@ -974,7 +935,6 @@ const ComposerControls = memo(function ComposerControls({
       {!hideNetwork && <NetworkSelect />}
       <CapabilityPickerButton />
       {!hideModel && <ModelSelect />}
-      {!hideSafety && <SafetySelect />}
       {!hideWallet && <ConnectButton />}
       {!hideApiKey && <ApiKeyInput />}
     </div>
@@ -982,28 +942,6 @@ const ComposerControls = memo(function ComposerControls({
 });
 
 const ComposerInput = memo(CapabilityMentionInput);
-
-/** Pending save of a held safety level, or why the first send was blocked. */
-const ComposerSafetyStatus: FC = () => {
-  const safety = useThreadSafety();
-  if (!safety || safety.started) return null;
-  if (safety.pending && safety.busy)
-    return (
-      <p role="status" className="text-aomi-muted type-meta px-4 pb-3">
-        Setting this chat&apos;s safety level…
-      </p>
-    );
-  if (safety.pending && safety.error)
-    return (
-      <p
-        role="alert"
-        className="text-aomi-danger type-meta px-4 pb-3 break-words"
-      >
-        {safety.error}
-      </p>
-    );
-  return null;
-};
 
 const Composer: FC = () => {
   const onboarding = useOnboarding();
@@ -1054,13 +992,10 @@ const ComposerAction: FC<{ reply?: QuestionReply }> = ({ reply }) => {
   const aomiRuntime = useOptionalAomiRuntime();
   const controlBarProps = composerControl.controlBarProps ?? {};
   const hideModel = controlBarProps.hideModel ?? false;
-  const hideSafety = controlBarProps.hideSafety ?? false;
   const hideApiKey = controlBarProps.hideApiKey ?? false;
   const hideWallet = controlBarProps.hideWallet ?? true;
   const hideNetwork = controlBarProps.hideNetwork ?? false;
   const { hostError, selectedAgent } = useCapabilityComposer();
-  const safety = useThreadSafety();
-  const committingSafety = Boolean(safety?.pending && safety.busy);
   const running = useThread((thread) => thread.isRunning);
   const threadRuntime = useThreadRuntime();
   const isNew = useGuestQuestion()?.isNew;
@@ -1085,7 +1020,6 @@ const ComposerAction: FC<{ reply?: QuestionReply }> = ({ reply }) => {
         <ComposerControls
           hideNetwork={hideNetwork}
           hideModel={hideModel}
-          hideSafety={hideSafety}
           hideWallet={hideWallet}
           hideApiKey={hideApiKey}
           agent={selectedAgent ?? undefined}
@@ -1111,7 +1045,6 @@ const ComposerAction: FC<{ reply?: QuestionReply }> = ({ reply }) => {
                   : answering === false ||
                     !canSend ||
                     Boolean(hostError) ||
-                    committingSafety ||
                     Boolean(composerControl.sendDisabled)
             }
             {...(answer && { "aria-label": "Submit answer" })}

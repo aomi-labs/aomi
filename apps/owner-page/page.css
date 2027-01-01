@@ -1,0 +1,243 @@
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#fdfcfb, #161514);
+  --card: light-dark(#ffffff, #1e1d1c);
+  --ink: light-dark(#1c1a1e, #f3f1ef);
+  --quiet: light-dark(#635d62, #aaa4a6);
+  --line: light-dark(#e2dfdc, #35322f);
+  --fill: light-dark(#f1efec, #2b2927);
+  --danger: light-dark(#93283b, #f0909f);
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+body {
+  background: var(--page);
+  color: var(--ink);
+  font:
+    400 14px/1.5 ui-sans-serif,
+    system-ui,
+    sans-serif;
+}
+main {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: min(100%, 560px);
+  margin-inline: auto;
+  padding: 32px 28px;
+}
+h1 {
+  font:
+    400 30px/1.15 ui-serif,
+    Georgia,
+    serif;
+}
+h2 {
+  color: var(--quiet);
+  font-size: 13px;
+  font-weight: 400;
+}
+section > h2,
+.head {
+  margin-bottom: 8px;
+}
+.head {
+  display: flex;
+  justify-content: space-between;
+}
+[hidden] {
+  display: none !important;
+}
+.quiet {
+  color: var(--quiet);
+  font-size: 13px;
+}
+#said:not(:empty),
+#add {
+  margin-top: 8px;
+}
+#add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.notes {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 0;
+  list-style: none;
+}
+.notes:empty {
+  display: none;
+}
+.card {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+}
+.card > li {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+}
+.card > li + li {
+  border-top: 1px solid var(--line);
+}
+.card img {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+}
+.name {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.address {
+  font-family: ui-monospace, monospace;
+}
+.side {
+  margin-left: auto;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.end {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 12px 16px;
+}
+.end > div {
+  flex: 1;
+}
+.end h2 {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+}
+button {
+  flex-shrink: 0;
+  height: 28px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: var(--fill);
+  color: inherit;
+  padding-inline: 13px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.danger {
+  border-color: currentColor;
+  background: none;
+  color: var(--danger);
+}
+.link {
+  height: auto;
+  background: none;
+  padding: 0;
+  color: var(--ink);
+}
+.primary {
+  background: var(--ink);
+  color: var(--page);
+}
+.danger-text {
+  color: var(--danger);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+input,
+select {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--fill);
+  color: inherit;
+  padding-inline: 12px;
+  font: inherit;
+}
+#add input {
+  height: 28px;
+  font-size: 13px;
+}
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid currentColor;
+}
+dialog {
+  width: min(100% - 32px, 460px);
+  margin: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--ink);
+  padding: 20px;
+}
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+dialog[open] {
+  display: grid;
+  gap: 16px;
+}
+dialog h2 {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 500;
+}
+dialog p:empty {
+  display: none;
+}
+label {
+  display: grid;
+  gap: 6px;
+}
+dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 16px;
+}
+dd {
+  overflow-wrap: anywhere;
+}
+dd .address {
+  color: var(--ink);
+}
+ol {
+  display: grid;
+  gap: 6px;
+  padding-left: 20px;
+  color: var(--quiet);
+}
+ol .now {
+  color: var(--ink);
+}
+ol .done::after {
+  content: " ✓";
+}
+.buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

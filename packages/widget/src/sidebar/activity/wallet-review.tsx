@@ -12,6 +12,7 @@ import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useAomiRuntime } from "@aomi-labs/react";
 import type { CommitController, CommitView } from "@aomi-labs/client";
 import {
+  isWalletAttemptUnanswered,
   projectCommitLifecycle,
   reviewEligibility,
   requiresSignatureAdmission,
@@ -186,6 +187,9 @@ export function WalletReview({
     commitController && liveCommit && commitController.canExecute(liveCommit),
   );
   const checkingSubmission = lifecycle?.phase === "checking_submission";
+  const unanswered = Boolean(
+    liveCommit && isWalletAttemptUnanswered(liveCommit, recovery),
+  );
   const approving =
     deciding ||
     attempt?.state === "executing" ||
@@ -493,10 +497,13 @@ export function WalletReview({
         connect={signerSwitch.connect}
         note={signerSwitch.note}
         rejectDisabled={Boolean(
-          liveCommit && !liveCommit.action && !canRejectUnavailable,
+          liveCommit &&
+          !liveCommit.action &&
+          !canRejectUnavailable &&
+          !unanswered,
         )}
         onDismiss={
-          checkingSubmission && liveCommit && onDismiss
+          checkingSubmission && !unanswered && liveCommit && onDismiss
             ? () => {
                 setBatchSubmission(null);
                 onDismiss(liveCommit.commit_id);

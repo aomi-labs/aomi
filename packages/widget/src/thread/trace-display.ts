@@ -1,7 +1,8 @@
-import type { Display, DisplayChip } from "@aomi-labs/client";
+import type { CommitView, Display, DisplayChip } from "@aomi-labs/client";
 import {
   buildTraceItems,
   isPackageChip,
+  namedDisplay,
   parseRecord,
   showToolStep,
   unopenedWallet,
@@ -13,6 +14,8 @@ import {
   type PortfolioWalletInfo,
 } from "@aomi-labs/client/trace";
 import type { TaskRunStep } from "@aomi-labs/react";
+import { aomiSignedState } from "@/sidebar/activity/model";
+import { STATES } from "@/ui/aomi/states";
 import type { TokenMark } from "./trace-icons";
 
 /** Adapt one attempt to chat parts for the shared chat trace selector. */
@@ -166,6 +169,41 @@ function stalePosition(result: unknown): boolean {
   return false;
 }
 
+/**
+ * A step that asked Aomi to sign says what the panel says. Its own display was
+ * written when it ran, so it can still wait for a signature nobody owes, or
+ * call a trade reverted that never went out.
+ */
+export function withCommitState(
+  view: StepView,
+  result: unknown,
+  commits: readonly CommitView[],
+): StepView {
+  const record = commits.length ? parseRecord(result) : undefined;
+  if (!record) return view;
+  const members = Array.isArray(record.commits) ? record.commits : [record];
+  const ids = members.map((member) => parseRecord(member)?.commit_id);
+  const at = commits.find(
+    ({ commit_id, state }) => state !== "confirmed" && ids.includes(commit_id),
+  );
+  const state = at && aomiSignedState(at);
+  if (!state) return view;
+  const unsent = state === STATES.notSent;
+  return {
+    ...view,
+    outcome: unsent ? "failed" : "success",
+    chips: [
+      ...view.chips.filter(({ kind }) => kind !== "status"),
+      {
+        kind: "status",
+        status: unsent ? "failed" : "pending",
+        label: state.label,
+        icon: unsent ? "glyph:x" : "glyph:pending",
+      },
+    ],
+  };
+}
+
 /** A step's row: the host's display, else its tool name and status. */
 export function stepView(
   toolName: string,
@@ -186,6 +224,7 @@ export function stepView(
       done,
       outcome,
     };
+  display = namedDisplay(toolName, display, done && outcome === "failed");
   // What the request was called still finds a later one like it.
   const unopened = done && unopenedWallet(display, result);
   if (unopened)

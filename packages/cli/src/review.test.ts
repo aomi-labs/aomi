@@ -332,7 +332,7 @@ describe("a message", () => {
                 checks: [{ guardId: "managed_action", state }],
               },
               authority: { eligibility: "eligible" },
-              decision: { eligibility: "eligible", bypassedFindingIds: [] },
+              decision: { eligibility: "eligible" },
             },
           },
         ),
@@ -347,6 +347,88 @@ describe("a message", () => {
     expect(unchecked.whole).toBe(false);
     expect(unchecked.text).not.toContain("Slots");
   });
+});
+
+it("shows what the rules ask, and what a debt grows by", () => {
+  const card = new Card(
+    view({
+      rules: {
+        verdict: "ask",
+        revision: 3,
+        title: "20 USDC over Aave limit",
+        coverage: "full",
+        reasons: [
+          {
+            kind: "limit",
+            needs: "tap",
+            text: "Over the limit: 80 USDC left, this takes 150 USDC",
+            chain: null,
+            limit: "b",
+            raise: { limit: "b", amount: "270" },
+          },
+          {
+            kind: "asks",
+            needs: "tap",
+            text: "Aave asks you first on Base",
+            chain: "eip155:8453",
+          },
+        ],
+        checks: [],
+        loans: [
+          {
+            chain: "eip155:8453",
+            token: "usdc",
+            symbol: "USDC",
+            amount: "450",
+            from: "Morpho",
+            text: "Borrowed for a moment: 450 USDC from Morpho",
+          },
+        ],
+        moves: [
+          {
+            deed: "send",
+            chain: "eip155:8453",
+            token: "usdc",
+            symbol: "USDC",
+            amount: "5",
+            address: "0x9999999999999999999999999999999999999999",
+            text: "5 USDC to Rent",
+          },
+        ],
+      },
+    }),
+    evm([leg(transfer)], {
+      positions: [
+        {
+          app: "aave",
+          id: "usdc",
+          label: "USDC borrowed",
+          chain: "eip155:8453",
+          side: "debt",
+          asset: USDC,
+          symbol: "USDC",
+          decimals: 6,
+          before: "0",
+          after: "5000000",
+        },
+      ],
+    }),
+  );
+  expect(card.asks).toEqual([
+    "Over the limit: 80 USDC left, this takes 150 USDC",
+    "Aave asks you first on Base",
+  ]);
+  expect(card.guard).toBe("20 USDC over Aave limit · Full coverage");
+  const text = card.lines.join("\n");
+  expect(text).toContain("! Over the limit: 80 USDC left");
+  expect(text).toContain("! Aave asks you first on Base");
+  // No limit counts it, and nothing asks because of it.
+  expect(card.lines).toContain("Borrowed for a moment: 450 USDC from Morpho");
+  expect(card.lines).toContain(
+    "5 USDC to Rent · 0x9999999999999999999999999999999999999999",
+  );
+  expect(text).toContain("Raise limit  aomi rules raise b 270");
+  expect(text).toContain("debt USDC borrowed: +5 USDC");
 });
 
 it("draws nothing a terminal acts on", () => {

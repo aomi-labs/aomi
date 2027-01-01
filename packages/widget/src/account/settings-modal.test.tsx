@@ -49,18 +49,8 @@ vi.mock("@/account/usage/billing-settings", () => ({
   ),
 }));
 
-vi.mock("@/account/policy/policy-page", () => ({
-  PolicyPage: () => <div>Policy content</div>,
-}));
-
 vi.mock("@/account/connections/connections-settings", () => ({
   ConnectionsSettings: () => <div>Connections content</div>,
-}));
-
-vi.mock("@/account/policies/policies-settings", () => ({
-  PoliciesSettings: ({ active }: { active?: boolean }) => (
-    <div data-active={String(active)}>Policies content</div>
-  ),
 }));
 
 describe("SettingsModal directory shell", () => {
@@ -101,11 +91,6 @@ describe("SettingsModal directory shell", () => {
     fireEvent.click(screen.getByRole("button", { name: "Account" }));
     expect(await screen.findByText("Account content")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "General" }));
-    fireEvent.click(screen.getByRole("button", { name: "Safety" }));
-    expect(screen.getByText("Policy content")).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Safety" })).toBeTruthy();
-
     fireEvent.click(screen.getByRole("button", { name: "Connections" }));
     expect(await screen.findByText("Connections content")).toBeTruthy();
 
@@ -114,35 +99,18 @@ describe("SettingsModal directory shell", () => {
     expect(screen.getByText("Billing content")).toBeTruthy();
   });
 
-  it("keeps Policies active only while the section is selected", async () => {
-    render(<SettingsModal onClose={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Policies" }));
-    expect(screen.getByRole("heading", { name: "Policies" })).toBeTruthy();
-    expect(await screen.findByText("Policies content")).toHaveAttribute(
-      "data-active",
-      "true",
-    );
-    // Safety keeps its own page; a visited tab stays mounted behind it.
-    fireEvent.click(screen.getByRole("button", { name: "Safety" }));
-    expect(screen.getByText("Policy content")).toBeTruthy();
-    expect(screen.getByText("Policies content")).toHaveAttribute(
-      "data-active",
-      "false",
-    );
-  });
-
   it("shows the sections or one of them on a phone, with a way back", () => {
     render(<SettingsModal onClose={vi.fn()} />);
     const sections = screen.getByRole("navigation", {
       name: "Settings sections",
     }).parentElement!;
     expect(sections).not.toHaveClass("max-md:hidden");
-    fireEvent.click(screen.getByRole("button", { name: "Safety" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connections" }));
     expect(sections).toHaveClass("max-md:hidden");
     expect(screen.getByRole("button", { name: "Back" })).toHaveFocus();
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(sections).not.toHaveClass("max-md:hidden");
-    expect(screen.getByRole("button", { name: "Safety" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Connections" })).toHaveFocus();
   });
 
   it("opens a linked section itself on a phone", () => {

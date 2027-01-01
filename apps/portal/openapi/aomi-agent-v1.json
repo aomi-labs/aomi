@@ -21,8 +21,6 @@
     "GET /v1/account/credits/methods",
     "GET /v1/account/packages",
     "GET /v1/account/statement",
-    "GET /v1/account/transaction-safety",
-    "GET /v1/account/transaction-safety/threads/{threadId}",
     "GET /v1/account/wallets",
     "GET /v1/agent/chat/{sessionId}",
     "GET /v1/agent/chat/{sessionId}/stream",
@@ -118,9 +116,7 @@
     "POST /v1/pipeline/svm/token-holdings",
     "POST /v1/run",
     "PUT /v1/account/packages/{packageId}/choice",
-    "PUT /v1/account/packages/{packageId}/secrets/{slot}",
-    "PUT /v1/account/transaction-safety",
-    "PUT /v1/account/transaction-safety/threads/{threadId}"
+    "PUT /v1/account/packages/{packageId}/secrets/{slot}"
   ],
   "x-aomi-operations": [
     {
@@ -240,10 +236,6 @@
             },
             "description": "Packages (publisher/name) to activate for their skills and guards."
           },
-          "transactionSafetyMode": {
-            "type": "string",
-            "enum": ["strict", "balanced", "yolo"]
-          },
           "agent_wallet_id": {
             "type": "string",
             "format": "uuid",
@@ -252,6 +244,12 @@
           "sender": {
             "type": "string",
             "description": "An EVM address or Solana public key for simulation only. Omit for the account wallet or an anonymous simulation account."
+          },
+          "cluster": {
+            "type": "string",
+            "enum": ["solana:mainnet", "solana:devnet"],
+            "default": "solana:mainnet",
+            "description": "The Solana cluster the run's Solana wallet is on. Use solana:devnet to simulate against devnet."
           },
           "intent": {
             "type": "string",
@@ -267,12 +265,6 @@
             "type": "string",
             "maxLength": 160,
             "description": "Caller-owned idempotency key: a retry with the same key returns the same result."
-          },
-          "cluster": {
-            "type": "string",
-            "enum": ["solana:mainnet", "solana:devnet"],
-            "default": "solana:mainnet",
-            "description": "The Solana cluster the run's Solana wallet is on. Use solana:devnet to simulate against devnet."
           }
         }
       },
@@ -346,7 +338,7 @@
       "cap": false,
       "price": "free",
       "summary": "Read wallets and their rules",
-      "description": "Your wallets (custody wallets Aomi can sign with), and with `wallet_id` one wallet's rules: each rule as a sentence, the full set to edit with aomi_wallet_set, what is left on chain, who approves changes, and any change waiting for the owner. Read-only.",
+      "description": "Your wallets (custody wallets Aomi can sign with), and with `wallet_id` what you may do from one wallet without asking: `rules` as aomi_wallet_set takes them, `coverage` with the same rows in words and what is used and left of each limit, and the request `waiting` for the owner. Read-only.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -357,7 +349,7 @@
           },
           "catalog": {
             "type": "boolean",
-            "description": "Also return `catalog`: the apps and tokens a policy can name."
+            "description": "Also return `catalog`: the apps, tokens and chains a rule can name."
           }
         },
         "additionalProperties": false
@@ -376,8 +368,8 @@
       "scope": "aomi:act",
       "cap": false,
       "price": "free",
-      "summary": "Tighten a wallet, or ask to loosen it",
-      "description": "Ask for an agent wallet's policies to change. Send `rules` as the wallet's full policy set after the change: start from `rules` in aomi_wallet, edit it, and keep every policy that should stay. Pass the `revision` you read so a concurrent change is refused. A change that only takes power away (a lower total, an earlier end, a stricter mode) is live at once: status `applied`. Any change that gives the wallet more power, or names a different admin, only waits: status `waiting`, with change_id and approve_url. Give the human approve_url; they approve or decline it in Aomi, and nothing changes until they do. You cannot approve a change, and no tool here can. A change that waits replaces one an agent filed earlier that is still waiting, never one the owner filed, and a client may file three of them per wallet per hour. A change that is applied ends whatever change was waiting on the wallet, the owner's own included, since that one was asked against the old policies. The answer carries `on_chain`, or null there when the chain could not be read just then (read aomi_wallet for it); an entry with a sign_url is a policy the chain does not hold as it stands, which only the human's own wallet can sign at that sign_url. You cannot put a policy on chain.",
+      "summary": "Make a wallet's rules stricter, or ask for more",
+      "description": "Change what you may do from a wallet without asking. Send all the rules the wallet has afterwards, made from the ones aomi_wallet gave, with their `revision`. A trade has to fit every limit it counts toward; anything else waits for the owner, who can sign it once. What is only stricter holds at once: status `applied`. Anything that gives you more room waits for the owner: status `waiting`, with the request in `rules.waiting` and its approve_url. Give the human approve_url; they answer in Aomi, and nothing changes until they do. You cannot answer it, and no tool here can. A new request replaces the last one an agent made, never one of the owner's. Three requests per wallet and hour.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -386,85 +378,196 @@
             "format": "uuid",
             "description": "The agent wallet's agent_wallet_id from aomi_wallet."
           },
+          "revision": {
+            "type": "integer",
+            "description": "The `revision` of the rules this changes, from aomi_wallet."
+          },
           "rules": {
             "type": "object",
-            "description": "The wallet's full policy set after the change, in the shape aomi_wallet returns as `rules`. Leave it out to keep the policies and change only `admin` or `instant_here`.",
+            "description": "All the rules the wallet has afterwards. Copy what was read and change only what the user asked for: a row or limit left out is removed.",
             "properties": {
-              "mode": {
-                "type": "string",
-                "enum": ["whitelist", "blacklist"],
-                "description": "`blacklist` (the default): everything may be spent, except as a policy caps it. `whitelist`: only what a policy lists may be spent, and a plain send needs a policy naming its address."
-              },
-              "rules": {
+              "everywhere": {
                 "type": "array",
-                "description": "One policy per asset and destination: up to a total of `amount` of `asset` may go to `to`, until `active_until` when it has one.",
+                "description": "Every limit counts at once: a trade has to fit all of them. Actions here: spend.",
                 "items": {
                   "type": "object",
                   "properties": {
-                    "asset": {
+                    "id": {
+                      "type": ["string", "null"],
+                      "description": "As it was read. Null for a new limit."
+                    },
+                    "action": {
                       "type": "string",
-                      "description": "`eip155:<chain id>/native`, `eip155:<chain id>/erc20:<lowercase address>`, `solana:mainnet-beta/native` or `solana:mainnet-beta/token:<mint>`. The catalog lists known tokens."
+                      "enum": ["spend", "take_out", "borrow", "send"],
+                      "description": "`spend`: a token goes into an app. `take_out`: a position gets smaller. `borrow`: a debt gets bigger. `send`: a token goes to an address."
+                    },
+                    "token": {
+                      "type": "string",
+                      "description": "A token's id (`usdc` is USDC on every chain), or `<chain>/<token address>`."
                     },
                     "amount": {
                       "type": "string",
-                      "description": "The total in base units (200 USDC is \"200000000\"). It never resets. \"0\" blocks the asset."
+                      "description": "In the token's own units: \"200\" is 200 USDC."
                     },
-                    "to": {
-                      "type": "object",
-                      "description": "Where the money may go: {\"kind\":\"any_protocol\"} for any app in the catalog on the asset's chain, {\"kind\":\"protocol\",\"id\":\"<app id>\"} for one app, or {\"kind\":\"address\",\"address\":\"<address>\"} for a plain send to that address.",
-                      "properties": {
-                        "kind": {
-                          "type": "string",
-                          "enum": ["any_protocol", "protocol", "address"]
-                        },
-                        "id": {
-                          "type": "string"
-                        },
-                        "address": {
-                          "type": "string"
-                        }
-                      },
-                      "required": ["kind"]
+                    "per": {
+                      "type": "string",
+                      "enum": ["transaction", "day", "week", "total"],
+                      "description": "Days and weeks (from Monday) follow UTC. `total` counts everything since the limit was made."
                     },
-                    "active_until": {
-                      "type": "integer",
-                      "description": "When the policy ends, in unix seconds, later than now. Leave it out for always on."
+                    "position": {
+                      "type": ["string", "null"],
+                      "description": "One market of the app. Null is all of them."
                     }
                   },
-                  "required": ["asset", "amount", "to"]
+                  "required": ["action", "token", "amount", "per"]
                 }
               },
-              "linked_only": {
-                "type": "boolean",
-                "description": "True when plain sends go only to the owner's own linked wallets."
-              }
-            }
-          },
-          "revision": {
-            "type": "integer",
-            "description": "`revision` from the aomi_wallet read you edited. When the policies changed since, nothing is filed: read them again."
-          },
-          "admin": {
-            "type": "object",
-            "description": "Who may loosen the policies from now on: {\"kind\":\"aomi_managed\"} (the owner approves in Aomi) or one entry of `admin_wallets` from aomi_wallet (only that wallet's signature loosens anything). Always waits for the owner.",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "enum": ["aomi_managed", "wallet"]
+              "apps": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "who": {
+                      "type": "string",
+                      "description": "An app's id."
+                    },
+                    "name": {
+                      "type": ["string", "null"],
+                      "description": "The user's own name for it."
+                    },
+                    "chains": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Such as `eip155:8453` or `solana:mainnet-beta`. A limit counts them together. On any other chain it asks."
+                    },
+                    "access": {
+                      "type": "string",
+                      "enum": ["run", "ask"],
+                      "description": "`run`: without asking, within every limit. `ask`: the user confirms each time."
+                    },
+                    "limits": {
+                      "type": "array",
+                      "description": "Every limit counts at once: a trade has to fit all of them. Actions here: spend, take_out, borrow.",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": ["string", "null"],
+                            "description": "As it was read. Null for a new limit."
+                          },
+                          "action": {
+                            "type": "string",
+                            "enum": ["spend", "take_out", "borrow", "send"],
+                            "description": "`spend`: a token goes into an app. `take_out`: a position gets smaller. `borrow`: a debt gets bigger. `send`: a token goes to an address."
+                          },
+                          "token": {
+                            "type": "string",
+                            "description": "A token's id (`usdc` is USDC on every chain), or `<chain>/<token address>`."
+                          },
+                          "amount": {
+                            "type": "string",
+                            "description": "In the token's own units: \"200\" is 200 USDC."
+                          },
+                          "per": {
+                            "type": "string",
+                            "enum": ["transaction", "day", "week", "total"],
+                            "description": "Days and weeks (from Monday) follow UTC. `total` counts everything since the limit was made."
+                          },
+                          "position": {
+                            "type": ["string", "null"],
+                            "description": "One market of the app. Null is all of them."
+                          }
+                        },
+                        "required": ["action", "token", "amount", "per"]
+                      }
+                    }
+                  },
+                  "required": ["who", "chains", "access", "limits"]
+                }
               },
-              "family": {
-                "type": "string",
-                "enum": ["evm", "svm"]
+              "addresses": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "who": {
+                      "type": "string",
+                      "description": "An address."
+                    },
+                    "name": {
+                      "type": ["string", "null"],
+                      "description": "The user's own name for it."
+                    },
+                    "chains": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Such as `eip155:8453` or `solana:mainnet-beta`. A limit counts them together. On any other chain it asks."
+                    },
+                    "access": {
+                      "type": "string",
+                      "enum": ["run", "ask"],
+                      "description": "`run`: without asking, within every limit. `ask`: the user confirms each time."
+                    },
+                    "limits": {
+                      "type": "array",
+                      "description": "Every limit counts at once: a trade has to fit all of them. Actions here: send.",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": ["string", "null"],
+                            "description": "As it was read. Null for a new limit."
+                          },
+                          "action": {
+                            "type": "string",
+                            "enum": ["spend", "take_out", "borrow", "send"],
+                            "description": "`spend`: a token goes into an app. `take_out`: a position gets smaller. `borrow`: a debt gets bigger. `send`: a token goes to an address."
+                          },
+                          "token": {
+                            "type": "string",
+                            "description": "A token's id (`usdc` is USDC on every chain), or `<chain>/<token address>`."
+                          },
+                          "amount": {
+                            "type": "string",
+                            "description": "In the token's own units: \"200\" is 200 USDC."
+                          },
+                          "per": {
+                            "type": "string",
+                            "enum": ["transaction", "day", "week", "total"],
+                            "description": "Days and weeks (from Monday) follow UTC. `total` counts everything since the limit was made."
+                          },
+                          "position": {
+                            "type": ["string", "null"],
+                            "description": "One market of the app. Null is all of them."
+                          }
+                        },
+                        "required": ["action", "token", "amount", "per"]
+                      }
+                    }
+                  },
+                  "required": ["who", "chains", "access", "limits"]
+                }
               },
-              "address": {
-                "type": "string"
+              "other_apps": {
+                "type": "string",
+                "enum": ["run", "ask"],
+                "description": "What supported apps without a row do."
               }
             },
-            "required": ["kind"]
+            "required": ["everywhere", "apps", "addresses", "other_apps"]
           },
           "instant_here": {
             "type": "boolean",
-            "description": "Ask that this client's trades from the wallet sign at once, without the owner approving each. Always waits for the owner."
+            "description": "Ask that this client signs what fits the rules without the owner confirming each trade. Always waits for the owner."
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "One sentence for the owner: why."
           },
           "client_request_id": {
             "type": "string",
@@ -544,11 +647,6 @@
             "pattern": "^w_[1-9][0-9]*$",
             "description": "Switch the session to this wallet first."
           },
-          "client_request_id": {
-            "type": "string",
-            "maxLength": 160,
-            "description": "Caller-owned idempotency key: a retry with the same key returns the same result."
-          },
           "chain_context": {
             "type": "object",
             "additionalProperties": false,
@@ -581,6 +679,11 @@
                 }
               }
             }
+          },
+          "client_request_id": {
+            "type": "string",
+            "maxLength": 160,
+            "description": "Caller-owned idempotency key: a retry with the same key returns the same result."
           }
         },
         "additionalProperties": false
@@ -647,7 +750,7 @@
       "cap": false,
       "price": "build",
       "summary": "Pay once and have Aomi sign",
-      "description": "Pay for a Build once, then Aomi custody signs and broadcasts it from your wallet within that wallet's rules, and reports the source transaction. Follow source confirmation with aomi_read and bridge delivery with bridge_status in run_code. Committing again returns the first result. A Build the rules block names the rule and the fix in its policy verdict: change the rule with aomi_wallet_set, then commit the same Build.",
+      "description": "Pay for a Build once, then Aomi custody signs and broadcasts it from your wallet within that wallet's rules, and reports the source transaction. Follow source confirmation with aomi_read and bridge delivery with bridge_status in run_code. Committing again returns the first result. A Build the rules don't cover waits for the owner, who approves it once at the sign_url it returns.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2108,7 +2211,7 @@
       },
       "post": {
         "operationId": "buildevmPipeline",
-        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment under the Build's transactionSafetyMode, the wallet's custody rules, then Commit Service commits.",
+        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment, the agent wallet's rules, then Commit Service commits.",
         "parameters": [
           {
             "$ref": "#/components/parameters/PipelineAgent"
@@ -2166,7 +2269,7 @@
       },
       "post": {
         "operationId": "stageevmPipeline",
-        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment under the Build's transactionSafetyMode, the wallet's custody rules, then Commit Service commits.",
+        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment, the agent wallet's rules, then Commit Service commits.",
         "parameters": [
           {
             "$ref": "#/components/parameters/PipelineAgent"
@@ -2224,7 +2327,7 @@
       },
       "post": {
         "operationId": "simulateevmPipeline",
-        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment under the Build's transactionSafetyMode, the wallet's custody rules, then Commit Service commits.",
+        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment, the agent wallet's rules, then Commit Service commits.",
         "parameters": [
           {
             "$ref": "#/components/parameters/PipelineAgent"
@@ -2282,7 +2385,7 @@
       },
       "post": {
         "operationId": "commitevmPipeline",
-        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment under the Build's transactionSafetyMode, the wallet's custody rules, then Commit Service commits.",
+        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment, the agent wallet's rules, then Commit Service commits.",
         "parameters": [
           {
             "$ref": "#/components/parameters/IdempotencyKey"
@@ -2343,7 +2446,7 @@
       },
       "post": {
         "operationId": "buildsvmPipeline",
-        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment under the Build's transactionSafetyMode, the wallet's custody rules, then Commit Service commits.",
+        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment, the agent wallet's rules, then Commit Service commits.",
         "parameters": [
           {
             "$ref": "#/components/parameters/PipelineAgent"
@@ -2401,7 +2504,7 @@
       },
       "post": {
         "operationId": "stagesvmPipeline",
-        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment under the Build's transactionSafetyMode, the wallet's custody rules, then Commit Service commits.",
+        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment, the agent wallet's rules, then Commit Service commits.",
         "parameters": [
           {
             "$ref": "#/components/parameters/PipelineAgent"
@@ -2459,7 +2562,7 @@
       },
       "post": {
         "operationId": "simulatesvmPipeline",
-        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment under the Build's transactionSafetyMode, the wallet's custody rules, then Commit Service commits.",
+        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment, the agent wallet's rules, then Commit Service commits.",
         "parameters": [
           {
             "$ref": "#/components/parameters/PipelineAgent"
@@ -2517,7 +2620,7 @@
       },
       "post": {
         "operationId": "commitsvmPipeline",
-        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment under the Build's transactionSafetyMode, the wallet's custody rules, then Commit Service commits.",
+        "description": "The complete Build moves by value. Simulate simulates its records afresh. Commit binds the Build's thread (the caller must own it), simulates again, and calls the family's commit tool there, as chat does: exact-byte simulation, a safety assessment, the agent wallet's rules, then Commit Service commits.",
         "parameters": [
           {
             "$ref": "#/components/parameters/IdempotencyKey"
@@ -3099,7 +3202,7 @@
       "post": {
         "operationId": "run",
         "summary": "Run TypeScript",
-        "description": "Public. A server-side project bearer needs a sender and Idempotency-Key. It can only read and retrieve its own Builds. A signed-in run needs Idempotency-Key and its Builds belong to the account; an anonymous run is rate-limited per caller and its Builds open only with the returned cap. An anonymous retry with the same Idempotency-Key replays the run only with its cap (Authorization: Bearer cap_…, or `cap` in the body); a key reused for a different request is 409 idempotency_conflict.",
+        "description": "Public. A tool that writes when it is called needs a signed-in caller with aomi:execute; reading, staging and simulating do not. A server-side project bearer needs a sender and Idempotency-Key. It can only read and retrieve its own Builds. A signed-in run needs Idempotency-Key and its Builds belong to the account; an anonymous run is rate-limited per caller and its Builds open only with the returned cap. An anonymous retry with the same Idempotency-Key replays the run only with its cap (Authorization: Bearer cap_…, or `cap` in the body); a key reused for a different request is 409 idempotency_conflict.",
         "parameters": [
           {
             "in": "header",
@@ -3158,10 +3261,6 @@
                     },
                     "description": "Packages (publisher/name) to activate for their skills and guards."
                   },
-                  "transactionSafetyMode": {
-                    "type": "string",
-                    "enum": ["strict", "balanced", "yolo"]
-                  },
                   "agent_wallet_id": {
                     "type": "string",
                     "format": "uuid",
@@ -3170,6 +3269,12 @@
                   "sender": {
                     "type": "string",
                     "description": "An EVM address or Solana public key for simulation only. Omit for the account wallet or an anonymous simulation account."
+                  },
+                  "cluster": {
+                    "type": "string",
+                    "enum": ["solana:mainnet", "solana:devnet"],
+                    "default": "solana:mainnet",
+                    "description": "The Solana cluster the run's Solana wallet is on. Use solana:devnet to simulate against devnet."
                   },
                   "intent": {
                     "type": "string",
@@ -3180,12 +3285,6 @@
                     "type": "string",
                     "maxLength": 128,
                     "description": "Signed-in runs only: optional session id (ses_… or thread id) from a prior aomi_chat or aomi_commit so related runs and chats share one thread."
-                  },
-                  "cluster": {
-                    "type": "string",
-                    "enum": ["solana:mainnet", "solana:devnet"],
-                    "default": "solana:mainnet",
-                    "description": "The Solana cluster the run's Solana wallet is on. Use solana:devnet to simulate against devnet."
                   }
                 }
               }
@@ -4056,214 +4155,6 @@
         "security": [
           {
             "aomiOAuth": ["account:credentials:write"]
-          }
-        ]
-      }
-    },
-    "/v1/account/transaction-safety": {
-      "get": {
-        "operationId": "getTransactionSafetyDefault",
-        "description": "Authenticated transaction safety preference. Danger mode cannot be an account default; writes compare the expected revision atomically.",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Authoritative policy selection",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TransactionSafetyPolicy"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "409": {
-            "description": "Policy revision changed; read and review before retrying",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["account:transaction-safety:read"]
-          }
-        ]
-      },
-      "put": {
-        "operationId": "setTransactionSafetyDefault",
-        "description": "Authenticated transaction safety preference. Danger mode cannot be an account default; writes compare the expected revision atomically.",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Authoritative policy selection",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TransactionSafetyPolicy"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "409": {
-            "description": "Policy revision changed; read and review before retrying",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TransactionSafetyUpdate"
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["account:transaction-safety:write"]
-          }
-        ]
-      }
-    },
-    "/v1/account/transaction-safety/threads/{threadId}": {
-      "get": {
-        "operationId": "getTransactionSafetyThread",
-        "description": "Authenticated transaction safety preference. Danger mode cannot be an account default; writes compare the expected revision atomically.",
-        "parameters": [
-          {
-            "name": "threadId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Authoritative policy selection",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TransactionSafetyPolicy"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "409": {
-            "description": "Policy revision changed; read and review before retrying",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["account:transaction-safety:read"]
-          }
-        ]
-      },
-      "put": {
-        "operationId": "setTransactionSafetyThread",
-        "description": "Authenticated transaction safety preference. Danger mode cannot be an account default; writes compare the expected revision atomically.",
-        "parameters": [
-          {
-            "name": "threadId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Authoritative policy selection",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TransactionSafetyPolicy"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "409": {
-            "description": "Policy revision changed; read and review before retrying",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TransactionSafetyUpdate"
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["account:transaction-safety:write"]
           }
         ]
       }
@@ -5839,13 +5730,13 @@
         }
       },
       "IdempotencyKey": {
-        "in": "header",
         "name": "Idempotency-Key",
+        "in": "header",
         "required": true,
         "schema": {
-          "maxLength": 160,
+          "type": "string",
           "minLength": 1,
-          "type": "string"
+          "maxLength": 160
         }
       },
       "PipelineOperation": {
@@ -5923,14 +5814,14 @@
     },
     "responses": {
       "Error": {
+        "description": "Stable public error",
         "content": {
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/ErrorEnvelope"
             }
           }
-        },
-        "description": "Stable public error"
+        }
       },
       "PipelineDirectory": {
         "description": "Filesystem-like capability directory",
@@ -6619,6 +6510,14 @@
           "network_fee": {
             "$ref": "#/components/schemas/CommitNetworkFee"
           },
+          "max_network_fee": {
+            "description": "The most an agent wallet's trade may take from it for the network; amount 0 and payer sponsor where Aomi pays. Nobody can approve before it is known; left out until then. When it grew since the card was shown, approving answers 409 and the card has the new one.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CommitNetworkFee"
+              }
+            ]
+          },
           "service_receipt": {
             "type": "object",
             "description": "The external action result, separate from approval of its message.",
@@ -6626,9 +6525,6 @@
           },
           "approval": {
             "$ref": "#/components/schemas/CommitApprovalView"
-          },
-          "account_change": {
-            "$ref": "#/components/schemas/AccountChange"
           },
           "supported_transports": {
             "type": "array",
@@ -6747,6 +6643,12 @@
             "type": "string",
             "enum": ["manual", "external", "auto"]
           },
+          "rules": {
+            "$ref": "#/components/schemas/CommitRules"
+          },
+          "owner_sign": {
+            "$ref": "#/components/schemas/CommitOwnerSign"
+          },
           "display": {
             "$ref": "#/components/schemas/Display"
           }
@@ -6755,7 +6657,7 @@
       "CommitNetworkFee": {
         "type": "object",
         "additionalProperties": false,
-        "description": "What a confirmed or failed transaction paid the network. Absent when it is unknown or nothing was sent.",
+        "description": "What a transaction paid the network, or the most it may. Absent when it is unknown or nothing was sent.",
         "required": ["amount", "payer"],
         "properties": {
           "amount": {
@@ -6799,22 +6701,6 @@
           "approved_by": {
             "type": ["string", "null"],
             "description": "portal, cli or telegram:<bot id>:<telegram user id>."
-          }
-        }
-      },
-      "AccountChange": {
-        "type": "object",
-        "additionalProperties": false,
-        "description": "The agent wallet's operation also points its account at new code (EIP-7702): the address runs delegate from then on.",
-        "required": ["delegate", "from"],
-        "properties": {
-          "delegate": {
-            "type": "string",
-            "description": "The contract the account runs from now on."
-          },
-          "from": {
-            "type": ["string", "null"],
-            "description": "The contract it ran before, or null for a plain address."
           }
         }
       },
@@ -8217,6 +8103,12 @@
               }
             }
           },
+          "guard_evidence": {
+            "type": "object",
+            "readOnly": true,
+            "additionalProperties": true,
+            "description": "Server-authored provider evidence the guards judged this call by, such as a quote record. Absent when its preparer gave none. Display only: a client never supplies it."
+          },
           "follow_up": {
             "type": "object",
             "required": ["tool", "note"],
@@ -8228,7 +8120,28 @@
               "note": {
                 "type": "string"
               },
-              "data": {}
+              "data": {},
+              "package_id": {
+                "type": "string",
+                "description": "The package that owns `tool`. Absent for a compiled tool."
+              },
+              "kind": {
+                "enum": ["sign", "managed"],
+                "description": "Absent when it continues a confirmed transaction."
+              },
+              "expires_at": {
+                "type": "integer",
+                "description": "Unix seconds after which the package refuses to continue it."
+              },
+              "release": {
+                "type": "string",
+                "description": "Digest of the package release that wrote `data`. Absent for a compiled tool."
+              },
+              "state_version": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "The package contract version `data` was written under. Absent for a compiled tool."
+              }
             }
           }
         }
@@ -8660,11 +8573,11 @@
         }
       },
       "ErrorEnvelope": {
+        "type": "object",
+        "required": ["error"],
         "properties": {
           "error": {}
-        },
-        "required": ["error"],
-        "type": "object"
+        }
       },
       "PipelineEvmAccountRequest": {
         "type": "object",
@@ -9580,13 +9493,8 @@
       },
       "PipelineLifecycleRequest": {
         "type": "object",
-        "description": "Build request, explicit stage input, or a complete portable Build envelope depending on the endpoint.",
-        "properties": {
-          "transactionSafetyMode": {
-            "$ref": "#/components/schemas/TransactionSafetyMode",
-            "description": "Transaction safety selection, EVM and Solana. Initial build, stage, and run requests use the account default when omitted. Simulation and commit inherit the sealed Build selection when omitted; an explicit override requires a fresh assessment and review."
-          }
-        }
+        "additionalProperties": true,
+        "description": "Build request, explicit stage input, or a complete portable Build envelope depending on the endpoint."
       },
       "PipelineBuild": {
         "type": "object",
@@ -9677,10 +9585,6 @@
           "attestation": {
             "type": "string",
             "description": "Server authentication of the Build owner, agent, status, and simulation guard evidence. Older attestation versions require a new stage and simulation."
-          },
-          "transactionSafetyMode": {
-            "$ref": "#/components/schemas/TransactionSafetyMode",
-            "description": "Transaction safety selection sealed into this Build digest and attestation."
           }
         }
       },
@@ -9857,6 +9761,18 @@
           "networkFeeUsd": {
             "type": "string",
             "description": "The network fee's USD value (`$0.03`, `< $0.01`); absent when the coin has no price."
+          },
+          "positions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PipelinePositionChange"
+            }
+          },
+          "unmeasured": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PipelineUnmeasuredApp"
+            }
           }
         }
       },
@@ -10283,13 +10199,10 @@
               "guard": {
                 "type": "object",
                 "description": "Simulation-time signing decision. Commit rechecks the transaction.",
-                "required": ["mode", "eligibility", "reason_code"],
+                "required": ["eligibility", "reason_code"],
                 "properties": {
-                  "mode": {
-                    "$ref": "#/components/schemas/TransactionSafetyMode"
-                  },
                   "eligibility": {
-                    "enum": ["eligible", "blocked", "waiting", "unavailable"]
+                    "enum": ["eligible", "asks", "blocked", "unavailable"]
                   },
                   "reason_code": {
                     "type": "string"
@@ -10766,46 +10679,6 @@
           }
         ]
       },
-      "TransactionSafetyMode": {
-        "type": "string",
-        "enum": ["strict", "balanced", "yolo"]
-      },
-      "TransactionSafetyPolicy": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["mode", "revision", "scope", "source"],
-        "properties": {
-          "mode": {
-            "$ref": "#/components/schemas/TransactionSafetyMode"
-          },
-          "revision": {
-            "type": "integer",
-            "minimum": 1
-          },
-          "scope": {
-            "type": "string",
-            "enum": ["account_default", "thread"]
-          },
-          "source": {
-            "type": "string",
-            "enum": ["default", "user"]
-          }
-        }
-      },
-      "TransactionSafetyUpdate": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["mode", "expectedRevision"],
-        "properties": {
-          "mode": {
-            "$ref": "#/components/schemas/TransactionSafetyMode"
-          },
-          "expectedRevision": {
-            "type": "integer",
-            "minimum": 1
-          }
-        }
-      },
       "GuardCheck": {
         "type": "object",
         "additionalProperties": false,
@@ -10838,6 +10711,10 @@
           },
           "ruleVersion": {
             "type": "string"
+          },
+          "says": {
+            "type": "string",
+            "description": "What the check made sure of, in a few words"
           }
         }
       },
@@ -10955,44 +10832,17 @@
       "TransactionSafetyDecision": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "assessmentDigest",
-          "mode",
-          "policyRevision",
-          "eligibility",
-          "reasonCode",
-          "bypassedFindingIds",
-          "bypassedRequirements"
-        ],
+        "required": ["assessmentDigest", "eligibility", "reasonCode"],
         "properties": {
           "assessmentDigest": {
             "type": "string"
           },
-          "mode": {
-            "$ref": "#/components/schemas/TransactionSafetyMode"
-          },
-          "policyRevision": {
-            "type": "integer",
-            "minimum": 1
-          },
           "eligibility": {
             "type": "string",
-            "enum": ["eligible", "blocked", "waiting"]
+            "enum": ["eligible", "asks", "blocked"]
           },
           "reasonCode": {
             "type": "string"
-          },
-          "bypassedFindingIds": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "bypassedRequirements": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
           }
         }
       },
@@ -11003,7 +10853,7 @@
         "properties": {
           "eligibility": {
             "type": "string",
-            "enum": ["eligible", "blocked", "waiting"]
+            "enum": ["eligible", "blocked"]
           },
           "reasonCode": {
             "type": "string"
@@ -11027,6 +10877,355 @@
           "simulationStatus": {
             "type": "string",
             "enum": ["pending", "passed", "failed", "unavailable"]
+          }
+        }
+      },
+      "CommitRules": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "How the agent wallet's rules answered the whole request. Show its texts as they are.",
+        "required": [
+          "verdict",
+          "revision",
+          "title",
+          "coverage",
+          "reasons",
+          "access",
+          "checks",
+          "moves"
+        ],
+        "properties": {
+          "verdict": {
+            "type": "string",
+            "enum": ["go", "ask", "owner", "refuse"],
+            "description": "`go`: within the rules. `ask`: the owner confirms this one trade. `owner`: only the owner's own wallet can. `refuse`: never signed."
+          },
+          "revision": {
+            "type": "integer",
+            "description": "The version of the rules it was checked by."
+          },
+          "title": {
+            "type": "string"
+          },
+          "coverage": {
+            "type": "string",
+            "enum": ["full", "partial"],
+            "description": "Whether every check could be done."
+          },
+          "reasons": {
+            "type": "array",
+            "description": "Every reason it asks, the owner's first.",
+            "items": {
+              "$ref": "#/components/schemas/CommitRuleReason"
+            }
+          },
+          "access": {
+            "type": "array",
+            "description": "Each app the trade uses, and whether it may.",
+            "items": {
+              "$ref": "#/components/schemas/CommitRuleAccess"
+            }
+          },
+          "checks": {
+            "type": "array",
+            "description": "Each limit the trade counts toward, then what each protected chain counts by itself.",
+            "items": {
+              "$ref": "#/components/schemas/CommitRuleCheck"
+            }
+          },
+          "moves": {
+            "type": "array",
+            "description": "What the limits count of the trade: what leaves the wallet, gets smaller or is owed. Fees, what comes back and `loans` are not in it.",
+            "items": {
+              "$ref": "#/components/schemas/CommitRuleMove"
+            }
+          },
+          "loans": {
+            "type": "array",
+            "description": "What it borrows and pays back in the same transaction. No limit counts it. Left out when there is none.",
+            "items": {
+              "$ref": "#/components/schemas/CommitRuleLoan"
+            }
+          }
+        }
+      },
+      "CommitRuleMove": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["deed", "chain", "token", "symbol", "amount", "text"],
+        "properties": {
+          "deed": {
+            "type": "string",
+            "enum": ["spend", "take_out", "borrow", "send"],
+            "description": "`spend`: into an app. `take_out`: a position gets smaller. `borrow`: a debt gets bigger. `send`: to an address."
+          },
+          "chain": {
+            "type": "string",
+            "description": "CAIP-2."
+          },
+          "token": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string",
+            "description": "In token units."
+          },
+          "app": {
+            "type": "string",
+            "description": "Left out for `send`, and when it is not known which app it is."
+          },
+          "address": {
+            "type": "string",
+            "description": "Who gets it, only for `send`."
+          },
+          "name": {
+            "type": "string",
+            "description": "The app's name, or what the owner calls the address."
+          },
+          "text": {
+            "type": "string",
+            "description": "`0.0099 cbBTC into Aave`."
+          }
+        }
+      },
+      "CommitRuleLoan": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["chain", "token", "symbol", "amount", "from", "text"],
+        "properties": {
+          "chain": {
+            "type": "string",
+            "description": "CAIP-2."
+          },
+          "token": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string",
+            "description": "In token units."
+          },
+          "from": {
+            "type": "string",
+            "description": "`Morpho`."
+          },
+          "text": {
+            "type": "string",
+            "description": "`Borrowed for a moment: 450 USDC from Morpho`."
+          }
+        }
+      },
+      "CommitRuleReason": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "needs", "text", "chain"],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "Show `text` for one you don't know."
+          },
+          "needs": {
+            "type": "string",
+            "enum": ["owner", "tap"]
+          },
+          "text": {
+            "type": "string"
+          },
+          "chain": {
+            "type": ["string", "null"],
+            "description": "CAIP-2."
+          },
+          "limit": {
+            "type": "string",
+            "description": "The limit it is over."
+          },
+          "raise": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["limit", "amount"],
+            "description": "Raising this one limit to this amount would be enough. It changes the rules and is never a yes for the trade.",
+            "properties": {
+              "limit": {
+                "type": "string"
+              },
+              "amount": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "CommitRuleAccess": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["app", "name", "allowed", "on_chain"],
+        "properties": {
+          "app": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "`Aave access`."
+          },
+          "allowed": {
+            "type": "boolean"
+          },
+          "on_chain": {
+            "type": "boolean",
+            "description": "Whether the chain checks it too."
+          }
+        }
+      },
+      "CommitOwnerSign": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Only this wallet can sign the trade, in the Portal. A yes is not enough.",
+        "required": ["signer", "name", "chain", "text"],
+        "properties": {
+          "signer": {
+            "type": "string"
+          },
+          "name": {
+            "type": ["string", "null"]
+          },
+          "chain": {
+            "type": "string",
+            "description": "CAIP-2."
+          },
+          "text": {
+            "type": "string",
+            "description": "Why."
+          }
+        }
+      },
+      "CommitRuleCheck": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Amounts are in token units.",
+        "required": [
+          "limit",
+          "name",
+          "token",
+          "symbol",
+          "amount",
+          "used",
+          "asked",
+          "over",
+          "on_chain"
+        ],
+        "properties": {
+          "limit": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "chain": {
+            "type": "string",
+            "description": "CAIP-2, when this is the chain's own count."
+          },
+          "token": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "used": {
+            "type": "string"
+          },
+          "asked": {
+            "type": "string"
+          },
+          "over": {
+            "type": "boolean"
+          },
+          "on_chain": {
+            "type": "boolean",
+            "description": "Whether the chain checks it too."
+          }
+        }
+      },
+      "PipelinePositionChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "What a transaction did to one of the signer's positions in an app, in base units.",
+        "required": [
+          "app",
+          "id",
+          "label",
+          "chain",
+          "side",
+          "asset",
+          "before",
+          "after"
+        ],
+        "properties": {
+          "app": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "chain": {
+            "type": "string",
+            "description": "CAIP-2."
+          },
+          "step": {
+            "type": ["integer", "null"]
+          },
+          "side": {
+            "type": "string",
+            "enum": ["assets", "debt"]
+          },
+          "asset": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": ["string", "null"]
+          },
+          "decimals": {
+            "type": ["integer", "null"]
+          },
+          "before": {
+            "type": "string"
+          },
+          "after": {
+            "type": "string"
+          },
+          "tokens": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Wallet tokens that stand for the position: their balance changes are this change seen again."
+          },
+          "icon": {
+            "type": "string"
+          }
+        }
+      },
+      "PipelineUnmeasuredApp": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "An app a transaction uses whose positions could not be read.",
+        "required": ["app"],
+        "properties": {
+          "app": {
+            "type": "string"
+          },
+          "step": {
+            "type": ["integer", "null"]
           }
         }
       },
@@ -11199,6 +11398,9 @@
               "owner": {
                 "type": "string"
               },
+              "account": {
+                "type": "string"
+              },
               "usage": {
                 "type": "string"
               },
@@ -11211,9 +11413,6 @@
               "label": {
                 "type": "string",
                 "description": "The text the chip shows (never wraps; clients cut it with an ellipsis)."
-              },
-              "account": {
-                "type": "string"
               }
             }
           },
@@ -11851,6 +12050,14 @@
           "network_fee": {
             "$ref": "#/components/schemas/CommitNetworkFee"
           },
+          "max_network_fee": {
+            "description": "The most an agent wallet's trade may take from it for the network; amount 0 and payer sponsor where Aomi pays. Nobody can approve before it is known; left out until then. When it grew since the card was shown, approving answers 409 and the card has the new one.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CommitNetworkFee"
+              }
+            ]
+          },
           "service_receipt": {
             "type": "object",
             "description": "The external action result, separate from approval of its message.",
@@ -11858,9 +12065,6 @@
           },
           "approval": {
             "$ref": "#/components/schemas/CommitApprovalView"
-          },
-          "account_change": {
-            "$ref": "#/components/schemas/AccountChange"
           },
           "supported_transports": {
             "type": "array",
@@ -11978,6 +12182,12 @@
           "signing_mode": {
             "type": "string",
             "enum": ["manual", "external", "auto"]
+          },
+          "rules": {
+            "$ref": "#/components/schemas/CommitRules"
+          },
+          "owner_sign": {
+            "$ref": "#/components/schemas/CommitOwnerSign"
           },
           "display": {
             "$ref": "#/components/schemas/Display"
@@ -12400,53 +12610,40 @@
         ],
         "type": "object"
       },
-      "CreditLedger": {
+      "FundingResult": {
         "properties": {
-          "entries": {
-            "items": {
-              "properties": {
-                "agent_id": {
-                  "type": ["integer", "null"]
+          "action": {
+            "oneOf": [
+              {
+                "properties": {
+                  "client_secret": {
+                    "description": "Ephemeral confirmation secret; never log",
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "confirm_card"
+                  }
                 },
-                "amount_microusd": {
-                  "format": "int64",
-                  "type": "integer"
-                },
-                "created_at": {
-                  "format": "int64",
-                  "type": "integer"
-                },
-                "entry_kind": {
-                  "type": "string"
-                },
-                "external_payment_reference": {
-                  "type": ["string", "null"]
-                },
-                "id": {
-                  "format": "int64",
-                  "type": "integer"
-                },
-                "metadata": {
-                  "additionalProperties": true,
-                  "type": "object"
-                },
-                "payment_method": {
-                  "type": ["string", "null"]
-                },
-                "payment_provider": {
-                  "type": ["string", "null"]
-                }
+                "required": ["kind", "client_secret"],
+                "type": "object"
               },
-              "required": ["id", "amount_microusd", "entry_kind", "created_at"],
-              "type": "object"
-            },
-            "type": "array"
+              {
+                "properties": {
+                  "kind": {
+                    "enum": ["wait", "done"],
+                    "type": "string"
+                  }
+                },
+                "required": ["kind"],
+                "type": "object"
+              }
+            ]
           },
-          "next_before_id": {
-            "type": ["integer", "null"]
+          "funding_event": {
+            "$ref": "#/components/schemas/FundingEvent"
           }
         },
-        "required": ["entries", "next_before_id"],
+        "required": ["funding_event", "action"],
         "type": "object"
       },
       "FundingEvent": {
@@ -12508,40 +12705,53 @@
         ],
         "type": "object"
       },
-      "FundingResult": {
+      "CreditLedger": {
         "properties": {
-          "action": {
-            "oneOf": [
-              {
-                "properties": {
-                  "client_secret": {
-                    "description": "Ephemeral confirmation secret; never log",
-                    "type": "string"
-                  },
-                  "kind": {
-                    "const": "confirm_card"
-                  }
+          "entries": {
+            "items": {
+              "properties": {
+                "agent_id": {
+                  "type": ["integer", "null"]
                 },
-                "required": ["kind", "client_secret"],
-                "type": "object"
+                "amount_microusd": {
+                  "format": "int64",
+                  "type": "integer"
+                },
+                "created_at": {
+                  "format": "int64",
+                  "type": "integer"
+                },
+                "entry_kind": {
+                  "type": "string"
+                },
+                "external_payment_reference": {
+                  "type": ["string", "null"]
+                },
+                "id": {
+                  "format": "int64",
+                  "type": "integer"
+                },
+                "metadata": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "payment_method": {
+                  "type": ["string", "null"]
+                },
+                "payment_provider": {
+                  "type": ["string", "null"]
+                }
               },
-              {
-                "properties": {
-                  "kind": {
-                    "enum": ["wait", "done"],
-                    "type": "string"
-                  }
-                },
-                "required": ["kind"],
-                "type": "object"
-              }
-            ]
+              "required": ["id", "amount_microusd", "entry_kind", "created_at"],
+              "type": "object"
+            },
+            "type": "array"
           },
-          "funding_event": {
-            "$ref": "#/components/schemas/FundingEvent"
+          "next_before_id": {
+            "type": ["integer", "null"]
           }
         },
-        "required": ["funding_event", "action"],
+        "required": ["entries", "next_before_id"],
         "type": "object"
       }
     },
@@ -12555,10 +12765,8 @@
             "tokenUrl": "https://aomi.chat/api/auth/oauth2/token",
             "scopes": {
               "aomi:read": "Read your Builds, sessions, wallets and their rules",
-              "aomi:act": "Everything in aomi:read, plus chat with hosted agents, pay for and retrieve Builds, and tighten or ask to loosen wallet rules",
+              "aomi:act": "Everything in aomi:read, plus chat with hosted agents, pay for and retrieve Builds, and make wallet rules stricter or ask to change them",
               "aomi:execute": "Everything in aomi:act, plus have Aomi custody sign and broadcast Builds within each wallet's rules",
-              "account:transaction-safety:read": "Read owned transaction safety preferences",
-              "account:transaction-safety:write": "Update owned transaction safety preferences",
               "account:packages:read": "Read the package Library: each package's state and slot status, never values",
               "account:packages:write": "Switch packages on or off, and add and remove private packages",
               "account:credentials:write": "Save and remove the account's own package keys",

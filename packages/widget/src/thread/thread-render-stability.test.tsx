@@ -63,10 +63,6 @@ vi.mock("@/controls/agent-indicator", () => ({
   AgentLogo: () => null,
   useAgentIdentity: () => null,
 }));
-vi.mock("@/controls/safety-select", () => ({
-  ThreadSafetyProvider: ({ children }: { children: ReactNode }) => children,
-  useThreadSafety: () => null,
-}));
 vi.mock("@/composer/capability-composer/provider", () => ({
   CapabilityComposerProvider: ({ children }: { children: ReactNode }) =>
     children,

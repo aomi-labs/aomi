@@ -19,7 +19,6 @@ import {
   packageReview,
   CHAIN_NAMES,
   modelLabel,
-  TRANSACTION_SAFETY_NAMES,
   type Turn,
   CommitStaleError,
   isAgentSlug,
@@ -31,12 +30,10 @@ import {
   type CommitHandle,
   type CommitRefView,
   type MentionItem,
-  type TransactionSafetyMode,
 } from "@aomi-labs/client";
 import { MentionAutocomplete, mentionCatalog, walletGroups } from "./mentions";
 import packageJson from "../../package.json";
 import type { ChatFlags } from "../commands/chat";
-import { guardMode } from "../commands/guard";
 import * as packages from "../commands/packages";
 import { act, follow, outcome } from "../commands/tx";
 import { signIn } from "../commands/account";
@@ -70,7 +67,6 @@ const SLASH = [
   { name: "agent", description: "Pin an agent, or go back to Auto" },
   { name: "library", description: "Packages: on, off, add, remove, show" },
   { name: "threads", description: "Continue another thread" },
-  { name: "guard", description: "Strict, Balanced or Yolo for this thread" },
   { name: "new", description: "Start a new thread" },
   { name: "rpc", description: "The RPC that sends what you sign here" },
   { name: "login", description: "Sign in with a device code" },
@@ -89,12 +85,11 @@ const HELP = [
   "/library [search]      packages: turn on or off, show, remove",
   "/library activate <code>    add a private package",
   "/threads               continue another thread",
-  "/guard [strict | balanced | yolo]  how guards gate this thread's actions",
   "/rpc <url>             the RPC that sends what you sign here",
   "/new                   start a new thread",
   "/login                 sign in with a device code",
   "esc stops a turn · ctrl+o expands steps · ctrl+c quits",
-  "a s r o on a waiting transaction: approve, sign, reject, open",
+  "s r o on a waiting transaction: sign, reject, open",
 ].join("\n");
 
 const short = (address: string) =>
@@ -128,20 +123,6 @@ export async function runTui(flags: ChatFlags): Promise<void> {
   let revision = 0;
   let commandRunning = false;
   let loadingThread = false;
-  let guard: TransactionSafetyMode | undefined;
-  const loadGuard = () => {
-    const own = revision;
-    return aomi.auth.mode === "guest"
-      ? undefined
-      : void aomi.account.guard
-          .get({ thread })
-          .then((policy) => {
-            if (own !== revision || closing.signal.aborted) return;
-            guard = policy.mode;
-            tui.requestRender();
-          })
-          .catch(() => undefined);
-  };
 
   const terminal = new ProcessTerminal();
   const tui = new TuiAltScreen(terminal);
@@ -403,7 +384,6 @@ export async function runTui(flags: ChatFlags): Promise<void> {
             : undefined,
         flags.agent,
         state.model ? modelLabel(state.model) : "Auto model",
-        guard && TRANSACTION_SAFETY_NAMES[guard].label,
         bar.credits,
       ]
         .filter(Boolean)
@@ -472,7 +452,7 @@ export async function runTui(flags: ChatFlags): Promise<void> {
       openUrl(signing.url);
       return { consume: true };
     }
-    if (!drawn || picking || editor.getText() || !/^[asro]$/.test(key))
+    if (!drawn || picking || editor.getText() || !/^[sro]$/.test(key))
       return undefined;
     const { commit, card } = drawn;
     const approves = card.view.state === "awaiting_approval";
@@ -480,9 +460,11 @@ export async function runTui(flags: ChatFlags): Promise<void> {
       ? undefined
       : key === "r"
         ? "reject"
-        : key === "a" && approves
-          ? "approve"
-          : key === "s" && !approves && commit.canSign()
+        : key === "s" && approves
+          ? card.owner
+            ? undefined
+            : "approve"
+          : key === "s" && commit.canSign()
             ? "sign"
             : undefined;
     // These keys also start a message, so a decision takes a second, explicit key.
@@ -492,7 +474,7 @@ export async function runTui(flags: ChatFlags): Promise<void> {
           { value: "no", label: "Cancel" },
           {
             value: "yes",
-            label: `${{ approve: "Approve", sign: "Sign", reject: "Reject" }[action]}${card.scope}`,
+            label: `${action === "reject" ? "Reject" : signWords(card)}${card.scope}`,
             description: `with ${short(card.view.signer)}`,
           },
         ],
@@ -745,7 +727,6 @@ export async function runTui(flags: ChatFlags): Promise<void> {
       started = false;
       active = {};
       bar.who = "";
-      loadGuard();
       loadMentions();
       loadAccounts();
       return note("Signed in");
@@ -757,7 +738,6 @@ export async function runTui(flags: ChatFlags): Promise<void> {
       turns.length = 0;
       started = false;
       active = {};
-      loadGuard();
       loadMentions();
       return note("New thread");
     }
@@ -813,7 +793,6 @@ export async function runTui(flags: ChatFlags): Promise<void> {
           title = threads.find((entry) => entry.id === id)?.title || title;
           updateState({ thread: id, owner: ownerOf(aomi) });
           void loadThread();
-          loadGuard();
           loadMentions();
         },
       );
@@ -857,44 +836,6 @@ export async function runTui(flags: ChatFlags): Promise<void> {
         ],
         loadState().model ?? "auto",
         choose,
-      );
-    }
-    if (name === "guard") {
-      if (aomi.auth.mode === "guest") return note("Sign in for guards: /login");
-      const save = async (mode: TransactionSafetyMode) => {
-        try {
-          guard = (await aomi.account.guard.set({ mode, thread })).mode;
-          note(`Guard ${TRANSACTION_SAFETY_NAMES[guard].label}`);
-        } catch (error) {
-          note(messageOf(error));
-        }
-      };
-      // Yolo runs flagged actions too, so it asks first, as on the web.
-      const choose = (mode: TransactionSafetyMode) =>
-        mode === "yolo"
-          ? pick(
-              [
-                {
-                  value: "yes",
-                  label: "Turn on Yolo for this thread",
-                  description: "actions run even when a guard flags them",
-                },
-                { value: "no", label: "Cancel" },
-              ],
-              "no",
-              (answer) => void (answer === "yes" && save(mode)),
-            )
-          : void save(mode);
-      if (arg) {
-        const mode = guardMode(arg);
-        return mode ? choose(mode) : note("/guard strict | balanced | yolo");
-      }
-      return pick(
-        (Object.keys(TRANSACTION_SAFETY_NAMES) as TransactionSafetyMode[]).map(
-          (mode) => ({ value: mode, ...TRANSACTION_SAFETY_NAMES[mode] }),
-        ),
-        guard ?? "balanced",
-        (mode) => choose(mode as TransactionSafetyMode),
       );
     }
     note(`Unknown command /${name}; /help`);
@@ -1028,7 +969,6 @@ export async function runTui(flags: ChatFlags): Promise<void> {
     loadingThread = false;
     for (const turn of turns) for (const commit of turn.commits) commit.close();
     walletPick = undefined;
-    guard = undefined;
     catalog = [];
     labels.clear();
     assets.close();
@@ -1117,7 +1057,6 @@ export async function runTui(flags: ChatFlags): Promise<void> {
     });
   }
   loadAccounts();
-  loadGuard();
   loadMentions();
   if (resume) {
     void loadThread();
@@ -1180,6 +1119,9 @@ function signInBox(
   ];
 }
 
+/** Over the rules, one signature lets one commit through. */
+const signWords = (card: Card) => (card.asks.length ? "Sign once" : "Sign");
+
 /** The commit waiting for you: what it does, what checks it, and its keys. */
 function commitBox(card: Card, local: boolean, width: number): string[] {
   const { view, guard } = card;
@@ -1190,7 +1132,7 @@ function commitBox(card: Card, local: boolean, width: number): string[] {
         `${paint.yellow("│")} ${truncateToWidth(line, inner, "…", true)} ${paint.yellow("│")}`,
     );
   const approves = view.state === "awaiting_approval";
-  const titleText = `┌ ${approves ? "Approve" : "Sign"}${card.scope || " this"} `;
+  const titleText = `┌ Sign${card.scope || " this"} `;
   const color = guard.startsWith("Covered")
     ? paint.green
     : /^(Blocked|Not cleared)/.test(guard)
@@ -1211,7 +1153,10 @@ function commitBox(card: Card, local: boolean, width: number): string[] {
         ...(!card.whole
           ? []
           : approves
-            ? [key("a", "Approve"), key("r", "Reject")]
+            ? [
+                ...(card.owner ? [] : [key("s", signWords(card))]),
+                key("r", "Reject"),
+              ]
             : [...(local ? [key("s", "Sign")] : []), key("r", "Reject")]),
         key("o", "Open sign page"),
       ].join("   "),

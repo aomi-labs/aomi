@@ -123,15 +123,14 @@ export const formatTime = (at: At, seconds = false): string => {
   return date ? (seconds ? withSeconds : minutes).format(date) : NONE;
 };
 
-/** `Dec 24`, with the year when it is not this one. */
-export function formatDate(at: At): string {
+/** `Dec 24`, with the year when it is not the one of `today`. */
+export function formatDate(at: At, today = new Date()): string {
   const date = dateOf(at);
   if (!date) return NONE;
   return date.toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
-    year:
-      date.getFullYear() === new Date().getFullYear() ? undefined : "numeric",
+    year: date.getFullYear() === today.getFullYear() ? undefined : "numeric",
   });
 }
 
@@ -155,6 +154,17 @@ export function ago(unixSeconds: number, now = Date.now()): string {
   if (seconds < 86_400) return `${Math.round(seconds / 3_600)} h ago`;
   const days = Math.round(seconds / 86_400);
   return `${days} ${days === 1 ? "day" : "days"} ago`;
+}
+
+/** `23 h`, `40 min`, or null once the time has passed. */
+export function timeUntil(
+  unixSeconds: number,
+  now = Date.now(),
+): string | null {
+  const seconds = unixSeconds - Math.floor(now / 1000);
+  if (seconds <= 0) return null;
+  if (seconds >= 3600) return `${Math.floor(seconds / 3600)} h`;
+  return `${Math.max(1, Math.floor(seconds / 60))} min`;
 }
 
 /** The first seven hex digits of a commit or a `sha256:` digest. */

@@ -23,7 +23,11 @@ import { StatusPill } from "@/ui/aomi/status-pill";
 import {
   shortAddress,
   normalizeSolanaCluster,
+  commitReason,
+  isAomiSigning,
   projectCommitLifecycle,
+  serviceName,
+  signingTrouble,
   type CommitPresentation,
   type CommitView,
   type GroupPlan,
@@ -34,10 +38,15 @@ import { explorerIcon, recognizeOnchainLink } from "@/thread/onchain-link";
 import { explorerUrl } from "@/thread/explorer-links";
 import { useTraceAttribution } from "@/thread/trace-attribution";
 import { traceIcon } from "@/thread/trace-icons";
-import { serviceName } from "@aomi-labs/client";
 import { ServiceMark } from "@/icons/service-mark";
-import { faceOf, receiptStatus, type ActivityTransaction } from "./model";
-import { focusRing } from "./presentation";
+import {
+  aomiSignedState,
+  faceOf,
+  receiptStatus,
+  type ActivityTransaction,
+} from "./model";
+import { PhaseBar } from "./phase-bar";
+import { commitSent, focusRing } from "./presentation";
 import { tokenChainLabel } from "@/lib/format";
 import { STATES, type StateLabel } from "@/ui/aomi/states";
 import { toneText } from "@/ui/aomi/status-pill";
@@ -47,14 +56,11 @@ import { toneText } from "@/ui/aomi/status-pill";
 export function transactionProgress(tx: ActivityTransaction) {
   const review = tx.commit?.review?.request;
   const step = tx.stage === "staged" ? 0 : tx.stage === "committed" ? 2 : 1;
-  // Commit Service's word, not the browser's: signed once it holds the
-  // signature, or has recorded the transaction the wallet sent.
+  // Commit Service's word, not the browser's: signed once the network took it,
+  // so a signature it refuses never reads as signed.
   const commitSigned =
-    tx.commit?.state === "awaiting_broadcast" ||
-    tx.commit?.state === "submitted" ||
-    tx.commit?.state === "confirmed" ||
-    tx.commit?.wallet_attempt?.state === "reported" ||
-    tx.commit?.wallet_attempt?.state === "observing";
+    tx.commit != null &&
+    (commitSent(tx.commit) || tx.commit.state === "confirmed");
   const result = tx.action?.result;
   const leg =
     result?.status === "submitted"
@@ -110,6 +116,17 @@ function useCardFace(tx: ActivityTransaction) {
       ? SignatureIcon
       : ListChecksIcon;
   return { title, label: tx.label || title, Icon, mark: icon ?? tx.kind };
+}
+
+/** Where requests nobody has to answer stand: with Aomi's key, or sent. */
+export function signingState(
+  transactions: readonly Pick<ActivityTransaction, "commit">[],
+): StateLabel {
+  const at = transactions.flatMap(({ commit }) =>
+    commit && isAomiSigning(commit) ? aomiSignedState(commit)! : [],
+  );
+  if (!at.length) return STATES.confirming;
+  return at.includes(STATES.retrying) ? STATES.retrying : STATES.signing;
 }
 
 /** A To sign row's height (`TransactionCard` animates to it). */
@@ -333,6 +350,7 @@ export function TransactionCard({
   executing,
   current,
   ended = false,
+  stopped = false,
 }: {
   transaction: ActivityTransaction;
   reviewing?: boolean;
@@ -342,17 +360,24 @@ export function TransactionCard({
   current: boolean;
   /** The turn is over and nobody was asked to sign it. */
   ended?: boolean;
+  /** Its batch came to nothing: at the step with the trouble, else before it
+   * was asked. */
+  stopped?: boolean;
 }) {
   const reduceMotion = useReducedMotion();
   const { title, label, Icon, mark } = useCardFace(tx);
   const network = networkOf(tx);
-  const { step, signed, rejected, failed, terminal } = transactionProgress(tx);
+  const { step, signed, rejected, terminal, ...progress } =
+    transactionProgress(tx);
+  const stop = stopped && tx.commit ? signingTrouble(tx.commit) : undefined;
+  const trouble = stop === "slow" || stop === "retrying" ? undefined : stop;
+  const failed = progress.failed || Boolean(trouble);
   // An unfinished commit or pending action stays live across turns; staged
   // work that never reached either is live only while its turn is current.
   const active = current || tx.commit != null || tx.action?.state === "pending";
   const unfinished = !signed && !rejected && !failed && !terminal;
   const queued = unfinished && !executing ? waitingFor : undefined;
-  const unsent = ended && unfinished && !executing;
+  const unsent = (ended || stopped) && unfinished && !executing;
   const moving = unfinished && !unsent && !queued && (active || executing);
   const pendingStyle = active && !unsent && !signed && !rejected && !terminal;
   const wrong = rejected || failed;
@@ -361,10 +386,12 @@ export function TransactionCard({
     rejected || signed || (executing && moving)
       ? 3
       : failed
-        ? tx.commit?.state === "failed"
+        ? trouble || tx.commit?.state === "failed"
           ? 2
           : 1
-        : step;
+        : stopped || tx.commit?.failure_code === "commit_dependency_failed"
+          ? 1
+          : step;
   // Refused, failed, expired or never sent: the way it came goes grey.
   const over = wrong || unsent || (terminal && !signed);
   // A message is checked, not simulated: nothing runs on chain. A `signature`
@@ -373,10 +400,31 @@ export function TransactionCard({
   const phases = [
     "Stage",
     tx.kind === "message" ? "Check" : "Simulate",
-    queued ? "Queued" : "Commit",
+    trouble === "no_gas"
+      ? "No gas"
+      : trouble === "no_sol"
+        ? "Low SOL"
+        : trouble === "no_key"
+          ? "No key"
+          : queued
+            ? "Queued"
+            : "Commit",
     "Signed",
   ]
-    .map((name, index) => ({ name, index }))
+    .map((name, index) => ({
+      name,
+      index,
+      title:
+        index === 3
+          ? rejected
+            ? "Signing rejected"
+            : signed
+              ? "Signed"
+              : "Not yet signed"
+          : index === 2 && queued
+            ? queued
+            : name,
+    }))
     .filter(({ index }) => tx.kind !== "signature" || index !== 1);
   return (
     <m.div
@@ -425,97 +473,14 @@ export function TransactionCard({
         </span>
         {network ? <NetworkPill network={network} title={title} /> : null}
       </div>
-      {/* One line through the stops, from the row's first pixel to its last. */}
-      <ol
-        className="m-0 mt-2.5 flex h-[26px] list-none p-0"
-        aria-label={`Transaction preparation: ${tx.stage}; signing: ${rejected ? "rejected" : signed ? "signed" : "not signed"}${queued ? `. ${queued}` : ""}`}
-      >
-        {phases.map(({ name, index }, position) => {
-          const here = index === at;
-          const live = moving && here;
-          const last = position === phases.length - 1;
-          const bad = wrong && here;
-          const passed = index < at || (here && signed);
-          const way = over
-            ? "border-aomi-muted-soft bg-aomi-muted-soft"
-            : "border-aomi-accent bg-aomi-accent";
-          return (
-            <li
-              key={name}
-              className={cn("relative", last ? "w-2 shrink-0" : "flex-1")}
-              title={
-                index === 3
-                  ? rejected
-                    ? "Signing rejected"
-                    : signed
-                      ? "Signed"
-                      : "Not yet signed"
-                  : index === 2 && queued
-                    ? queued
-                    : name
-              }
-            >
-              <span aria-hidden="true" className="flex h-2 items-center">
-                {/* The line after the live stop moves. The last stop has no
-                    line, so it breathes instead. */}
-                <span
-                  data-active-phase={(live && last) || undefined}
-                  className={cn(
-                    "duration-slow size-2 shrink-0 rounded-full border-[1.5px] transition-[color,background-color,border-color,box-shadow] motion-reduce:transition-none",
-                    bad
-                      ? "border-aomi-danger bg-aomi-danger"
-                      : live
-                        ? "border-aomi-accent bg-aomi-well ring-aomi-accent-subtle ring-[3px]"
-                        : passed || (here && !moving)
-                          ? way
-                          : "border-aomi-border",
-                    live && last && "animate-pulse motion-reduce:animate-none",
-                  )}
-                />
-                {last ? null : (
-                  <span className="bg-aomi-border relative h-[1.5px] flex-1">
-                    <span
-                      className={cn(
-                        "ease-aomi duration-slow absolute inset-0 origin-left transition-[scale,background-color] motion-reduce:transition-none",
-                        way,
-                        index < at ? "scale-x-100" : "scale-x-0",
-                      )}
-                    />
-                    {live ? (
-                      <span
-                        data-active-phase
-                        style={{
-                          backgroundImage:
-                            "linear-gradient(90deg, var(--aomi-border), var(--aomi-accent), var(--aomi-border))",
-                          backgroundSize: "200% 100%",
-                        }}
-                        className="animate-phase-sweep absolute inset-0 motion-reduce:hidden"
-                      />
-                    ) : null}
-                  </span>
-                )}
-              </span>
-              <span
-                className={cn(
-                  "type-label duration-slow absolute top-3.5 leading-3 transition-colors",
-                  position === 0
-                    ? "left-0"
-                    : last
-                      ? "right-0"
-                      : "left-1 -translate-x-1/2",
-                  bad
-                    ? "text-aomi-danger font-medium"
-                    : live
-                      ? "text-aomi-fg font-medium"
-                      : "text-aomi-muted",
-                )}
-              >
-                {name}
-              </span>
-            </li>
-          );
-        })}
-      </ol>
+      <PhaseBar
+        label={`Transaction preparation: ${tx.stage}; signing: ${rejected ? "rejected" : signed ? "signed" : "not signed"}${queued ? `. ${queued}` : ""}`}
+        phases={phases}
+        at={at}
+        moving={moving}
+        wrong={wrong}
+        over={over}
+      />
     </m.div>
   );
 }
@@ -547,7 +512,10 @@ export function HistoryRow({
     (rejected
       ? STATES.rejected
       : failed
-        ? STATES.failed
+        ? {
+            ...((tx.commit && aomiSignedState(tx.commit)) ?? STATES.failed),
+            detail: commitReason(tx.commit?.failure_code),
+          }
         : confirmed
           ? tx.kind === "message"
             ? { ...STATES.confirmed, label: "Signed" }
@@ -558,7 +526,11 @@ export function HistoryRow({
             ? STATES.confirming
             : unresolved
               ? STATES.unknown
-              : STATES.expired);
+              : {
+                  ...((tx.commit && aomiSignedState(tx.commit)) ??
+                    STATES.expired),
+                  detail: commitReason(tx.commit?.failure_code),
+                });
   const hash = tx.commit
     ? projectCommitLifecycle(tx.commit).transactionId
     : undefined;

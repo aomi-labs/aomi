@@ -11,6 +11,7 @@ import {
   usage,
   type ConnectFlags,
 } from "../context";
+import { askLines } from "../review";
 import { loadState, updateState } from "../state";
 import {
   chipsOf,
@@ -98,19 +99,29 @@ export function commitEvent(commit: CommitHandle) {
     kind: commit.kind,
     state: commit.state,
     signUrl: commit.signUrl,
+    reasons: commit.view.rules?.reasons ?? [],
   };
 }
 
 /** What a commit waits for, and the command that does it. */
 export function commitHint(
-  commit: Pick<CommitHandle, "ref" | "state"> & { signUrl?: string | null },
+  commit: Pick<CommitHandle, "ref" | "state"> & {
+    signUrl?: string | null;
+    /** A run's receipt names its commits without their views. */
+    view?: CommitHandle["view"];
+  },
   color: boolean,
 ): string {
   const [label, command] =
     commit.state === "awaiting_approval"
       ? ["Waiting for you", `aomi tx approve ${commit.ref}`]
       : ["Sign it", `aomi tx sign ${commit.ref}`];
-  const head = `\n${color ? paint.yellow(label!) : label}  ${plain(command!)}`;
+  const head = [
+    `\n${color ? paint.yellow(label!) : label}  ${plain(command!)}`,
+    ...(commit.state === "awaiting_approval" && commit.view
+      ? askLines(commit.view)
+      : []),
+  ].join("\n");
   if (!commit.signUrl) return head;
   const url = plain(commit.signUrl);
   return `${head}\n${color ? paint.dim(url) : url}`;

@@ -14,10 +14,7 @@ import type {
   TurnState,
   UserState,
 } from "@aomi-labs/client";
-import type {
-  TransactionSafetyTransport,
-  AccountTransport,
-} from "@aomi-labs/client";
+import type { AccountTransport } from "@aomi-labs/client";
 import type { ThreadMetadata } from "./state/thread-store";
 import type {
   Notification,
@@ -37,8 +34,6 @@ export type AomiRuntimeApi = {
   commitController?: CommitController;
   /** Shared authenticated account transport configured by the runtime. */
   account: AccountTransport;
-  /** Authenticated transaction safety user controls. Optional for older custom runtimes. */
-  transactionSafety?: TransactionSafetyTransport;
   /** Reload the chat list, credits, usage and profile after the account changed in place. */
   refreshAccountData?: () => void;
   /** Catch up on reports that arrived after the current turn's stream closed. */

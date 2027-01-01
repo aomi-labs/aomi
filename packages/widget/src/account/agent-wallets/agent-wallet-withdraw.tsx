@@ -9,7 +9,6 @@ import {
   CheckCircleIcon,
   GasPumpIcon,
   PlusIcon,
-  ShieldCheckIcon,
   ArrowSquareOutIcon,
 } from "@/icons/ui-icons";
 import {
@@ -29,16 +28,25 @@ import { Notice } from "@/ui/aomi/notice";
 import { WaitingButton } from "@/wallet/picker/sheet-parts";
 import type { WalletFamily } from "@/wallet/types";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
+import {
+  familyOf,
+  protectedChains,
+} from "@/account/protection/protection-model";
+import { useProtection } from "@/account/protection/use-protection";
+import { ownerLeg, useOwnerSign } from "@/commit/use-owner-sign";
 import { useShellAomi } from "@/account/transport";
 import { BrandMark } from "@/account/account-management/controls";
 import {
+  AGENT_WALLET,
   walletName,
   rowTitle,
 } from "@/account/account-management/wallet-model";
 import { FamilyLabel } from "./family-label";
+import { paysOwnGas, walletNetworks } from "./agent-wallet-model";
 import { useRefreshWallets } from "./use-refresh-wallets";
 import { formatUsd, plural } from "@/lib/format";
 import { commitSent } from "@/sidebar/activity/presentation";
+import { SignerLogo } from "@/sidebar/activity/sign-button";
 import { STATES } from "@/ui/aomi/states";
 
 /** One asset line in step 2; `balance` is unknown for a token added by address. */
@@ -55,7 +63,12 @@ type Step =
   | { step: "network" }
   | { step: "assets"; network: AomiAgentWalletNetwork; picks: AssetPick[] }
   | { step: "destination"; network: AomiAgentWalletNetwork; picks: AssetPick[] }
-  | { step: "sent"; network: AomiAgentWalletNetwork; handle: CommitHandle };
+  | {
+      step: "sent";
+      network: AomiAgentWalletNetwork;
+      handle: CommitHandle;
+      stays?: string;
+    };
 
 const DECIMAL = /^(?:\d+\.?\d*|\.\d+)$/;
 const ADDRESS: Record<WalletFamily, RegExp> = {
@@ -63,9 +76,18 @@ const ADDRESS: Record<WalletFamily, RegExp> = {
   svm: /^[1-9A-HJ-NP-Za-km-z]{32,44}$/,
 };
 
+/** A Solana address always keeps a little SOL, and so does a token account. */
+const TOO_LITTLE_SOL: Record<string, string> = {
+  needs_sol_for_rent: "This wallet needs a little more SOL first.",
+  leaves_too_little_sol: "Send a bit less SOL, or use Max.",
+  too_little_sol: "A new address needs more SOL than that.",
+};
+
 /** Why a send did not go out, in words the owner can act on. */
 function withdrawError(cause: unknown): string {
   const code = (cause as { code?: string } | null)?.code;
+  if (code && Object.hasOwn(TOO_LITTLE_SOL, code))
+    return `Nothing was sent. ${TOO_LITTLE_SOL[code]}`;
   if (code === "insufficient_balance")
     return "Nothing was sent. The wallet holds less than that now.";
   if (code === "invalid_amount")
@@ -84,8 +106,9 @@ function pickError(pick: AssetPick): boolean {
 
 /**
  * Send in one sheet: a network (with its balances), the assets and how
- * much of each, then where to. It works while the wallet is paused or
- * archived; the resulting commit is approved here at once.
+ * much of each, then where to. The owner does it, not an agent: no rule stops
+ * it, it uses up no limit, and it works while the wallet is paused or
+ * archived. The resulting commit is approved here at once.
  */
 export function AgentWalletWithdraw({
   wallet,
@@ -179,10 +202,6 @@ export function AgentWalletWithdraw({
                 }
               />
             )}
-            <p className="type-meta text-aomi-muted flex items-start gap-1.5">
-              <ShieldCheckIcon className="mt-px size-3.5 shrink-0" />
-              Works even while the wallet is paused or archived.
-            </p>
           </div>
         </>
       ) : state.step === "assets" ? (
@@ -190,6 +209,7 @@ export function AgentWalletWithdraw({
           {header(`${state.network.name} · pick assets`, "Step 2 of 3")}
           <Assets
             family={family}
+            network={state.network}
             picks={state.picks}
             onChange={(picks) => setState({ ...state, picks })}
             onClose={onClose}
@@ -206,13 +226,18 @@ export function AgentWalletWithdraw({
             picks={state.picks}
             rows={rows}
             onClose={onClose}
-            onSent={(handle) =>
-              setState({ step: "sent", network: state.network, handle })
+            onSent={(handle, stays) =>
+              setState({ step: "sent", network: state.network, handle, stays })
             }
           />
         </>
       ) : (
-        <Sent handle={state.handle} network={state.network} onClose={onClose} />
+        <Sent
+          handle={state.handle}
+          stays={state.stays}
+          network={state.network}
+          onClose={onClose}
+        />
       )}
     </SheetStack>
   );
@@ -225,10 +250,11 @@ function Networks({
   balances: AomiAgentWalletBalances;
   onPick: (network: AomiAgentWalletNetwork) => void;
 }) {
-  const funded = balances.networks.filter(
+  const networks = walletNetworks(balances);
+  const funded = networks.filter(
     (network) => !network.error && network.assets.length > 0,
   );
-  const rest = balances.networks.filter((network) => !funded.includes(network));
+  const rest = networks.filter((network) => !funded.includes(network));
   return (
     <ListGroup>
       {funded.map((network) => (
@@ -273,14 +299,30 @@ function Networks({
   );
 }
 
+/** Why Ethereum, where the wallet pays its own fee, can't take this send. */
+function gasTrouble(
+  network: AomiAgentWalletNetwork,
+  picks: readonly AssetPick[],
+): string | undefined {
+  if (!paysOwnGas(network.chain_id)) return undefined;
+  const native = picks.find(({ token }) => token === "native");
+  const held = Number(native?.balance ?? 0);
+  if (!held) return `Needs ETH on ${network.name} for gas.`;
+  return native?.checked && !native.max && Number(native.amount) >= held
+    ? "Leave some ETH for gas, or use Max."
+    : undefined;
+}
+
 function Assets({
   family,
+  network,
   picks,
   onChange,
   onClose,
   onNext,
 }: {
   family: WalletFamily;
+  network: AomiAgentWalletNetwork;
   picks: AssetPick[];
   onChange: (picks: AssetPick[]) => void;
   onClose: () => void;
@@ -291,10 +333,12 @@ function Assets({
     onChange(
       picks.map((pick, at) => (at === index ? { ...pick, ...change } : pick)),
     );
-  const nativeMax = picks.some(
-    (pick) => pick.checked && pick.max && pick.token === "native",
-  );
-  const ready = picks.some((pick) => pick.checked) && !picks.some(pickError);
+  const nativeMax =
+    paysOwnGas(network.chain_id) &&
+    picks.some((pick) => pick.checked && pick.max && pick.token === "native");
+  const trouble = gasTrouble(network, picks);
+  const ready =
+    !trouble && picks.some((pick) => pick.checked) && !picks.some(pickError);
   const tokenKind = family === "evm" ? "ERC-20" : "SPL";
   const addToken = () => {
     const token = adding?.trim() ?? "";
@@ -338,7 +382,7 @@ function Assets({
               <input
                 inputMode="decimal"
                 aria-label={`${pick.symbol} amount`}
-                aria-invalid={pickError(pick) || undefined}
+                aria-invalid={(pick.amount && pickError(pick)) || undefined}
                 disabled={!pick.checked}
                 value={pick.max ? "Max" : pick.amount}
                 placeholder="0.0"
@@ -361,9 +405,10 @@ function Assets({
         {nativeMax ? (
           <p className="type-meta text-aomi-muted flex items-start gap-1.5">
             <GasPumpIcon className="mt-px size-3.5 shrink-0" />
-            Max keeps enough of the native token for this send’s gas.
+            Max keeps enough ETH for gas.
           </p>
         ) : null}
+        {trouble ? <Notice tone="warning">{trouble}</Notice> : null}
         <ListGroup>
           {adding === null ? (
             <button
@@ -426,7 +471,7 @@ function Destination({
   picks: AssetPick[];
   rows: readonly WalletRow[];
   onClose: () => void;
-  onSent: (handle: CommitHandle) => void;
+  onSent: (handle: CommitHandle, stays?: string) => void;
 }) {
   const aomi = useShellAomi();
   const refresh = useRefreshWallets();
@@ -440,8 +485,43 @@ function Destination({
   // Once the send exists, every retry approves or re-reads this one ref;
   // nothing ever creates a second send.
   const [ref, setRef] = useState<string | null>(null);
+  const [stays, setStays] = useState<string>();
+  // Read in the same click that made it, before the next render.
+  const staying = useRef<string | undefined>(undefined);
   const handle = useRef<CommitHandle | null>(null);
   useEffect(() => () => handle.current?.close(), []);
+  const done = (current: CommitHandle) => {
+    handle.current = null;
+    void refresh();
+    onSent(current, staying.current);
+  };
+  // A chain that checks this wallet takes the send from its owner only.
+  const { protection } = useProtection(aomi, wallet.id);
+  const owned =
+    protection &&
+    protection !== "failed" &&
+    protectedChains(protection).some((chain) =>
+      family === "evm"
+        ? chain === `eip155:${network.chain_id}`
+        : familyOf(chain) === "svm",
+    );
+  const [toSign, setToSign] = useState<ReturnType<typeof ownerLeg>>();
+  const owner = useOwnerSign(toSign?.commit, async () => {
+    const current = handle.current;
+    if (!current) return;
+    await current.refresh();
+    const leg = ownerLeg(current);
+    if (leg.commit) setToSign(leg);
+    else done(current);
+    return leg.commit;
+  });
+  // The next one is signed once the one before it landed.
+  const waits = Boolean(toSign?.waits);
+  useEffect(() => {
+    const current = handle.current;
+    if (!waits || !current) return;
+    return current.subscribe(() => setToSign(ownerLeg(current)));
+  }, [waits]);
   const chosen = picks.filter((pick) => pick.checked);
   const destination = to ?? typed.trim();
   const valid = ADDRESS[family].test(destination);
@@ -463,6 +543,8 @@ function Destination({
         },
       );
       setRef(created.ref);
+      staying.current = created.stays?.text;
+      setStays(staying.current);
       return created.ref;
     } catch (cause) {
       // Refused before any commit existed: nothing was sent.
@@ -471,15 +553,17 @@ function Destination({
     }
   };
 
-  /** Approve `id` if it still waits; otherwise show where it is. */
+  /** Sign `id` if it still waits; otherwise show where it is. */
   const settle = async (id: string) => {
     try {
       handle.current ??= await aomi.commits.get(id);
       const current = handle.current;
-      if (current.view.state === "awaiting_approval") await current.approve();
-      handle.current = null;
-      void refresh();
-      onSent(current);
+      if (current.view.state === "awaiting_approval") {
+        const leg = ownerLeg(current);
+        if (leg.commit) return setToSign(leg);
+        await current.approve();
+      }
+      done(current);
     } catch {
       // The approve or the read may have landed anyway: never claim nothing
       // was sent; Try again re-reads and re-approves this same send.
@@ -488,17 +572,22 @@ function Destination({
         .then((view) => view.state as string)
         .catch(() => undefined);
       if (state && state !== "awaiting_approval" && handle.current) {
-        const current = handle.current;
-        handle.current = null;
-        onSent(current);
+        done(handle.current);
         return;
       }
       setError(
         state === "awaiting_approval"
-          ? "The send is waiting for your approval. Try again to approve it."
+          ? "The send is waiting for you. Try again to sign it."
           : "Couldn’t confirm the send. Try again to check it; it won’t be sent twice.",
       );
     }
+  };
+
+  /** Closed unsigned: the send is not left waiting for anyone. */
+  const cancel = async () => {
+    await handle.current?.reject().catch(() => undefined);
+    void refresh();
+    onClose();
   };
 
   const withdraw = async () => {
@@ -555,22 +644,72 @@ function Destination({
               .map((pick) => `${pick.max ? "all" : pick.amount} ${pick.symbol}`)
               .join(" + ")}
           />
+          <ListRow
+            title="Network fee"
+            trailing={
+              <span className="type-row text-aomi-muted font-normal">
+                {paysOwnGas(network.chain_id) ? "From its ETH" : "Free"}
+              </span>
+            }
+          />
         </ListGroup>
-        {error ? <Notice>{error}</Notice> : null}
+        {stays ? <Notice tone="neutral">{stays}</Notice> : null}
+        {(owner?.error ?? error) ? (
+          <Notice>{owner?.error ?? error}</Notice>
+        ) : (owner?.note ?? owner?.status) ? (
+          <Notice tone="neutral">{owner?.note ?? owner?.status}</Notice>
+        ) : null}
       </div>
-      <SheetFooter>
-        <AomiButton onClick={onClose} disabled={busy}>
-          Cancel
-        </AomiButton>
-        <AomiButton
-          variant="primary"
-          busy={busy}
-          disabled={!valid && !ref}
-          onClick={() => void withdraw()}
-        >
-          {busy ? STATES.signing.label : ref ? "Try again" : "Send"}
-        </AomiButton>
-      </SheetFooter>
+      {owner ? (
+        <SheetFooter>
+          <AomiButton onClick={() => void cancel()} disabled={owner.signing}>
+            Cancel
+          </AomiButton>
+          {owner.switchTo && !owner.signing ? (
+            <AomiButton
+              variant="primary"
+              disabled={owner.switchTo.disabled}
+              onClick={owner.switchTo.onClick}
+              title={owner.switchTo.title}
+            >
+              {owner.switchTo.label}
+            </AomiButton>
+          ) : (
+            <AomiButton
+              variant="primary"
+              busy={owner.signing || waits}
+              disabled={Boolean(owner.note)}
+              onClick={() => void owner.sign()}
+            >
+              <SignerLogo brand={owner.brand} />
+              {owner.signing || waits
+                ? (waits ? STATES.confirming : STATES.signing).label
+                : (owner.label ?? toSign?.label ?? "Sign transaction")}
+            </AomiButton>
+          )}
+        </SheetFooter>
+      ) : (
+        <SheetFooter>
+          <AomiButton onClick={onClose} disabled={busy}>
+            Cancel
+          </AomiButton>
+          <AomiButton
+            variant="primary"
+            busy={busy}
+            disabled={!valid && !ref}
+            onClick={() => void withdraw()}
+          >
+            {owned ? null : <SignerLogo brand={AGENT_WALLET} />}
+            {busy && !owned
+              ? STATES.signing.label
+              : ref
+                ? "Try again"
+                : owned
+                  ? "Continue"
+                  : "Sign transaction"}
+          </AomiButton>
+        </SheetFooter>
+      )}
     </>
   );
 }
@@ -611,10 +750,13 @@ function Choice({
 /** The approved send, followed until every transfer in it lands. */
 function Sent({
   handle,
+  stays,
   network,
   onClose,
 }: {
   handle: CommitHandle;
+  /** What of the wallet's ETH can't move with it. */
+  stays?: string;
   network: AomiAgentWalletNetwork;
   onClose: () => void;
 }) {
@@ -664,6 +806,9 @@ function Sent({
                 .label
             }
           </WaitingButton>
+        ) : null}
+        {stays && !(done && !confirmed) ? (
+          <p className="type-meta text-aomi-muted text-center">{stays}</p>
         ) : null}
         {transfers.map((view, index) =>
           view.transaction_url ? (

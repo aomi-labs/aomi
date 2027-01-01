@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { timeUntil } from "@/lib/format";
 
 /** Whether a time has passed. Renders again only when it does. */
 export function usePassed(at: number | undefined): boolean {
@@ -16,7 +17,7 @@ export function usePassed(at: number | undefined): boolean {
   return at !== undefined && at * 1000 <= Date.now();
 }
 
-/** `expires in 8:41`, ticking. */
+/** `expires in 8:41`, ticking; `expires in 23 h` above an hour. */
 export function useExpiry(expiresAt: number | undefined): string | undefined {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -27,5 +28,6 @@ export function useExpiry(expiresAt: number | undefined): string | undefined {
   if (expiresAt === undefined) return undefined;
   const left = Math.max(0, Math.round(expiresAt - now / 1000));
   if (!left) return "expired";
+  if (left >= 3600) return `expires in ${timeUntil(expiresAt)}`;
   return `expires in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
 }

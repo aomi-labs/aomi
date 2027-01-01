@@ -202,16 +202,6 @@ test("restores synthetic activity in the local Portal", async ({
         agent: { id: "synthetic", display_name: "Aomi" },
         packages: [],
       });
-    if (
-      p === "/v1/account/transaction-safety" ||
-      p === "/v1/account/transaction-safety/threads/" + id
-    )
-      return json({
-        mode: "balanced",
-        revision: 1,
-        scope: p.endsWith(id) ? "thread" : "account_default",
-        source: "default",
-      });
     if (p === "/v1/account/credits")
       return json({
         period_utc_month: new Date().toISOString().slice(0, 7),

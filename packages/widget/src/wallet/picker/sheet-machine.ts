@@ -15,21 +15,34 @@ export type SheetTarget = {
   chainId?: number;
 };
 
+/** `only`: one family's wallets, kept until the sheet closes. */
 export type SheetState =
   | { step: "closed" }
-  | { step: "choose"; mode: SheetMode; error?: string }
+  | { step: "choose"; mode: SheetMode; only?: WalletFamily; error?: string }
   /** Name a new agent wallet (from "Add a wallet"). */
-  | { step: "agent"; mode: SheetMode }
+  | { step: "agent"; mode: SheetMode; only?: WalletFamily }
   | {
       step: "connecting";
       mode: SheetMode;
+      only?: WalletFamily;
       brand: string;
       /** Set when the user asked for one address (activateWallet). */
       expected?: SheetTarget;
     }
-  | { step: "signing"; mode: SheetMode; target: SheetTarget }
+  | {
+      step: "signing";
+      mode: SheetMode;
+      only?: WalletFamily;
+      target: SheetTarget;
+    }
   /** The signature prompt was dismissed or failed; one click asks again. */
-  | { step: "verify"; mode: SheetMode; target: SheetTarget; error?: string }
+  | {
+      step: "verify";
+      mode: SheetMode;
+      only?: WalletFamily;
+      target: SheetTarget;
+      error?: string;
+    }
   /** The wallet app moved to an address that is not in the account. */
   | { step: "detected"; target: SheetTarget; previous?: string }
   /** Waiting for the wallet app to show this address. */
@@ -37,7 +50,7 @@ export type SheetState =
   | { step: "merge"; target: SheetTarget; offer: MergeOffer };
 
 export type SheetEvent =
-  | { type: "open"; mode: SheetMode }
+  | { type: "open"; mode: SheetMode; only?: WalletFamily }
   | { type: "agent" }
   | { type: "connect"; brand: string; expected?: SheetTarget }
   | { type: "sign"; target: SheetTarget }
@@ -50,29 +63,37 @@ export type SheetEvent =
 
 export const CLOSED_SHEET: SheetState = { step: "closed" };
 
-function modeOf(state: SheetState, fallback: SheetMode = "add"): SheetMode {
-  return "mode" in state ? state.mode : fallback;
+function modeOf(state: SheetState): {
+  mode: SheetMode;
+  only?: WalletFamily;
+} {
+  if (!("mode" in state)) return { mode: "add" };
+  return { mode: state.mode, ...(state.only ? { only: state.only } : {}) };
 }
 
 export function sheetReducer(state: SheetState, event: SheetEvent): SheetState {
   switch (event.type) {
     case "open":
-      return { step: "choose", mode: event.mode };
+      return {
+        step: "choose",
+        mode: event.mode,
+        ...(event.only ? { only: event.only } : {}),
+      };
     case "agent":
-      return { step: "agent", mode: modeOf(state) };
+      return { step: "agent", ...modeOf(state) };
     case "connect":
       return {
         step: "connecting",
-        mode: modeOf(state),
+        ...modeOf(state),
         brand: event.brand,
         ...(event.expected ? { expected: event.expected } : {}),
       };
     case "sign":
-      return { step: "signing", mode: modeOf(state), target: event.target };
+      return { step: "signing", ...modeOf(state), target: event.target };
     case "verify":
       return {
         step: "verify",
-        mode: modeOf(state),
+        ...modeOf(state),
         target: event.target,
         ...(event.error ? { error: event.error } : {}),
       };
@@ -92,7 +113,7 @@ export function sheetReducer(state: SheetState, event: SheetEvent): SheetState {
     case "back":
       return {
         step: "choose",
-        mode: modeOf(state),
+        ...modeOf(state),
         ...(event.error ? { error: event.error } : {}),
       };
     case "close":

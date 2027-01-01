@@ -77,21 +77,21 @@ describe("aomi.account", () => {
     );
   });
 
-  it("requests Instant only for the creating connection and returns the admin review path", async () => {
+  it("requests Instant only for the creating connection and returns the owner's review path", async () => {
     const { aomi, calls } = backend({
       "POST /v1/account/agent-wallets": () =>
         Response.json({ id: "aw_1", name: "Trading" }),
-      "POST /v1/account/agent-wallets/aw_1/policy/propose": () =>
+      "POST /v1/account/wallets/aw_1/rules/propose": () =>
         Response.json({
           status: "waiting",
-          rules: { pending: { id: "ch_1" } },
+          rules: { waiting: { id: "ch_1" } },
         }),
     });
     const wallet = await aomi.account.wallets.createAgentWallet({
       name: "Trading",
       askMode: "instant",
     });
-    expect(wallet).toMatchObject({ id: "aw_1", approvalPath: "/policy/ch_1" });
+    expect(wallet).toMatchObject({ id: "aw_1", approvalPath: "/rules/ch_1" });
     expect(calls.map((call) => call.body)).toEqual([
       { name: "Trading" },
       { instant_here: true },
@@ -102,7 +102,7 @@ describe("aomi.account", () => {
     const { aomi, calls } = backend({
       "POST /v1/account/agent-wallets": () =>
         Response.json({ id: "aw_1", name: "Trading" }),
-      "POST /v1/account/agent-wallets/aw_1/policy/propose": vi
+      "POST /v1/account/wallets/aw_1/rules/propose": vi
         .fn()
         .mockReturnValueOnce(
           Response.json({ error: "scope_denied" }, { status: 403 }),
@@ -110,7 +110,7 @@ describe("aomi.account", () => {
         .mockReturnValueOnce(
           Response.json({
             status: "waiting",
-            rules: { pending: { id: "ch_2" } },
+            rules: { waiting: { id: "ch_2" } },
           }),
         ),
     });
@@ -122,7 +122,7 @@ describe("aomi.account", () => {
       }),
     ).rejects.toMatchObject({ code: "scope_denied" });
     await expect(aomi.account.wallets.requestInstant("aw_1")).resolves.toBe(
-      "/policy/ch_2",
+      "/rules/ch_2",
     );
     expect(calls).toHaveLength(3);
   });
@@ -341,32 +341,6 @@ describe("aomi.account", () => {
       "/api/account/packages/7/secrets/KEY?account=acct%201",
       "/api/account/packages/7?account=acct%201",
     ]);
-  });
-
-  it("sets the guard at the current revision", async () => {
-    const policy = (mode: string, revision: number) => ({
-      mode,
-      revision,
-      scope: "account_default",
-      source: "user",
-    });
-    const { aomi, calls } = backend({
-      "GET /v1/account/transaction-safety": () =>
-        Response.json(policy("strict", 3)),
-      "PUT /v1/account/transaction-safety": (body) =>
-        Response.json(policy((body as { mode: string }).mode, 4)),
-    });
-
-    await expect(
-      aomi.account.guard.set({ mode: "balanced" }),
-    ).resolves.toMatchObject({ mode: "balanced", revision: 4 });
-    expect(calls.at(-1)?.body).toEqual({
-      mode: "balanced",
-      expectedRevision: 3,
-    });
-    await expect(aomi.account.guard.set({ mode: "yolo" })).rejects.toSatisfy(
-      (error) => isAomiError(error, "invalid_mode"),
-    );
   });
 
   it("reads credits and the statement", async () => {

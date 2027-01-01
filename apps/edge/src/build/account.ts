@@ -18,7 +18,6 @@ const CHAT: readonly RegExp[] = [
   /^\/v1\/agent\/(?:chat|sessions)(?:\/.+)?$/,
   /^\/(?:v1|api)\/commits(?:\/.+)?$/,
   /^\/(?:v1|api)\/account\/packages(?:\/.+)?$/,
-  /^\/v1\/account\/transaction-safety(?:\/threads\/[^/]+)?$/,
   /^\/api\/thread\/(?:catalog|models?|wallet|sim\/world)$/,
   /^\/api\/exec\/simulate$/,
   /^\/api\/tokens\/search$/,

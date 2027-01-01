@@ -28,11 +28,8 @@ export class PipelineApiError extends AomiApiError {
   override name = "PipelineApiError";
 }
 
-/** One chain family's Build routes. Each mutation sends the request's
- * transactionSafetyMode override when given; otherwise the sealed Build mode
- * (or, before a Build exists, the account default) applies. A Build runs as
- * the agent its input names, and is simulated and committed as the agent its
- * origin seals. */
+/** One chain family's Build routes. A Build runs as the agent its input
+ * names, and is simulated and committed as the agent its origin seals. */
 class ChainPipelineTransport<
   StageInput extends PipelineExecutionScope,
   Staged extends { origin: PipelineBuildOrigin },
@@ -86,18 +83,13 @@ class ChainPipelineTransport<
     input: object,
     options: PipelineMutationOptions,
   ): Promise<T> {
-    const { transactionSafetyMode } = options;
     return json(
       this.requestResponse,
       "POST",
       asAgent(`/v1/pipeline/${this.family}/${step}`, agent),
       {
         headers: mutationHeaders(options),
-        body: normalizeJson(
-          transactionSafetyMode === undefined
-            ? input
-            : { ...input, transactionSafetyMode },
-        ),
+        body: normalizeJson(input),
       },
     );
   }

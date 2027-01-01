@@ -15,9 +15,9 @@ import type { AomiAskMode } from '@aomi-labs/client';
 import type { AomiConnectionKind } from '@aomi-labs/client';
 import type { AomiConnectionWalletsUpdate } from '@aomi-labs/client';
 import { AomiPackage } from '@aomi-labs/client';
-import { AomiPolicyChange } from '@aomi-labs/client';
 import type { AomiPublicPackage } from '@aomi-labs/client';
-import { AomiWalletPolicies } from '@aomi-labs/client';
+import { AomiRuleChange } from '@aomi-labs/client';
+import { AomiRules } from '@aomi-labs/client';
 import type { ButtonHTMLAttributes } from 'react';
 import { CapabilityHint } from '@aomi-labs/client';
 import { CapabilityKind } from '@aomi-labs/client';
@@ -160,6 +160,11 @@ export type AomiPage =
 } | {
     name: "portfolio";
 }
+/** `wallet` shows that agent wallet's rules only. */
+| {
+    name: "rules";
+    wallet?: string;
+}
 /** `id` opens that workflow (`<id>` or `<id>@<version>`), schedule or run. */
 | {
     name: "workflows";
@@ -246,7 +251,10 @@ export type AomiWalletKit = {
     unlinkLinkedAccount?: (identityId: string) => Promise<void>;
     selectAccount: (id: string) => Promise<void>;
     activateWallet?: (key: string) => Promise<"active" | "switching" | "connecting">;
-    openAddWallet?: () => void;
+    openAddWallet?: (family?: WalletFamily, onAdded?: (wallet: {
+        family: WalletFamily;
+        address: string;
+    }) => void) => void;
     openVerify?: () => void;
     unlinkedWallet?: WalletRow;
     mergeAccount?: (ticket: string) => Promise<{
@@ -404,7 +412,6 @@ export type ConsentWalletsProps = {
 export type ConsentWalletsState = {
     ready: boolean;
     update: AomiConnectionWalletsUpdate | null;
-    instant?: string[];
 };
 
 // @public
@@ -606,6 +613,9 @@ export function NotificationToaster(): ReactPortal | null;
 export function OpenAIIcon(props: SVGProps<SVGSVGElement>): JSX.Element;
 
 // @public (undocumented)
+export type OpenSettings = (tab: SettingsTab) => void;
+
+// @public (undocumented)
 export function OutcomeTable(input: {
     pairs: {
         agent: AgentUsageEntry;
@@ -650,32 +660,6 @@ export function PackageTile(input: {
 // @public (undocumented)
 export function parseRpcOverrides(raw: string): Record<number, string>;
 
-// @public
-export function PolicyChangeCard(input: {
-    change: AomiPolicyChange;
-    client: PolicyClient;
-    onDecided: (policies: AomiWalletPolicies, outcome: "approved" | "declined") => void;
-    onStale: () => void;
-    onLater?: () => void;
-    className?: string;
-}): JSX.Element;
-
-// @public
-export function PolicyChangePanel(input: PolicyChangePanelProps): JSX.Element;
-
-// @public (undocumented)
-export type PolicyChangePanelProps = {
-    client: PolicyClient;
-    changeId: string;
-    onClose: () => void;
-};
-
-// @public
-export type PolicyFocus = {
-    wallet: string;
-    policy?: string;
-};
-
 // @public (undocumented)
 export function Popover(input: React_2.ComponentProps<typeof PopoverPrimitive.Root>): JSX.Element;
 
@@ -701,10 +685,31 @@ export const RemovedMark: () => JSX.Element;
 export function requestCapabilityMention(request: CapabilityMentionRequest, frame: object | undefined): void;
 
 // @public
-export function requestSettingsOpen(tab: SettingsTab): void;
+export const requestSettingsOpen: OpenSettings;
 
 // @public
 export function requestWalletPickerOpen(): void;
+
+// @public
+export function RuleChangeCard(input: {
+    change: AomiRuleChange;
+    client: RulesClient;
+    onDecided: (rules: AomiRules, outcome: "approved" | "declined") => void;
+    onStale: () => void;
+    className?: string;
+}): JSX.Element;
+
+// @public
+export function RuleChangePanel(input: RuleChangePanelProps): JSX.Element;
+
+// @public (undocumented)
+export type RuleChangePanelProps = {
+    client: RulesClient;
+    changeId: string;
+    onClose: () => void;
+    backdrop?: boolean;
+    onDecided?: (rules: AomiRules) => void;
+};
 
 // @public
 export function SearchField(input: {
@@ -770,14 +775,13 @@ export function SettingsModal(input: {
     onClose: () => void;
     initialTab?: SettingsTab;
     tab?: SettingsTab;
-    onTabChange?: (tab: SettingsTab) => void;
-    policyFocus?: PolicyFocus;
+    onTabChange?: OpenSettings;
     accountOnly?: boolean;
     initialTopUp?: boolean;
 }): JSX.Element;
 
 // @public
-export type SettingsTab = "general" | "account" | "connections" | "policies" | "policy" | "usage";
+export type SettingsTab = "general" | "account" | "connections" | "usage";
 
 // @public
 export const sheetBody = "flex min-h-0 flex-col gap-5 overflow-y-auto overscroll-contain px-5 pt-2 pb-5";
@@ -931,6 +935,8 @@ export const testIds: {
     readonly newChat: "aomi-new-chat";
     readonly portfolioNav: "aomi-portfolio-nav";
     readonly portfolioPage: "aomi-portfolio-page";
+    readonly rulesNav: "aomi-rules-nav";
+    readonly rulesPage: "aomi-rules-page";
     readonly rename: "aomi-thread-rename";
     readonly renameInput: "aomi-thread-rename-input";
     readonly archive: "aomi-thread-archive";
@@ -1030,7 +1036,7 @@ export function useSettings(): {
 };
 
 // @public
-export function useSettingsOpenRequest(onOpen: (tab: SettingsTab) => void): void;
+export function useSettingsOpenRequest(onOpen: OpenSettings): void;
 
 // @public (undocumented)
 export function useSvmWalletBinding(): {

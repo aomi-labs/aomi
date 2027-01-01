@@ -4,7 +4,6 @@ import { cn } from "@/lib/cn";
 import type { ReactNode, FC } from "react";
 import { NetworkSelect } from "./network-select";
 import { ModelSelect } from "./model-select";
-import { SafetySelect } from "./safety-select";
 import { ApiKeyInput } from "./api-key-input";
 import { ConnectButton } from "@/wallet/connect-button";
 import { SecretInput } from "@/account/agent-secrets/secret-input";
@@ -21,8 +20,6 @@ export type ControlBarProps = {
   children?: ReactNode;
   /** Hide the model selector */
   hideModel?: boolean;
-  /** Hide the per-chat transaction safety selector (signed-in accounts only) */
-  hideSafety?: boolean;
   /** @deprecated There is no agent selector; route chats to an agent with `routing`. */
   hideAgent?: boolean;
   /**
@@ -50,7 +47,6 @@ export const ControlBar: FC<ControlBarProps> = ({
   className,
   children,
   hideModel = false,
-  hideSafety = false,
   hideApiKey = false,
   hideWallet = true,
   hideNetwork = false,
@@ -60,7 +56,6 @@ export const ControlBar: FC<ControlBarProps> = ({
     <div className={cn("flex items-center gap-1", className)}>
       {!hideNetwork && <NetworkSelect />}
       {!hideModel && <ModelSelect />}
-      {!hideSafety && <SafetySelect />}
       {!hideWallet && <ConnectButton />}
       {!hideSecrets && <SecretInput />}
       {children}
@@ -74,7 +69,6 @@ export const ControlBar: FC<ControlBarProps> = ({
 // =============================================================================
 
 export { ModelSelect, type ModelSelectProps } from "./model-select";
-export { SafetySelect, type SafetySelectProps } from "./safety-select";
 export type { AomiRoutingConfig } from "./routing";
 export { ApiKeyInput, type ApiKeyInputProps } from "./api-key-input";
 export {

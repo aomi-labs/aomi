@@ -246,6 +246,82 @@ describe("wallet sheet", () => {
     vi.unstubAllGlobals();
   });
 
+  it("lists only the wallets of the family one is added for, also after going back", async () => {
+    render(
+      <Harness
+        initial={baseKit({
+          accountUser: { id: "acct-1" },
+          connectSolanaWallet: () => new Promise<void>(() => {}),
+        })}
+        open={false}
+      />,
+    );
+    act(() => channel.request({ kind: "add", family: "svm" }));
+    const only = () => {
+      const solana = screen.getByRole("region", { name: "Solana" });
+      expect(within(solana).getAllByRole("button")).toHaveLength(1);
+      expect(screen.queryByRole("region", { name: "EVM networks" })).toBeNull();
+      expect(screen.queryByText("New agent wallet")).toBeNull();
+      expect(screen.queryByText("Privy")).toBeNull();
+      return within(solana).getByRole("button", { name: /Phantom/ });
+    };
+    fireEvent.click(only());
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Use another wallet" }),
+    );
+    only();
+  });
+
+  it("tells who asked for a wallet only about the one added there", async () => {
+    const onAdded = vi.fn();
+    const linkWallet = vi.fn(async () => undefined);
+    const connectEvmWallet = vi.fn(async () =>
+      setKit((kit) => ({ ...kit, wallets: [rabbyRow(MAIN)] })),
+    );
+    render(
+      <Harness
+        initial={baseKit({
+          accountUser: { id: "acct-1" },
+          linkWallet,
+          connectEvmWallet,
+        })}
+        open={false}
+      />,
+    );
+    const add = (tell?: typeof onAdded) =>
+      act(() => channel.request({ kind: "add", family: "evm", onAdded: tell }));
+    const rabby = async () =>
+      fireEvent.click(await screen.findByRole("button", { name: /Rabby/ }));
+    // Closed without one, then a wallet is added for something else.
+    add(onAdded);
+    fireEvent.click(screen.getAllByRole("button", { name: "Close" }).at(-1)!);
+    add();
+    await rabby();
+    await waitFor(() => expect(linkWallet).toHaveBeenCalledOnce());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(onAdded).not.toHaveBeenCalled();
+    add(onAdded);
+    await rabby();
+    await waitFor(() =>
+      expect(onAdded).toHaveBeenCalledWith({ family: "evm", address: MAIN }),
+    );
+    expect(onAdded).toHaveBeenCalledOnce();
+  });
+
+  it("says when this browser has no wallet of that family", () => {
+    render(
+      <Harness
+        initial={baseKit({
+          accountUser: { id: "acct-1" },
+          solanaWallets: [],
+        })}
+        open={false}
+      />,
+    );
+    act(() => channel.request({ kind: "add", family: "svm" }));
+    screen.getByText("No Solana wallet found in this browser.");
+  });
+
   it("never offers an agent wallet when signing in", () => {
     render(<Harness initial={baseKit()} />);
     expect(screen.queryByText("New agent wallet")).toBeNull();

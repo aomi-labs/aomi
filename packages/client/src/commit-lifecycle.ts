@@ -9,7 +9,7 @@ import type {
   MessageActionReview,
   OnChainOutcome,
 } from "./commits";
-import type { TransactionSafetyAssessment } from "./transaction-safety";
+import type { components } from "./generated/agent-v1/types";
 
 const WALLET_REFUSALS: Readonly<Record<string, string>> = {
   commit_wallet_paused: "This wallet is paused. Nothing was signed.",
@@ -28,6 +28,49 @@ export function commitRefusal(code?: string | null): string | undefined {
     ? "Your account, its permission or the market changed · nothing was signed"
     : undefined;
 }
+
+/** Why Aomi did not sign or send, for codes whose cause a person can act on
+ * or at least understand. */
+const REASONS: Readonly<Record<string, string>> = {
+  commit_trade_simulation_failed: "It would fail now.",
+  commit_send_reverted: "It would fail now.",
+  commit_signed_would_fail: "It would fail now.",
+  commit_trade_open_too_long: "It stays open too long.",
+  commit_send_too_late: "Its time was over.",
+  commit_trade_changes_control: "It would change who controls the wallet.",
+  commit_wallet_control_change: "It would change who controls the wallet.",
+  commit_trade_not_only_a_send: "It does more than send.",
+  commit_safety_scope_stale: "It no longer does what was checked.",
+  commit_safety_candidate_mismatch: "It no longer does what was checked.",
+  commit_safety_envelope_mismatch: "It no longer does what was checked.",
+  commit_wallet_transaction_changed: "It no longer does what was checked.",
+  commit_dependency_failed: "The one before it didn’t go through.",
+  commit_wallet_paused: "This wallet is paused.",
+  commit_wallet_archived: "This wallet is archived.",
+  commit_wallet_no_access: "This connection can’t use this wallet.",
+  commit_wallet_key_missing: "This wallet’s key is missing.",
+  commit_wallet_owner_changed: "Somebody else controls this wallet too.",
+  commit_wallet_refused_by_protection: "The chain’s own rules refused it.",
+  commit_wallet_network_unsupported:
+    "This wallet doesn’t work on that network.",
+  commit_wallet_transaction_unsupported: "This wallet can’t send that.",
+  commit_wallet_message_unsupported: "This wallet can’t sign that message.",
+  commit_wallet_trade_too_large: "It is too big for one transaction.",
+  commit_wallet_sol_wrapped: "Part of this wallet’s SOL is wrapped.",
+  commit_sol_too_little: "It sends less SOL than an address must hold.",
+  commit_wallet_needs_sol: "The wallet has too little SOL.",
+  commit_send_insufficient_funds: "The wallet can’t pay the network fee.",
+  commit_wallet_gas_limit: "Aomi paid all the gas it does in a day.",
+  commit_chain_changing: "The chain’s own rules are being changed.",
+  commit_rpc_unavailable: "The network doesn’t answer.",
+  commit_rpc_rejected: "The network doesn’t take it yet.",
+  commit_signer_nonce_pending: "Something before it is still on its way.",
+  commit_wallet_being_made: "The wallet is still being made there.",
+};
+/** Why a commit was not signed or sent, in one sentence; nothing for a code
+ * that only says something to Aomi. */
+export const commitReason = (code?: string | null): string | undefined =>
+  code && Object.hasOwn(REASONS, code) ? REASONS[code] : undefined;
 
 /** What the service did with a signed action. */
 export type ServiceAnswer = {
@@ -186,12 +229,15 @@ export function reviewEligibility(
     return { state: "blocked", reason: "Couldn’t verify this action." };
   if (request.transactionSafety) {
     const { assessment, decision, authority } = request.transactionSafety;
+    // A decision that asks is the owner's to approve; only `blocked` refuses.
     const eligibility =
       authority.eligibility !== "eligible"
         ? authority.eligibility
-        : decision.eligibility;
+        : decision.eligibility === "blocked"
+          ? "blocked"
+          : "eligible";
     return {
-      state: eligibility === "waiting" ? "unresolved" : eligibility,
+      state: eligibility,
       reason:
         eligibility === "eligible"
           ? coverageLimit(assessment)
@@ -230,7 +276,7 @@ export function reviewEligibility(
 function coverageLimit({
   coverage,
   limitations,
-}: TransactionSafetyAssessment): string | undefined {
+}: components["schemas"]["GuardAssessment"]): string | undefined {
   if (coverage === "supported") return undefined;
   const messages = [...new Set(limitations.map(({ message }) => message))];
   return (
@@ -238,6 +284,93 @@ function coverageLimit({
     (coverage === "generic"
       ? "Only generic checks cover this request"
       : "Guards cover only part of this request")
+  );
+}
+
+/** The wallet couldn't pay the network fee. */
+const NO_GAS = "commit_send_insufficient_funds";
+/** The wallet has less SOL than its address and new token accounts must hold. */
+const NO_SOL = "commit_wallet_needs_sol";
+
+/** Codes no later try can change: the key is gone, or the signer or the chain
+ * answered something nobody can act on (a 404 among them). */
+const NO_KEY = "commit_wallet_key_missing";
+const UNSIGNABLE = "commit_invalid_payload";
+
+/** Aomi's own key signs and sends it: it runs by itself, or was approved. */
+export const isAomiSigning = (view: CommitView): boolean =>
+  (view.state === "needs_signature" || view.state === "awaiting_broadcast") &&
+  (view.signing_mode === "auto" || view.approval?.state === "approved");
+
+/** How long signing after an approval may take before the UI says so. */
+const SLOW_SIGNING_SECONDS = 30;
+
+/**
+ * What keeps a commit Aomi signs from going out. `no_gas`, `no_sol` and
+ * `refused`, whose `commitReason` says why, ended it. `no_key` and `unsignable`
+ * never end well, so the UI stops waiting there and offers to drop it.
+ * `retrying` runs by itself or is signed, was refused and is tried again;
+ * `slow` is an approved one that is still being signed.
+ */
+export type SigningTrouble =
+  | "no_gas"
+  | "no_sol"
+  | "no_key"
+  | "unsignable"
+  | "refused"
+  | "retrying"
+  | "slow";
+
+export function signingTrouble(
+  view: CommitView,
+  now = Date.now() / 1000,
+): SigningTrouble | undefined {
+  const code = view.failure_code;
+  const auto = view.signing_mode === "auto";
+  if (view.state === "failed")
+    return code === NO_GAS
+      ? "no_gas"
+      : code === NO_SOL
+        ? "no_sol"
+        : code === NO_KEY
+          ? "no_key"
+          : auto && !view.transaction_id && commitReason(code)
+            ? "refused"
+            : undefined;
+  // Tried until its time was over: the last reason stays on it.
+  if (view.state === "expired")
+    return auto && !view.transaction_id && commitReason(code)
+      ? "refused"
+      : undefined;
+  if (!isAomiSigning(view)) return undefined;
+  // Signed already; what didn't take it may still.
+  if (view.state === "awaiting_broadcast") return code ? "retrying" : undefined;
+  // What nobody approved, the service ends by itself when it can't work.
+  if (view.approval?.state === "approved") {
+    if (code === NO_KEY) return "no_key";
+    if (code === UNSIGNABLE) return "unsignable";
+  }
+  const approvedAt = view.approval?.approved_at;
+  if (code && view.approval?.state !== "approved") return "retrying";
+  return code || (approvedAt && now - approvedAt > SLOW_SIGNING_SECONDS)
+    ? "slow"
+    : undefined;
+}
+
+/** The wallet was asked and its answer never came back (the page reloaded,
+ * say): no hash and no accepted batch, so the owner may still reject it. */
+export function isWalletAttemptUnanswered(
+  view: CommitView,
+  recovery?: CommitRecoveryRecord,
+): boolean {
+  const attempt = view.wallet_attempt;
+  return Boolean(
+    view.state === "needs_signature" &&
+    attempt?.state === "awaiting_wallet" &&
+    !attempt.transaction_id &&
+    !recovery?.callsId &&
+    !recovery?.transactionId &&
+    !recovery?.transactionIds?.length,
   );
 }
 
@@ -282,9 +415,15 @@ export function projectCommitLifecycle(
         view.failure_code === "wallet_not_submitted" ||
         view.failure_code === "wallet_calls_offchain_failure_400"
           ? "Your wallet refused the request · nothing was sent"
-          : view.failure_code
-            ? `Transaction failed: ${view.failure_code}`
-            : "Transaction failed",
+          : signingTrouble(view) === "no_gas"
+            ? "The wallet can’t pay the network fee · nothing was sent"
+            : signingTrouble(view) === "no_sol"
+              ? "The wallet has too little SOL · nothing was sent"
+              : !view.transaction_id && commitReason(view.failure_code)
+                ? `${commitReason(view.failure_code)} Nothing was sent.`
+                : view.failure_code
+                  ? `Transaction failed: ${view.failure_code}`
+                  : "Transaction failed",
       transactionId,
     };
   if (view.state === "expired")
@@ -355,8 +494,13 @@ export function projectCommitLifecycle(
       label: "Wallet outcome unknown; check status before submitting again",
       transactionId,
     };
-  // Approved: Aomi signs with the agent wallet; nothing for the browser to do.
-  if (view.approval?.state === "approved" && view.state === "needs_signature")
+  // Aomi signs with the agent wallet; nothing for the browser to do.
+  if (signingTrouble(view) === "retrying")
+    return { phase: "signing", label: "Trying again" };
+  if (
+    isAomiSigning(view) &&
+    (view.approval?.state === "approved" || view.state === "awaiting_broadcast")
+  )
     return { phase: "signing", label: "Signing…" };
   // The service only admits reviews carrying the guard scope (v3+).
   // Older reviews cannot unlock after a predecessor confirms.
@@ -406,6 +550,7 @@ function projectMessageLifecycle(
         phase: "failed",
         label:
           (!view.signature && commitRefusal(view.failure_code)) ||
+          (!view.signature && commitReason(view.failure_code)) ||
           (view.failure_code
             ? `Signature failed: ${view.failure_code}`
             : "Signature failed"),
@@ -417,6 +562,8 @@ function projectMessageLifecycle(
   }
   // The only local step is the wallet's own signature prompt.
   if (phase) return { phase: "awaiting_wallet", label: "Sign in your wallet" };
+  if (signingTrouble(view) === "retrying")
+    return { phase: "signing", label: "Trying again" };
   if (view.approval?.state === "approved" || !view.action)
     return { phase: "signing", label: "Signing…" };
   return { phase: "ready", label: "Ready to sign" };

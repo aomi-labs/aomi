@@ -950,7 +950,7 @@ describe("unified live transaction review", () => {
     expect(
       screen.queryByText(/Wallet request: 1 transaction/),
     ).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Send transaction" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sign transaction" }));
     await waitFor(() =>
       expect(runtime.executeAction).toHaveBeenCalledWith("first"),
     );

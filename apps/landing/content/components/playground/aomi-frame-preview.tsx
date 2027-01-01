@@ -9,7 +9,6 @@ type AomiFramePreviewProps = {
   controlBarProps: {
     hideNetwork: boolean;
     hideModel: boolean;
-    hideSafety: boolean;
     hideApiKey: boolean;
     hideWallet: boolean;
   };

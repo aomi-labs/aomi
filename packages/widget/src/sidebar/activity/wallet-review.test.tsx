@@ -15,6 +15,7 @@ import {
   type CommitView,
   type Event,
   type GroupPlan,
+  type CommitRecoveryStore,
 } from "@aomi-labs/client";
 import { ApprovalAuthorityContext } from "@/commit/approval-authority";
 import { action, runtime, simulation } from "./test-fixtures";
@@ -199,7 +200,7 @@ describe("WalletReview", () => {
     );
     expect(screen.getAllByTestId(testIds.txReview)).toHaveLength(1);
     fireEvent.click(
-      screen.getByRole("button", { name: "Send 2 transactions" }),
+      screen.getByRole("button", { name: "Sign 2 transactions" }),
     );
     await waitFor(() => expect(execute).toHaveBeenCalledWith("commit-1"));
     expect(runtime.executeAction).not.toHaveBeenCalled();
@@ -230,7 +231,7 @@ describe("WalletReview", () => {
     rerender(<ActivitySidebar />);
 
     expect(
-      screen.queryByRole("button", { name: /Send/ }),
+      screen.queryByRole("button", { name: /Sign/ }),
     ).not.toBeInTheDocument();
 
     runtime.pendingActions = [
@@ -243,7 +244,7 @@ describe("WalletReview", () => {
     ];
     rerender(<ActivitySidebar />);
     fireEvent.click(
-      screen.getByRole("button", { name: "Send 2 transactions" }),
+      screen.getByRole("button", { name: "Sign 2 transactions" }),
     );
     await waitFor(() =>
       expect(runtime.executeAction).toHaveBeenCalledWith("action-2"),
@@ -401,7 +402,7 @@ describe("WalletReview", () => {
     runtime.commits = [initial];
 
     const view = render(<ActivitySidebar />);
-    fireEvent.click(screen.getByRole("button", { name: "Send transaction" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sign transaction" }));
     await waitFor(() =>
       expect(runtime.showNotification).toHaveBeenCalledWith(
         expect.objectContaining({ title: "report transport failed" }),
@@ -462,7 +463,10 @@ describe("WalletReview", () => {
     mismatchController.close();
   });
 
-  it("checks an uncertain wallet attempt without requesting another send", async () => {
+  it.each([
+    ["rejects a request whose wallet prompt lost its answer", undefined],
+    ["only hides a request whose batch the wallet accepted", "0xbatch"],
+  ])("%s, without another send", async (_name, callsId) => {
     const commit = {
       version: 2,
       commit_id: "uncertain-commit",
@@ -505,12 +509,23 @@ describe("WalletReview", () => {
       },
       action: null,
     } satisfies CommitView;
-    const request = vi.fn(async () => commit);
+    const request = vi.fn(async (method: string) =>
+      method === "POST" ? { ...commit, version: 3, state: "rejected" } : commit,
+    );
+    const recovery: CommitRecoveryStore = {
+      load: () => ({
+        clientRequestId: "request-1",
+        attemptId: "attempt-1",
+        callsId,
+      }),
+      save: vi.fn(),
+      remove: vi.fn(),
+    };
     const walletSend = vi.fn();
     const controller = new CommitController(
       { request } as never,
       commit.thread_id,
-      { walletSend, walletSendPreflight: vi.fn() },
+      { walletSend, walletSendPreflight: vi.fn(), recovery },
     );
     controller.ingest(commit);
     controller.ingestReview(commit.commit_id, commit.review.request);
@@ -532,6 +547,20 @@ describe("WalletReview", () => {
     );
     expect(execute).not.toHaveBeenCalled();
     expect(walletSend).not.toHaveBeenCalled();
+    if (!callsId) {
+      const rejectButton = screen.getByRole("button", { name: "Reject" });
+      await waitFor(() => expect(rejectButton).toBeEnabled());
+      fireEvent.click(rejectButton);
+      await waitFor(() =>
+        expect(request).toHaveBeenCalledWith(
+          "POST",
+          expect.stringContaining("/wallet-attempts/attempt-1/report"),
+          expect.objectContaining({ body: { kind: "rejected" } }),
+        ),
+      );
+      controller.close();
+      return;
+    }
     const dismiss = screen.getByRole("button", { name: "Dismiss" });
     await waitFor(() => expect(dismiss).toBeEnabled());
     fireEvent.click(dismiss);
@@ -639,7 +668,7 @@ describe("WalletReview", () => {
     expect(runtime.executeAction).not.toHaveBeenCalled();
     expect(screen.getByTestId(testIds.txReview)).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Send transaction" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sign transaction" }));
     await waitFor(() =>
       expect(runtime.executeAction).toHaveBeenCalledWith("action-1"),
     );
@@ -666,7 +695,7 @@ describe("WalletReview", () => {
 
     render(<ActivitySidebar />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Send transaction" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sign transaction" }));
 
     await waitFor(() =>
       expect(runtime.showNotification).toHaveBeenCalledWith(
@@ -767,7 +796,7 @@ describe("WalletReview", () => {
 
     expect(screen.queryByTestId("action-simulation")).not.toBeInTheDocument();
     expect(screen.getByTestId(testIds.txReview)).toHaveTextContent(
-      "Estimated gas · 21,000 units",
+      "Gas21,000 units",
     );
     expect(screen.getByTestId(testIds.txReview)).toHaveTextContent(
       "−0.000000000000000001 ETH",
@@ -1127,7 +1156,7 @@ describe("WalletReview", () => {
     render(<ActivitySidebar />);
 
     expect(
-      screen.queryByRole("button", { name: /Send/ }),
+      screen.queryByRole("button", { name: /Sign/ }),
     ).not.toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Reject request" }),
@@ -1252,7 +1281,7 @@ describe("ordered batch submission", () => {
     fireEvent.click(screen.getByRole("button", { name: "Reject" }));
     expect(screen.getByRole("button", { name: "Rejecting…" })).toBeDisabled();
     expect(
-      screen.getByRole("button", { name: "Send 2 transactions" }),
+      screen.getByRole("button", { name: "Sign 2 transactions" }),
     ).toBeDisabled();
     expect(screen.queryByText("Signing…")).toBeNull();
     await waitFor(() =>
@@ -1265,9 +1294,9 @@ describe("ordered batch submission", () => {
     const execute = echo();
     controller(execute);
     const { rerender } = render(<WalletReview />);
-    expect(screen.queryByRole("button", { name: "Send all" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sign all" })).toBeNull();
     fireEvent.click(
-      screen.getByRole("button", { name: "Send 2 transactions" }),
+      screen.getByRole("button", { name: "Sign 2 transactions" }),
     );
     await waitFor(() => expect(execute).toHaveBeenCalledWith("commit-1"));
     expect(execute).toHaveBeenCalledTimes(1);
@@ -1302,7 +1331,7 @@ describe("ordered batch submission", () => {
     render(<WalletReview />);
     expect(screen.queryByText(/Your wallet asks for/)).toBeNull();
     expect(
-      screen.getByRole("button", { name: "Send 2 transactions" }),
+      screen.getByRole("button", { name: "Sign 2 transactions" }),
     ).toBeEnabled();
   });
 
@@ -1313,8 +1342,8 @@ describe("ordered batch submission", () => {
     controller(execute);
     const { rerender } = render(<WalletReview />);
     // The queue counts groups, not transactions.
-    expect(screen.getByRole("button", { name: "Send 1 of 2" })).toBeEnabled();
-    fireEvent.click(screen.getByRole("button", { name: "Send all" }));
+    expect(screen.getByRole("button", { name: "Sign 1 of 2" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Sign all" }));
     await waitFor(() => expect(execute).toHaveBeenCalledWith("commit-1"));
 
     // The other chain's group must not cut in while leg 2 waits.
@@ -1373,7 +1402,7 @@ describe("ordered batch submission", () => {
         "Review unavailable",
       );
       expect(screen.queryByRole("button", { name: /Waiting…/ })).toBeNull();
-      for (const send of screen.getAllByRole("button", { name: /Send/ })) {
+      for (const send of screen.getAllByRole("button", { name: /Sign/ })) {
         expect(send).toBeDisabled();
         fireEvent.click(send);
       }
@@ -1392,7 +1421,7 @@ describe("ordered batch submission", () => {
       rerender(<WalletReview />);
       expect(screen.queryByText(/Review unavailable/)).toBeNull();
       await waitFor(() =>
-        expect(screen.getByRole("button", { name: /Send/ })).toBeEnabled(),
+        expect(screen.getByRole("button", { name: /Sign/ })).toBeEnabled(),
       );
     },
   );
@@ -1419,7 +1448,7 @@ describe("ordered batch submission", () => {
     const execute = echo();
     controller(execute, { transport: "send_calls", prompts: 1, atomic: true });
     const { rerender } = render(<WalletReview />);
-    fireEvent.click(screen.getByRole("button", { name: "Send 1 of 2" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sign 1 of 2" }));
     await waitFor(() => expect(execute).toHaveBeenCalledWith("commit-a"));
 
     runtime.commits = [
@@ -1429,13 +1458,13 @@ describe("ordered batch submission", () => {
     rerender(<WalletReview />);
     expect(execute).toHaveBeenCalledTimes(1);
     expect(
-      screen.getByRole("button", { name: "Send 2 transactions" }),
+      screen.getByRole("button", { name: "Sign 2 transactions" }),
     ).toBeEnabled();
     expect(
-      screen.queryByRole("button", { name: "Send all" }),
+      screen.queryByRole("button", { name: "Sign all" }),
     ).not.toBeInTheDocument();
     fireEvent.click(
-      screen.getByRole("button", { name: "Send 2 transactions" }),
+      screen.getByRole("button", { name: "Sign 2 transactions" }),
     );
     await waitFor(() => expect(execute).toHaveBeenNthCalledWith(2, "commit-b"));
   });
@@ -1445,7 +1474,7 @@ describe("ordered batch submission", () => {
     controller(execute);
     const { rerender } = render(<WalletReview />);
     fireEvent.click(
-      screen.getByRole("button", { name: "Send 2 transactions" }),
+      screen.getByRole("button", { name: "Sign 2 transactions" }),
     );
     await waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
 
@@ -1465,7 +1494,7 @@ describe("ordered batch submission", () => {
     rerender(<WalletReview />);
     await waitFor(() =>
       expect(
-        screen.getByRole("button", { name: "Send 2 transactions" }),
+        screen.getByRole("button", { name: "Sign 2 transactions" }),
       ).toBeEnabled(),
     );
     runtime.commits = [
@@ -1505,7 +1534,7 @@ describe("ordered batch submission", () => {
       );
       const send = () =>
         fireEvent.click(
-          screen.getByRole("button", { name: "Send 2 transactions" }),
+          screen.getByRole("button", { name: "Sign 2 transactions" }),
         );
       send();
       const link = await screen.findByRole("link", {
@@ -1520,7 +1549,7 @@ describe("ordered batch submission", () => {
 
       await waitFor(() =>
         expect(
-          screen.getByRole("button", { name: "Send 2 transactions" }),
+          screen.getByRole("button", { name: "Sign 2 transactions" }),
         ).toBeEnabled(),
       );
       send();
@@ -1541,12 +1570,12 @@ describe("ordered batch submission", () => {
     controller(execute);
     const { rerender } = render(<WalletReview />);
     fireEvent.click(
-      screen.getByRole("button", { name: "Send 2 transactions" }),
+      screen.getByRole("button", { name: "Sign 2 transactions" }),
     );
     await waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
     await waitFor(() =>
       expect(
-        screen.getByRole("button", { name: "Send 2 transactions" }),
+        screen.getByRole("button", { name: "Sign 2 transactions" }),
       ).toBeEnabled(),
     );
 
@@ -1570,7 +1599,7 @@ describe("ordered batch submission", () => {
     const original = runtime.commitController;
     const { rerender } = render(<WalletReview />);
     fireEvent.click(
-      screen.getByRole("button", { name: "Send 2 transactions" }),
+      screen.getByRole("button", { name: "Sign 2 transactions" }),
     );
     await waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
 
@@ -1586,7 +1615,7 @@ describe("ordered batch submission", () => {
     rerender(<WalletReview />);
     await waitFor(() =>
       expect(
-        screen.getByRole("button", { name: "Send 2 transactions" }),
+        screen.getByRole("button", { name: "Sign 2 transactions" }),
       ).toBeEnabled(),
     );
     expect(execute).toHaveBeenCalledTimes(1);
@@ -1597,7 +1626,7 @@ describe("ordered batch submission", () => {
     controller(execute);
     const { rerender } = render(<WalletReview />);
     fireEvent.click(
-      screen.getByRole("button", { name: "Send 2 transactions" }),
+      screen.getByRole("button", { name: "Sign 2 transactions" }),
     );
     await waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
 
@@ -1611,7 +1640,7 @@ describe("ordered batch submission", () => {
     runtime.commits = [commit(0, "confirmed"), remaining];
     rerender(<WalletReview />);
     expect(
-      screen.getByRole("button", { name: "Send 2 transactions" }),
+      screen.getByRole("button", { name: "Sign 2 transactions" }),
     ).toBeEnabled();
     expect(execute).toHaveBeenCalledTimes(1);
   });
@@ -1621,7 +1650,7 @@ describe("ordered batch submission", () => {
     controller(execute);
     const { rerender } = render(<WalletReview />);
     fireEvent.click(
-      screen.getByRole("button", { name: "Send 2 transactions" }),
+      screen.getByRole("button", { name: "Sign 2 transactions" }),
     );
     await waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
 
@@ -1633,7 +1662,7 @@ describe("ordered batch submission", () => {
     ];
     rerender(<WalletReview />);
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Send 1 of 2" })).toBeEnabled(),
+      expect(screen.getByRole("button", { name: "Sign 1 of 2" })).toBeEnabled(),
     );
 
     runtime.commits = [
@@ -1739,7 +1768,7 @@ describe("approvals (agent wallet commits parked for the user)", () => {
   it("approves a whole parked batch with one call, never through the wallet", async () => {
     render(<WalletReview />);
     const button = await screen.findByRole("button", {
-      name: "Approve 2 transactions",
+      name: "Sign 2 transactions",
     });
     expect(screen.queryByText(/Submit/)).toBeNull();
     expect(screen.queryByText(/Your wallet asks for/)).toBeNull();
@@ -1753,11 +1782,15 @@ describe("approvals (agent wallet commits parked for the user)", () => {
     expect(execute).not.toHaveBeenCalled();
   });
 
-  it("labels a single parked commit Approve transaction and rejects it", async () => {
+  it("labels a single parked commit Sign transaction and rejects it", async () => {
     runtime.commits = [parked(0, 1)];
+    runtime.commitController!.review = () => ({
+      ...request,
+      transactions: request.transactions.slice(0, 1),
+    });
     render(<WalletReview />);
     expect(
-      await screen.findByRole("button", { name: "Approve transaction" }),
+      await screen.findByRole("button", { name: "Sign transaction" }),
     ).toBeEnabled();
     const rejectButton = screen.getByRole("button", { name: "Reject" });
     expect(rejectButton).toBeEnabled();
@@ -1765,13 +1798,13 @@ describe("approvals (agent wallet commits parked for the user)", () => {
     expect(reject).toHaveBeenCalledExactlyOnceWith(REF);
   });
 
-  it("links an embed to Approve on Aomi instead of approving", async () => {
+  it("links an embed to Sign on Aomi instead of approving", async () => {
     render(
       <ApprovalAuthorityContext.Provider value={false}>
         <WalletReview />
       </ApprovalAuthorityContext.Provider>,
     );
-    const link = await screen.findByRole("link", { name: "Approve on Aomi" });
+    const link = await screen.findByRole("link", { name: "Sign on Aomi" });
     expect(link).toHaveAttribute("href", SIGN_URL);
     expect(link).toHaveAttribute("target", "_blank");
     expect(refView).toHaveBeenCalledWith(REF);
@@ -1785,11 +1818,11 @@ describe("approvals (agent wallet commits parked for the user)", () => {
     render(<WalletReview />);
     await act(async () =>
       fireEvent.click(
-        await screen.findByRole("button", { name: "Approve 2 transactions" }),
+        await screen.findByRole("button", { name: "Sign 2 transactions" }),
       ),
     );
     expect(
-      await screen.findByRole("link", { name: "Approve on Aomi" }),
+      await screen.findByRole("link", { name: "Sign on Aomi" }),
     ).toHaveAttribute("href", SIGN_URL);
     expect(screen.queryByRole("alert")).toBeNull();
   });
@@ -1819,7 +1852,7 @@ describe("approvals (agent wallet commits parked for the user)", () => {
     runtime.getThreadMetadata.mockReturnValue({ awaitingApproval: [REF] });
     render(<ActivitySidebar />);
     expect(
-      await screen.findByText("A scheduled run is waiting for your approval"),
+      await screen.findByText("A scheduled run is waiting for your signature"),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Review" })).toHaveAttribute(
       "href",

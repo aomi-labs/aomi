@@ -49,7 +49,7 @@ import {
 import { SectionHeader } from "@/ui/aomi/section-header";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
-import { BrandMark } from "@/account/account-management/controls";
+import { WalletMenu } from "@/account/wallet-menu";
 import { traceIcon } from "@/thread/trace-icons";
 import {
   HoldingsFilter,
@@ -981,88 +981,29 @@ function WalletSwitcher({
   const [watching, setWatching] = useState(false);
   const [address, setAddress] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const current = wallets.find((wallet) => wallet.id === value);
-  const all = [...totals.values()].reduce((sum, total) => sum + total, 0);
   return (
-    <Menu
-      label="Choose wallet"
-      search="wallets"
-      align="end"
-      contentClassName="w-80"
+    <WalletMenu
+      wallets={wallets}
+      totals={totals}
+      format={(total) => formatUsd(total, true)}
       value={value}
       onChange={onChange}
-      trigger={
-        current ? (
-          <span className="flex min-w-0 items-center gap-1.5">
-            <BrandMark brand={current.brand ?? "Wallet"} size={14} box={16} />
-            <span className={cn("truncate", !current.name && "type-address")}>
-              {walletTitle(current)}
-            </span>
-          </span>
-        ) : (
-          <span className="flex min-w-0 items-center gap-1.5">
-            {wallets.length > 1 ? (
-              <MarkStack
-                marks={[...wallets]
-                  .sort(
-                    (a, b) => (totals.get(b.id) ?? 0) - (totals.get(a.id) ?? 0),
-                  )
-                  .map((wallet) => (
-                    <BrandMark
-                      key={wallet.id}
-                      brand={wallet.brand ?? "Wallet"}
-                      size={12}
-                      box={12}
-                    />
-                  ))}
-              />
-            ) : null}
-            <span
-              className={cn("truncate", wallets.length > 1 && "max-sm:sr-only")}
-            >
-              All wallets
-            </span>
-          </span>
+      action={(wallet) =>
+        wallet.id.startsWith("watch:") && (
+          <AomiButton
+            variant="ghost"
+            size="icon-sm"
+            title="Stop watching"
+            aria-label={`Stop watching ${walletTitle(wallet)}`}
+            onClick={() => {
+              if (value === wallet.id) onChange("all");
+              portfolio.unwatch(wallet.addresses[0]);
+            }}
+          >
+            <EyeSlashIcon aria-hidden className="size-4" />
+          </AomiButton>
         )
       }
-      options={[
-        {
-          id: "all",
-          label: "All wallets",
-          detail: plural(wallets.length, "wallet"),
-          leading: <StackIcon size={16} />,
-          trailing: totals.size ? formatUsd(all, true) : "–",
-        },
-        ...wallets.map((wallet) => ({
-          id: wallet.id,
-          label: walletTitle(wallet),
-          leading: (
-            <BrandMark brand={wallet.brand ?? "Wallet"} size={16} box={20} />
-          ),
-          detail: wallet.name
-            ? (wallet.agent ? "Agent wallet · " : "") +
-              wallet.addresses.map((a) => shortAddress(a)).join(" · ")
-            : "Tracked address",
-          keywords: wallet.addresses.join(" "),
-          trailing: totals.has(wallet.id)
-            ? formatUsd(totals.get(wallet.id)!, true)
-            : "–",
-          action: wallet.id.startsWith("watch:") && (
-            <AomiButton
-              variant="ghost"
-              size="icon-sm"
-              title="Stop watching"
-              aria-label={`Stop watching ${walletTitle(wallet)}`}
-              onClick={() => {
-                if (value === wallet.id) onChange("all");
-                portfolio.unwatch(wallet.addresses[0]);
-              }}
-            >
-              <EyeSlashIcon aria-hidden className="size-4" />
-            </AomiButton>
-          ),
-        })),
-      ]}
       footer={() =>
         watching ? (
           <form

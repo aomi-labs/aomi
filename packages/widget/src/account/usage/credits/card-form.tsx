@@ -145,7 +145,7 @@ function Form({
       <div
         aria-hidden={!ready}
         className={cn(
-          "flex flex-col gap-4 transition-opacity duration-base",
+          "duration-base flex flex-col gap-4 transition-opacity",
           !ready && "pointer-events-none opacity-0",
         )}
       >
@@ -174,7 +174,7 @@ function Form({
           />
         </div>
         {express && (
-          <p className="text-aomi-muted text-center type-meta">
+          <p className="text-aomi-muted type-meta text-center">
             or pay with card
           </p>
         )}

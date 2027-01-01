@@ -17,7 +17,7 @@ import { main } from "../app";
 
 const address = "0x" + "1".repeat(40);
 const accounts = [
-  { id: "w_1", address, label: "Trader", kind: "agent" },
+  { id: "w_1", address, label: "Trader", kind: "agent", family: "evm" },
 ] as AomiAccountWallet[];
 const hyperliquid = "service:aomi:hyperliquid:mainnet";
 const read = {
@@ -70,7 +70,12 @@ const agent = {
   name: "Trader",
   addresses: [{ family: "evm", wallet_id: "w_1", address }],
 };
-const createAgentWallet = vi.fn(async () => agent);
+const agentWallets = vi.fn(
+  async (): Promise<unknown> => ({
+    wallets: [agent],
+  }),
+);
+const createAgentWallet = vi.fn(async (): Promise<unknown> => agent);
 const updateAgentWallet = vi.fn(async () => agent);
 
 beforeEach(() => {
@@ -81,7 +86,7 @@ beforeEach(() => {
     account: {
       wallets: {
         list: async () => accounts,
-        agentWallets: async () => ({ wallets: [agent] }),
+        agentWallets,
         createAgentWallet,
         updateAgentWallet,
       },
@@ -150,6 +155,43 @@ it("creates, renames and archives an agent wallet", async () => {
   expect(updateAgentWallet).toHaveBeenLastCalledWith("uuid-1", {
     archived: true,
   });
+});
+
+it("says which address is being made and which takes no deposits", async () => {
+  const wallet = {
+    ...agent,
+    archived_at: null,
+    addresses: [{ ...agent.addresses[0], deposits_stopped: true }],
+    pending: ["svm"],
+  };
+  createAgentWallet.mockResolvedValueOnce(wallet);
+  const made = await cli("wallets", "create", "Trader");
+  expect(made.stdout.trimEnd().split("\n")).toEqual([
+    "Created Trader",
+    `w_1  evm  ${address} (deposits stopped, don't send here)`,
+    "svm  being made; see aomi wallets",
+  ]);
+  agentWallets.mockResolvedValueOnce({
+    deposits_stopped: [],
+    wallets: [wallet],
+  });
+  const listed = await cli("wallets", "list");
+  expect(listed.stdout).toContain(`${address} (deposits stopped`);
+  expect(listed.stdout).toMatch(/uuid-1\s+Trader\s+svm\s+being made/);
+});
+
+it("explains the daily limit and stopped Solana wallets", async () => {
+  for (const [status, code, text] of [
+    [429, "agent_wallet_limit", "5 agent wallets a day"],
+    [409, "solana_wallets_stopped", "--family evm"],
+  ] as const) {
+    createAgentWallet.mockRejectedValueOnce(
+      new AomiWalletError(status, code, code),
+    );
+    const refused = await cli("wallets", "create", "X");
+    expect(refused.code).not.toBe(0);
+    expect(refused.stderr).toContain(text);
+  }
 });
 
 it("explains why a wallet can't change", async () => {

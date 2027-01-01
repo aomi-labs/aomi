@@ -124,7 +124,7 @@ export function AccountSettings({ onClose }: { onClose?: () => void } = {}) {
               }
             : undefined
         }
-        onAddWallet={adapter.openAddWallet}
+        onAddWallet={adapter.openAddWallet && (() => adapter.openAddWallet?.())}
         onActivate={pickWallet}
         onVerify={adapter.openVerify}
         onRename={

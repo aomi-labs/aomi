@@ -22,8 +22,10 @@ import {
   type AomiAgentWalletCreate,
   type AomiAgentWalletUpdate,
   type AomiAgentWalletWithdraw,
+  type AomiAgentWalletWithdrawal,
   type AomiAgentWallets,
 } from "./agent-wallets";
+import { ruleChangePath, rulePaths } from "./rule-paths";
 import type { components } from "../generated/agent-v1/types";
 import type {
   AomiHttpMethod,
@@ -48,6 +50,8 @@ export const WALLET_ERROR_CODES = {
   guestAccount: "guest_account",
   agentWalletUnavailable: "agent_wallet_unavailable",
   agentWalletProviderError: "agent_wallet_provider_error",
+  agentWalletLimit: "agent_wallet_limit",
+  solanaWalletsStopped: "solana_wallets_stopped",
   invalidWalletId: "invalid_wallet_id",
   walletNotFound: "wallet_not_found",
   balanceUnavailable: "balance_unavailable",
@@ -141,7 +145,7 @@ export class AccountWalletsTransport {
    * Create an agent wallet with both families unless `families` narrows it.
    * The portal session or an OAuth client with `aomi:act`; every connection,
    * the one that made it included, starts in its default ask mode on it.
-   * With `askMode: "instant"`, show the admin the returned approvalPath.
+   * With `askMode: "instant"`, show the owner the returned approvalPath.
    * Keep `id` to recover the wallet if the separate proposal fails.
    */
   async createAgentWallet({
@@ -157,17 +161,18 @@ export class AccountWalletsTransport {
     return { ...wallet, approvalPath: await this.requestInstant(wallet.id) };
   }
 
-  /** Propose Instant for this OAuth connection and return the portal path for admin consent. */
+  /** Propose Instant for this OAuth connection and return the portal path where the owner approves. */
   async requestInstant(walletId: string): Promise<string> {
-    const path = `${agentWalletPaths.wallet(walletId)}/policy/propose`;
     const proposal = asRecord(
-      await this.request("POST", path, { body: { instant_here: true } }),
+      await this.request("POST", rulePaths.propose(walletId), {
+        body: { instant_here: true },
+      }),
     );
-    const pending = asRecord(asRecord(proposal?.rules)?.pending);
-    const id = stringValue(pending?.id);
+    const waiting = asRecord(asRecord(proposal?.rules)?.waiting);
+    const id = stringValue(waiting?.id);
     if (proposal?.status !== "waiting" || !id)
-      throw invalid("expected a pending Instant approval");
-    return `/policy/${encodeURIComponent(id)}`;
+      throw invalid("expected a waiting Instant approval");
+    return ruleChangePath(id);
   }
 
   /**
@@ -207,16 +212,18 @@ export class AccountWalletsTransport {
   async withdrawAgentWallet(
     id: string,
     input: AomiAgentWalletWithdraw,
-  ): Promise<{ ref: string }> {
-    const ref = stringValue(
-      asRecord(
-        await this.request("POST", agentWalletPaths.withdraw(id), {
-          body: input,
-        }),
-      )?.ref,
+  ): Promise<AomiAgentWalletWithdrawal> {
+    const answer = asRecord(
+      await this.request("POST", agentWalletPaths.withdraw(id), {
+        body: input,
+      }),
     );
+    const ref = stringValue(answer?.ref);
     if (!ref) throw invalid("withdraw must return a ref");
-    return { ref };
+    const stays = asRecord(answer?.stays);
+    const amount = stringValue(stays?.amount);
+    const text = stringValue(stays?.text);
+    return { ref, stays: amount && text ? { amount, text } : null };
   }
 
   /**

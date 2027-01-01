@@ -32,7 +32,7 @@ import {
   scopeLines,
 } from "./oauth-consent-client";
 
-/** A constrained request waits for its wallet policy. */
+/** A constrained request waits for its wallet rules. */
 async function allowButton() {
   const allow = screen.getByRole("button", { name: "Allow" });
   await waitFor(() => expect(allow).toBeEnabled());
@@ -63,7 +63,6 @@ function walletServer(
   firstFailure?: Response | ((signal: AbortSignal) => Promise<Response>),
 ) {
   const writes: unknown[] = [];
-  const filed: unknown[] = [];
   const assign = vi.fn();
   const consent = vi.fn(() =>
     Response.json({ redirect: true, url: "https://codex.test" }),
@@ -85,27 +84,12 @@ function walletServer(
             ? firstFailure(init.signal!)
             : firstFailure;
       }
-      if (url.endsWith("/g-mm/policy")) {
-        const rules = {
-          agent_wallet_id: "g-mm",
-          wallet_name: "MetaMask",
-          revision: 1,
-          admin: {
-            kind: "wallet",
-            family: "evm",
-            address: "0x1111111111111111111111111111111111111111",
-          },
-        };
-        if (init?.method !== "POST") return Response.json(rules);
-        filed.push(JSON.parse(String(init.body)));
-        return Response.json({ status: "waiting", rules });
-      }
       if (url.includes("/agent-wallets"))
         return Response.json({ pause_all: false, wallets });
       return Response.json({ wallets: [], connections: [] });
     }),
   );
-  return { writes, filed, assign, consent };
+  return { writes, assign, consent };
 }
 
 describe("OAuthConsentClient", () => {
@@ -447,10 +431,7 @@ describe("OAuthConsentClient", () => {
         await new Promise((resolve) =>
           signal.addEventListener("abort", resolve),
         );
-        return Response.json(
-          { error: "rules_signature_required" },
-          { status: 403 },
-        );
+        return Response.json({ error: "internal" }, { status: 500 });
       });
       const view = render(<ConsentSheet {...verified} name="Codex" />);
       const allow = await allowButton();
@@ -498,46 +479,6 @@ describe("OAuthConsentClient", () => {
     expect(consent).toHaveBeenCalledOnce();
     expect(writes).toHaveLength(2);
     expect(writes[1]).toEqual(writes[0]);
-  });
-});
-
-describe("Instant on a wallet whose admin is a wallet", () => {
-  afterEach(() => vi.unstubAllGlobals());
-
-  it("saves it on Ask and files its Instant for the admin to sign", async () => {
-    mocks.search = agentQuery;
-    const wallet = {
-      ...trading,
-      id: "g-mm",
-      name: "MetaMask",
-      connections: [],
-      agent: { id: 90, name: "aomi/world", label: "World" },
-    };
-    const { writes, filed, assign } = walletServer(
-      [wallet],
-      Response.json({ error: "rules_signature_required" }, { status: 403 }),
-    );
-    render(<ConsentSheet {...verified} name="Codex" />);
-    fireEvent.click(await screen.findByRole("button", { name: /^MetaMask: / }));
-    fireEvent.click(screen.getByRole("button", { name: /^Instant/ }));
-    mocks.signOut.mockRejectedValueOnce(new Error("offline"));
-    fireEvent.click(screen.getByText("Switch account"));
-    fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
-    await screen.findByText("Couldn’t sign out. Try again.");
-    fireEvent.click(await allowButton());
-    expect(
-      await screen.findByText(
-        'Instant on "MetaMask" needs its admin wallet to sign, so it asks for now. Approve it in Settings → Policies.',
-      ),
-    ).toBeInTheDocument();
-    expect(writes).toEqual([
-      { agent: "aomi/world", wallets: [{ id: "g-mm", ask_mode: "instant" }] },
-      { agent: "aomi/world", wallets: [{ id: "g-mm", ask_mode: "ask_aomi" }] },
-    ]);
-    expect(filed).toEqual([{ instant: ["oauth:codex-mcp"] }]);
-    expect(assign).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Return to Codex" }));
-    expect(assign).toHaveBeenCalledWith("https://codex.test");
   });
 });
 

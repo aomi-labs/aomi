@@ -1,6 +1,8 @@
 import {
   CHAIN_NAMES,
   isMessageReview,
+  loanResult,
+  positionDelta,
   reviewEligibility,
   type CommitRefView,
   type CommitReview,
@@ -26,17 +28,37 @@ type Asset = {
   uiMultiplier?: string;
 };
 
-/** Whether guards cover the request, and why not when they don't. */
-export function guardLine(review: CommitReview | undefined): string {
+/** Every reason the wallet's rules ask, in the server's words. Empty when the
+ * commit is within the rules. */
+export const askLines = (view: Pick<CommitRefView, "rules">): string[] =>
+  (view.rules?.reasons ?? []).map(({ text }) => plain(text));
+
+/** What it borrows and pays back at once, which no limit counts, after what
+ * the trade comes to. */
+const loanLines = (view: Pick<CommitRefView, "rules">): string[] => [
+  ...loanResult(view.rules).map(({ text, address }) =>
+    plain(address ? `${text} · ${address}` : text),
+  ),
+  ...(view.rules?.loans ?? []).map(({ text }) => plain(text)),
+];
+
+/** How the wallet's rules judged the request and whether everything was
+ * checked; without rules, whether guards cover it, and why not. */
+export function guardLine(
+  review: CommitReview | undefined,
+  rules?: CommitRefView["rules"],
+): string {
   const eligibility = reviewEligibility(review);
   const reason = plain(eligibility?.reason ?? "no reason given");
   if (eligibility?.state === "blocked") return `Blocked: ${reason}`;
   if (eligibility?.state === "unresolved") return `Not cleared: ${reason}`;
+  if (rules)
+    return plain(
+      `${rules.title} · ${rules.coverage === "full" ? "Full" : "Partial"} coverage`,
+    );
   const coverage = review?.transactionSafety?.assessment.coverage;
-  if (!coverage) return "Guard coverage not reported";
-  return coverage === "supported"
-    ? "Covered by guards"
-    : `Partly covered: ${reason}`;
+  if (coverage === "supported") return "Full coverage";
+  return coverage === "partial" ? `Partial coverage: ${reason}` : "No coverage";
 }
 
 /** What the service did with a signed action; undefined for anything else. */
@@ -124,6 +146,10 @@ function payloadLines(payload: Payload): string[] {
 export class Card {
   readonly lines: string[] = [];
   readonly guard: string;
+  /** Why the wallet's rules ask; signing lets it through once. */
+  readonly asks: string[];
+  /** Only the owner's own wallet decides it, on its page. */
+  readonly owner: boolean;
   /** How many commits the decision is for. */
   readonly count: number;
   whole = true;
@@ -132,7 +158,9 @@ export class Card {
     readonly view: CommitRefView,
     review: CommitReview | undefined,
   ) {
-    this.guard = guardLine(review);
+    this.guard = guardLine(review, view.rules);
+    this.asks = askLines(view);
+    this.owner = view.rules?.verdict === "owner";
     this.count = view.batch?.ordered_commit_ids.length ?? 1;
     if (this.count > 1) this.lines.push(`Decides all ${this.count}, in order`);
     // A local key signs a batch one by one, at versions and fees not set yet.
@@ -144,14 +172,22 @@ export class Card {
     } catch {
       this.missing();
     }
-    const safety = review?.transactionSafety;
-    for (const finding of safety?.assessment.findings ?? [])
-      if (finding.severity !== "info")
-        this.lines.push(
-          `! ${finding.message}${safety!.decision.bypassedFindingIds.includes(finding.id) ? " (let through)" : ""}`,
-        );
+    for (const finding of review?.transactionSafety?.assessment.findings ?? [])
+      if (finding.severity !== "info") this.lines.push(`! ${finding.message}`);
+    this.lines.push(...this.asks.map((line) => `! ${line}`));
+    this.lines.push(...loanLines(view));
+    const raise = view.rules?.reasons.find((reason) => reason.raise)?.raise;
+    if (raise)
+      this.lines.push(
+        `Raise limit  aomi rules raise ${raise.limit} ${raise.amount}`,
+      );
     if (!this.whole) this.lines.push("! Review this on the sign page");
-    this.lines = [...metaLines(view), ...this.lines].map(plain);
+    // A finding, a simulation warning and a reason can name the same risk.
+    this.lines = [...metaLines(view), ...this.lines]
+      .map(plain)
+      .filter(
+        (line, at, all) => !line.startsWith("! ") || all.indexOf(line) === at,
+      );
   }
 
   /** `all 3` for a batch. */
@@ -289,6 +325,12 @@ export class Card {
                     : this.amount(approval, approval.amount, svm)
             }`,
       );
+    for (const change of simulation.positions ?? []) {
+      const delta = positionDelta(change) ?? this.missing("?");
+      this.lines.push(
+        `${change.side === "debt" ? "debt" : "position"} ${change.label}: ${/^\d/.test(delta) ? "+" : ""}${delta} ${change.symbol ?? ""}`,
+      );
+    }
     this.lines.push(
       `Simulation ${simulation.status}`,
       ...simulation.warnings.map((warning) => `! ${warning}`),

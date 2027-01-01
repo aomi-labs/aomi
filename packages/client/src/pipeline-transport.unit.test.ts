@@ -155,33 +155,8 @@ describe("PipelineTransport", () => {
   });
 });
 
-describe("EVM request transaction safety", () => {
-  it.each([undefined, "strict", "balanced", "yolo"] as const)(
-    "carries %s only when selected by the caller",
-    async (mode) => {
-      const fetch = vi.fn().mockImplementation(async () => Response.json({}));
-      const pipeline = new AomiClient({
-        baseUrl: "https://portal.example",
-        fetch,
-        guest: false,
-      }).pipeline;
-      await pipeline.evm.build({
-        operation: "read",
-        arguments: {},
-        ...(mode ? { transactionSafetyMode: mode } : {}),
-      });
-      await pipeline.evm.stage({
-        actions: [],
-        ...(mode ? { transactionSafetyMode: mode } : {}),
-      });
-      for (const [, init] of fetch.mock.calls as [string, RequestInit][]) {
-        const body = JSON.parse(init.body as string);
-        if (mode) expect(body.transactionSafetyMode).toBe(mode);
-        else expect(body).not.toHaveProperty("transactionSafetyMode");
-      }
-    },
-  );
-  it("preserves sealed mode during simulation and sends an explicit override separately", async () => {
+describe("the agent a Build runs as", () => {
+  it("simulates a Build as sealed, as the agent its origin names", async () => {
     const fetch = vi.fn().mockImplementation(async () => Response.json({}));
     const pipeline = new AomiClient({
       baseUrl: "https://portal.example",
@@ -196,21 +171,13 @@ describe("EVM request transaction safety", () => {
       expiresAt: 1,
       digest: "digest",
       attestation: "sealed",
-      transactionSafetyMode: "strict",
     };
     await pipeline.evm.simulate(build);
-    await pipeline.evm.simulate(build, { transactionSafetyMode: "balanced" });
-    expect(JSON.parse(fetch.mock.calls[0][1].body as string)).toEqual({
-      build,
-    });
-    expect(JSON.parse(fetch.mock.calls[1][1].body as string)).toEqual({
-      build,
-      transactionSafetyMode: "balanced",
-    });
-    expect(build.transactionSafetyMode).toBe("strict");
-    expect(fetch.mock.calls[0][0]).toBe(
+    const [url, init] = fetch.mock.calls[0];
+    expect(url).toBe(
       "https://portal.example/v1/pipeline/evm/simulate?agent=acme%2Ftest",
     );
+    expect(JSON.parse(init.body as string)).toEqual({ build });
   });
 
   it("names the Build's agent on the query, never in the body", async () => {

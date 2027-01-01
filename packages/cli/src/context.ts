@@ -5,7 +5,6 @@ import { createInterface } from "node:readline/promises";
 import {
   Aomi,
   AomiError,
-  AomiPolicySentError,
   PACKAGE_EVM_CHAINS,
   wildcardFamily,
   CLIENT_TYPE_TS_CLI,
@@ -18,7 +17,6 @@ import {
   type AgentCard,
   type AomiAuthStrategy,
   type AomiWalletStrategy,
-  type AomiPolicySigner,
   type AgentTarget,
   type CommitRefView,
   isAomiError,
@@ -101,8 +99,6 @@ const SCOPES = [
   "account:packages:write",
   "account:credentials:read",
   "account:credentials:write",
-  "account:transaction-safety:read",
-  "account:transaction-safety:write",
   "account:credits:read",
   "account:credits:fund",
   "account:usage:read",
@@ -187,13 +183,6 @@ export function privateKeyOf(flags: ConnectFlags): `0x${string}` | undefined {
 const solanaKeyOf = (flags: ConnectFlags) =>
   (flags.solanaPrivateKey ?? process.env.AOMI_SOLANA_PRIVATE_KEY)?.trim() ||
   undefined;
-
-/**
- * The EVM key `connect` gave each client. A policy transaction is sent with
- * it, never with a key read again later: the saved one can change while the
- * owner is asked, and what was checked and shown is this one.
- */
-const EVM_KEYS = new WeakMap<Aomi, Hex>();
 
 /**
  * One `Aomi` for the command: signed in with `--private-key` (SIWE) or
@@ -293,7 +282,6 @@ export async function connect(
       ...as,
     });
     sending.set(aomi, { baseUrl, rpc });
-    if (evmKey) EVM_KEYS.set(aomi, evmKey);
     return aomi;
   };
   if ((flags.codeMode || (!key && !solanaKey)) && (await signedIn(baseUrl)))
@@ -306,99 +294,6 @@ export async function connect(
     });
   if (solanaKey && signer.svm) return open({ auth: wallet(signer.svm) });
   return open({ guest: persistedGuest(baseUrl, state) });
-}
-
-/** Where the owner deploys a policy without this machine's key. */
-const POLICY_PAGE = "Settings › Policies on Aomi";
-
-/**
- * The local keys as the wallet that puts a policy on chain: the EVM key signs
- * typed data and sends a transaction itself, the Solana key signs and
- * broadcasts. A family with no key has no method.
- */
-export function policySigner(
-  aomi: Aomi,
-  flags: ConnectFlags,
-): AomiPolicySigner {
-  const { evm, svm } = aomi.wallet ?? {};
-  const key = EVM_KEYS.get(aomi);
-  const { signTypedData } = evm ?? {};
-  const { signTransaction, broadcastTransaction } = svm ?? {};
-  return {
-    evmAddress: evm?.address,
-    solanaAddress: svm?.address,
-    ...(signTypedData
-      ? {
-          signTypedData: async ({ typedData, chainId }) => {
-            const signed = await signTypedData({ typedData, chainId });
-            return typeof signed === "string" ? signed : signed.signature;
-          },
-        }
-      : {}),
-    ...(key
-      ? {
-          sendEvmTransaction: async ({ chainId, to, data, value }) => {
-            // A local key sends a policy only to production, on a checked
-            // RPC, and its errors never name that RPC: the same rules as a
-            // commit.
-            const url = await rpcChecked(
-              aomi,
-              flags,
-              `eip155:${chainId}`,
-              POLICY_PAGE,
-            );
-            const on = { chain: chainOf(chainId), transport: http(url) };
-            const client = createWalletClient({
-              account: privateKeyToAccount(key),
-              ...on,
-            });
-            // Nothing leaves this machine until the signed bytes go out.
-            const serializedTransaction = await unsent(async () =>
-              client.signTransaction(
-                await client.prepareTransactionRequest({
-                  to: to as Hex,
-                  data: data as Hex,
-                  value: BigInt(value),
-                }),
-              ),
-            );
-            const hash = await sent(
-              () => client.sendRawTransaction({ serializedTransaction }),
-              keccak256(serializedTransaction),
-            );
-            // It is sent: with no receipt in time, the hash still goes back
-            // and Aomi's read of the chain says whether it landed.
-            const receipt = await createPublicClient(on)
-              .waitForTransactionReceipt({ hash })
-              .catch(() => null);
-            if (receipt && receipt.status !== "success")
-              throw new AomiPolicySentError(
-                hash,
-                new CliError(`The transaction reverted: ${hash}`),
-              );
-            return hash;
-          },
-        }
-      : {}),
-    ...(signTransaction && broadcastTransaction
-      ? {
-          sendSolanaTransaction: async ({ unsignedBase64, cluster }) => {
-            // Production and a checked RPC, as for a commit; the broadcast
-            // below is the signer's, which already hides the RPC in errors.
-            await rpcChecked(aomi, flags, parseCluster(cluster), POLICY_PAGE);
-            const signed = await signTransaction({
-              transactionBase64: unsignedBase64,
-              cluster,
-            });
-            const raw =
-              typeof signed === "string" ? signed : signed.signedTransaction;
-            if (!raw)
-              throw new CliError("The local signer returned no transaction");
-            return broadcastTransaction(raw, cluster);
-          },
-        }
-      : {}),
-  };
 }
 
 /** A connection's backend, and the RPC `rpcReady` passed per chain
@@ -790,6 +685,17 @@ export function openUrl(url: string): void {
   spawn(command, args, { detached: true, stdio: "ignore" })
     .on("error", () => undefined)
     .unref();
+}
+
+/** `aomi … | head`: once nobody reads the output, end without a crash. */
+export function endWithReader(
+  output: NodeJS.EventEmitter,
+  exit: (code: number) => void = process.exit,
+): void {
+  output.on("error", (error: NodeJS.ErrnoException) => {
+    if (error.code !== "EPIPE") throw error;
+    exit(Number(process.exitCode ?? 0));
+  });
 }
 
 export const out = (line = ""): void =>

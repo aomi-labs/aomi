@@ -40,7 +40,6 @@ import { TaskRunStep } from '@aomi-labs/client/trace';
 import { ThreadMessageLike } from '@assistant-ui/react';
 import { ThreadOrigin } from '@aomi-labs/client';
 import { ThreadTaskRuns } from '@aomi-labs/client/trace';
-import { TransactionSafetyTransport } from '@aomi-labs/client';
 import { TurnState } from '@aomi-labs/client';
 import { UserState } from '@aomi-labs/client';
 
@@ -55,7 +54,6 @@ export type AomiRuntimeApi = {
     retainedEvents?: readonly Event_2[];
     commitController?: CommitController;
     account: AccountTransport;
-    transactionSafety?: TransactionSafetyTransport;
     refreshAccountData?: () => void;
     refreshThread?: () => Promise<void>;
     user: UserState;
@@ -212,7 +210,7 @@ export type DisplayQuery<T> = {
 };
 
 // @public (undocumented)
-export type DisplayResource = "models" | "agent-catalog" | "packages" | "authorized-models" | "authorized-agents" | "scheduled" | "threads" | "profile" | "credits" | "credit-ledger" | "account-packages" | "transaction-safety" | "usage" | "account-wallets" | "connections";
+export type DisplayResource = "models" | "agent-catalog" | "packages" | "authorized-models" | "authorized-agents" | "scheduled" | "threads" | "profile" | "credits" | "credit-ledger" | "account-packages" | "usage" | "account-wallets" | "connections" | "rule-catalog";
 
 export { EMPTY_TASK_RUNS }
 

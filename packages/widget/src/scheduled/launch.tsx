@@ -19,11 +19,8 @@ import { Fact, Facts } from "@/ui/aomi/fact";
 import { Segmented } from "@/ui/aomi/segmented";
 import { TellsYou } from "@/account/connections/alerts-row";
 import { type Ask, workflowError } from "./ask";
-import {
-  type ChosenToken,
-  useWorkflowNetworks,
-  validDeployment,
-} from "./assets";
+import { useNetworkOptions } from "@/controls/network-options";
+import { type ChosenToken, validDeployment } from "./assets";
 import {
   ConditionProgram,
   Dialog,
@@ -88,7 +85,7 @@ export function Launch({
   done: (id: string) => void;
 }) {
   const { workflows } = useAomi();
-  const networks = useWorkflowNetworks();
+  const networks = useNetworkOptions();
   const { inputs, packages, can_trade: transactions } = run;
   const script = runKind(run) === "script";
   const name = runTitle(workflow.name, run.name, workflow);

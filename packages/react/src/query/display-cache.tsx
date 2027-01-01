@@ -31,10 +31,10 @@ export type DisplayResource =
   | "credits"
   | "credit-ledger"
   | "account-packages"
-  | "transaction-safety"
   | "usage"
   | "account-wallets"
-  | "connections";
+  | "connections"
+  | "rule-catalog";
 
 /** The same for every caller: keyed without the account and cached at the edge. */
 const PUBLIC_CATALOGS: ReadonlySet<DisplayResource> = new Set([
@@ -50,9 +50,9 @@ const STALE_TIME: Partial<Record<DisplayResource, number>> = {
   models: 30 * MINUTE,
   "agent-catalog": 30 * MINUTE,
   credits: MINUTE,
-  "transaction-safety": 10 * MINUTE,
   "account-wallets": MINUTE,
   connections: MINUTE,
+  "rule-catalog": 30 * MINUTE,
 };
 const REFRESH_ON_FOCUS: ReadonlySet<DisplayResource> = new Set([
   "scheduled",

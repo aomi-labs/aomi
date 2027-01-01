@@ -25,7 +25,7 @@ export function AgentLabel({
 }) {
   const Icon = getAgentIcon(resolveAgentIdentity(agent.name).brandId);
   return (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap align-[-2px] font-sans">
+    <span className="inline-flex items-center gap-1 align-[-2px] font-sans whitespace-nowrap">
       {Icon ? (
         <Icon aria-hidden className="size-3.5 shrink-0" />
       ) : (
@@ -48,7 +48,7 @@ export const withAgent = (agent: { name: string; label: string } | null) =>
 /** Paused at a row's end, before its buttons. */
 export function PausedMeta() {
   return (
-    <span className="type-meta text-aomi-danger inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-medium">
+    <span className="type-meta text-aomi-danger inline-flex shrink-0 items-center gap-1 font-medium whitespace-nowrap">
       <PauseIcon aria-hidden className="size-3.5" />
       Paused
     </span>

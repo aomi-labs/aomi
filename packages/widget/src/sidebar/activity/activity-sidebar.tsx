@@ -42,17 +42,12 @@ import { SectionHeader } from "@/ui/aomi/section-header";
 import { ScrollRows } from "@/ui/aomi/scroll-rows";
 import {
   selectActivity,
-  selectPolicyChangeIds,
-  selectPolicyFilings,
+  selectRuleChangeIds,
   selectReviewQueue,
+  selectSigning,
   type ActivityTransaction,
 } from "./model";
-import {
-  WaitingPolicyChange,
-  usePolicyChanges,
-  usePolicyWallets,
-  WalletSignatures,
-} from "./policy-changes";
+import { WaitingRuleChange, useRuleChanges } from "./rule-changes";
 import { focusRing, SaidNetwork } from "./presentation";
 import { SubagentRow } from "./subagent-row";
 import {
@@ -64,6 +59,7 @@ import {
   TransactionCard,
   isToSign,
   sharedNetwork,
+  signingState,
   transactionProgress,
   waitingForPrevious,
 } from "./transactions";
@@ -75,6 +71,16 @@ import { STATES } from "@/ui/aomi/states";
 const ScheduledApproval = lazy(() =>
   import("@/commit/approval").then((module) => ({
     default: module.ScheduledApproval,
+  })),
+);
+const StoppedReview = lazy(() =>
+  import("@/commit/approval").then((module) => ({
+    default: module.StoppedReview,
+  })),
+);
+const SlowSigning = lazy(() =>
+  import("@/commit/approval").then((module) => ({
+    default: module.SlowSigning,
   })),
 );
 
@@ -155,17 +161,8 @@ function ActivitySidebarContent() {
       ),
     [events],
   );
-  const policyChangeIds = useMemo(
-    () => selectPolicyChangeIds(events),
-    [events],
-  );
-  const policy = usePolicyChanges(policyChangeIds);
-  const policyFilings = useMemo(() => selectPolicyFilings(events), [events]);
-  const policyWallets = usePolicyWallets(policyFilings);
-  const policySignatures = policyWallets.signing.reduce(
-    (count, wallet) => count + wallet.rows.length,
-    0,
-  );
+  const ruleChangeIds = useMemo(() => selectRuleChangeIds(events), [events]);
+  const ruleChanges = useRuleChanges(ruleChangeIds);
   const walletPendingActions = useMemo(
     () =>
       pendingActions.filter((action) => action.request.type !== "user_input"),
@@ -266,6 +263,12 @@ function ActivitySidebarContent() {
         current={(tx.sequence ?? -Infinity) > turnStart}
         ended={!isRunning && !tx.commit && !tx.action}
         waitingFor={waitingFor}
+        stopped={Boolean(
+          stopped &&
+          commit &&
+          (commit.batch?.batch_id ?? commit.commit_id) ===
+            (stopped.commit.batch?.batch_id ?? stopped.commit.commit_id),
+        )}
         executing={
           Boolean(
             tx.action &&
@@ -292,15 +295,10 @@ function ActivitySidebarContent() {
     walletPendingActions.length ||
     commits.length ||
     scheduled.length ||
-    policy.changes.length ||
-    policySignatures,
+    ruleChanges.changes.length,
   );
   const waiting = Boolean(
-    pending ||
-    pendingCommit ||
-    scheduled.length ||
-    policy.changes.length ||
-    policySignatures,
+    pending || pendingCommit || scheduled.length || ruleChanges.changes.length,
   );
   useEffect(() => {
     setWorthShowing(hasActivity, waiting);
@@ -309,10 +307,7 @@ function ActivitySidebarContent() {
   // A new wallet request reopens the sheet: it holds the only sign controls.
   // Key it like WalletReview picks its request: the live commit comes first.
   const reviewKey =
-    pendingCommit?.commit_id ??
-    pending?.id ??
-    policy.changes[0]?.id ??
-    policyWallets.signing[0]?.rows[0]?.id;
+    pendingCommit?.commit_id ?? pending?.id ?? ruleChanges.changes[0]?.id;
   useEffect(() => {
     if (sheet && reviewKey) setPanelOpen(true);
   }, [sheet, reviewKey, setPanelOpen]);
@@ -321,11 +316,29 @@ function ActivitySidebarContent() {
   // To sign; everything else is History, newest first.
   const isCurrent = (tx: ActivityTransaction) =>
     (tx.sequence ?? -Infinity) > turnStart;
+  // What Aomi signs by itself. One that came to nothing in this turn stays in
+  // To sign, saying why, until it is dismissed.
+  const agentSigning = selectSigning(commits);
+  const stopped = pendingCommit
+    ? undefined
+    : agentSigning.find(
+        ({ commit, trouble }) =>
+          trouble &&
+          !dismissed.includes(commit.commit_id) &&
+          commitController?.review(commit.commit_id) &&
+          transactions.some(
+            (tx) => tx.commit?.commit_id === commit.commit_id && isCurrent(tx),
+          ),
+      );
   // A batch (one commit batch or one wallet request) moves as one: it stays
   // in To sign until every part of it is finished.
   const liveBatches = new Set(
     transactions
-      .filter((tx) => isToSign(tx, isCurrent(tx)))
+      .filter(
+        (tx) =>
+          isToSign(tx, isCurrent(tx)) ||
+          (stopped && tx.commit?.commit_id === stopped.commit.commit_id),
+      )
       .map((tx) => batchKey(tx) ?? tx.id),
   );
   const live = transactions.filter((tx) =>
@@ -345,11 +358,13 @@ function ActivitySidebarContent() {
   const transactionTitle = (
     signing || waiting
       ? STATES.toSign
-      : toSign.some((tx) => tx.commit || tx.action)
-        ? STATES.confirming
-        : toSign.length && !isRunning
-          ? STATES.notSent
-          : STATES.working
+      : stopped
+        ? STATES.notSent
+        : toSign.some((tx) => tx.commit || tx.action)
+          ? signingState(toSign)
+          : toSign.length && !isRunning
+            ? STATES.notSent
+            : STATES.working
   ).label;
   // A new wallet request reopens a folded To sign.
   const [signOpen, setSignOpen] = useState(true);
@@ -373,6 +388,27 @@ function ActivitySidebarContent() {
         queue={visibleQueue}
         onDismiss={(id) => setDismissed((current) => [...current, id])}
       />
+      {stopped?.trouble ? (
+        <Suspense fallback={null}>
+          <StoppedReview
+            key={stopped.commit.commit_id}
+            commit={stopped.commit}
+            request={commitController!.review(stopped.commit.commit_id)!}
+            trouble={stopped.trouble}
+            partly={stopped.partly}
+            onReject={() => commitController!.reject(stopped.commit.commit_id)}
+            onDismiss={() =>
+              setDismissed((current) => [...current, stopped.commit.commit_id])
+            }
+          />
+        </Suspense>
+      ) : (
+        agentSigning.map(({ commit }) => (
+          <Suspense key={commit.commit_id} fallback={null}>
+            <SlowSigning commit={commit} />
+          </Suspense>
+        ))
+      )}
       {visibleQueue.length < queue.length && (
         <AomiButton
           variant="ghost"
@@ -388,6 +424,14 @@ function ActivitySidebarContent() {
           <ScheduledApproval refs={scheduled} />
         </Suspense>
       ) : null}
+      {ruleChanges.changes.map((change) => (
+        <WaitingRuleChange
+          key={change.id}
+          change={change}
+          onDecided={ruleChanges.drop}
+          onStale={ruleChanges.reload}
+        />
+      ))}
     </SaidNetwork.Provider>
   );
   const failedHistory = history.filter((tx) => {
@@ -409,7 +453,7 @@ function ActivitySidebarContent() {
       <SectionPresence show={hasToSign && !(sheet && signing)} id="to-sign">
         <Group
           title={transactionTitle}
-          count={toSign.length || undefined}
+          count={toSign.length + ruleChanges.changes.length || undefined}
           open={signOpen}
           onOpenChange={setSignOpen}
           summary={
@@ -426,38 +470,6 @@ function ActivitySidebarContent() {
       </SectionPresence>
       <RunGroup title="Workflows" runs={activity.workflows} />
       <RunGroup title="Subagents" runs={activity.agents} />
-      {policy.changes.length > 0 && (
-        <Group title="Rule change" count={policy.changes.length}>
-          <div className="flex flex-col gap-3">
-            {policy.changes.map((change) => (
-              <WaitingPolicyChange
-                key={change.id}
-                change={change}
-                onDecided={(id) => {
-                  policy.drop(id);
-                  policyWallets.reload();
-                }}
-                onStale={policy.reload}
-              />
-            ))}
-          </div>
-        </Group>
-      )}
-      {policySignatures > 0 && (
-        <Group title="Sign rules" count={policySignatures}>
-          <div className="flex flex-col gap-3">
-            {policyWallets.signing.map((wallet) => (
-              <WalletSignatures
-                key={wallet.policies.agent_wallet_id}
-                wallet={wallet.policies}
-                rows={wallet.rows}
-                onConfirmed={policyWallets.update}
-                onStale={policyWallets.reload}
-              />
-            ))}
-          </div>
-        </Group>
-      )}
       <SectionPresence show={history.length > 0} id="history">
         <Group
           title="History"

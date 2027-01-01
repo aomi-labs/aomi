@@ -44,7 +44,7 @@ export function AgentLogo({
   );
 }
 
-/** Who this chat talks to, beside the composer's model and safety controls. */
+/** Who this chat talks to, beside the composer's model control. */
 export function AgentIndicator({ agent }: { agent?: AgentTagRequest }) {
   const identity = useAgentIdentity(agent?.agent);
   if (!identity) return null;
