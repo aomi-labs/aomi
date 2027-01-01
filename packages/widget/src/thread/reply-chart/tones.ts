@@ -13,9 +13,6 @@ export const TONES = RAMP.map(
 /** The single-series colour: lines, and the leading bar. */
 export const TONE = TONES[0]!;
 
-/** Every other bar: the same hue, stepped back. */
-export const TONE_QUIET = `color-mix(in oklab, ${TONE} 54%, var(--aomi-bg))`;
-
 /** A value typed in the reply beside saved ones: hatched, not solid. */
 export const HATCH =
   "repeating-linear-gradient(120deg, var(--aomi-muted) 0 2px, transparent 2px 4px)";

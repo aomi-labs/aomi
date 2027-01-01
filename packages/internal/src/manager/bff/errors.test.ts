@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { BackendError, DeployError } from "@aomi-labs/deploy";
 import { identifyLaunchError } from "./errors";
-import { RequiredSecretsCheckError } from "./required-secrets";
 
 describe("identifyLaunchError", () => {
   it.each([401, 403, 503])(
@@ -25,34 +24,11 @@ describe("identifyLaunchError", () => {
     },
   );
 
-  it("preserves invalid-request and required-secret user messages", () => {
+  it("preserves invalid-request user messages", () => {
     expect(
       identifyLaunchError(new DeployError("INVALID_REQUEST", "invalid release"))
         .response,
     ).toEqual({ status: 400, error: "invalid release" });
-
-    expect(
-      identifyLaunchError(new RequiredSecretsCheckError()).response,
-    ).toEqual({
-      status: 503,
-      error: "Unable to verify required secrets. Try again.",
-      code: "required_secrets_github_unavailable",
-      retryable: true,
-    });
-
-    // The operator-side case is NOT retryable, and says so in the body rather
-    // than only in a message a browser would have to pattern-match.
-    expect(
-      identifyLaunchError(
-        new RequiredSecretsCheckError({ reason: "bff_misconfigured" }),
-      ).response,
-    ).toEqual({
-      status: 503,
-      error:
-        "Required secrets cannot be verified: this deployment is missing its GitHub token.",
-      code: "required_secrets_bff_misconfigured",
-      retryable: false,
-    });
   });
 
   it("carries the Manager's structured deploy_error through to the browser", () => {

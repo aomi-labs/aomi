@@ -21,11 +21,3 @@ export const AOMI_AUTH_CLASSES = [
 ] as const;
 
 export type AomiAuthClass = (typeof AOMI_AUTH_CLASSES)[number];
-
-export interface AomiEndpointSpec {
-  method: AomiHttpMethod;
-  path: string;
-  auth: readonly AomiAuthClass[];
-}
-
-export { AOMI_BACKEND_ENDPOINTS } from "./backend-routes";

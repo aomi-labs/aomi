@@ -28,48 +28,6 @@ export type LaunchFailureSource = {
 
 /** Layer 1: identify a deploy-domain error without choosing a telemetry route. */
 export function identifyLaunchError(error: unknown): LaunchFailureSource {
-  const requiredSecretsError = asRequiredSecretsCheckError(error);
-  if (requiredSecretsError) {
-    // Carry the reason and its retryability through to the browser. Flattening
-    // every one of these to "try again" told a builder whose BFF is missing
-    // its BUILD_GITHUB_TOKEN to retry a request that can never succeed until an
-    // operator fixes the deployment.
-    const retryable = requiredSecretsError.retryable ?? true;
-    const common = {
-      error: requiredSecretsError.cause ?? error,
-      response: {
-        status: 503,
-        error:
-          requiredSecretsError.message ??
-          "Unable to verify required secrets. Try again.",
-        code: requiredSecretsError.reason
-          ? `required_secrets_${requiredSecretsError.reason}`
-          : REQUIRED_SECRETS_CHECK_UNAVAILABLE_CODE,
-        retryable,
-      },
-    } as const;
-    if (
-      requiredSecretsError.upstream &&
-      requiredSecretsError.upstreamStatus !== undefined
-    ) {
-      return {
-        ...common,
-        origin: "upstream_response",
-        upstream: requiredSecretsError.upstream,
-        upstreamStatus: requiredSecretsError.upstreamStatus,
-        credential: "service",
-      };
-    }
-    if (requiredSecretsError.upstream) {
-      return {
-        ...common,
-        origin: "upstream_request",
-        upstream: requiredSecretsError.upstream,
-      };
-    }
-    return { ...common, origin: "local" };
-  }
-
   const backendError = asBackendError(error);
   if (backendError) {
     const common = {
@@ -117,29 +75,6 @@ type BackendErrorLike = {
   cause?: unknown;
   reason?: unknown;
 };
-
-/** Kept structural: this module must not import the error class it inspects. */
-type RequiredSecretsCheckErrorLike = {
-  cause?: unknown;
-  message?: string;
-  reason?: string;
-  retryable?: boolean;
-  upstream?: "github" | "rust";
-  upstreamStatus?: number;
-};
-
-const REQUIRED_SECRETS_CHECK_UNAVAILABLE_CODE =
-  "required_secrets_check_unavailable";
-
-function asRequiredSecretsCheckError(
-  error: unknown,
-): RequiredSecretsCheckErrorLike | null {
-  if (!error || typeof error !== "object") return null;
-  const candidate = error as RequiredSecretsCheckErrorLike & { code?: unknown };
-  return candidate.code === "REQUIRED_SECRETS_CHECK_UNAVAILABLE"
-    ? candidate
-    : null;
-}
 
 function asBackendError(error: unknown): BackendErrorLike | null {
   if (error instanceof BackendError) return error;

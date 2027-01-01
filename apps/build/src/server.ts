@@ -3,13 +3,10 @@ import {
   installNativeHttpMethods,
   trailingSlashRedirect,
 } from "@aomi-labs/app-kit/http";
-import { registerBunCompatHooks } from "./server/bun-compat";
 import { buildFailures } from "./server/failures";
 
-// The external Smithers modules must load after their Node compatibility hooks.
 const initialized = (async () => {
   try {
-    if (!import.meta.env.AOMI_BUILD_WORKER) await registerBunCompatHooks();
     const { routeTree } = await import("./routeTree.gen");
     installNativeHttpMethods(routeTree);
   } catch (error) {
@@ -19,7 +16,7 @@ const initialized = (async () => {
       handled: false,
       context: {
         routeFamily: "/instrumentation",
-        operation: "register_bun_compat",
+        operation: "load_routes",
       },
     });
     throw error;

@@ -3,7 +3,12 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { placeOf, turnTo } from "./dial";
 import { drawingOf } from "./pictures";
-import { GuidedOutcome, GuidedStories, GuidedWorking } from "./index";
+import {
+  GuidedChoice,
+  GuidedOutcome,
+  GuidedStories,
+  GuidedWorking,
+} from "./index";
 import { seriesOf, type GuidedVisual, type Reading } from "./series";
 import type { Box, View } from "./canvas";
 import { spread, waitingTrail } from "./trail";
@@ -12,7 +17,10 @@ beforeEach(() => {
   vi.stubGlobal("matchMedia", () => ({ matches: true }));
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 const reading = (value: string, hours = 0, unit = "pct"): Reading => ({
   subject: "BTC",
@@ -213,18 +221,19 @@ it("draws no series from mixed units or readings out of order", () => {
   expect(seriesOf([reading("1"), reading("", 8)])).toBeUndefined();
 });
 
-it("falls back to the pearl alone", () => {
+it("falls back to one reading, then to the pearl", () => {
   const good = funding([reading("0.01"), reading("-0.02", 8)]);
   expect(drawingOf(good).name).toBe("blades");
-  const mixed = funding([reading("0.01"), reading("-0.02", 8, "usd")]);
-  for (const visual of [mixed, { ...good, event: undefined }, undefined]) {
-    const pearl = drawingOf(visual as GuidedVisual | undefined);
-    expect(pearl.name).toBe("pearl");
-    expect(pearl.reading).toBeUndefined();
-  }
+  const latest = reading("-0.02", 8, "usd");
+  const mixed = drawingOf(funding([reading("0.01"), latest]));
+  expect(mixed).toMatchObject({ name: "single", reading: latest });
+  expect(
+    drawingOf({ ...good, event: undefined } as GuidedVisual),
+  ).toMatchObject({ name: "single", reading: good.rows[1]!.value });
+  expect(drawingOf(undefined).name).toBe("pearl");
 });
 
-it("shows a lone reading as the pearl without words, and nothing in place of missing data", () => {
+it("shows a lone reading under the pearl, and nothing in place of missing data", () => {
   const answer = (visual?: GuidedVisual) => (
     <GuidedOutcome
       status="found"
@@ -240,10 +249,41 @@ it("shows a lone reading as the pearl without words, and nothing in place of mis
     rows: [{ role: "value", value: reading("-1234.50", 0, "usd") }],
   } as GuidedVisual;
   const { rerender } = render(answer(single));
-  expect(screen.getByRole("figure")).toHaveTextContent(/^$/);
+  expect(screen.getByRole("figure")).toHaveTextContent(
+    /^−\$1,234\.50BTC · funding rate$/,
+  );
   rerender(answer());
   expect(screen.queryByRole("figure")).toBeNull();
   expect(screen.getByRole("region", { name: "Wait" })).toHaveTextContent(
     "It fell.",
   );
+});
+
+it("draws five choices as keys only on a wide, tall page", () => {
+  const pictureOn = (width: number, height: number, count = 5) => {
+    vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(width);
+    vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(height);
+    const { container, unmount } = render(
+      <div className="aomi-guided-page">
+        <GuidedChoice
+          question="What is your main goal?"
+          choices={Array.from({ length: count }, (_, index) => ({
+            id: String(index),
+            label: `Goal ${index}`,
+          }))}
+          onPick={vi.fn()}
+          disabled={false}
+        />
+      </div>,
+    );
+    expect(screen.getAllByRole("button")).toHaveLength(count);
+    const kind = container.querySelector("section")!.dataset.kind;
+    unmount();
+    return kind;
+  };
+  expect(pictureOn(1280, 720)).toBe("keys");
+  expect(pictureOn(1280, 640)).toBe("list");
+  expect(pictureOn(390, 844)).toBe("list");
+  expect(pictureOn(1440, 900, 6)).toBe("list");
+  expect(pictureOn(390, 844, 4)).toBe("keys");
 });

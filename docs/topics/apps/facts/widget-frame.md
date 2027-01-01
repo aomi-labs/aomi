@@ -10,6 +10,7 @@ sources_of_truth:
   - packages/widget/src/thread/thread.tsx
   - packages/widget/src/sidebar/thread-list-sidebar.tsx
   - packages/widget/src/portfolio/portfolio-context.tsx
+  - packages/widget/src/portfolio/history.tsx
   - packages/widget/src/controls/index.tsx
   - packages/widget/src/host-composition.ts
   - apps/portal/src/components/shell/portal-aomi-frame.tsx
@@ -202,6 +203,18 @@ React chat widget and for first-party host composition.
   requests `GET /v1/prices/history` on first opening. The day's change in
   dollars comes from the value and its percentage. The 30-day low, high and
   distance below the high always come from the 30-day history.
+- History lists what the wallets in view did, newest first, from
+  `GET /v1/portfolio/transactions`. It reads when the tab opens and again when
+  a portfolio refresh ends. The type, "Made in Aomi", wallet,
+  network and search filters run on the backend. A row opens a sheet without
+  another read: what moved, how that compares with the review for a
+  transaction made in Aomi (more than 1% apart is pointed out), and the
+  technical facts under Details. "Open chat" goes to the chat that made it,
+  "Ask Aomi" starts one about it.
+- A transaction link in a reply or an Activity row shows the same decoded
+  transaction on hover, from `GET /v1/portfolio/transaction`. The widget
+  decodes no receipts itself. While the network does not have the transaction,
+  the card shows only its network and ID.
 - Cards and Ledger combine matching lending markets, vaults, pool shares,
   receipts and stakes across wallets on the same chain. Requests, NFTs and
   trades stay separate. Pool fees appear as claimable amounts and count in
@@ -388,7 +401,9 @@ question can carry facts and readings on its user-input request. They stay
 with that revision and reappear on its history page. The result page reads
 the optional `onboarding` block from the completed assistant message. Both
 paths resolve evidence within their own block. Only complete role sets drive a
-relationship. An answer falls back to the pearl alone, a question to no picture. Readings keep
+relationship. An answer falls back to the pearl over one reading, or to the pearl
+alone without one, and a question to no picture. That number shows its name, and
+its time stays in the disclosure. Readings keep
 their units, times and sources in a disclosure, in plain words
 (`frame/guided/words.ts`). The backend names each subject. A raw id is left out,
 and two rates get no picture unless both have a name.
@@ -506,6 +521,12 @@ visitor’s clock, so server HTML leaves the text out. It is small and
 grey on the first page’s pearl and pale on the blue pages, quiet on purpose, and hides on screens under 34rem high.
 The host can put a line of its own there (`notice`), at full strength and also
 over the keys. Portal asks about cookies in it.
+A refusal that stays until a message is sent also shows there, not as a toast.
+
+The server allows a guest one open turn across all chats. When it refuses a send
+for that reason (`session_busy`) and the page has the guest’s other chat loaded
+with only a question waiting, it stops that turn and sends again. A turn that is
+still working is left alone, and the refusal shows.
 
 An arrow named “Back” sits above the words, on their left edge, on every page
 after the first and on an opened story. It goes one page back and sends nothing.
@@ -542,9 +563,11 @@ moves to the line, which opens the trace again. For a guest a step opens
 only to fields the host decoded, never to raw arguments or results.
 
 On a wide page a pending question goes on in the words column, with its hint and
-buttons, and the choices stand where an answer has its picture. On a narrow page
-they share one column and `useRoomLeft` (`frame/guided/index.tsx`) sizes the
-choices to the height above the message box. If the smallest still do not fit,
+buttons, and the choices stand where an answer has its picture. Up to four
+choices with short words are keys on a keyboard. Five are keys only on a page at
+least 1040px wide and 700px high (`useRoomy`). Without rates, other choices are
+a list. On a narrow page they share one column and `useRoomLeft`
+(`frame/guided/index.tsx`) sizes the choices to the height above the message box. If the smallest still do not fit,
 the page starts scrolled to the choices and buttons. The pearl among the keys
 fades before it reaches the message box, and the copyright line is hidden while
 keys are drawn.

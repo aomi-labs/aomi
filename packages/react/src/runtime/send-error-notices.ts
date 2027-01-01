@@ -225,6 +225,16 @@ export function describeSendFailure(
           "This conversation is no longer accessible. Start a new chat and send your message again.",
       },
     };
+  if (apiError?.code === "session_busy")
+    return {
+      notice: {
+        type: "error",
+        title: "Message not sent",
+        message:
+          "Your message was not sent because another question is still open. Answer or stop that one first.",
+        duration: Infinity,
+      },
+    };
   if (apiError?.code === "execution_conflict")
     return {
       notice: {
