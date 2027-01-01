@@ -105,6 +105,10 @@ function useRaise(
   };
 }
 
+/** Nothing in the rules stops it: only Ask makes it wait for a tap. */
+const askedByChoice = ({ rules, state }: CommitView) =>
+  state === "awaiting_approval" && rules?.verdict === "go";
+
 /** Only the owner can let it go, and Aomi has nothing for them to sign: a tap
  * is never enough then. */
 const needsOwner = (
@@ -171,6 +175,7 @@ export function ParkedReview({ commit }: { commit: CommitView }) {
         status={owner?.error ?? error}
         statusIsError={Boolean(owner?.error ?? error)}
         rules={commit.rules}
+        asked={askedByChoice(commit)}
         maxFee={commit.max_network_fee}
         agent={wallet?.name}
         onRaise={linkOnly ? undefined : raise.open}
@@ -405,6 +410,7 @@ export function CommitApprovePanel({
         status={owner?.error ?? error}
         statusIsError={Boolean(owner?.error ?? error)}
         rules={view.rules}
+        asked={askedByChoice(view)}
         maxFee={view.max_network_fee}
         agent={wallet?.name}
         onRaise={raise.open}

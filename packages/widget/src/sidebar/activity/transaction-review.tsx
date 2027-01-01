@@ -180,6 +180,7 @@ export function TransactionReview({
   batchProgress,
   submitting = false,
   rules,
+  asked = false,
   maxFee,
   agent,
   signWith,
@@ -215,6 +216,8 @@ export function TransactionReview({
   submitting?: boolean;
   /** How the agent wallet's rules judged the request. */
   rules?: AomiCommitRules;
+  /** Its rules would let it run: it waits because this wallet is on Ask. */
+  asked?: boolean;
   /** What the agent wallet pays the network at most, or that Aomi pays. */
   maxFee?: CommitView["max_network_fee"];
   /** The agent wallet that signs, by name. */
@@ -425,6 +428,7 @@ export function TransactionReview({
               }
               simulation={simulation}
               rules={simulationFailed ? undefined : rules}
+              asked={asked && !simulationFailed}
               maxFee={maxFee}
               agent={agent}
               trouble={trouble}
@@ -958,6 +962,7 @@ function ReviewFacts({
   recipient,
   simulation,
   rules,
+  asked,
   maxFee,
   agent,
   trouble,
@@ -971,6 +976,7 @@ function ReviewFacts({
   recipient?: DisplayChip;
   simulation?: Simulation;
   rules?: AomiCommitRules;
+  asked: boolean;
   maxFee?: CommitView["max_network_fee"];
   agent?: string;
   /** What stands between the request and the network, under the facts. */
@@ -1042,6 +1048,11 @@ function ReviewFacts({
           onToggle={opens ? () => setOpen(!open) : undefined}
           controls={detailsId}
         />
+      ) : null}
+      {asked ? (
+        <p className="text-aomi-muted pb-1 pl-9">
+          You chose to be asked every time.
+        </p>
       ) : null}
       <Fold open={open && opens} keep>
         <div id={detailsId}>

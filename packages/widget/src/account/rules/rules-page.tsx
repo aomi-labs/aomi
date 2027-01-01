@@ -146,6 +146,11 @@ function WalletPage({
   const readOnly =
     ready?.wallet.standing === "archived" || wallet.archived_at !== null;
   const waiting = ready?.waiting;
+  // On Ask, which is the default, a rule that lets a trade run runs nothing.
+  const asks =
+    ready?.wallet.standing === "active" &&
+    wallet.connections.find(({ key }) => key === "portal")?.ask_mode !==
+      "instant";
   const flow = useProtectionFlow({
     walletId: wallet.id,
     rules: ready,
@@ -214,6 +219,24 @@ function WalletPage({
           ) : ready.wallet.standing === "paused" ? (
             <Notice tone="neutral">
               This wallet is paused. Nothing runs until you resume it.
+            </Notice>
+          ) : null}
+          {asks && !readOnly ? (
+            <Notice
+              tone="neutral"
+              action={
+                <AomiButton
+                  variant="ghost"
+                  size="sm"
+                  className="-my-1.5 -mr-1.5"
+                  onClick={() => requestSettingsOpen("connections")}
+                >
+                  Open connections
+                </AomiButton>
+              }
+            >
+              Aomi asks you before every trade. Turn on Instant to let these
+              rules run alone.
             </Notice>
           ) : null}
           <ProtectionLine flow={flow} readOnly={readOnly} />

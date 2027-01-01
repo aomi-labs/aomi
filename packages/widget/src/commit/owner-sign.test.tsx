@@ -414,3 +414,25 @@ it("offers no tap when only the owner can decide and there is nothing to sign", 
   await open();
   expect(await button("Sign transaction")).toBeDisabled();
 });
+
+it("says that only Ask makes a trade within the rules wait", async () => {
+  const { rules } = commit();
+  const within = { ...rules!, title: "Within your rules", reasons: [] };
+  const why = "You chose to be asked every time.";
+  held = commit({
+    owner_sign: undefined,
+    rules: { ...within, verdict: "go" },
+  });
+  await open();
+  expect(await screen.findByText(why)).toBeVisible();
+  handle.close();
+  cleanup();
+  // The rules ask by themselves: the setting is not the reason.
+  held = commit({
+    owner_sign: undefined,
+    rules: { ...within, verdict: "ask", title: "Asks you first" },
+  });
+  await open();
+  await button("Sign transaction");
+  expect(screen.queryByText(why)).toBeNull();
+});

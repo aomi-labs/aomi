@@ -46,8 +46,11 @@ const wallet = (
       wallet_id: id,
     },
   ],
-  connections: [],
+  connections: portal,
 });
+
+/** The ask mode of Aomi itself; a wallet without one has the default, Ask. */
+let portal: { key: string; label: string; ask_mode: string }[];
 
 let held: AomiRules;
 let writes: AomiRulesDraft[];
@@ -55,6 +58,7 @@ let notes: string[];
 let changes: ReturnType<typeof changeOf>[];
 let respond: (method: string, path: string) => Response | undefined;
 beforeEach(() => {
+  portal = [];
   held = rulesOf(
     {
       everywhere: [limit("all", { amount: "200" })],
@@ -309,6 +313,33 @@ describe("the Rules page", () => {
       ),
     ).toBeVisible();
     expect(screen.getByRole("button", { name: "Add app" })).toBeEnabled();
+  });
+
+  it("says that no rule runs a trade while Aomi asks every time", async () => {
+    const asks = /^Aomi asks you before every trade\. Turn on Instant/;
+    const opened = vi.fn();
+    window.addEventListener("aomi:open-settings", opened);
+    page();
+    expect(await screen.findByText(asks)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Open connections" }));
+    expect(opened.mock.calls[0][0].detail).toBe("connections");
+    window.removeEventListener("aomi:open-settings", opened);
+    cleanup();
+    // Another connection's setting says nothing about Aomi's own.
+    portal = [
+      { key: "cli", label: "Aomi CLI", ask_mode: "ask_client" },
+      { key: "portal", label: "Aomi", ask_mode: "instant" },
+    ];
+    page();
+    await section("Everywhere");
+    expect(screen.queryByText(asks)).toBeNull();
+    cleanup();
+    // Paused says more: nothing runs at all.
+    portal = [];
+    held.wallet = { ...held.wallet, standing: "paused" };
+    page();
+    await section("Everywhere");
+    expect(screen.queryByText(asks)).toBeNull();
   });
 
   it("lists the changes, and opens the one that waits", async () => {
