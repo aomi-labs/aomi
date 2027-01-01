@@ -418,7 +418,6 @@ export function TransactionReview({
               balanceChanges={ownChanges}
               approvals={simulation?.approvals ?? []}
               positions={simulation?.positions}
-              rules={rules}
               details={review.details}
               chips={review.chips}
               message={serviceAction === null ? undefined : messageReview}

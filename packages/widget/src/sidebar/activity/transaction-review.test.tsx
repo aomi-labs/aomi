@@ -577,50 +577,6 @@ describe("TransactionReview labels", () => {
     }
   });
 
-  it("starts with the result of a trade with a loan, its steps one click away", () => {
-    const request = transactions(1);
-    const pool = "0x5555555555555555555555555555555555555555";
-    const move = (
-      direction: string,
-      amount: string,
-      symbol: string,
-      to: string,
-    ) => ({
-      account: request.transactions[0]!.from,
-      asset: symbol === "USDC" ? SPENDER : pool.replaceAll("5", "6"),
-      counterparty: to,
-      direction,
-      amount,
-      symbol,
-      decimals: 0,
-    });
-    (request.simulation as { balanceChanges: unknown[] }).balanceChanges = [
-      move("in", "450", "USDC", pool),
-      move("out", "450", "USDC", pool),
-      move("in", "9", "cbBTC", pool),
-      move("out", "5", "USDC", SPENDER.replaceAll("2", "9")),
-    ];
-    show(request, {
-      rules: {
-        verdict: "go",
-        revision: 1,
-        title: "Within your rules",
-        coverage: "full",
-        reasons: [],
-        access: [],
-        checks: [],
-        loans: [{ text: "Borrowed for a moment: 450 USDC from Morpho" }],
-      } as never,
-    });
-    const rows = () => screen.getAllByTestId("asset-effect");
-    expect(rows()).toHaveLength(2);
-    expect(rows()[0]).toHaveTextContent("To 0x9999…9999");
-    fireEvent.click(screen.getByRole("button", { name: "Every step" }));
-    expect(rows()).toHaveLength(4);
-    fireEvent.click(screen.getByRole("button", { name: "Result" }));
-    expect(rows()).toHaveLength(2);
-  });
-
   const aave = (asked: string, over: boolean) => ({
     limit: "aave",
     name: "Aave today",
