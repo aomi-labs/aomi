@@ -14,7 +14,7 @@ import {
   FootnoteLink,
   SheetFootnote,
 } from "@/wallet/picker/sheet-parts";
-import { AI_CLIENTS, mcpAddress } from "./ai-apps";
+import { aiApp, mcpAddress } from "./ai-apps";
 import { useAlerts } from "./use-alerts";
 import { ConnectionMark } from "./connection-mark";
 import { CopyButton } from "@/ui/aomi/copy-button";
@@ -26,6 +26,17 @@ type Agent = {
   instructions?: string;
 };
 
+const AI_CLIENTS: Agent[] = [
+  ...(["chatgpt", "claude", "codex", "cursor"] as const).map((id) => {
+    const { name, instructions } = aiApp(id);
+    return { name, kind: "ai" as const, instructions };
+  }),
+  {
+    name: "Other MCP client",
+    kind: "ai",
+    description: "Any agent that speaks MCP",
+  },
+];
 const MORE: Agent[] = [
   { name: "Telegram", kind: "telegram", description: "Any Aomi bot" },
   { name: "Terminal", kind: "cli", description: "Aomi CLI" },

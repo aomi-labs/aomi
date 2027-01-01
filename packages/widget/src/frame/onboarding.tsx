@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
 import { useChatViewFlag, useUser } from "@aomi-labs/react";
 import { useWalletPicker } from "@/wallet/picker/wallet-picker-context";
 import { AomiButton } from "@/ui/aomi/button";
@@ -137,18 +138,19 @@ function UseInAgent() {
   const [open, setOpen] = useState<boolean>();
   const preload = () => void loadAgentSetup().catch(ignore);
   return (
-    <>
-      <button
-        type="button"
+    <Dialog.Root
+      open={Boolean(open)}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) onEvent("opened", { agent: "claude", route: "mcp" });
+      }}
+    >
+      <Dialog.Trigger
         className="aui-use-in-agent type-control"
-        aria-haspopup="dialog"
-        aria-expanded={Boolean(open)}
         onPointerEnter={preload}
         onFocus={preload}
-        onClick={() => {
-          setOpen(true);
-          onEvent("opened", { agent: "claude", route: "mcp" });
-        }}
+        // A second tap while the drawer loads doesn't call it off.
+        onClick={(event) => open && event.preventDefault()}
       >
         <span aria-hidden>
           {[ClaudeMark, OpenAIMark, CursorMark, GrokMark].map((Mark, i) => (
@@ -158,17 +160,13 @@ function UseInAgent() {
           ))}
         </span>
         Use Aomi in your agent
-      </button>
+      </Dialog.Trigger>
       {open !== undefined && (
         <Suspense>
-          <AgentSetup
-            open={open}
-            onClose={() => setOpen(false)}
-            onEvent={onEvent}
-          />
+          <AgentSetup onEvent={onEvent} />
         </Suspense>
       )}
-    </>
+    </Dialog.Root>
   );
 }
 

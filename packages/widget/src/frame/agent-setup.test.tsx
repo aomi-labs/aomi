@@ -82,6 +82,7 @@ it("opens on Claude, moves with the arrow keys and gives focus back", async () =
   const product = drawer.getByRole("radio", { name: "Claude" });
   fireEvent.keyDown(product, { key: "ArrowRight" });
   expect(drawer.getByRole("radio", { name: "Claude Code" })).toBeChecked();
+  expect(drawer.getByRole("radio", { name: "Claude Code" })).toHaveFocus();
   expect(drawer.getByRole("radio", { name: "MCP" })).toBeChecked();
   fireEvent.keyDown(document.activeElement!, { key: "Escape" });
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

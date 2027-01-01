@@ -76,7 +76,6 @@
   padding-inline: 0.42em;
   color: var(--aomi-muted);
   opacity: 0.5;
-  pointer-events: none;
 }
 
 /* One line runs through the steps and ends at the question. */
@@ -109,11 +108,4 @@
   bottom: -0.25rem;
   width: 1px;
   background: var(--aomi-border);
-}
-@media (prefers-reduced-motion: reduce) {
-  .aui-use-in-agent,
-  .aui-working-answer,
-  .aomi-guided-scene {
-    transition: none;
-  }
 }

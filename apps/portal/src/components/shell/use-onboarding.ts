@@ -176,9 +176,6 @@ const withQuestions = (stories: Suggestion[], questions: Suggestion[]) =>
 const NOTICE_MS = 15_000;
 const RETRY_MS = 10_000;
 const onSuggestion = () => trackOnboarding("suggestion");
-const trackInvite = (
-  event: "offered" | "dismissed" | "started" | "exhausted",
-) => trackOnboarding(event);
 const onAgentSetup = (
   event: "opened" | "app" | "route" | "action",
   choice: { agent: string; route: "mcp" | "skill" },
@@ -345,7 +342,7 @@ export function usePortalOnboarding(
             },
             onAdvance,
             onSuggestion,
-            onInvite: trackInvite,
+            onInvite: trackOnboarding,
             onAgentSetup,
           }
         : undefined,

@@ -3,7 +3,7 @@ import { HELP_REQUEST } from "./guided-question";
 
 type Message = {
   role: string;
-  content: string | readonly { type: string; text?: string }[];
+  content: readonly { type: string; text?: string }[];
 };
 
 /**
@@ -15,10 +15,7 @@ export function guestQuestion(messages: readonly Message[]) {
   for (let at = messages.length - 1; at >= 0; at -= 1) {
     const { role, content } = messages[at]!;
     if (role !== "user") continue;
-    const text =
-      typeof content === "string"
-        ? content
-        : content.map((part) => part.text ?? "").join("");
+    const text = content.map((part) => part.text ?? "").join("");
     if (fixedRequestLabel(text)) continue;
     const question = text
       .split("\n\n")

@@ -1,5 +1,3 @@
-import type { AomiConnectionKind } from "@aomi-labs/client";
-
 /**
  * Every AI app Aomi can be added to, and how. Settings › Connections and the
  * guest drawer both read it, so a name, an address or a step changes once.
@@ -190,21 +188,3 @@ export const COMPANIES: readonly { name: string; apps: readonly AiAppId[] }[] =
     { name: "Hermes", apps: ["hermes"] },
     { name: "Another agent", apps: ["other"] },
   ];
-
-/** The same apps as Settings lists them. */
-export const AI_CLIENTS: readonly {
-  name: string;
-  kind: AomiConnectionKind;
-  description?: string;
-  instructions?: string;
-}[] = [
-  ...(["chatgpt", "claude", "codex", "cursor"] as const).map((id) => {
-    const { name, instructions } = aiApp(id);
-    return { name, kind: "ai" as const, instructions };
-  }),
-  {
-    name: "Other MCP client",
-    kind: "ai",
-    description: "Any agent that speaks MCP",
-  },
-];

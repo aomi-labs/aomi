@@ -1,12 +1,7 @@
 "use client";
 
-import {
-  useEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-} from "react";
+import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
 import { useThread } from "@assistant-ui/react";
 import { XIcon } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
@@ -16,8 +11,9 @@ import {
   mcpAddress,
   SKILL_URL,
   type AiAppId,
+  type AppSetup,
 } from "@/account/connections/ai-apps";
-import { Sheet, SheetContent, SheetTitle } from "@/ui/sheet";
+import { SheetContent, SheetTitle } from "@/ui/sheet";
 import { aomiButton, AomiButton } from "@/ui/aomi/button";
 import { CopyButton } from "@/ui/aomi/copy-button";
 import { usePageFade } from "@/ui/aomi/motion";
@@ -33,6 +29,8 @@ import {
 import { guestQuestion } from "@/thread/guest-question";
 import type { AgentRoute, Onboarding } from "./onboarding";
 
+type OnEvent = NonNullable<Onboarding["onAgentSetup"]>;
+
 const MARKS: Record<string, ReactNode> = {
   Claude: <ClaudeMark size={22} />,
   ChatGPT: <OpenAIMark size={22} />,
@@ -42,28 +40,27 @@ const MARKS: Record<string, ReactNode> = {
   "Another agent": <McpMark size={20} />,
 };
 
+const PANEL = "aomi-agent-setup";
+
 /** One choice among a few: one tab stop, and the arrow keys move and select. */
 function Choices<T extends string>({
-  role,
+  tabs,
   label,
   value,
   onChange,
   options,
-  panel,
   className,
   itemClassName,
 }: {
-  role: "tablist" | "radiogroup";
+  /** Tabs of the setup panel. Otherwise a radio group. */
+  tabs?: boolean;
   label: string;
   value: T;
   onChange: (value: T) => void;
-  options: readonly { value: T; name: string; children: ReactNode }[];
-  /** The id of what a tab shows. */
-  panel?: string;
-  className?: string;
+  options: readonly { value: T; name: string; children?: ReactNode }[];
+  className: string;
   itemClassName: string;
 }) {
-  const tabs = role === "tablist";
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const items = [...event.currentTarget.querySelectorAll("button")];
     const at = items.indexOf(event.target as HTMLButtonElement);
@@ -75,15 +72,15 @@ function Choices<T extends string>({
       Home: 0,
       End: -1,
     }[event.key];
-    if (to === undefined || at < 0) return;
+    if (to === undefined) return;
     event.preventDefault();
-    const next = (to + items.length) % items.length;
-    items[next]!.focus();
-    onChange(options[next]!.value);
+    const next = items.at(to % items.length)!;
+    next.focus();
+    next.click();
   };
   return (
     <div
-      role={role}
+      role={tabs ? "tablist" : "radiogroup"}
       aria-label={label}
       className={className}
       onKeyDown={onKeyDown}
@@ -94,16 +91,15 @@ function Choices<T extends string>({
           <button
             key={option.value}
             type="button"
-            role={tabs ? "tab" : "radio"}
+            {...(tabs
+              ? { role: "tab", "aria-selected": on, "aria-controls": PANEL }
+              : { role: "radio", "aria-checked": on })}
             aria-label={option.name}
-            aria-selected={tabs ? on : undefined}
-            aria-checked={tabs ? undefined : on}
-            aria-controls={tabs ? panel : undefined}
             tabIndex={on ? 0 : -1}
             className={itemClassName}
-            onClick={() => onChange(option.value)}
+            onClick={() => !on && onChange(option.value)}
           >
-            {option.children}
+            {option.children ?? option.name}
           </button>
         );
       })}
@@ -111,40 +107,82 @@ function Choices<T extends string>({
   );
 }
 
-const skillSetup = (step: string, question: string | undefined) => ({
+const skillSetup = (step: string, question?: string): AppSetup => ({
   text: "Try it now from one prompt. No sign-in to start.",
   code: [
     `Set up Aomi from ${SKILL_URL}${question ? `, then answer: ${question}` : "."}`,
   ],
-  copy: undefined,
-  href: undefined,
   action: "Copy prompt",
   done: "Prompt copied",
   steps: [step],
-  note: undefined,
 });
 
-function Setup({
-  question,
-  onEvent,
+/** The main action, and what it says once it is done. Key it by what it sets
+ * up: a copy that finishes after the guest moved on then says nothing. */
+function SetupAction({
+  setup: { code, copy = code?.join(" "), href, action, done },
+  onAct,
 }: {
-  question?: string;
-  onEvent: NonNullable<Onboarding["onAgentSetup"]>;
+  setup: AppSetup;
+  onAct: () => void;
 }) {
-  const [id, setApp] = useState<AiAppId>("claude");
-  const [route, setRoute] = useState<AgentRoute>("mcp");
   const [said, say] = useState<string>();
-  // A copy that finishes after the guest moved on says nothing.
-  const moves = useRef(0);
-  const move = () => {
-    moves.current += 1;
-    say(undefined);
-  };
   useEffect(() => {
     if (!said) return;
     const timer = window.setTimeout(() => say(undefined), 1800);
     return () => window.clearTimeout(timer);
   }, [said]);
+  const act = async () => {
+    onAct();
+    try {
+      if (copy) await navigator.clipboard.writeText(copy);
+      say(done);
+    } catch {
+      say("Copy failed");
+    }
+  };
+  const main = {
+    className: cn(
+      aomiButton({ variant: "primary", size: "lg" }),
+      "mt-5 max-md:h-11 max-md:w-full",
+      code && "md:mt-3",
+    ),
+    onClick: () => void act(),
+    // The button keeps its width while it says what it did.
+    children: (
+      <span className="grid justify-items-center">
+        <span className={cn("col-start-1 row-start-1", said && "invisible")}>
+          {action}
+        </span>
+        {said && <span className="col-start-1 row-start-1">{said}</span>}
+      </span>
+    ),
+  };
+  return (
+    <>
+      {href ? (
+        <a
+          {...main}
+          href={href}
+          {...(href.startsWith("https:") && {
+            target: "_blank",
+            rel: "noopener noreferrer",
+          })}
+        />
+      ) : (
+        <button type="button" {...main} />
+      )}
+      <span role="status" className="sr-only">
+        {said}
+      </span>
+    </>
+  );
+}
+
+function Setup({ onEvent }: { onEvent: OnEvent }) {
+  const question = useThread(({ messages }) => guestQuestion(messages));
+  const [id, setApp] = useState<AiAppId>("claude");
+  const [route, setRoute] = useState<AgentRoute>("mcp");
 
   const company = COMPANIES.find(({ apps }) => apps.includes(id))!;
   const app = aiApp(id);
@@ -152,58 +190,26 @@ function Setup({
     route === "skill" && app.skill
       ? skillSetup(app.skill, question)
       : app.mcp(mcpAddress());
-  const body = usePageFade<HTMLDivElement>(`${id}:${route}`);
+  const page = `${id}:${route}`;
+  const body = usePageFade<HTMLDivElement>(page);
 
   const pick = (next: AiAppId) => {
-    if (next === id) return;
     setApp(next);
     setRoute("mcp");
-    move();
     onEvent("app", { agent: next, route: "mcp" });
   };
-  const act = async () => {
-    onEvent("action", { agent: id, route });
-    const value = setup.copy ?? setup.code?.join(" ");
-    if (!value) return say(setup.done);
-    const at = moves.current;
-    const tell = (text?: string) => moves.current === at && say(text);
-    try {
-      await navigator.clipboard.writeText(value);
-      tell(setup.done);
-    } catch {
-      tell("Copy failed");
-    }
-  };
-  // The button keeps its width while it says what it did.
-  const label = (
-    <span className="grid justify-items-center">
-      <span className={cn("col-start-1 row-start-1", said && "invisible")}>
-        {setup.action}
-      </span>
-      {said && <span className="col-start-1 row-start-1">{said}</span>}
-    </span>
-  );
-  const main = cn(
-    aomiButton({ variant: "primary", size: "lg" }),
-    "mt-5 max-md:h-11 max-md:w-full",
-    setup.code && "md:mt-3",
-  );
   const ask = `Ask Aomi: ${question ?? "What can you help me with?"}`;
   const [before, after] = setup.text.split("use Codex");
 
   return (
     <div className="mt-4 md:mt-8 md:grid md:grid-cols-[minmax(11rem,18rem)_minmax(0,40rem)] md:gap-x-12 lg:gap-x-24">
       <Choices
-        role="tablist"
+        tabs
         label="Your AI"
-        panel="aomi-agent-setup"
-        value={company.name}
-        onChange={(name) =>
-          name !== company.name &&
-          pick(COMPANIES.find((c) => c.name === name)!.apps[0]!)
-        }
-        options={COMPANIES.map(({ name }) => ({
-          value: name,
+        value={company.apps[0]!}
+        onChange={pick}
+        options={COMPANIES.map(({ name, apps }) => ({
+          value: apps[0]!,
           name,
           children: (
             <>
@@ -224,21 +230,19 @@ function Setup({
       />
       <div
         role="tabpanel"
-        id="aomi-agent-setup"
+        id={PANEL}
         aria-label={app.name}
         className="min-w-0 max-md:mt-5"
       >
         <div className="flex min-h-[34px] flex-wrap items-center justify-between gap-2">
           {company.apps.length > 1 ? (
             <Choices
-              role="radiogroup"
               label="Product"
               value={id}
               onChange={pick}
               options={company.apps.map((value) => ({
                 value,
                 name: aiApp(value).name,
-                children: aiApp(value).name,
               }))}
               className="aui-agent-products type-title-page flex whitespace-nowrap"
               itemClassName="text-aomi-muted hover:text-aomi-fg aria-checked:text-aomi-fg rounded-chip transition-colors"
@@ -252,7 +256,6 @@ function Setup({
               value={route}
               onChange={(next) => {
                 setRoute(next);
-                move();
                 onEvent("route", { agent: id, route: next });
               }}
               options={[
@@ -292,26 +295,11 @@ function Setup({
               ))}
             </p>
           )}
-          {setup.href ? (
-            <a
-              className={main}
-              href={setup.href}
-              {...(setup.href.startsWith("https:") && {
-                target: "_blank",
-                rel: "noopener noreferrer",
-              })}
-              onClick={() => void act()}
-            >
-              {label}
-            </a>
-          ) : (
-            <button type="button" className={main} onClick={() => void act()}>
-              {label}
-            </button>
-          )}
-          <span role="status" className="sr-only">
-            {said}
-          </span>
+          <SetupAction
+            key={page}
+            setup={setup}
+            onAct={() => onEvent("action", { agent: id, route })}
+          />
           <ol className="aui-agent-steps type-body">
             {setup.steps.map((step, i) => (
               <li key={step}>
@@ -349,54 +337,37 @@ function Setup({
 }
 
 /** How a guest adds Aomi to the agent they already use, over the answer. */
-export default function AgentSetup({
-  open,
-  onClose,
-  onEvent,
-}: {
-  open: boolean;
-  onClose: () => void;
-  onEvent: NonNullable<Onboarding["onAgentSetup"]>;
-}) {
-  const question = useThread(({ messages }) => guestQuestion(messages));
-  const opener = useRef<Element | null>(null);
+export default function AgentSetup({ onEvent }: { onEvent: OnEvent }) {
   return (
-    <Sheet open={open} onOpenChange={(next) => !next && onClose()}>
-      <SheetContent
-        side="bottom"
-        showCloseButton={false}
-        aria-describedby={undefined}
-        overlayClassName="bg-[color-mix(in_srgb,var(--aomi-backdrop)_45%,transparent)] backdrop-blur-none motion-reduce:animate-none!"
-        className="aui-agent-setup bg-aomi-bg text-aomi-fg rounded-t-shell data-[state=open]:duration-popup data-[state=closed]:duration-popup block max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-t-0 px-5 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] outline-none motion-reduce:animate-none! md:min-h-[min(32rem,100dvh-4rem)] md:px-[max(5vw,50vw-32rem)] md:pt-10 md:pb-12"
-        onOpenAutoFocus={(event) => {
-          event.preventDefault();
-          opener.current = document.activeElement;
-          // The event's target is the drawer. SheetContent takes no ref in React 18.
-          (event.target as HTMLElement)
-            .querySelector<HTMLElement>('[role="tab"][tabindex="0"]')
-            ?.focus({ preventScroll: true });
-        }}
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
-          if (opener.current instanceof HTMLElement)
-            opener.current.focus({ preventScroll: true });
-        }}
-      >
-        <div className="flex items-center justify-between">
-          <SheetTitle className="aui-agent-title type-display text-aomi-fg font-normal">
-            Use Aomi in your agent
-          </SheetTitle>
+    <SheetContent
+      side="bottom"
+      showCloseButton={false}
+      aria-describedby={undefined}
+      overlayClassName="bg-[color-mix(in_srgb,var(--aomi-backdrop)_45%,transparent)] backdrop-blur-none motion-reduce:animate-none!"
+      className="aui-agent-setup bg-aomi-bg text-aomi-fg rounded-t-shell data-[state=open]:duration-popup data-[state=closed]:duration-popup block max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-t-0 px-5 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] outline-none motion-reduce:animate-none! md:min-h-[min(32rem,100dvh-4rem)] md:px-[max(5vw,50vw-32rem)] md:pt-10 md:pb-12"
+      onOpenAutoFocus={(event) => {
+        event.preventDefault();
+        // The event's target is the drawer. SheetContent takes no ref in React 18.
+        (event.target as HTMLElement)
+          .querySelector<HTMLElement>('[role="tab"][tabindex="0"]')
+          ?.focus({ preventScroll: true });
+      }}
+    >
+      <div className="flex items-center justify-between">
+        <SheetTitle className="aui-agent-title type-display text-aomi-fg font-normal">
+          Use Aomi in your agent
+        </SheetTitle>
+        <Dialog.Close asChild>
           <AomiButton
             variant="ghost"
             className="-mr-2.5 size-10 p-0"
             aria-label="Close"
-            onClick={onClose}
           >
             <XIcon className="size-5" />
           </AomiButton>
-        </div>
-        <Setup question={question} onEvent={onEvent} />
-      </SheetContent>
-    </Sheet>
+        </Dialog.Close>
+      </div>
+      <Setup onEvent={onEvent} />
+    </SheetContent>
   );
 }
