@@ -64,7 +64,13 @@ export function guidedKeys(choices: readonly Choice[]) {
   const chainNote = ({ label, chain }: Choice) => {
     if (!chain || choices.every((o) => o.chain === chain)) return;
     const name = tokenChainLabel(chain);
-    return label.toLowerCase().includes(name.toLowerCase()) ? undefined : name;
+    // As whole words: "Coinbase Wrapped BTC" does not name Base.
+    const words = (text: string) =>
+      ` ${text
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, " ")
+        .trim()} `;
+    return words(label).includes(words(name)) ? undefined : name;
   };
   return choices.map((choice) => {
     const { id, label, description, detail, chain } = choice;

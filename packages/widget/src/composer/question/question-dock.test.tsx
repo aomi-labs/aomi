@@ -1035,6 +1035,15 @@ describe("Full-page guest controls", () => {
     expect(keys()).toEqual(["USDC Base", "USDC Ethereum", "USDT on Ethereum"]);
     cleanup();
     pick([
+      { id: base, label: "Coinbase Wrapped BTC" },
+      { id: ethereum, label: "Coinbase Wrapped BTC" },
+    ]);
+    expect(keys()).toEqual([
+      "Coinbase Wrapped BTC Base",
+      "Coinbase Wrapped BTC Ethereum",
+    ]);
+    cleanup();
+    pick([
       { id: base, label: "USDC", description: "Native" },
       { id: base.replace(/a/g, "d"), label: "USDC", description: "Bridged" },
       { id: base.replace(/a/g, "e"), label: "DAI", description: "Stable" },
