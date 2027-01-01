@@ -365,28 +365,19 @@ function parseOwner(value: unknown): AomiProtectionOwner | null {
   };
 }
 
+/** Checked, and kept as it came: a page of a later day may read more of it. */
 function parseRecovery(value: unknown): AomiProtectionRecovery {
   const recovery = record(value, "recovery");
-  return {
-    wallets: list(recovery.wallets, "recovery.wallets").map((entry) => {
-      const wallet = record(entry, "recovery wallet");
-      if (typeof wallet.swig === "string") return { swig: wallet.swig };
-      return {
-        address: text(wallet.address, "recovery.address"),
-        ...(typeof wallet.app_wallet === "string"
-          ? { app_wallet: wallet.app_wallet }
-          : {}),
-      };
-    }),
-    tokens: list(recovery.tokens, "recovery.tokens").map((entry) => {
-      const { chain, address } = record(entry, "recovery token");
-      return {
-        chain:
-          typeof chain === "number" ? chain : text(chain, "recovery.chain"),
-        address: text(address, "recovery.address"),
-      };
-    }),
-  };
+  for (const entry of list(recovery.wallets, "recovery.wallets")) {
+    const wallet = record(entry, "recovery wallet");
+    text(wallet.swig ?? wallet.address, "recovery.address");
+  }
+  for (const entry of list(recovery.tokens, "recovery.tokens")) {
+    const { chain, address } = record(entry, "recovery token");
+    if (typeof chain !== "number") text(chain, "recovery.chain");
+    text(address, "recovery.address");
+  }
+  return recovery as unknown as AomiProtectionRecovery;
 }
 
 export function parseProtection(value: unknown): AomiProtection {

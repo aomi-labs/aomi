@@ -5,8 +5,13 @@ import type { AomiWalletOption, WalletFamily } from "@/wallet/types";
 
 /** What the kit asks the wallet sheet to show. */
 export type SheetRequest =
-  /** `family`: only wallets that sign there. */
-  | { kind: "add"; family?: WalletFamily }
+  /** `family`: only wallets that sign there. `onAdded` hears of the wallet this
+   * very request added, and of nothing once the sheet was closed. */
+  | {
+      kind: "add";
+      family?: WalletFamily;
+      onAdded?: (wallet: { family: WalletFamily; address: string }) => void;
+    }
   | { kind: "verify" }
   | { kind: "switch"; key: string }
   | { kind: "connect"; key: string };

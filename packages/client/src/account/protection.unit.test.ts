@@ -94,6 +94,17 @@ describe("a wallet's protection", () => {
     expect(parseProtection(PROTECTION)).toEqual(PROTECTION);
   });
 
+  it("keeps all of the recovery file, also what it does not know", () => {
+    const recovery = {
+      version: 2,
+      wallets: [{ address: OWNER, chains: [8453] }],
+      tokens: [{ chain: 8453, address: OWNER, symbol: "USDC" }],
+    };
+    expect(parseProtection({ ...PROTECTION, recovery }).recovery).toEqual(
+      recovery,
+    );
+  });
+
   it("keeps a word it does not know, and its text", () => {
     const [chain] = PROTECTION.chains;
     const read = parseProtection({

@@ -112,6 +112,9 @@ export function useSheetFlow(
     },
     [],
   );
+  /** Who asked for a wallet; nobody once this sheet closed or shows another. */
+  const onAdded =
+    useRef<Extract<SheetRequest, { kind: "add" }>["onAdded"]>(undefined);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -153,14 +156,25 @@ export function useSheetFlow(
 
   const close = useCallback(() => {
     flowToken.current++;
+    onAdded.current = undefined;
     setBusy(false);
     setError(null);
     dispatch({ type: "close" });
   }, [dispatch]);
 
+  const added = useCallback(
+    ({ family, address }: SheetTarget) => {
+      const tell = onAdded.current;
+      close();
+      tell?.({ family, address });
+    },
+    [close],
+  );
+
   const open = useCallback(
     (mode?: SheetMode, only?: WalletFamily) => {
       start();
+      onAdded.current = undefined;
       const current = kitRef.current;
       if (mode) {
         dispatch({
@@ -218,7 +232,7 @@ export function useSheetFlow(
           }, 3000).catch(() => undefined);
           if (live() && user) afterLogin(user);
         }
-        if (live()) close();
+        if (live()) added(target);
       } catch (cause) {
         if (!live()) return;
         const offer = mergeOfferFrom(cause);
@@ -235,7 +249,7 @@ export function useSheetFlow(
         });
       }
     },
-    [afterLogin, close, dispatch, start, waitFor],
+    [added, afterLogin, dispatch, start, waitFor],
   );
 
   /** Connect the app, then sign at once; an address already in the account just becomes Active. */
@@ -320,12 +334,12 @@ export function useSheetFlow(
             return;
           }
         }
-        if (live()) close();
+        if (live()) added(toTarget(row));
         return;
       }
       await sign(toTarget(row));
     },
-    [close, dispatch, sign, start, waitFor],
+    [added, dispatch, sign, start, waitFor],
   );
 
   const pick = useCallback(
@@ -400,6 +414,7 @@ export function useSheetFlow(
     if (shownOffer.current === providerOffer.ticket) return;
     shownOffer.current = providerOffer.ticket;
     start();
+    onAdded.current = undefined;
     // A login has no address of its own; the sheet names the provider.
     const label = formatWalletProvider(providerOfferFor) ?? providerOfferFor;
     dispatch({
@@ -432,8 +447,10 @@ export function useSheetFlow(
       const current = kitRef.current;
       if (request.kind === "add") {
         open("add", request.family);
+        onAdded.current = request.onAdded;
         return;
       }
+      onAdded.current = undefined;
       if (request.kind === "verify") {
         if (current.unlinkedWallet) void sign(toTarget(current.unlinkedWallet));
         return;

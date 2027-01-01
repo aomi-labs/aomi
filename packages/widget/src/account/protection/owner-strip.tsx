@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 import { shortAddress, type AomiProtectionOwner } from "@aomi-labs/client";
 import { BrandMark } from "@/account/account-management/controls";
 import { Mono } from "@/account/account-management/labels";
@@ -64,18 +64,15 @@ function OwnerSlot({
   const { rows, smart } = ownerWallets(kit, family);
   const pick = (row: WalletRow) =>
     onPick?.(family, { address: row.address, name: rowTitle(row).title });
-  // Which wallets were there, and active, when one was asked for.
-  const adding = useRef<Map<string, boolean | undefined>>(undefined);
+  // The wallet the sheet added for this owner, until the account lists it. No
+  // other wallet becomes the owner by itself: the owner holds the money.
+  const [added, setAdded] = useState<string>();
   useEffect(() => {
-    const before = adding.current;
-    const added =
-      before &&
-      rows.find(({ key, active }) =>
-        before.has(key) ? active && !before.get(key) : true,
-      );
     if (!added) return;
-    adding.current = undefined;
-    pick(added);
+    const row = rows.find(({ key }) => key === added);
+    if (!row && !smart.some(({ key }) => key === added)) return;
+    setAdded(undefined);
+    if (row) pick(row);
   });
   const tag = familyTag(family);
   const { title, brand } = owner
@@ -128,7 +125,7 @@ function OwnerSlot({
         },
       ]}
       onChange={(key) => {
-        adding.current = undefined;
+        setAdded(undefined);
         const row = rows.find((one) => one.key === key);
         if (row) pick(row);
         else if (key === AOMI) onPick(family, null);
@@ -147,10 +144,11 @@ function OwnerSlot({
               leading={<PlusIcon />}
               onClick={() => {
                 close();
-                adding.current = new Map(
-                  rows.map(({ key, active }) => [key, active]),
-                );
-                kit.openAddWallet?.(family);
+                setAdded(undefined);
+                kit.openAddWallet?.(family, (wallet) => {
+                  if (wallet.family === family)
+                    setAdded(walletKey(family, wallet.address));
+                });
               }}
             />
           ) : null}

@@ -308,8 +308,12 @@ export type AomiWalletKit = {
   activateWallet?: (
     key: string,
   ) => Promise<"active" | "switching" | "connecting">;
-  /** Open the wallet sheet in add mode, with one family's wallets if given. */
-  openAddWallet?: (family?: WalletFamily) => void;
+  /** Open the wallet sheet in add mode, with one family's wallets if given.
+   * `onAdded` hears of the wallet added there, never of one that comes later. */
+  openAddWallet?: (
+    family?: WalletFamily,
+    onAdded?: (wallet: { family: WalletFamily; address: string }) => void,
+  ) => void;
   /** Ask the connected address that is not in the account for its signature. */
   openVerify?: () => void;
   /** A connected address that is not in the account yet (badge state). */

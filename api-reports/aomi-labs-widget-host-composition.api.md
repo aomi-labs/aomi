@@ -251,7 +251,10 @@ export type AomiWalletKit = {
     unlinkLinkedAccount?: (identityId: string) => Promise<void>;
     selectAccount: (id: string) => Promise<void>;
     activateWallet?: (key: string) => Promise<"active" | "switching" | "connecting">;
-    openAddWallet?: (family?: WalletFamily) => void;
+    openAddWallet?: (family?: WalletFamily, onAdded?: (wallet: {
+        family: WalletFamily;
+        address: string;
+    }) => void) => void;
     openVerify?: () => void;
     unlinkedWallet?: WalletRow;
     mergeAccount?: (ticket: string) => Promise<{

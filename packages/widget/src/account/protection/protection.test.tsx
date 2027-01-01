@@ -359,29 +359,41 @@ describe("turning protection on", () => {
     expect(screen.queryByText(/The rules changed/)).toBeNull();
   });
 
-  it("takes a wallet as the owner as soon as it is added", async () => {
-    const [evm, , , solana] = browser.kit.wallets as WalletRow[];
-    const openAddWallet = vi.fn();
-    setKit({ wallets: [evm!], openAddWallet });
-    page();
-    fireEvent.click(
-      within(await line()).getByRole("button", { name: "Turn on" }),
-    );
-    fireEvent.click(await screen.findByRole("button", { name: /^SVM owner/ }));
-    await press("Add a wallet");
-    expect(openAddWallet).toHaveBeenCalledWith("svm");
-    // Another family's wallet, and one not in the account yet, are no answer.
-    act(() =>
-      setKit({
-        wallets: [evm!, row("evm", second.address, "MetaMask")],
-      }),
-    );
-    act(() =>
-      setKit({ wallets: [evm!, { ...solana!, linked: false } as WalletRow] }),
-    );
-    screen.getByRole("button", { name: "SVM owner: Aomi" });
-    act(() => setKit({ wallets: [evm!, solana!] }));
-    await screen.findByRole("button", { name: "SVM owner: Phantom" });
+  describe("adding a wallet from the owner's menu", () => {
+    type Added = (wallet: { family: string; address: string }) => void;
+    const ask = async () => {
+      const [evm, , , solana] = browser.kit.wallets as WalletRow[];
+      const openAddWallet = vi.fn<(family: string, done: Added) => void>();
+      setKit({ wallets: [evm!], openAddWallet });
+      page();
+      fireEvent.click(
+        within(await line()).getByRole("button", { name: "Turn on" }),
+      );
+      fireEvent.click(
+        await screen.findByRole("button", { name: /^SVM owner/ }),
+      );
+      await press("Add a wallet");
+      expect(openAddWallet).toHaveBeenCalledOnce();
+      const [family, added] = openAddWallet.mock.calls[0]!;
+      expect(family).toBe("svm");
+      return { evm: evm!, solana: solana!, added };
+    };
+
+    it("takes the added one as soon as the account lists it", async () => {
+      const { evm, solana, added } = await ask();
+      act(() => added({ family: "svm", address: PHANTOM }));
+      screen.getByRole("button", { name: "SVM owner: Aomi" });
+      act(() => setKit({ wallets: [evm, solana] }));
+      await screen.findByRole("button", { name: "SVM owner: Phantom" });
+    });
+
+    it("never takes one that comes or becomes active without being added there", async () => {
+      const { evm, solana } = await ask();
+      // The sheet was closed. Later the wallet app connects or switches.
+      act(() => setKit({ wallets: [evm, solana] }));
+      act(() => setKit({ wallets: [evm, { ...solana, active: true }] }));
+      screen.getByRole("button", { name: "SVM owner: Aomi" });
+    });
   });
 
   it("leaves nothing open when it is closed before the first signature", async () => {

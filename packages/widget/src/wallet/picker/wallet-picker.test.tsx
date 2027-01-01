@@ -272,6 +272,42 @@ describe("wallet sheet", () => {
     only();
   });
 
+  it("tells who asked for a wallet only about the one added there", async () => {
+    const onAdded = vi.fn();
+    const linkWallet = vi.fn(async () => undefined);
+    const connectEvmWallet = vi.fn(async () =>
+      setKit((kit) => ({ ...kit, wallets: [rabbyRow(MAIN)] })),
+    );
+    render(
+      <Harness
+        initial={baseKit({
+          accountUser: { id: "acct-1" },
+          linkWallet,
+          connectEvmWallet,
+        })}
+        open={false}
+      />,
+    );
+    const add = (tell?: typeof onAdded) =>
+      act(() => channel.request({ kind: "add", family: "evm", onAdded: tell }));
+    const rabby = async () =>
+      fireEvent.click(await screen.findByRole("button", { name: /Rabby/ }));
+    // Closed without one, then a wallet is added for something else.
+    add(onAdded);
+    fireEvent.click(screen.getAllByRole("button", { name: "Close" }).at(-1)!);
+    add();
+    await rabby();
+    await waitFor(() => expect(linkWallet).toHaveBeenCalledOnce());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(onAdded).not.toHaveBeenCalled();
+    add(onAdded);
+    await rabby();
+    await waitFor(() =>
+      expect(onAdded).toHaveBeenCalledWith({ family: "evm", address: MAIN }),
+    );
+    expect(onAdded).toHaveBeenCalledOnce();
+  });
+
   it("says when this browser has no wallet of that family", () => {
     render(
       <Harness

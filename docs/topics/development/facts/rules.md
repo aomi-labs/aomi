@@ -118,7 +118,11 @@ protection is off. A server without the route shows none of this.
 The owner can save a recovery file once protection is on, and later under Manage:
 the `recovery` of the protection answer, unchanged. It names an EVM wallet once
 for each app wallet it ever had, and on Solana the account of its roles. It holds
-addresses only.
+addresses only. `tests/owner-page` opens the file this button saves.
+
+An owner changes only by a choice in the owner menu. "Add a wallet" there lists
+one family's wallets and hands over the wallet that very sheet added. A wallet
+that connects or becomes active later never becomes the owner.
 
 ### The page outside Aomi
 

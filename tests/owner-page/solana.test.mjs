@@ -11,6 +11,7 @@ import { resolve } from "node:path";
 import { after, before, test } from "node:test";
 
 import { openBrowser, openPage, owner, rpc } from "./browser.mjs";
+import { savedFile } from "./recovery.mjs";
 
 const COPY = process.env.SOLANA_COPY;
 const SOLANA = "solana-rpc.publicnode.com";
@@ -254,10 +255,12 @@ test("finds the wallet by its owner, takes money out and ends the access", async
   assert.equal(await speaks(wallet), null, "the key can act before");
   const { me, app, page, errors } = await visit(wallet);
   // Only what the owner signed names it. Here that is nothing yet.
-  await me.openFile({
-    wallets: [{ swig: wallet.account }],
-    tokens: [{ chain: "solana", address: USDC }],
-  });
+  await me.openFile(
+    await savedFile(at, {
+      wallets: [{ swig: wallet.account }],
+      tokens: [{ chain: "solana", address: USDC }],
+    }),
+  );
   assert.match(
     await me.row("USDC").innerText(),
     /^USDC\s+Solana\s+5,000\s+Take out$/,

@@ -17,6 +17,7 @@ import {
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 
 import { openBrowser, openPage, owner, rpc } from "./browser.mjs";
+import { savedFile } from "./recovery.mjs";
 
 const COPY = process.env.BASE_COPY;
 const BASE = "base-rpc.publicnode.com";
@@ -521,12 +522,12 @@ test("shows nothing that the chain doesn't say is this owner's", async () => {
   assert.deepEqual(app.signed(), []);
 });
 
-test("adds up every app wallet the file from Aomi has for one wallet", async () => {
+test("opens the file Aomi saves, and adds up every app wallet in it", async () => {
   const its = await protectedWallet();
   const older = await makeWallet(its.user.address);
   await ask("anvil_dealERC20", older, USDC, word(usdc(3)));
   const { me } = await visit(its);
-  await me.openFile({
+  const file = await savedFile(at, {
     wallets: [
       { address: its.wallet, app_wallet: older },
       { address: its.wallet, app_wallet: its.app },
@@ -534,6 +535,7 @@ test("adds up every app wallet the file from Aomi has for one wallet", async () 
     ],
     tokens: [{ chain: 8453, address: USDC }],
   });
+  await me.openFile(file);
   assert.match(
     await me.row("USDC").innerText(),
     /^USDC\s+Base\s+5,012\s+Take out$/,
