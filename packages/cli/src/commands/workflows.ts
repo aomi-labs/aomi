@@ -250,14 +250,16 @@ export function parseInputs(pairs: string[] = []): Record<string, string> {
 }
 
 /** The named run with exactly the inputs it asks for. */
-function binding(flags: Starting, workflow: Workflow) {
-  const name = flags.run ?? "main";
+function binding(
+  workflow: Workflow,
+  inputs: Record<string, string>,
+  name = "main",
+) {
   const run = workflow.runs.find((entry) => entry.name === name);
   if (!run)
     throw usage(
       `No run ${name}; pass --run ${workflow.runs.map((entry) => entry.name).join(" or ")}`,
     );
-  const inputs = parseInputs(flags.input);
   const missing = run.inputs.filter(({ name }) => !inputs[name]?.trim());
   if (missing.length)
     throw usage(`Missing --input ${missing.map(inputText).join(", ")}`);
@@ -376,8 +378,9 @@ export async function run(
   flags: Starting & Following & { test?: boolean },
   id: string,
 ): Promise<void> {
+  const inputs = parseInputs(flags.input);
   const aomi = await signedIn(flags);
-  const bound = binding(flags, await saved(aomi, id));
+  const bound = binding(await saved(aomi, id), inputs, flags.run);
   const job = await explained(
     aomi.workflows.run(id, { ...bound, test: flags.test }),
   );
@@ -450,11 +453,8 @@ function wallClock(ms: number, zone: string): number {
   return Date.UTC(year!, month! - 1, day, hour, minute, second);
 }
 
-/**
- * `--at` in Unix seconds: `08:00` (the next one), `2026-12-30 08:00` in
- * `zone`, or an ISO time with its own offset.
- */
-export function parseAt(value: string, zone: string, now = Date.now()): number {
+/** Parse the clock before login. A schedule edit can supply its saved zone later. */
+function clockInput(value: string, now: number) {
   const bad = usage(
     `--at takes a coming time such as 08:00, "2026-12-30 08:00" or 2026-12-30T08:00Z, not ${value}`,
   );
@@ -464,19 +464,19 @@ export function parseAt(value: string, zone: string, now = Date.now()): number {
     );
   if (!match || (match[3] && !match[1])) throw bad;
   const [, date, time, offset] = match;
-  const today = new Date(wallClock(now, zone)).toISOString().slice(0, 10);
-  const wall = Date.parse(`${date ?? today}T${time}${offset ?? "Z"}`);
-  // A day the calendar doesn't have (Feb 30) rolls over instead of failing.
-  const day = Date.parse(`${date ?? today}T00:00Z`);
-  if (
-    Number.isNaN(wall) ||
-    new Date(day).toISOString().slice(0, 10) !== (date ?? today)
-  )
+  const day = date ?? new Date(now).toISOString().slice(0, 10);
+  const parsed = Date.parse(`${day}T${time}${offset ?? "Z"}`);
+  if (Number.isNaN(parsed) || new Date(day).toISOString().slice(0, 10) !== day)
     throw bad;
-  if (offset) {
-    if (wall <= now) throw bad;
-    return Math.floor(wall / 1000);
-  }
+  if (offset && parsed <= now) throw bad;
+  return { date, time, offset, parsed, bad };
+}
+
+export function parseAt(value: string, zone: string, now = Date.now()): number {
+  const { date, time, offset, parsed, bad } = clockInput(value, now);
+  if (offset) return Math.floor(parsed / 1000);
+  const today = new Date(wallClock(now, zone)).toISOString().slice(0, 10);
+  const wall = date ? parsed : Date.parse(`${today}T${time}Z`);
   const instant = (clock: number) => {
     // The offset at the guess can differ from the one at the answer (DST).
     let at = clock;
@@ -501,12 +501,19 @@ export type When = {
 };
 
 /** A time or a condition, never both. */
-export function parseSchedule(flags: When, now = Date.now()) {
+export function parseSchedule(
+  flags: When & { edit?: string },
+  now = Date.now(),
+) {
   if ((flags.at === undefined) === (flags.when === undefined))
     throw usage("Pass --at <time>, or --when <file.ts> with --summary");
   if (flags.at !== undefined) {
     if (flags.summary !== undefined || flags.recurring)
       throw usage("--summary and --recurring go with --when");
+    if (flags.edit && flags.tz === undefined) {
+      clockInput(flags.at, now);
+      return;
+    }
     const tz = flags.tz ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
     try {
       Intl.DateTimeFormat("en-US", { timeZone: tz });
@@ -557,21 +564,28 @@ export async function schedule(
       );
     target = { schedule_id: edit, schedule_version: version };
   }
+  const inputs = parseInputs(flags.input);
+  const timing = parseSchedule(flags);
   const aomi = await signedIn(flags);
-  let { tz } = flags;
-  if (target) {
-    const current = await explained(
-      aomi.workflows.schedules.get(target.schedule_id),
-      refusals(flags),
-    );
-    if (current.schedule_version !== target.schedule_version)
+  const current = target
+    ? await explained(
+        aomi.workflows.schedules.get(target.schedule_id),
+        refusals(flags),
+      )
+    : undefined;
+  if (current) {
+    if (current.workflow_id !== id)
+      throw usage("The schedule belongs to a different workflow");
+    if (current.schedule_version !== version)
       throw new CliError(
         "Schedule changed. Review it with aomi workflows schedules --json",
       );
-    if (flags.at !== undefined) tz ??= current.tz ?? undefined;
   }
-  const when = parseSchedule({ ...flags, tz });
-  const bound = binding(flags, await saved(aomi, id));
+  const when =
+    timing ??
+    parseSchedule({ ...flags, edit: undefined, tz: current?.tz ?? undefined })!;
+  const run = flags.run ?? current?.workflow_run ?? undefined;
+  const bound = binding(await saved(aomi, id), inputs, run);
   const body = { ...bound, ...when };
   const made = await explained(
     aomi.workflows.schedules.create(id, target ? { ...body, ...target } : body),

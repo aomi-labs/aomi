@@ -125,8 +125,9 @@ To edit in place, read the schedule ID and version with `aomi workflows schedule
 Pass both with the new timing, run and inputs. For example, to move version 4
 of `sch_1` to 09:00 every day, run
 `aomi workflows schedule wf_1a2b --edit sch_1 --version 4 --input amount=50 --at 09:00 --every 1d`.
-An edit keeps the saved time zone unless you pass `--tz`. If the schedule
-changed, review it again before retrying.
+An edit stays on the same workflow and keeps the saved run and time zone
+unless you pass `--run` or `--tz`. If the schedule changed, review it again
+before retrying.
 
 ## Run TypeScript
 
