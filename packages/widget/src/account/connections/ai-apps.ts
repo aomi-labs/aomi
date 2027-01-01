@@ -156,8 +156,9 @@ export const AI_APPS = {
         "Sign in to Aomi.",
         "Start a new Hermes session.",
       ],
-      // Hermes 0.19.0 and older add Aomi but can't finish its sign-in.
-      note: "If sign-in fails, run hermes update and try again.",
+      // Hermes 0.19.0, the newest on PyPI, adds Aomi but can't finish its
+      // sign-in. The official installer's build can.
+      note: "If sign-in fails, reinstall Hermes from hermesagent.com.",
     }),
   },
   other: {

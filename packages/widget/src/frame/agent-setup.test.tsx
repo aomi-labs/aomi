@@ -154,6 +154,7 @@ it("says nothing about a copy once the guest has moved on", async () => {
   fireEvent.click(drawer.getByRole("tab", { name: "Hermes" }));
   fireEvent.click(drawer.getByRole("button", { name: "Copy command" }));
   fireEvent.click(drawer.getByRole("radio", { name: "Skill" }));
+  fireEvent.click(drawer.getByRole("radio", { name: "MCP" }));
   await act(async () => finish());
   expect(drawer.getByRole("status")).toBeEmptyDOMElement();
 });

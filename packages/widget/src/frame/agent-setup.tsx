@@ -135,8 +135,11 @@ function Setup({
   const [route, setRoute] = useState<AgentRoute>("mcp");
   const [said, say] = useState<string>();
   // A copy that finishes after the guest moved on says nothing.
-  const view = useRef("");
-  view.current = `${id}:${route}`;
+  const moves = useRef(0);
+  const move = () => {
+    moves.current += 1;
+    say(undefined);
+  };
   useEffect(() => {
     if (!said) return;
     const timer = window.setTimeout(() => say(undefined), 1800);
@@ -155,15 +158,15 @@ function Setup({
     if (next === id) return;
     setApp(next);
     setRoute("mcp");
-    say(undefined);
+    move();
     onEvent("app", { agent: next, route: "mcp" });
   };
   const act = async () => {
     onEvent("action", { agent: id, route });
     const value = setup.copy ?? setup.code?.join(" ");
     if (!value) return say(setup.done);
-    const from = view.current;
-    const tell = (text: string) => view.current === from && say(text);
+    const at = moves.current;
+    const tell = (text: string) => moves.current === at && say(text);
     try {
       await navigator.clipboard.writeText(value);
       tell(setup.done);
@@ -249,7 +252,7 @@ function Setup({
               value={route}
               onChange={(next) => {
                 setRoute(next);
-                say(undefined);
+                move();
                 onEvent("route", { agent: id, route: next });
               }}
               options={[
