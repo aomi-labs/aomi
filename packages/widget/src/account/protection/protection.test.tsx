@@ -617,6 +617,23 @@ describe("a protected wallet", () => {
     await screen.findByText("On Base and Solana you always sign.");
   });
 
+  it("never calls the other apps checked where a chain can't be protected", async () => {
+    rules.save(
+      {
+        revision: rules.read().revision,
+        rules: { ...RULES, other_apps: "run" },
+      },
+      YOU,
+    );
+    on([BASE, ARBITRUM, SOLANA]);
+    page();
+    await line();
+    // Ethereum isn't offered, and they run there.
+    expect(
+      screen.getByRole("button", { name: /Other supported apps/ }),
+    ).toHaveTextContent(/Runs without asking.*You sign on 3 chains/);
+  });
+
   it("changes a limit with one signature a chain", async () => {
     on([BASE, ARBITRUM]);
     page();

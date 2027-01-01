@@ -519,7 +519,10 @@ function RuleSections({
             access={rules.coverage.other_apps.text}
             held={{
               ...rules.coverage.other_apps,
-              partly: !all && rules.coverage.other_apps.you_sign.length > 0,
+              // Said already where the owner signs on every chain.
+              partly:
+                rules.coverage.other_apps.you_sign.length > 0 &&
+                rules.coverage.other_apps.text !== "You sign",
               unread: rules.coverage.unread,
             }}
             limit={

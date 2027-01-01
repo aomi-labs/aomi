@@ -192,12 +192,9 @@ export function rulesLines(
       ...access,
       chains,
     });
-  const everywhereOn =
-    protection !== "unread" &&
-    Boolean(protection?.chains.every(({ state }) => state === "on"));
   add(
     "Other apps",
-    other_apps.you_sign.length && !everywhereOn
+    other_apps.you_sign.length && other_apps.text !== "You sign"
       ? `${other_apps.text}, you sign on ${chainsOf(other_apps.you_sign)}`
       : other_apps.text,
     [],
