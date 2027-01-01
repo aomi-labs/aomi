@@ -20,7 +20,7 @@ export type Pad = {
   columns: number;
   /** For a tall page: the board comes down towards the reader, so that five
    * rows of white keys are all tall enough to touch. They stand apart on open
-   * ground, and a few blue keys fade at the edges behind them. */
+   * ground, with one row of blue keys behind them. */
   slope: boolean;
 };
 
@@ -54,6 +54,10 @@ const SLOPE: typeof FLAT = {
 /** On a low page, or under long words, a tall pad keeps its room for the keys. */
 export const isShort = (height: number, room: Box) =>
   height < 760 || room.height < height * 0.48;
+/** Where the sky ends. A tall page has little of it beside the words, so it
+ * keeps some free under them for the pearl. */
+export const horizonOf = (height: number, room: Box, slope: boolean) =>
+  room.y + height * (slope ? (isShort(height, room) ? 0.07 : 0.11) : 0.045);
 /** A cap's rounded edge. */
 const EDGE = 0.1;
 /** Pixels of a button for one key's width. */
@@ -125,8 +129,7 @@ export function createPad() {
     // The horizon is under the words, and the front row above the message box.
     const middle = width / 2;
     const short = slope && isShort(height, room);
-    const sky = slope && !short ? 0.075 : 0.045;
-    const horizon = Math.round(room.y + height * sky);
+    const horizon = Math.round(horizonOf(height, room, slope));
     const end = room.y + room.height - height * (slope ? 0.012 : 0.035);
     const rows = Math.max(...keys.map(({ row }) => row)) + 1;
     const [cos, sin] = [Math.cos(lean), Math.sin(lean)];
@@ -250,9 +253,6 @@ export function createPad() {
     const line = (on: CanvasRenderingContext2D, row: number) => {
       const own = keys.flatMap((k, n) => (k.row === row ? [{ ...k, n }] : []));
       const out = Math.ceil((middle * (near + row + 1)) / lens) + 1;
-      // On a narrow page the blue keys come in until half of each is in view.
-      const shown = (middle * (near + rows * depth * cos)) / lens;
-      const inward = Math.max(0, columns / 2 + 0.5 - shown);
       const cells: { x: number; units: number; draw: () => void }[] = own.map(
         ({ x, units, coral, n }) => ({
           x,
@@ -266,13 +266,8 @@ export function createPad() {
         }),
       );
       for (let i = -out; i < out; i++) {
-        let x = i + (columns % 2) / 2;
+        const x = i + (columns % 2) / 2;
         if (slope && row < rows) break;
-        if (slope) {
-          const centre = x + 0.5;
-          if (Math.abs(centre) < columns / 2) continue;
-          x -= Math.sign(centre) * inward;
-        }
         if (own.some((k) => x >= k.x && x < k.x + k.units)) continue;
         cells.push({ x, units: 1, draw: () => blue(on, x, row) });
       }

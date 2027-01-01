@@ -36,6 +36,10 @@ export function initialAnswer(field: Field): Answer {
   return undefined;
 }
 
+/** Digits with a comma after each thousand. The fraction stays as it is. */
+export const grouped = (digits: string) =>
+  digits.replace(/^\d+/, (whole) => whole.replace(/\B(?=(?:\d{3})+$)/g, ","));
+
 // A partial decimal can be neutral in the editor without becoming an answer.
 export function amountDraft(
   value: string,
@@ -58,9 +62,9 @@ export function amountDraft(
   const n = parseUnits(text, q.decimals);
   if (n >= BigInt(1) << BigInt(256)) return { hint: "Amount too large" };
   if (q.min && n < parseUnits(q.min, q.decimals))
-    return { hint: "Min " + q.min };
+    return { hint: "Min " + grouped(q.min) };
   if (q.max && n > parseUnits(q.max, q.decimals))
-    return { hint: "Max " + q.max };
+    return { hint: "Max " + grouped(q.max) };
   return { units: n };
 }
 

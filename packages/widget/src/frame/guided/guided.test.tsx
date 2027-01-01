@@ -2,6 +2,7 @@ import { useState } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { placeOf, turnTo } from "./dial";
+import { grownBy } from "./keypad";
 import { drawingOf } from "./pictures";
 import {
   GuidedChoice,
@@ -286,4 +287,13 @@ it("draws five choices as keys only on a wide, tall page", () => {
   expect(pictureOn(390, 844)).toBe("list");
   expect(pictureOn(1440, 900, 6)).toBe("list");
   expect(pictureOn(390, 844, 4)).toBe("keys");
+});
+
+it("grows the pearl's area with the amount, up to the limit", () => {
+  const sizes = ["", ".", "25", "250", "1000", "2500"].map((value) =>
+    grownBy(value, "1000"),
+  );
+  expect(sizes.map((size) => size ** 2)).toEqual(
+    [0, 0, 0.025, 0.25, 1, 1].map((area) => expect.closeTo(area)),
+  );
 });

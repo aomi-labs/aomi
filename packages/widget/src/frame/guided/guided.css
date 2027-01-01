@@ -454,7 +454,7 @@
 }
 .aomi-guided-hint {
   display: grid;
-  max-width: 44rem;
+  max-width: min(44rem, 50%);
 }
 .aomi-guided-hint > p {
   grid-area: 1 / 1;
@@ -642,6 +642,9 @@
   .aomi-guided[data-kind="keypad"] > .aomi-guided-typed {
     --guided-tall: min(var(--guided-h) * 0.14, var(--guided-w) * 0.2);
     --guided-fit: 1.55;
+  }
+  .aomi-guided-hint {
+    max-width: 44rem;
   }
   .aomi-guided-hint > p {
     font-size: calc(var(--guided-rem) * 1.0625);

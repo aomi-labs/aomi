@@ -595,6 +595,8 @@ a field has the focus. There is a "." key when the limits need one. The message
 box is not on this page. "Write instead", beside Skip, brings it back. Skip and
 Back work without it. The guest's own words and the trace are there for screen
 readers, and show when the keyboard focus gets to them.
+The pearl stands behind the keys, and its area follows the amount up to the
+limit (`moon`). It keeps clear of the words and links at every size.
 
 `GuidedStage` (`frame/guided/stage.tsx`) keeps the sky and pearl on screen
 across the story dial, waiting screen, questions and results. With reduced

@@ -1076,16 +1076,17 @@ describe("Full-page guest controls", () => {
     const last = () => screen.getByRole("button", { name: "Continue" });
 
     it("takes an amount from the keys on screen and sends it once", async () => {
-      ask({});
+      ask({ max: "5000" });
       expect(screen.queryByRole("slider")).toBeNull();
+      expect(screen.getByText("Type an amount, up to 5,000 USDC"));
       expect(screen.getByText("No amount yet")).toBeInTheDocument();
       expect(last()).toBeDisabled();
-      for (const key of ["2", "5", "0", "0", "Delete"]) click(key);
-      expect(screen.getAllByText("250 USDC")).not.toHaveLength(0);
+      for (const key of ["2", "5", "0", "0", "1", "Delete"]) click(key);
+      expect(screen.getAllByText("2,500 USDC")).not.toHaveLength(0);
       const submit = last();
       fireEvent.click(submit);
       fireEvent.click(submit);
-      await waitFor(() => reply({ size: "250" }));
+      await waitFor(() => reply({ size: "2500" }));
       expect(runtimeState.respondToAction).toHaveBeenCalledTimes(1);
     });
 
@@ -1109,8 +1110,8 @@ describe("Full-page guest controls", () => {
     it("says why an amount over the limit cannot be sent", () => {
       ask({});
       type("2", "5", "0", "0", "9", "Enter");
-      expect(screen.getAllByText("2500 USDC")).not.toHaveLength(0);
-      expect(screen.getByRole("alert")).toHaveTextContent("Max 1000");
+      expect(screen.getAllByText("2,500 USDC")).not.toHaveLength(0);
+      expect(screen.getByRole("alert")).toHaveTextContent("Max 1,000");
       expect(last()).toBeDisabled();
       expect(runtimeState.respondToAction).not.toHaveBeenCalled();
       click("Delete");

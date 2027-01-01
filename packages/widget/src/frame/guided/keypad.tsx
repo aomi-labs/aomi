@@ -10,7 +10,9 @@ import {
 } from "react";
 import { ArrowLeftIcon } from "@/icons/ui-icons";
 import { useLayer, type Layer } from "./canvas";
-import { isShort, type PadKey } from "./pad";
+import { grouped } from "@aomi-labs/client/viem";
+import { horizonOf, type PadKey } from "./pad";
+import { clamp, mix } from "./pearl";
 import { Keyboard } from "./scene";
 import { lengthOf } from "./stories";
 
@@ -121,25 +123,46 @@ function typed(
   return value === "0" ? name : value + name;
 }
 
-/** The pearl hangs in the sky, right of the amount or under it. */
-const pearlAt = (x: number, y: number, r: number): Layer => ({
+/** How far the pearl has grown, from 0 to 1. Its area follows the amount. */
+export const grownBy = (value: string, max: string) =>
+  Math.sqrt(clamp(Number(value) / Number(max) || 0));
+
+/** The pearl stands behind the keyboard like a moon, and rises as it grows. On
+ * a wide page it has the sky beside the words, on a tall one the strip between
+ * them and the keys. */
+const moon = (
+  group: RefObject<HTMLElement | null>,
+  shape: Shape,
+  grown: number,
+): Layer => ({
   kind: "picture",
-  rest: ({ width, height, time }, room) => ({
-    x: room.x + room.width / 2 + width * x,
-    y:
-      room.y +
-      height * (isShort(height, room) ? Math.min(y, 0.015) : y) +
-      Math.sin(time * 0.8) * 4,
-    r: height * r,
-    turn: 0,
-  }),
+  rest({ width, height, time, rem, box }, room) {
+    const horizon = horizonOf(height, room, shape === "tall");
+    const words = group.current?.parentElement;
+    if (shape === "plain" || !words) return { x: 0, y: horizon, r: 0, turn: 0 };
+    let x = width * 0.72;
+    let r = mix(height * 0.022, Math.min(width * 0.27, height * 0.16), grown);
+    let free = horizon - room.y - 12;
+    let low = height * 0.055;
+    if (shape === "wide") {
+      x = width * 0.85;
+      const ends = [...words.children]
+        .filter((child) => child !== group.current)
+        .map((child) => box(child))
+        .map((words) => words.x + words.width);
+      r = Math.min(
+        mix(height * 0.034, height * 0.13, grown),
+        x - Math.max(...ends) - rem,
+      );
+      // Skip stands over it, on the question's first line.
+      free = Math.min(height * 0.235, horizon - box(words).y - rem * 3.6);
+      low = height * 0.119;
+    }
+    const top = horizon - mix(Math.min(low, free), free, grown);
+    return { x, y: top + r + Math.sin(time * 0.8) * 3, r, turn: 0 };
+  },
   draw() {},
 });
-const pearls = {
-  wide: pearlAt(0.3, -0.04, 0.034),
-  tall: pearlAt(0.43, 0.022, 0.022),
-  plain: pearlAt(0, 0, 0),
-};
 
 const inField = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
@@ -159,7 +182,7 @@ export function GuidedKeypad(props: GuidedKeypadProps) {
   const shape = useShape(group);
   const keys = keysFor(shape, props);
   const [held, setHeld] = useState<string>();
-  useLayer(group, pearls[shape]);
+  useLayer(group, moon(group, shape, grownBy(value, max)));
 
   const press = (name: string) => {
     if (disabled) return;
@@ -202,7 +225,7 @@ export function GuidedKeypad(props: GuidedKeypadProps) {
     if (idle) group.current!.focus({ preventScroll: true });
   }, []);
 
-  const label = value ? `${value} ${unit}` : `0 ${unit}`;
+  const label = `${grouped(value || "0")} ${unit}`;
   return (
     <>
       {shape !== "plain" && (
@@ -245,7 +268,7 @@ export function GuidedKeypad(props: GuidedKeypadProps) {
         {/* Both lines keep their room, so the keys never move while typing. */}
         <div className="aomi-guided-hint">
           <p data-hidden={Boolean(problem)}>
-            {hint ?? `Type an amount, up to ${max} ${unit}`}
+            {hint ?? `Type an amount, up to ${grouped(max)} ${unit}`}
           </p>
           {problem && <p role="alert">{problem}</p>}
         </div>
