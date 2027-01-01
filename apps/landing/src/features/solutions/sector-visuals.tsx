@@ -1,4 +1,4 @@
-import { Check, ChevronRight, LockKeyhole, ShieldCheck } from "lucide-react";
+import { Check, LockKeyhole } from "lucide-react";
 import { useState } from "react";
 import styles from "./sector-pages.module.css";
 
@@ -264,78 +264,6 @@ export function NftCollectionConcierge() {
             <Check aria-hidden /> Approval scoped
           </span>
         </div>
-      </div>
-    </div>
-  );
-}
-
-const walletViews = {
-  ask: {
-    label: "01 Ask",
-    heading: "A clear outcome, in the wallet.",
-    body: "Swap 0.5 ETH to USDC, but stop if I receive less than $1,220.",
-    state: "Intent understood",
-  },
-  review: {
-    label: "02 Review",
-    heading: "Every consequence is visible.",
-    body: "0.5 ETH out · minimum 1,220 USDC in · $0.06 network fee · Base",
-    state: "Simulation passed",
-  },
-  sign: {
-    label: "03 Sign",
-    heading: "The wallet remains the authority.",
-    body: "Approve the exact Uniswap v3 action with the wallet’s existing signer.",
-    state: "Awaiting your signature",
-  },
-} as const;
-
-export function WalletJourney() {
-  const [viewId, setViewId] = useState<keyof typeof walletViews>("ask");
-  const view = walletViews[viewId];
-
-  return (
-    <div className={styles.walletStage}>
-      <div className={styles.walletTabs} role="tablist">
-        {Object.entries(walletViews).map(([id, item]) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={id === viewId}
-            onClick={() => setViewId(id as keyof typeof walletViews)}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
-
-      <div className={styles.walletDevice}>
-        <header>
-          <div>
-            <span>A</span>
-            <strong>Your wallet</strong>
-          </div>
-          <small>0xA7…4C</small>
-        </header>
-        <div className={styles.walletBalance}>
-          <span>Portfolio balance</span>
-          <strong>$18,420.36</strong>
-          <small>Base · Ethereum</small>
-        </div>
-        <div className={styles.walletAction}>
-          <span>{view.label}</span>
-          <h2>{view.heading}</h2>
-          <p>{view.body}</p>
-          <div>
-            <ShieldCheck aria-hidden />
-            <strong>{view.state}</strong>
-            <ChevronRight aria-hidden />
-          </div>
-        </div>
-        <footer>
-          <LockKeyhole aria-hidden /> Keys and signing stay in this wallet
-        </footer>
       </div>
     </div>
   );

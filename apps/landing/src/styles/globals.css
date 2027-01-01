@@ -21,67 +21,6 @@
 @source "../../../../packages/widget/src";
 
 /* ============================================
-   Custom Font Faces - Bauhaus
-   ============================================ */
-
-@font-face {
-  font-family: "Bauhaus_Chez_Display_2.0";
-  src: url("/assets/fonts/BauhausChezDisplay2.0-Regular.otf") format("opentype");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Bauhaus_Chez_Display_2.0";
-  src: url("/assets/fonts/BauhausChezDisplay2.0-Thin.otf") format("opentype");
-  font-weight: 100;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Bauhaus_Chez_Display_2.0";
-  src: url("/assets/fonts/BauhausChezDisplay2.0-Light.otf") format("opentype");
-  font-weight: 300;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Bauhaus_Chez_Display_2.0";
-  src: url("/assets/fonts/BauhausChezDisplay2.0-Medium.otf") format("opentype");
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Bauhaus_Chez_Display_2.0";
-  src: url("/assets/fonts/BauhausChezDisplay2.0-SemiBold.otf")
-    format("opentype");
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Bauhaus_Chez_Display_2.0";
-  src: url("/assets/fonts/BauhausChezDisplay2.0-Bold.otf") format("opentype");
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Bauhaus_Chez_Display_2.0";
-  src: url("/assets/fonts/BauhausChezDisplay2.0-Black.otf") format("opentype");
-  font-weight: 900;
-  font-style: normal;
-  font-display: swap;
-}
-
-/* ============================================
    Landing Page Specific Variables
    ============================================ */
 @custom-variant dark (&:is(.dark *));
@@ -162,32 +101,6 @@
    Landing Page Components
    ============================================ */
 
-.glass-panel {
-  -webkit-backdrop-filter: blur(50px);
-  backdrop-filter: blur(50px);
-  background: linear-gradient(
-    to bottom right,
-    rgba(255, 255, 255, 0.1),
-    rgba(255, 255, 255, 0.05),
-    transparent
-  );
-  border: 0px solid rgba(255, 255, 255, 0.2);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1);
-}
-
-.dark-glass-panel {
-  -webkit-backdrop-filter: blur(40px);
-  backdrop-filter: blur(40px);
-  background: linear-gradient(
-    to bottom right,
-    rgba(0, 0, 0, 0.3),
-    rgba(0, 0, 0, 0.2),
-    transparent
-  );
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.1);
-}
-
 /* ============================================
    Landing Page Animations & Utilities
    ============================================ */
@@ -202,74 +115,8 @@
   }
 }
 
-@utility animate-marquee {
-  animation: marquee var(--duration) linear infinite;
-}
-
 html {
   scroll-behavior: smooth;
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes flow {
-  0% {
-    stroke-dashoffset: 100;
-  }
-  100% {
-    stroke-dashoffset: 0;
-  }
-}
-
-@keyframes float {
-  0%,
-  100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-10px);
-  }
-}
-
-/* ============================================
-   Terminal Animations
-   ============================================ */
-
-@keyframes terminalShrink {
-  from {
-    transform: scale(1);
-    opacity: 1;
-  }
-  to {
-    transform: scale(0.85) translateY(20px);
-    opacity: 0;
-  }
-}
-
-@keyframes terminalPop {
-  from {
-    transform: scale(0.85) translateY(20px);
-    opacity: 0;
-  }
-  to {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
-
-.terminal-animate-shrink {
-  animation: terminalShrink 0.23s ease forwards;
-}
-
-.terminal-animate-pop {
-  animation: terminalPop 0.35s ease-out forwards;
 }
 
 @layer components {
@@ -282,77 +129,11 @@ html {
   .font-geist {
     font-family: "Geist", "Inter", sans-serif;
   }
-  .font-pt-serif {
-    font-family: "PT Serif", serif;
-  }
-  .font-bauhaus {
-    font-family: "Bauhaus_Chez_Display_2.0", "Arial Black", sans-serif;
-  }
-  .animate-fade-in {
-    animation: fadeIn 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  }
-  .delay-100 {
-    animation-delay: 100ms;
-  }
-  .delay-200 {
-    animation-delay: 200ms;
-  }
-  .delay-300 {
-    animation-delay: 300ms;
-  }
-  .animate-flow {
-    animation: flow 3s linear infinite;
-  }
-  .animate-float {
-    animation: float 6s ease-in-out infinite;
-  }
-  .animate-float-delayed {
-    animation: float 6s ease-in-out infinite;
-    animation-delay: 3s;
-  }
-  .perspective-1000 {
-    perspective: 1000px;
-  }
-
-  .landing-button-primary {
-    @apply relative flex items-center gap-2 overflow-hidden rounded-full bg-gradient-to-r from-[#733e83] to-[#ec6b83] pt-3 pr-8 pb-3 pl-8 text-xs font-semibold text-stone-50 transition-all duration-300 hover:scale-105 active:scale-95;
-    font-family: "Geist", "Inter", sans-serif;
-  }
-  .js-animate {
-    opacity: 0;
-    transform: translateY(40px);
-    transition:
-      opacity 2.5s cubic-bezier(0.22, 1, 0.36, 1),
-      transform 2.5s cubic-bezier(0.22, 1, 0.36, 1);
-    will-change: transform, opacity;
-  }
-  .js-animate[data-animate="right"] {
-    transform: translateX(60px);
-  }
-  .js-animate[data-animate="left"] {
-    transform: translateX(-60px);
-  }
-  .js-animate.is-visible {
-    opacity: 1;
-    transform: translate(0, 0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .js-animate {
-    opacity: 1;
-    transform: none;
-    transition: none;
-  }
 }
 
 /* ============================================
    Documentation Styles
    ============================================ */
-
-.examples-page #nd-toc {
-  margin-top: 5rem;
-}
 
 .docs-prose {
   line-height: 1.7;

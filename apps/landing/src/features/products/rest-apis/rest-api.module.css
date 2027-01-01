@@ -13,7 +13,7 @@
 
 .hero {
   padding: clamp(74px, 8vw, 120px) 0 76px;
-  /* Grid ground, matching .fintechHero / .tradingHero and the editorial
+  /* Grid ground, matching .fintechHero and the editorial
      routes, so every hero in the system stands on the same paper. */
   background:
     linear-gradient(var(--landing-grid) 1px, transparent 1px),
@@ -578,8 +578,7 @@
   color: #15803d;
 }
 
-.contractBadge,
-.previewBadge {
+.contractBadge {
   border-radius: 999px;
   padding: 6px 9px;
   font-family: var(--product-font-mono), monospace;
@@ -590,11 +589,6 @@
 .contractBadge {
   background: #eee9ff;
   color: #6041bd;
-}
-
-.previewBadge {
-  background: #fef3c7;
-  color: #92400e;
 }
 
 .apiIndex {
@@ -1842,8 +1836,7 @@
 
 .marketingTokens .apiIcon,
 .marketingTokens .pipelineIcon,
-.marketingTokens .contractBadge,
-.marketingTokens .previewBadge {
+.marketingTokens .contractBadge {
   background: var(--landing-blue-soft);
   color: var(--landing-blue-dark);
 }
@@ -2995,8 +2988,7 @@
   line-height: 1.5;
 }
 
-.marketingTokens .contractBadge,
-.marketingTokens .previewBadge {
+.marketingTokens .contractBadge {
   font-size: var(--landing-meta);
   line-height: var(--landing-meta-lh);
 }
