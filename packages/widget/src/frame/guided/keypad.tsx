@@ -10,7 +10,7 @@ import {
 } from "react";
 import { ArrowLeftIcon } from "@/icons/ui-icons";
 import { useLayer, type Layer } from "./canvas";
-import { grouped } from "@aomi-labs/client/viem";
+import { groupedExact } from "@aomi-labs/client/trace";
 import { horizonOf, type PadKey } from "./pad";
 import { clamp, mix } from "./pearl";
 import { Keyboard } from "./scene";
@@ -225,7 +225,7 @@ export function GuidedKeypad(props: GuidedKeypadProps) {
     if (idle) group.current!.focus({ preventScroll: true });
   }, []);
 
-  const label = `${grouped(value || "0")} ${unit}`;
+  const label = `${groupedExact(value || "0")} ${unit}`;
   return (
     <>
       {shape !== "plain" && (
@@ -268,7 +268,7 @@ export function GuidedKeypad(props: GuidedKeypadProps) {
         {/* Both lines keep their room, so the keys never move while typing. */}
         <div className="aomi-guided-hint">
           <p data-hidden={Boolean(problem)}>
-            {hint ?? `Type an amount, up to ${grouped(max)} ${unit}`}
+            {hint ?? `Type an amount, up to ${groupedExact(max)} ${unit}`}
           </p>
           {problem && <p role="alert">{problem}</p>}
         </div>
