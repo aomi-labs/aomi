@@ -163,6 +163,68 @@ const WITHIN = {
     },
   ],
 };
+const LOANS = [
+  {
+    chain: BASE,
+    token: "usdc",
+    symbol: "USDC",
+    amount: "450",
+    from: "Morpho",
+    text: "Borrowed for a moment: 450 USDC from Morpho",
+  },
+];
+/** Long on Aave with 0.01 cbBTC and a loan of 450 USDC, step by step. */
+const LEVERAGE = (() => {
+  const [usdc, cbbtc, inAave, owed, lender, pool] = [
+    "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+    "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+    "0xbdb9300b7cde636d9cd4aff00f6f009ffbbc8ee6",
+    "0x59dca05b6c26dbd64b5381374aaac5cd05644c28",
+    "0xb98c948cfa24072e58935bc004a8a7b376ae746a",
+    "0xfbb6eed8e7aa03b138556eedaf5d271a5e1e43ef",
+  ];
+  const nobody = `0x${"0".repeat(40)}`;
+  const aave = { decimals: 8, symbol: "cbBTC", badge: "package:aave" };
+  const btc = { asset: cbbtc, symbol: "cbBTC", decimals: 8 };
+  const usd = { asset: usdc, symbol: "USDC", decimals: 6 };
+  const move = (direction, amount, of, counterparty) => ({
+    ...of,
+    direction,
+    amount,
+    counterparty,
+    chainId: 8453,
+    step: 1,
+  });
+  return {
+    balanceChanges: [
+      move("in", "450000000", usd, lender),
+      move("in", "912100", btc, pool),
+      move("out", "450000000", usd, pool),
+      move("out", "1903000", btc, inAave),
+      move("in", "1903000", { asset: inAave, ...aave }, nobody),
+      move("in", "450000000", { ...usd, asset: owed, debt: true }, nobody),
+      move("in", "450000000", usd, pool),
+      move("out", "450000000", usd, lender),
+    ],
+    approvals: [
+      ["450000000", usd, pool],
+      ["1903000", btc, lender],
+      ["450000000", usd, lender],
+      ["0", usd, pool],
+      ["0", btc, lender],
+      ["0", usd, lender],
+    ].map(([amount, of, spender]) => ({
+      ...of,
+      amount,
+      spender,
+      account: AGENT,
+      kind: "allowance",
+      standard: "erc20",
+      chainId: 8453,
+      step: 1,
+    })),
+  };
+})();
 let commits = 0;
 const reviewOf = (labels, simulation, from) => ({
   version: 2,
@@ -622,18 +684,11 @@ async function shoot(page, owner, wallet) {
       await button("Sign transaction").click();
       await settle(900);
     },
-    "trade-loan": judged({
-      loans: [
-        {
-          chain: BASE,
-          token: "usdc",
-          symbol: "USDC",
-          amount: "450",
-          from: "Morpho",
-          text: "Borrowed for a moment: 450 USDC from Morpho",
-        },
-      ],
-    }),
+    "trade-loan": judged({ loans: LOANS }, { simulation: LEVERAGE }),
+    "trade-loan-steps": async () => {
+      await screens["trade-loan"]();
+      await button("Every step").click();
+    },
     "trade-not-sent": async () => {
       const { ref } = await trade({
         rules: WITHIN,

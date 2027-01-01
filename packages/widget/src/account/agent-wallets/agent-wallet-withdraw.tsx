@@ -63,7 +63,12 @@ type Step =
   | { step: "network" }
   | { step: "assets"; network: AomiAgentWalletNetwork; picks: AssetPick[] }
   | { step: "destination"; network: AomiAgentWalletNetwork; picks: AssetPick[] }
-  | { step: "sent"; network: AomiAgentWalletNetwork; handle: CommitHandle };
+  | {
+      step: "sent";
+      network: AomiAgentWalletNetwork;
+      handle: CommitHandle;
+      stays?: string;
+    };
 
 const DECIMAL = /^(?:\d+\.?\d*|\.\d+)$/;
 const ADDRESS: Record<WalletFamily, RegExp> = {
@@ -221,13 +226,18 @@ export function AgentWalletWithdraw({
             picks={state.picks}
             rows={rows}
             onClose={onClose}
-            onSent={(handle) =>
-              setState({ step: "sent", network: state.network, handle })
+            onSent={(handle, stays) =>
+              setState({ step: "sent", network: state.network, handle, stays })
             }
           />
         </>
       ) : (
-        <Sent handle={state.handle} network={state.network} onClose={onClose} />
+        <Sent
+          handle={state.handle}
+          stays={state.stays}
+          network={state.network}
+          onClose={onClose}
+        />
       )}
     </SheetStack>
   );
@@ -461,7 +471,7 @@ function Destination({
   picks: AssetPick[];
   rows: readonly WalletRow[];
   onClose: () => void;
-  onSent: (handle: CommitHandle) => void;
+  onSent: (handle: CommitHandle, stays?: string) => void;
 }) {
   const aomi = useShellAomi();
   const refresh = useRefreshWallets();
@@ -475,12 +485,15 @@ function Destination({
   // Once the send exists, every retry approves or re-reads this one ref;
   // nothing ever creates a second send.
   const [ref, setRef] = useState<string | null>(null);
+  const [stays, setStays] = useState<string>();
+  // Read in the same click that made it, before the next render.
+  const staying = useRef<string | undefined>(undefined);
   const handle = useRef<CommitHandle | null>(null);
   useEffect(() => () => handle.current?.close(), []);
   const done = (current: CommitHandle) => {
     handle.current = null;
     void refresh();
-    onSent(current);
+    onSent(current, staying.current);
   };
   // A chain that checks this wallet takes the send from its owner only.
   const { protection } = useProtection(aomi, wallet.id);
@@ -530,6 +543,8 @@ function Destination({
         },
       );
       setRef(created.ref);
+      staying.current = created.stays?.text;
+      setStays(staying.current);
       return created.ref;
     } catch (cause) {
       // Refused before any commit existed: nothing was sent.
@@ -638,6 +653,7 @@ function Destination({
             }
           />
         </ListGroup>
+        {stays ? <Notice tone="neutral">{stays}</Notice> : null}
         {(owner?.error ?? error) ? (
           <Notice>{owner?.error ?? error}</Notice>
         ) : (owner?.note ?? owner?.status) ? (
@@ -734,10 +750,13 @@ function Choice({
 /** The approved send, followed until every transfer in it lands. */
 function Sent({
   handle,
+  stays,
   network,
   onClose,
 }: {
   handle: CommitHandle;
+  /** What of the wallet's ETH can't move with it. */
+  stays?: string;
   network: AomiAgentWalletNetwork;
   onClose: () => void;
 }) {
@@ -787,6 +806,9 @@ function Sent({
                 .label
             }
           </WaitingButton>
+        ) : null}
+        {stays && !(done && !confirmed) ? (
+          <p className="type-meta text-aomi-muted text-center">{stays}</p>
         ) : null}
         {transfers.map((view, index) =>
           view.transaction_url ? (

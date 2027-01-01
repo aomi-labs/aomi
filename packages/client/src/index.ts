@@ -505,6 +505,7 @@ export type {
   AomiAgentWalletNetwork,
   AomiAgentWalletUpdate,
   AomiAgentWalletWithdraw,
+  AomiAgentWalletWithdrawal,
   AomiAgentWallets,
 } from "./account/agent-wallets";
 export {

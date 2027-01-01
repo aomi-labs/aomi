@@ -702,7 +702,21 @@ export async function startAgentUpstream(options: UpstreamOptions = {}) {
               send: true,
               wallet: id,
             });
-            return json(response, 200, { ref });
+            const prepaid =
+              body.chain_id === 1 &&
+              body.assets.some(
+                ({ token, amount }: { token: string; amount: string }) =>
+                  token === "native" && amount === "max",
+              );
+            return json(response, 200, {
+              ref,
+              stays: prepaid
+                ? {
+                    amount: "0.0014",
+                    text: "Up to 0.0014 ETH stays as prepaid network fee for this wallet's next trades on Ethereum",
+                  }
+                : null,
+            });
           }
           if (method === "PATCH" && id && !step) {
             if (

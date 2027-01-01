@@ -925,7 +925,10 @@ describe("Agent wallets band", () => {
             ],
           })
         : path.endsWith("/withdraw")
-          ? Response.json({ ref: "c_1" })
+          ? Response.json({
+              ref: "c_1",
+              stays: { amount: "0.0014", text: "Up to 0.0014 ETH stays" },
+            })
           : undefined;
     await act(async () => {
       render(<AgentWalletsSection rows={[...rows, own]} pending={null} />, {
@@ -986,6 +989,7 @@ describe("Agent wallets band", () => {
     });
     expect(commit.refs).toEqual(["c_1"]);
     expect(commit.approve).toHaveBeenCalledOnce();
+    expect(screen.getByText("Up to 0.0014 ETH stays")).toBeInTheDocument();
     // The USDC transfer confirmed, the ETH one is still on its way.
     expect(
       await screen.findByRole("heading", { name: "Signing…" }),

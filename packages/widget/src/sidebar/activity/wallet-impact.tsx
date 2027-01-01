@@ -2,10 +2,12 @@
 import { cn } from "@/lib/cn";
 import { ServiceMark } from "@/icons/service-mark";
 import { serviceAssetChip } from "./model";
+import { netImpact } from "./net-impact";
 import { type ReactNode, useContext, useState } from "react";
 import { ExactAmount } from "@/ui/exact-amount";
 import type {
   ActionRequest,
+  AomiCommitRules,
   AomiPositionChange,
   AomiServiceLocation,
   MessageActionReview,
@@ -111,7 +113,8 @@ function ReviewPager({
 
 export function ImpactPanel({
   request,
-  balanceChanges,
+  balanceChanges: steps,
+  rules,
   approvals: allowed,
   positions = [],
   details,
@@ -124,6 +127,8 @@ export function ImpactPanel({
   request: ActionRequest;
   balanceChanges: Simulation["balanceChanges"];
   approvals: Simulation["approvals"];
+  /** With a loan it pays back at once, what it comes to shows first. */
+  rules?: AomiCommitRules;
   /** Positions the request changes. */
   positions?: readonly AomiPositionChange[];
   /** The commit card's decoded details, which name approved spenders and a
@@ -139,10 +144,15 @@ export function ImpactPanel({
   failed: boolean;
 }) {
   const [page, setPage] = useState(0);
+  const [everyStep, setEveryStep] = useState(false);
   const size = PAGE_SIZE;
-  const approvals = allowed.filter(
-    (approval) => !spentInBatch(approval, balanceChanges, request),
+  const open = allowed.filter(
+    (approval) => !spentInBatch(approval, steps, request),
   );
+  const net =
+    action || message || failed ? undefined : netImpact(rules, steps, open);
+  const { changes: balanceChanges, approvals } =
+    net && !everyStep ? net : { changes: steps, approvals: open };
   // A position's receipt token moving is the position: its own row, with the
   // token's mark and the app's in its corner, already shows it.
   const moved = new Set(balanceChanges.map(({ asset }) => asset));
@@ -223,6 +233,21 @@ export function ImpactPanel({
           {elsewhere > 0 &&
             ` · ${elsewhere} permission${elsewhere === 1 ? "" : "s"} on other pages`}
         </p>
+        {net ? (
+          <button
+            type="button"
+            onClick={() => {
+              setEveryStep(!everyStep);
+              setPage(0);
+            }}
+            className={cn(
+              focusRing,
+              "type-meta text-aomi-muted hover:text-aomi-fg shrink-0 rounded-sm transition-colors",
+            )}
+          >
+            {everyStep ? "Result" : "Every step"}
+          </button>
+        ) : null}
         {pages > 1 ? (
           <ReviewPager
             current={safePage}
@@ -267,7 +292,10 @@ export function ImpactPanel({
               )}
               recipient={
                 entry.value.direction === "out" && !entry.value.debt
-                  ? recipient
+                  ? (payeeChip(
+                      everyStep ? undefined : net?.payees.get(entry.value),
+                      entry.value,
+                    ) ?? recipient)
                   : undefined
               }
             />
@@ -340,6 +368,21 @@ export function ImpactPanel({
     </section>
   );
 }
+
+/** Who gets money that nothing comes back for. */
+const payeeChip = (
+  address: string | undefined,
+  { chainId, cluster }: BalanceChange,
+): DisplayChip | undefined =>
+  address
+    ? {
+        kind: "address",
+        chain: chainId ? `eip155:${chainId}` : `solana:${cluster ?? ""}`,
+        address,
+        label: shortAddress(address),
+        icon: "glyph:wallet",
+      }
+    : undefined;
 
 /** An allowance the batch itself uses up: a later step calls the spender, and
  * at least the whole of it leaves the wallet there. Nothing is left to allow. */

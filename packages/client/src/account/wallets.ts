@@ -22,6 +22,7 @@ import {
   type AomiAgentWalletCreate,
   type AomiAgentWalletUpdate,
   type AomiAgentWalletWithdraw,
+  type AomiAgentWalletWithdrawal,
   type AomiAgentWallets,
 } from "./agent-wallets";
 import { ruleChangePath, rulePaths } from "./rule-paths";
@@ -211,16 +212,18 @@ export class AccountWalletsTransport {
   async withdrawAgentWallet(
     id: string,
     input: AomiAgentWalletWithdraw,
-  ): Promise<{ ref: string }> {
-    const ref = stringValue(
-      asRecord(
-        await this.request("POST", agentWalletPaths.withdraw(id), {
-          body: input,
-        }),
-      )?.ref,
+  ): Promise<AomiAgentWalletWithdrawal> {
+    const answer = asRecord(
+      await this.request("POST", agentWalletPaths.withdraw(id), {
+        body: input,
+      }),
     );
+    const ref = stringValue(answer?.ref);
     if (!ref) throw invalid("withdraw must return a ref");
-    return { ref };
+    const stays = asRecord(answer?.stays);
+    const amount = stringValue(stays?.amount);
+    const text = stringValue(stays?.text);
+    return { ref, stays: amount && text ? { amount, text } : null };
   }
 
   /**

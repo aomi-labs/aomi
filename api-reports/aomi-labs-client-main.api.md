@@ -954,6 +954,15 @@ export type AomiAgentWalletWithdraw = {
 };
 
 // @public
+export type AomiAgentWalletWithdrawal = {
+    ref: string;
+    stays: {
+        amount: string;
+        text: string;
+    } | null;
+};
+
+// @public
 export class AomiApiError extends AomiError {
     constructor(status: number, code: string, message: string, retryable?: boolean, requestId?: string | undefined, details?: unknown | undefined, fix?: string | undefined, next?: readonly unknown[]);
     // (undocumented)

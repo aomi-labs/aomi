@@ -240,7 +240,12 @@ approved or prepared. Where the fee went up, or is known only now, it answers 40
 signature is only reused for the same rules, owner and maximum fee.
 
 `rules.loans` is what a trade borrows and pays back at once. Each has its own
-line with the server's `text`, outside the limits, because none counts it.
+line with the server's `text`, outside the limits, because none counts it. With
+one, the balance changes start with what the trade comes to (`netImpact`): one
+amount per token and position, and only permissions that are still there at the
+end. "Every step" lists them all. Money that nothing comes back for keeps
+its own line with the address. When the rules don't know every part of the trade,
+every step shows from the start.
 
 Who gets the money is always on the card, also when something comes back. The
 server names them (`review.details`, "Recipient"); the client hides none.

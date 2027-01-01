@@ -390,6 +390,7 @@ describe("agent wallets", () => {
     };
     expect(await wallets.withdrawAgentWallet(trading.id, withdraw)).toEqual({
       ref: "c_1",
+      stays: null,
     });
     expect(calls.at(-1)).toMatchObject({ method: "POST", body: withdraw });
   });

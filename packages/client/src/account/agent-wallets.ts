@@ -11,7 +11,7 @@ import type { AgentWalletId } from "../sdk/ids";
  *   - `POST  /v1/account/agent-wallets`                   -> `AomiAgentWallet`
  *   - `PATCH /v1/account/agent-wallets/:id`               -> `AomiAgentWallet`
  *   - `GET   /v1/account/agent-wallets/:id/balances`      -> `AomiAgentWalletBalances`
- *   - `POST  /v1/account/agent-wallets/:id/withdraw`      -> `{ ref }`
+ *   - `POST  /v1/account/agent-wallets/:id/withdraw`      -> `AomiAgentWalletWithdrawal`
  * The owner's portal session makes every write. An OAuth client holding
  * `aomi:act` also creates, renames and archives, as the `aomi/wallets` chat
  * tools do; its trades from a wallet it made still wait for the owner on
@@ -152,6 +152,13 @@ export type AomiAgentWalletWithdraw = {
   to: string;
   /** `amount` is a decimal string, or `max` (native keeps its gas). */
   assets: { token: string; amount: string }[];
+};
+
+/** The commit a withdraw waits on. */
+export type AomiAgentWalletWithdrawal = {
+  ref: string;
+  /** What `max` can't move: the network fee the wallet paid ahead. */
+  stays: { amount: string; text: string } | null;
 };
 
 /** The `w_` id of each of `wallet`'s keys, per family. */
