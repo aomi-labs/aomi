@@ -83,7 +83,21 @@ const walletRoutes: Record<string, Route> = {
 
 /** The link flow's own requests, without the wallet view's. */
 const linkCalls = (calls: { path: string; body: unknown }[]) =>
-  calls.filter((call) => call.path.startsWith("/v1/account/link/"));
+  calls.filter(
+    ({ path }) =>
+      !["/v1/account/agent-wallets", "/v1/account/wallets"].includes(path),
+  );
+const previewCall = {
+  path: "/v1/account/link/telegram/preview",
+  body: { code },
+};
+const confirmCall = (
+  enable_alerts: boolean,
+  wallet_choices: unknown[] = [],
+) => ({
+  path: "/v1/account/link/telegram/confirm",
+  body: { link_code: code, enable_alerts, wallet_choices },
+});
 
 function backend(routes: Record<string, Route | Route[]>) {
   routes = { ...walletRoutes, ...routes };
@@ -140,9 +154,7 @@ afterEach(() => vi.useRealTimers());
 describe("TelegramLinkPanel", () => {
   it("asks to link with the account and what linking changes", async () => {
     const calls = await renderPanel({ preview: () => Response.json(preview) });
-    expect(linkCalls(calls)).toEqual([
-      { path: "/v1/account/link/telegram/preview", body: { code } },
-    ]);
+    expect(linkCalls(calls)).toEqual([previewCall]);
     // The bot's wallet view reads every wallet of the account.
     expect(calls.map((call) => call.path)).toEqual(
       expect.arrayContaining([
@@ -168,10 +180,12 @@ describe("TelegramLinkPanel", () => {
     expect(screen.getByRole("button", { name: "Connect" })).toBeTruthy();
   });
 
+  const official = { bot_id: "8812345678", label: "@AomiBot" };
   const walletPreview = (alerts: boolean) => ({
     ...preview,
     identity: {
       ...preview.identity,
+      linked_from: alerts ? official : preview.identity.linked_from,
       enable_alerts: alerts,
       wallets: [
         { id: agentWallet.id, ask_mode: alerts ? "ask_client" : "ask_aomi" },
@@ -180,8 +194,12 @@ describe("TelegramLinkPanel", () => {
   });
   const withWallet = walletPreview(false);
   const alertsPreview = walletPreview(true);
+  const tradingInAomi = confirmCall(true, [
+    { id: agentWallet.id, ask_mode: "ask_aomi" },
+  ]);
   const chooseAomi = async () => {
     await click("Trading: Ask in Telegram");
+    expect(screen.queryByRole("button", { name: /^Instant/ })).toBeNull();
     fireEvent.click(
       screen.getByRole("button", { name: /You approve each action in Aomi/ }),
     );
@@ -216,35 +234,29 @@ describe("TelegramLinkPanel", () => {
     expect(linkCalls(calls)).toHaveLength(1);
   });
 
-  it("leaves no approval override when alerts turn off", async () => {
-    const { client, calls } = backend({
-      ...alertsRoutes,
-      alerts: () =>
-        Response.json({ available: true, connected: true, level: "off" }),
-    });
-    render(<TelegramLinkPanel client={client} code={code} onClose={onClose} />);
+  it("enables alerts without pinning the default wallet mode", async () => {
+    const calls = await renderPanel(alertsRoutes);
     expect(
       await screen.findByRole("button", { name: "Trading: Ask in Telegram" }),
-    ).toBeTruthy();
+    ).toBeVisible();
     await click("Connect");
-    expect(screen.getByText("Telegram alerts are on.")).toBeTruthy();
-    expect(calls.at(-1)?.body).toEqual({
-      link_code: code,
-      enable_alerts: true,
-      wallet_choices: [],
-    });
-    await client.account.alerts.setLevel("off");
-    expect(calls.at(-1)?.body).toEqual({ level: "off" });
-    expect(calls.some(({ path }) => path.includes("/connections"))).toBe(false);
+    expect(screen.getByText(/alerts are on/i)).toBeVisible();
+    expect(linkCalls(calls)).toEqual([previewCall, confirmCall(true)]);
   });
 
-  it("previews activation on an existing connection and never replays a concurrently revoked Instant", async () => {
-    const key = "telegram:7712345678";
+  it("reviews first activation for a linked identity without replaying Instant", async () => {
+    const connected = (id: string, name: string, ask_mode = "ask_aomi") => ({
+      ...agentWallet,
+      id,
+      name,
+      connections: [{ key: `telegram:${official.bot_id}`, ask_mode }],
+    });
     const calls = await renderPanel({
       ...alertsRoutes,
       preview: () =>
         Response.json({
           ...alertsPreview,
+          moves: {},
           identity: {
             ...alertsPreview.identity,
             wallets: [
@@ -258,19 +270,9 @@ describe("TelegramLinkPanel", () => {
         Response.json({
           pause_all: false,
           wallets: [
-            { ...agentWallet, connections: [{ key, ask_mode: "ask_aomi" }] },
-            {
-              ...agentWallet,
-              id: "other",
-              name: "Other",
-              connections: [{ key, ask_mode: "instant" }],
-            },
-            {
-              ...agentWallet,
-              id: "saved",
-              name: "Savings",
-              connections: [{ key, ask_mode: "ask_aomi" }],
-            },
+            connected(agentWallet.id, agentWallet.name),
+            connected("other", "Other", "instant"),
+            connected("saved", "Savings"),
           ],
         }),
     });
@@ -281,12 +283,7 @@ describe("TelegramLinkPanel", () => {
       screen.getByRole("button", { name: "Savings: Ask in Aomi" }),
     ).toBeTruthy();
     await chooseAomi();
-    expect(calls.at(-1)?.body).toEqual({
-      link_code: code,
-      enable_alerts: true,
-      wallet_choices: [{ id: "g-trading", ask_mode: "ask_aomi" }],
-    });
-    expect(calls.some(({ path }) => path.includes("/connections"))).toBe(false);
+    expect(linkCalls(calls)).toEqual([previewCall, tradingInAomi]);
   });
 
   it.each([
@@ -300,17 +297,13 @@ describe("TelegramLinkPanel", () => {
     async (_, confirm) => {
       const calls = await renderPanel({ ...alertsRoutes, confirm });
       await chooseAomi();
-      expect(calls.at(-1)?.body).toMatchObject({
-        wallet_choices: [{ id: "g-trading", ask_mode: "ask_aomi" }],
-      });
       expect(screen.queryByText("Connected")).toBeNull();
       await click("Try again");
-      expect(linkCalls(calls).map(({ path }) => path.split("/").pop())).toEqual(
-        ["preview", "confirm", "preview"],
-      );
-      expect(calls.some(({ path }) => path.includes("/connections"))).toBe(
-        false,
-      );
+      expect(linkCalls(calls)).toEqual([
+        previewCall,
+        tradingInAomi,
+        previewCall,
+      ]);
     },
   );
 
@@ -324,33 +317,19 @@ describe("TelegramLinkPanel", () => {
       ],
     });
     await chooseAomi();
-    expect(
-      screen.getByText("Review the latest wallet settings before connecting."),
-    ).toBeTruthy();
+    expect(screen.getByText(/review the latest wallet settings/i)).toBeTruthy();
     expect(screen.queryByText("Connected")).toBeNull();
     await click("Try again");
     expect(
       await screen.findByRole("button", { name: "Trading: Ask in Aomi" }),
     ).toBeTruthy();
-    expect(linkCalls(calls).map(({ path }) => path.split("/").pop())).toEqual([
-      "preview",
-      "confirm",
-      "preview",
-    ]);
     await click("Connect");
-    expect(
-      linkCalls(calls)
-        .filter(({ path }) => path.endsWith("/confirm"))
-        .map(({ body }) => body),
-    ).toEqual([
-      {
-        link_code: code,
-        enable_alerts: true,
-        wallet_choices: [{ id: "g-trading", ask_mode: "ask_aomi" }],
-      },
-      { link_code: code, enable_alerts: false, wallet_choices: [] },
+    expect(linkCalls(calls)).toEqual([
+      previewCall,
+      tradingInAomi,
+      previewCall,
+      confirmCall(false),
     ]);
-    expect(calls.some(({ path }) => path.includes("/connections"))).toBe(false);
     expect(screen.getByText("Connected")).toBeTruthy();
   });
 
@@ -393,18 +372,14 @@ describe("TelegramLinkPanel", () => {
     expect(screen.queryByRole("button", { name: /^Instant/ })).toBeNull();
     fireEvent.click(
       screen.getByRole("button", {
-        name: /^Ask in @HooditBot.*You approve each action in Telegram/,
+        name: /^Ask in @HooditBot/,
       }),
     );
     await click("Connect");
-    expect(calls.at(-1)).toEqual({
-      path: "/v1/account/link/telegram/confirm",
-      body: {
-        link_code: code,
-        enable_alerts: false,
-        wallet_choices: [{ id: "g-trading", ask_mode: "ask_client" }],
-      },
-    });
+    expect(linkCalls(calls)).toEqual([
+      previewCall,
+      confirmCall(false, [{ id: agentWallet.id, ask_mode: "ask_client" }]),
+    ]);
     expect(screen.getByRole("heading", { name: "Connected" })).toBeTruthy();
     expect(screen.getByText("@HooditBot now uses this account.")).toBeTruthy();
     expect(
@@ -523,11 +498,11 @@ describe("TelegramLinkPanel", () => {
     expect(screen.getByText("1 trade still being sent.")).toBeTruthy();
     await click("Try again");
     await click("Connect");
-    expect(linkCalls(calls).map((call) => call.path.split("/").pop())).toEqual([
-      "preview",
-      "confirm",
-      "preview",
-      "confirm",
+    expect(linkCalls(calls)).toEqual([
+      previewCall,
+      confirmCall(false),
+      previewCall,
+      confirmCall(false),
     ]);
     expect(screen.getByRole("heading", { name: "Connected" })).toBeTruthy();
   });

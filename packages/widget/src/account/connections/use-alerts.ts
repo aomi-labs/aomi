@@ -70,8 +70,7 @@ export function useAlerts() {
   };
 }
 
-/** What connecting lets the person approve in Telegram, said before they do:
- * with Telegram already linked, Start turns it on with no further page. */
+/** Show the defaults before the official bot opens the wallet review. */
 function approvesWhere({ wallets }: AomiAlerts) {
   if (!wallets.length) return;
   const there = wallets.filter((w) => w.approve_in === "telegram");
