@@ -136,7 +136,7 @@ The backend's move to Privy archives every earlier agent wallet and sets
 
 - Raw provider credentials must never be returned to MCP callers or persisted in approval rows.
 - Raw Privy tokens must never be stored in Aomi account tables.
-- `PORTAL_SERVICE_PRIVATE_KEY` provides the `aomi-bff` Ed25519 signing key. Only Build reads it, to mint sidecar bearers. The portal and landing mint nothing; the edge mints as `aomi-edge`. The matching public key lives in `packages/account/src/topology-data.ts` and the backend `service.toml`.
+- Only the edge mints service bearers, as `aomi-edge`. The portal, Build and landing mint nothing. Its public key lives in `packages/service-identity/src/topologies.ts` and the backend `service.toml`.
 - Privy verification keys/secrets are server-only and must not be exposed to the browser.
 
 ## Related Topics

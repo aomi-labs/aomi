@@ -1,11 +1,9 @@
 import { defineConfig, mergeConfig } from "vite";
 import { appConfig, loadAppEnv } from "@aomi-labs/app-kit/vite";
-import { deployStage, deployTarget } from "@aomi-labs/app-kit/platform";
+import { deployStage } from "@aomi-labs/app-kit/platform";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
-// Workflow source stays on the server, including during dev prebundling.
-const serverWorkflows = ["@aomi-labs/smither", "smithers-orchestrator"];
 
 export default defineConfig(({ mode }) => {
   const env = loadAppEnv(root, mode);
@@ -25,26 +23,14 @@ export default defineConfig(({ mode }) => {
         stage === "production"
           ? "https://aomi.chat"
           : "https://staging.aomi.chat",
-      NEXT_PUBLIC_BUILD_ENGINE: "",
     },
     walletShims: true,
-    nitro: {
-      traceDeps: ["@aomi-labs/smither*", "smithers-orchestrator*"],
-      // Bun-flavored and Node-only: never bundled. A Workers build leaves the
-      // sandbox routes to a container.
-      rolldownConfig: { external: serverWorkflows },
-    },
     host: "0.0.0.0",
   });
   return mergeConfig(base, {
-    define: { "import.meta.env.AOMI_BUILD_WORKER": JSON.stringify(deployTarget(env) === "cloudflare") },
     resolve: {
       dedupe: ["@assistant-ui/react", "viem", "wagmi", "zustand"],
     },
-    optimizeDeps: { exclude: serverWorkflows },
-    ssr: {
-      external: serverWorkflows,
-      noExternal: [/^@aomi-labs\/(?!smither)/],
-    },
+    ssr: { noExternal: [/^@aomi-labs\//] },
   });
 });

@@ -81,7 +81,7 @@ link}`), thread-less commits (`/v1/commits/:ref/**`), the agent, pipeline
   control-plane families (`/api/build/{launch,deployments,operate}/**`) and
   the release API (`/api/build/{packages,agents}/:name/*`);
   everything else passes through to `BUILD_UPSTREAM_ORIGIN` (the Vercel Build
-  app) unchanged: the build sandbox, integrations and local-only helpers.
+  app) unchanged: integrations and local-only helpers.
   - `@aomi-labs/account/build-session`: the `aomi_github`, `aomi_github_visibility` and
     `aomi_github_oauth_request` cookies and the CLI bearer, signed with
     `BUILD_SESSION_SECRET` (HS256, and a JWE for the PKCE exchange code
@@ -122,11 +122,9 @@ link}`), thread-less commits (`/v1/commits/:ref/**`), the agent, pipeline
     without calling GitHub, and the status route reports `devSignIn`. It is
     404 unless that var is set and the topology is `default`; deploy never
     passes the var.
-  - Not moved: `build/**` (the Vercel sandbox) and `integrations`.
+  - Not moved: `integrations`.
 
-The portal has no server code: every portal API path is served here. Build
-retains its sandbox and sidecar authentication; sidecar bearers still use the
-`aomi-sidecar` audience.
+The portal has no server code: every portal API path is served here.
 
 ## Tracing
 
@@ -229,8 +227,7 @@ secrets stay in Manager's second `[[apps]]` entry (app index 2).
 ## Clean cutover from #806
 
 The Edge owns authentication, account APIs and Build control-plane endpoints.
-The Build server still owns sandbox orchestration, integrations and sidecar
-access; it is a separate signer (`aomi-build`), not another Edge identity.
+The Build server still owns integrations. It signs nothing.
 
 Build app endpoints use `/api/build/*` (deployment operations under
 `/api/build/deployments/*`); dev wallet helpers use `/api/dev/e2e/*`.
@@ -240,9 +237,6 @@ and `/api/auth/sign-in/anonymous` stay as aliases for published SDKs
 
 Before deploying the stack, reconcile these external settings together:
 
-- Supply Build's existing signing key under `BUILD_SERVICE_PRIVATE_KEY` and
-  update the sidecar image to trust issuer `aomi-build`. The committed public
-  keys stay unchanged; the service and key identifiers are renamed.
 - Update the GitHub OAuth callback to `/api/build/auth/github/callback`.
-- Deploy the Edge and app/sidecar outputs as one coordinated cutover. No old
+- Deploy the Edge and app outputs as one coordinated cutover. No old
   route, configuration-name or signing-identity aliases are retained.
