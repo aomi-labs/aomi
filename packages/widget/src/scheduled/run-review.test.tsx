@@ -63,7 +63,7 @@ async function review(
     subscribe: () => () => {},
     close: () => {},
   };
-  get.mockResolvedValue({ ...handle, members: [handle] });
+  get.mockResolvedValue({ ...handle, next: handle, members: [handle] });
   await act(async () => {
     render(<RunReview run={run} close={() => {}} onExpiry={onExpiry} />);
   });

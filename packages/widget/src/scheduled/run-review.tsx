@@ -4,11 +4,14 @@ import { useEffect, useReducer, useRef, useState } from "react";
 import {
   isMessageCommit,
   normalizeSolanaCluster,
+  runNeedsDecision,
   UserState,
   verifiedMessageAction,
   type CommitHandle,
   type WorkflowRun,
 } from "@aomi-labs/client";
+import { useApprovalStep } from "@/commit/approval";
+import { useCommitRecovery } from "@/wallet/use-action-capabilities";
 import { useShellAomi } from "@/account/transport";
 import { commitTransactions } from "@/commit/commit-transactions";
 import { CommitSignPanel } from "@/commit/commit-sign-panel";
@@ -71,6 +74,30 @@ export function reviewState(
     : "syncing";
 }
 
+// Older runs have no schedule dismissal endpoint. Reject only the displayed
+// commit version, without mounting a panel that can prompt for a signature.
+function LegacyReject({ handle }: { handle: CommitHandle }) {
+  const { busy, error, run } = useApprovalStep();
+  const { view } = handle;
+  if (
+    (view.state !== "needs_signature" && view.state !== "awaiting_approval") ||
+    (view.signing_mode === "auto" && !view.can_approve)
+  )
+    return null;
+  return (
+    <>
+      {error && <Notice>{error}</Notice>}
+      <AomiButton
+        variant="danger"
+        disabled={busy}
+        onClick={() => void run(() => handle.reject())}
+      >
+        Reject
+      </AomiButton>
+    </>
+  );
+}
+
 function Batch({
   requests,
   thread,
@@ -78,6 +105,7 @@ function Batch({
   multiple,
   at,
   hidden,
+  legacyReject,
   checkWallet,
   onSettled,
   onExpiry,
@@ -89,11 +117,13 @@ function Batch({
   at: number;
   /** The whole request lapsed, so nothing here can be signed. */
   hidden: boolean;
+  legacyReject: boolean;
   checkWallet: boolean;
   onSettled: (moved: boolean) => void;
   onExpiry: (expiry: ReviewExpiry) => void;
 }) {
   const { commits } = useShellAomi();
+  const recovery = useCommitRecovery();
   const first = requests[0]!;
   const [handle, setHandle] = useState<CommitHandle>();
   const [, update] = useReducer((n: number) => n + 1, 0);
@@ -106,7 +136,7 @@ function Batch({
     let unsubscribe: (() => void) | undefined;
     setError(false);
     setHandle(undefined);
-    commits.get(first.ref, { signal }).then(
+    commits.get(first.ref, { signal, signer: { recovery } }).then(
       (result) => {
         if (signal.aborted) return result.close();
         active = result;
@@ -122,7 +152,7 @@ function Batch({
       unsubscribe?.();
       active?.close();
     };
-  }, [commits, first.ref, attempt]);
+  }, [commits, first.ref, attempt, recovery]);
   const state = handle && reviewState(handle, thread, requests);
   const syncing = state === "syncing";
   const [delayed, setDelayed] = useState(false);
@@ -226,7 +256,10 @@ function Batch({
       {/* Expiry blocks this batch even if another still needs a status check. */}
       {!settled &&
         (expiry === "expired" ? (
-          <Statement detail={expiredLabel}>Request expired.</Statement>
+          <>
+            <Statement detail={expiredLabel}>Request expired.</Statement>
+            {legacyReject && <LegacyReject handle={handle.next} />}
+          </>
         ) : (
           panel
         ))}
@@ -284,6 +317,12 @@ export function RunReview({
           multiple={batches.size > 1}
           at={run.last_active_at}
           hidden={!!onExpiry && expiry === "expired"}
+          legacyReject={
+            !run.request &&
+            !checkWallet &&
+            expiry === "expired" &&
+            runNeedsDecision(run)
+          }
           checkWallet={checkWallet}
           onExpiry={(value) =>
             setExpiries((all) =>
