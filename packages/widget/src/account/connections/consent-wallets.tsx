@@ -12,7 +12,7 @@ import { titleCase } from "@/account/account-management/controls";
 import { AGENT_WALLET } from "@/account/account-management/wallet-model";
 import { AgentLabel } from "@/account/account-management/labels";
 import { WalletView, type WalletViewRow } from "./wallet-view";
-import { knownAskModes, askModesOf, useWalletRows } from "./use-wallet-rows";
+import { askModesOf, knownAskModes, useWalletRows } from "./use-wallet-rows";
 
 /**
  * What a sign-in page writes once access is granted: `ready` once the
@@ -55,22 +55,31 @@ export function ConsentWallets({
   connectionKey,
   name,
   startAskMode = "ask_aomi",
+  linkWallets,
   agent,
   askOnly = false,
   onChange,
-}: ConsentWalletsProps) {
+}: ConsentWalletsProps & {
+  /** Server preview for atomic Telegram confirmation. */
+  linkWallets?: { id: string; ask_mode: AomiAskMode }[];
+}) {
   const { rows, agents, failed } = useWalletRows(client);
   const start = askOnly ? "ask_aomi" : startAskMode;
-  // What the server holds; a connection it doesn't know yet holds nothing,
-  // so its shown ask modes are written.
+  // Telegram previews already include the effective defaults and overrides.
   const known = useMemo(
-    () => (agents ? knownAskModes(agents, connectionKey) : null),
-    [agents, connectionKey],
+    () =>
+      linkWallets
+        ? askModesOf(linkWallets)
+        : agents && knownAskModes(agents, connectionKey),
+    [agents, connectionKey, linkWallets],
   );
-  const current = useMemo(
-    () => (agents ? askModesOf(agents, connectionKey, start) : null),
-    [agents, connectionKey, start],
-  );
+  const active = rows?.filter((row) => row.kind === "agent");
+  const mismatch =
+    linkWallets &&
+    (failed ||
+      (active &&
+        (active.length !== linkWallets.length ||
+          active.some(({ id }) => !known?.[id]))));
   const agentWallet = agent
     ? agents?.find(
         (wallet) => wallet.agent?.name === agent && wallet.archived_at === null,
@@ -81,16 +90,28 @@ export function ConsentWallets({
   const [picked, setPicked] = useState<Record<string, AomiAskMode>>({});
   const askModes = useMemo(
     () => ({
-      ...current,
+      ...Object.fromEntries(
+        (agents ?? []).map(({ id }) => [id, known?.[id] ?? start]),
+      ),
       ...(pending ? { [pending]: start } : {}),
       ...picked,
     }),
-    [current, pending, picked, start],
+    [agents, known, pending, picked, start],
   );
 
   const state = useMemo<ConsentWalletsState>(() => {
+    if (mismatch) return { ready: false, update: null };
     if (failed) return { ready: !agent && !askOnly, update: null };
     if (!agents || !known) return { ready: false, update: null };
+    // Telegram defaults follow the bot and alert level. Only a deliberate
+    // choice should survive turning alerts off.
+    if (linkWallets) {
+      const wallets = linkWallets.flatMap(({ id, ask_mode }) => {
+        const choice = picked[id];
+        return choice && choice !== ask_mode ? [{ id, ask_mode: choice }] : [];
+      });
+      return { ready: true, update: wallets.length ? { wallets } : null };
+    }
     const wallets = agents.map((wallet) => ({
       id: wallet.id,
       ask_mode: askOnly ? "ask_aomi" : (askModes[wallet.id] ?? "ask_aomi"),
@@ -122,9 +143,26 @@ export function ConsentWallets({
         ...(askOnly ? { ask_only: true } : {}),
       },
     };
-  }, [agents, agent, askOnly, failed, known, askModes, pending]);
+  }, [
+    agents,
+    agent,
+    askOnly,
+    failed,
+    known,
+    askModes,
+    pending,
+    linkWallets,
+    mismatch,
+    picked,
+  ]);
   useEffect(() => onChange(state), [onChange, state]);
 
+  if (mismatch)
+    return (
+      <Notice>
+        Wallets changed or couldn’t be loaded. Reload this page to review them.
+      </Notice>
+    );
   if (failed && (agent || askOnly))
     return (
       <Notice>
@@ -159,6 +197,7 @@ export function ConsentWallets({
         client={name}
         askModes={askModes}
         askOnly={askOnly}
+        telegramLink={!!linkWallets}
         detail={`${name} sees all`}
         onAskMode={(row, askMode) =>
           setPicked((previous) => ({ ...previous, [row.id]: askMode }))

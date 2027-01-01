@@ -78,7 +78,7 @@ export class AccountCredentialUnavailableError extends Error {
 
 // @public (undocumented)
 export class AccountCreditsTransport {
-    constructor(requestResponse: RequestResponse, basePath?: string);
+    constructor(requestResponse: RequestResponse$1, basePath?: string);
     // (undocumented)
     beginFunding(input: {
         amountMicrousd: number;
@@ -311,7 +311,7 @@ export type AccountNonce = {
 
 // @public
 export class AccountPolicyTransport {
-    constructor(requestResponse: RequestResponse$2);
+    constructor(requestResponse: RequestResponse);
     approveChange(changeId: string, options?: {
         signature?: string;
     }): Promise<AomiWalletPolicies>;
@@ -364,7 +364,8 @@ export type AccountSessionSigner = {
 
 // @public (undocumented)
 export class AccountTransport extends AccountGraphTransport {
-    constructor(requestResponse: RequestResponse);
+    constructor(requestResponse: RequestResponse$1);
+    readonly alerts: AccountAlertsTransport;
     readonly connections: AccountConnectionsTransport;
     // (undocumented)
     readonly credits: AccountCreditsTransport;
@@ -951,6 +952,27 @@ export type AomiAgentWalletWithdraw = {
         token: string;
         amount: string;
     }[];
+};
+
+// @public
+export type AomiAlertLevel = "all" | "approvals" | "off";
+
+// @public (undocumented)
+export type AomiAlerts = {
+    available: boolean;
+    bot_username: string | null;
+    connected: boolean;
+    reachable: boolean;
+    level: AomiAlertLevel;
+    wallets: AomiAlertWallet[];
+};
+
+// @public (undocumented)
+export type AomiAlertWallet = {
+    id: string;
+    name: string;
+    address: string | null;
+    approve_in: "telegram" | "aomi";
 };
 
 // @public
@@ -4894,6 +4916,12 @@ export type TelegramLinkIdentity = {
     username: string | null;
     bots: LinkBot[];
     linked_from: LinkBot | null;
+    enable_alerts?: boolean;
+    atomic_wallet_choices?: true;
+    wallets?: {
+        id: string;
+        ask_mode: AomiAskMode;
+    }[];
 };
 
 // @public (undocumented)
@@ -4908,7 +4936,7 @@ export type TelegramLinkPreview = LinkPreviewShared & {
 // @public (undocumented)
 export type TelegramLinkResult = LinkResultShared & {
     provider: "telegram";
-    identity: Pick<TelegramLinkIdentity, "username">;
+    identity: Pick<TelegramLinkIdentity, "username" | "enable_alerts" | "atomic_wallet_choices">;
 };
 
 // @public

@@ -11,7 +11,7 @@ import { useShellAomi } from "@/account/transport";
 import { useAccessWrite } from "./use-access-write";
 import { ConnectionMark } from "./connection-mark";
 import { WalletView } from "./wallet-view";
-import { askModesOf, useWalletRows } from "./use-wallet-rows";
+import { askModesOf, knownAskModes, useWalletRows } from "./use-wallet-rows";
 import { connectionTitle } from "./connections-settings";
 
 /**
@@ -40,10 +40,8 @@ export function ConnectionManage({
   // A save in flight shows what it will hold.
   const pending = saving[connection.key];
   const askModes = {
-    ...(agents ? askModesOf(agents, connection.key, "ask_aomi") : {}),
-    ...Object.fromEntries(
-      pending?.map((item) => [item.id, item.ask_mode]) ?? [],
-    ),
+    ...(agents && knownAskModes(agents, connection.key)),
+    ...(pending && askModesOf(pending)),
   };
 
   return (

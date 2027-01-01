@@ -17,6 +17,7 @@ import { cn } from "@/lib/cn";
 import { AomiButton } from "@/ui/aomi/button";
 import { Fact, Facts } from "@/ui/aomi/fact";
 import { Segmented } from "@/ui/aomi/segmented";
+import { TellsYou } from "@/account/connections/alerts-row";
 import { type Ask, workflowError } from "./ask";
 import {
   type ChosenToken,
@@ -384,6 +385,7 @@ export function Launch({
                 {permissionLabel(review.automatic_signer ? "automatic" : "ask")}
               </Fact>
             )}
+            <TellsYou />
           </Facts>
           {review.automatic_signer && (
             <p className="type-row flex gap-2">
