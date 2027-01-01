@@ -937,7 +937,8 @@ async function openAndCancelLoanCheck(
   const check = button(page, "Sign in and check my loans");
   const dialog = page.getByRole("dialog", { name: "Sign in to Aomi" });
   await check.click();
-  await expect(dialog).toContainText("Read only: check my loans");
+  await expect(dialog).toBeVisible();
+  await expect(dialog).not.toContainText("Read only");
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   expect(agent.starts()).toHaveLength(1);

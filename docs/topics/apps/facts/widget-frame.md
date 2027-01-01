@@ -449,10 +449,10 @@ When a guest's latest answer names no concrete next step, that action is
 “Sign up to continue”, which opens the sign-in picker and sends nothing.
 On an earlier page “Continue” only turns to the next page.
 A verified swap or lending option can invite sign-in for an account-specific
-next step. After sign-in, “Continue” shows the same swap or lending request
-and sends it only on click.
+next step. After sign-in, “Continue” sends a fixed swap or lending request on
+click. The page never shows the text of these requests.
 Only an `inspect` action for positions, loans or balances can offer “Sign in
-and check my …”. The picker shows the fixed read-only request before sign-in.
+and check my …”.
 This explicit tap authorizes one request on the original thread and reply after
 the picker verifies the account and the thread is restored. The permission
 expires after five minutes and is never persisted. Cancelling, changing
@@ -524,9 +524,9 @@ above the marker offer alternatives. The frame ignores any label in the marker.
 Only the latest actionable reply can show the invitation. “Keep exploring”
 dismisses it for the current thread.
 
-Ordinary sign-in sends nothing. A Markdown invitation can then show “Continue” alongside
-the full text of a fixed read-only request (`CONTINUE_REQUEST` in
-`frame/onboarding.tsx`). A click sends that request without adding agent text.
+Ordinary sign-in sends nothing. A Markdown invitation can then show “Continue”.
+A click sends a fixed read-only request (`CONTINUE_REQUEST` in
+`frame/onboarding.tsx`) without adding agent text.
 The client sets `userState.ext.onboardingContinue` for that submission alone.
 It cannot steer a running turn or fall back to a normal composer send on failure.
 A guest's `select` question gets
