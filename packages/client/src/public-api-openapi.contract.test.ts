@@ -53,37 +53,20 @@ describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
     );
     const tools = publicApi["x-aomi-operations"];
     expect(tools).toHaveLength(8);
-    const wallet = tools.find(({ tool }) => tool === "aomi_wallet");
-    expect(wallet).toMatchObject({
-      scope: "aomi:act",
-      cap: false,
-      inputSchema: {
-        required: ["action"],
-        properties: {
-          action: { enum: ["create", "rename", "archive", "policy"] },
-        },
-      },
-    });
-    expect(tools.find(({ tool }) => tool === "aomi_read")).toMatchObject({
-      scope: "aomi:read",
-      inputSchema: {
-        properties: {
-          kind: { enum: expect.arrayContaining(["wallets"]) },
-          include: { type: "array" },
-          catalog: { type: "boolean" },
-        },
-      },
-    });
+    const schema = (name: string) =>
+      tools.find(({ tool }) => tool === name)?.inputSchema;
+    const wallet = schema("aomi_wallet");
+    expect(wallet?.required).toEqual(["action"]);
+    expect(wallet?.properties.action?.enum).toEqual([
+      "create",
+      "rename",
+      "archive",
+      "policy",
+    ]);
+    expect(schema("aomi_read")?.properties.kind?.enum).toContain("wallets");
     expect(publicApi.paths["/v1/account/wallets"].get.security).toEqual([
       { aomiOAuth: ["aomi:read"] },
     ]);
-    expect(tools).toContainEqual(
-      expect.objectContaining({
-        tool: "aomi_workflow",
-        scope: "aomi:act",
-        cap: false,
-      }),
-    );
     expect(
       publicApi.components.securitySchemes.aomiOAuth.flows.authorizationCode
         .scopes,

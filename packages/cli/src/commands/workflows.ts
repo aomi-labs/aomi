@@ -454,7 +454,7 @@ function wallClock(ms: number, zone: string): number {
 }
 
 /** Parse the clock before login. A schedule edit can supply its saved zone later. */
-function clockInput(value: string, now: number) {
+function clockInput(value: string, now: number, zone = "UTC") {
   const bad = usage(
     `--at takes a coming time such as 08:00, "2026-12-30 08:00" or 2026-12-30T08:00Z, not ${value}`,
   );
@@ -464,19 +464,18 @@ function clockInput(value: string, now: number) {
     );
   if (!match || (match[3] && !match[1])) throw bad;
   const [, date, time, offset] = match;
-  const day = date ?? new Date(now).toISOString().slice(0, 10);
-  const parsed = Date.parse(`${day}T${time}${offset ?? "Z"}`);
-  if (Number.isNaN(parsed) || new Date(day).toISOString().slice(0, 10) !== day)
+  const day = date ?? new Date(wallClock(now, zone)).toISOString().slice(0, 10);
+  const wall = Date.parse(`${day}T${time}${offset ?? "Z"}`);
+  // A day the calendar doesn't have (Feb 30) rolls over instead of failing.
+  if (Number.isNaN(wall) || new Date(day).toISOString().slice(0, 10) !== day)
     throw bad;
-  if (offset && parsed <= now) throw bad;
-  return { date, time, offset, parsed, bad };
+  if (offset && wall <= now) throw bad;
+  return { date, offset, wall, bad };
 }
 
 export function parseAt(value: string, zone: string, now = Date.now()): number {
-  const { date, time, offset, parsed, bad } = clockInput(value, now);
-  if (offset) return Math.floor(parsed / 1000);
-  const today = new Date(wallClock(now, zone)).toISOString().slice(0, 10);
-  const wall = date ? parsed : Date.parse(`${today}T${time}Z`);
+  const { date, offset, wall, bad } = clockInput(value, now, zone);
+  if (offset) return Math.floor(wall / 1000);
   const instant = (clock: number) => {
     // The offset at the guess can differ from the one at the answer (DST).
     let at = clock;
@@ -567,11 +566,8 @@ export async function schedule(
   const inputs = parseInputs(flags.input);
   const timing = parseSchedule(flags);
   const aomi = await signedIn(flags);
-  const current = target
-    ? await explained(
-        aomi.workflows.schedules.get(target.schedule_id),
-        refusals(flags),
-      )
+  const current = edit
+    ? await explained(aomi.workflows.schedules.get(edit), refusals(flags))
     : undefined;
   if (current) {
     if (current.workflow_id !== id)

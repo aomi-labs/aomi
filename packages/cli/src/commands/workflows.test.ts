@@ -93,6 +93,14 @@ const step = (label: string, status: string) => ({
 let dir: string;
 let snapshots: WorkflowRun[];
 let stored: Workflow;
+const schedule = {
+  id: "sch_1",
+  workflow_id: "wf_1",
+  workflow_run: "report",
+  schedule_version: 4,
+  tz: "Asia/Tokyo",
+  retired: null,
+};
 const calls = {
   save: vi.fn(async (draft: WorkflowDraft) => ({
     ...workflow,
@@ -130,21 +138,11 @@ beforeEach(() => {
       },
       schedules: {
         create: calls.create,
-        get: async () => ({
-          workflow_id: "wf_1",
-          workflow_run: "report",
-          schedule_version: 4,
-          tz: "Asia/Tokyo",
-        }),
+        get: async () => schedule,
         resume: calls.resume,
         list: async () =>
           [
-            {
-              id: "sch_1",
-              schedule_version: 4,
-              workflow_id: "wf_1",
-              retired: null,
-            },
+            schedule,
             { workflow_id: "wf_1", retired: "completed" },
             { workflow_id: "wf_2", retired: null },
             {
@@ -522,48 +520,40 @@ describe("schedule", () => {
     expect(bad.code).toBe(2);
   });
 
-  it.each(["run", "schedule"])(
-    "validates %s inputs before login",
-    async (command) => {
-      fake.aomi = { auth: { mode: "guest" } };
-      const args = command === "schedule" ? ["--at", "08:00"] : [];
-      for (const input of [["bad"], ["x=1", "--input", "x=2"]])
-        expect(
-          (await cli(command, "wf_1", ...args, "--input", ...input)).code,
-        ).toBe(2);
-    },
-  );
+  const at = ["--at", "2099-01-03 08:00"];
+  const edit = ["--edit", schedule.id, "--version"];
 
-  it("reports invalid timing before asking for login", async () => {
+  const create = ["schedule", "wf_1"];
+  const timed = [...create, ...at];
+  it.for([
+    ["run", "wf_1", "--input", "bad"],
+    ["run", "wf_1", "--input", "x=1", "--input", "x=2"],
+    [...timed, "--input", "bad"],
+    [...timed, "--input", "x=1", "--input", "x=2"],
+    create,
+    [...create, "--at", "25:00"],
+    [...timed, "--tz", "Mars/Base"],
+    [...create, "--when", "missing.ts", "--summary", "test"],
+    [...create, "--at", "bad", ...edit, "4"],
+    [...timed, "--version", "4"],
+    [...timed, "--edit", schedule.id],
+    ...["1.5", "0", "2147483648"].map((version) => [
+      ...timed,
+      ...edit,
+      version,
+    ]),
+  ])("rejects invalid arguments before login %#", async (args) => {
     fake.aomi = { auth: { mode: "guest" } };
-    for (const args of [
-      [],
-      ["--at", "25:00"],
-      ["--at", "08:00", "--tz", "Mars/Base"],
-      ["--when", "missing.ts", "--summary", "test"],
-      ["--at", "bad", "--edit", "sch_1", "--version", "4"],
-    ])
-      expect((await cli("schedule", "wf_1", ...args)).code).toBe(2);
+    expect((await cli(...args)).code).toBe(2);
   });
 
   it("edits only the schedule version the caller saw", async () => {
-    const args = ["schedule", "wf_1", "--at", "2099-01-03 08:00"];
-    for (const flags of [
-      ["--version", "4"],
-      ["--edit", "sch_1"],
-      ["--edit", "sch_1", "--version", "1.5"],
-      ["--edit", "sch_1", "--version", "0"],
-      ["--edit", "sch_1", "--version", "2147483648"],
-    ])
-      expect((await cli(...args, ...flags)).code).toBe(2);
-    const stale = await cli(...args, "--edit", "sch_1", "--version", "3");
-    expect(stale.stderr).toContain("Schedule changed");
+    const update = (id: string, version: string, ...flags: string[]) =>
+      cli("schedule", id, ...at, ...edit, version, ...flags);
+    expect((await update("wf_1", "3")).stderr).toContain("Schedule changed");
+    expect((await update("wf_2", "4")).stderr).toContain("different workflow");
     expect(calls.create).not.toHaveBeenCalled();
-    const edit = ["--edit", "sch_1", "--version", "4"];
-    const wrong = await cli("schedule", "wf_2", "--at", "08:00", ...edit);
-    expect(wrong.stderr).toContain("different workflow");
-    expect(calls.create).not.toHaveBeenCalled();
-    const { stdout, code } = await cli(...args, ...edit);
+    const { stdout, code } = await update("wf_1", "4");
     expect(code).toBe(0);
     expect(stdout).toContain("Updated sch_1 v5");
     expect(calls.create).toHaveBeenCalledWith(
@@ -577,9 +567,9 @@ describe("schedule", () => {
         trigger_at: Date.parse("2099-01-02T23:00Z") / 1000,
       }),
     );
-    await cli(
-      ...args,
-      ...edit,
+    await update(
+      "wf_1",
+      "4",
       "--tz",
       "UTC",
       "--run",
@@ -614,10 +604,7 @@ it("lists schedules without the workflows that ran once", async () => {
   const { stdout } = await cli("schedules", "--json");
   const rows = stdout.trim().split("\n");
   expect(rows).toHaveLength(3);
-  expect(JSON.parse(rows[0]!)).toMatchObject({
-    id: "sch_1",
-    schedule_version: 4,
-  });
+  expect(JSON.parse(rows[0]!)).toMatchObject(schedule);
   expect(stdout).not.toContain('"job"');
 });
 
