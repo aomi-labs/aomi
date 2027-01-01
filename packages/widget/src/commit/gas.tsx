@@ -105,6 +105,8 @@ export function useGas(
   const steps =
     request?.type === "execute_evm" ? request.transactions.length : 1;
   const enough = simulation?.networkFeeUsd ?? simulation?.networkFee;
+  // There Aomi pays and sends, so what ran out is not the wallet's.
+  const ours = wallet && family === "evm" && !paysOwnGas(commit.chain_ref);
   return {
     trouble: short
       ? {
@@ -120,10 +122,12 @@ export function useGas(
     ended: {
       icon: GasPumpIcon,
       tone: "danger",
-      title: `${wallet?.name ?? "This wallet"} ${held === 0 ? "has no" : "needs more"} ${symbol} on ${network}`,
+      title: ours
+        ? `Aomi can’t send on ${network} right now`
+        : `${wallet?.name ?? "This wallet"} ${held === 0 ? "has no" : "needs more"} ${symbol} on ${network}`,
     },
     add:
-      wallet && (short || failed)
+      wallet && !ours && (short || failed)
         ? {
             label: `Add ${symbol}`,
             onClick: () => setAdding(true),

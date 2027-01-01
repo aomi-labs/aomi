@@ -271,6 +271,40 @@ describe("an approved request that was not sent", () => {
     expect(reject).not.toHaveBeenCalled();
   });
 
+  it("doesn’t ask for gas where Aomi pays it", async () => {
+    runtime.events = (runtime.events as Event[]).map((entry) =>
+      "tool_result" in entry
+        ? ({
+            ...entry,
+            tool_result: [
+              "evm_stage_tx",
+              JSON.stringify({
+                pending_tx_id: 1,
+                current_lifecycle: "queued",
+                chain_id: 8453,
+                label: "Supply USDC",
+                kind: "supply",
+              }),
+            ],
+          } as Event)
+        : entry,
+    );
+    runtime.commits = [
+      commit({
+        chain_ref: "8453",
+        state: "failed",
+        failure_code: "commit_send_insufficient_funds",
+        approval,
+      }),
+    ];
+    render(<ActivitySidebar />);
+    expect(
+      await screen.findByText("Aomi can’t send on Base right now"),
+    ).toBeVisible();
+    expect(screen.queryByText(/has no ETH|needs more/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add ETH" })).toBeNull();
+  });
+
   it("drops one Aomi has no key for when dismissed", async () => {
     runtime.commits = [
       commit({

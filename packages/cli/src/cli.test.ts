@@ -2414,6 +2414,23 @@ describe("aomi rules", () => {
       expect(stdout).toContain("Runs without asking");
     });
 
+    it("is silent about a chain that doesn't answer and has no protection", async () => {
+      routes[paths.protection] = protection({
+        chains: [
+          {
+            ...chain(
+              "eip155:42161",
+              "unread",
+              "Can't check Arbitrum right now",
+            ),
+            offered: false,
+            parts: [],
+          },
+        ],
+      });
+      expect((await rules()).stdout).not.toContain("Can't check");
+    });
+
     it("prints the page to sign on after an edit a chain checks, and never signs", async () => {
       routes[paths.write] = {
         ...saved,

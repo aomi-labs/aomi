@@ -68,7 +68,12 @@ const chainsIn = (
   has: (state: AomiProtection["chains"][number]["state"]) => boolean,
 ) =>
   protection && protection !== "unread"
-    ? protection.chains.filter(({ state }) => has(state))
+    ? protection.chains.filter(
+        ({ state, offered, parts }) =>
+          has(state) &&
+          // Silence where it isn't offered and was never asked for means nothing.
+          (state !== "unread" || offered || parts.length > 0),
+      )
     : [];
 /** Only a chain that was read counts as protected. */
 const protectedOn = (protection: Shown) =>
