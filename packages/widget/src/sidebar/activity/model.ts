@@ -155,6 +155,16 @@ const stagedIds = (tx: RecordValue): number[] => {
   const id = number(tx.pending_tx_id) ?? number(tx.pending_ix_id);
   return id == null ? [] : [id];
 };
+/** The pending ids a staged wrap, such as a flash loan, holds now (`call:4`,
+ * `ix:4`): they go out inside it, never by themselves. A stage tool names them
+ * on its result, a prepare tool on the entry it staged. */
+const consumedIds = (value: RecordValue): number[] =>
+  Array.isArray(value.consumed)
+    ? value.consumed.flatMap((step) => {
+        const id = /^(?:call|ix|tx):(\d+)$/.exec(String(step))?.[1];
+        return id ? [Number(id)] : [];
+      })
+    : [];
 /** A direct svm_stage_ix call's instructions: one transaction to the user. */
 function instructionBundle(items: unknown[]): RecordValue | undefined {
   const records = items
@@ -532,16 +542,7 @@ export function selectActivity(
       discard(family, ids(result.discarded));
       continue;
     }
-    // A staged wrap, such as a flash loan, holds these steps now (`call:4`,
-    // `ix:4`): they go out inside it, never by themselves.
-    if (Array.isArray(result.consumed))
-      discard(
-        family,
-        result.consumed.flatMap((step) => {
-          const id = /^(?:call|ix|tx):(\d+)$/.exec(String(step))?.[1];
-          return id ? [Number(id)] : [];
-        }),
-      );
+    discard(family, consumedIds(result));
     // Protocol staging tools list their pending txs under `staged`; the
     // chain stage tools return one record (SVM wraps it in `tx` or `ix`).
     const stagedRecords = Array.isArray(result.staged)
@@ -557,6 +558,7 @@ export function selectActivity(
       const members = stagedIds(tx);
       const pendingId = members[0];
       const txFamily = familyOf(tx, family);
+      discard(txFamily, consumedIds(tx));
       if (pendingId != null && tx.current_lifecycle === "queued") {
         const id = `${event.turn_id}:${txFamily}:${pendingId}`;
         const previous = staged.get(id);

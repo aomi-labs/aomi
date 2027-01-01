@@ -1213,6 +1213,57 @@ describe("discarded staged transactions", () => {
       ]);
     });
 
+    // The events of two real chats: a package prepares the swap and the loan,
+    // a program stages what is between them.
+    const entry = (id: number, kind: string, label: string, more = {}) => ({
+      pending_tx_id: id,
+      step: `call:${id}`,
+      kind,
+      label,
+      chain_id: 8453,
+      chain_kind: "evm",
+      current_lifecycle: "queued",
+      ...more,
+    });
+    const prepared = (sequence: number, name: string, staged: unknown[]) =>
+      tool(sequence, name, { staged });
+    const attempt = (sequence: number, first: number) => [
+      prepared(sequence, "swap_prepare", [
+        entry(first, "erc20_approve", "Approve USDC for swap"),
+        entry(first + 1, "swap", "Swap 100 USDC to WETH"),
+      ]),
+      prepared(sequence + 1, "run_code", [
+        entry(first + 2, "erc20_approve", "Approve WETH for Aave"),
+        entry(first + 3, "contract_call", "Supply WETH to Aave"),
+        entry(first + 4, "contract_call", "Borrow USDC from Aave"),
+      ]),
+      prepared(sequence + 2, "flash_flash_loan", [
+        entry(first + 5, "flash_loan", "Flash loan from Morpho", {
+          consumed: [0, 1, 2, 3, 4].map((index) => `call:${first + index}`),
+        }),
+      ]),
+    ];
+
+    it("leave one card for a loan that packages and a program staged", () => {
+      const sent = durableCommit(6, 0, { state: "confirmed", batch: null });
+      expect(names(attempt(1, 1), [sent])).toEqual([
+        ["Flash loan from Morpho", "confirmed"],
+      ]);
+    });
+
+    it("do not come back when the loan is given up for a better one", () => {
+      const events = [
+        ...attempt(1, 1),
+        tool(4, "evm_discard_tx", { discarded: [6], discarded_count: 1 }),
+        ...attempt(5, 7),
+      ];
+      const sent = durableCommit(12, 0, { state: "confirmed", batch: null });
+      expect(names(events)).toEqual([["Flash loan from Morpho", undefined]]);
+      expect(names(events, [sent])).toEqual([
+        ["Flash loan from Morpho", "confirmed"],
+      ]);
+    });
+
     it("stay when staging the loan failed", () => {
       const failed = tool(2, "evm_stage_tx", {
         error: "staged id 1 changed",
