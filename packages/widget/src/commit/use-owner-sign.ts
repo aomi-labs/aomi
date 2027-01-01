@@ -15,6 +15,7 @@ import {
 import { useOwnerWallet } from "@/account/protection/use-owner-wallet";
 import { usePayloadSigner } from "@/account/protection/use-payload-signer";
 import { useShellAomi } from "@/account/transport";
+import { refusedSigned } from "@/sidebar/activity/presentation";
 import { walletKey } from "@/wallet/wallet-utils";
 
 /** A signature takes a moment: one this close to its end is made again. */
@@ -131,7 +132,8 @@ export function useOwnerSign(
           caught instanceof Moved ||
           protectionCode(caught) === "commit_version_conflict"
             ? "This request changed. Review it again."
-            : protectionFailure(caught);
+            : (refusedSigned(protectionCode(caught)) ??
+              protectionFailure(caught));
         await again();
       }
     } finally {

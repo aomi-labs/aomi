@@ -271,6 +271,19 @@ it("reads the card again when the trade changed, and asks nothing", async () => 
   await waitFor(() => expect(handle.view.version).toBe(5));
 });
 
+it("says to ask again when the trade would fail by now", async () => {
+  instead = (path) =>
+    path.endsWith("/owner-sign")
+      ? Response.json({ error: "commit_signed_would_fail" }, { status: 422 })
+      : undefined;
+  await open();
+  fireEvent.click(await button("Sign transaction"));
+  expect(
+    await screen.findByText(/would fail now, so nothing was sent/),
+  ).toBeInTheDocument();
+  expect(kit.signTypedData).not.toHaveBeenCalled();
+});
+
 it.each([
   ["no chain", undefined],
   ["an empty chain", null],
