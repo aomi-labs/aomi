@@ -115,6 +115,14 @@ export function EntryRow({
   const [first, ...more] = limits;
   const count = first && countOf(first);
   const { shown } = useProtected();
+  const { on_chain, you_sign } = access;
+  const held = {
+    ...access,
+    partly:
+      !on_chain.length &&
+      you_sign.length > 0 &&
+      you_sign.length < entry.chains.length,
+  };
   const limit = first ? (
     <>
       <LimitText view={first} catalog={catalog} />
@@ -146,7 +154,7 @@ export function EntryRow({
           <span className="mt-1.5 flex flex-col gap-1 @[36rem]:hidden">
             <span className="flex flex-wrap items-center gap-x-2">
               <span className="text-aomi-fg">{access.text}</span>
-              {shown ? <Held cover={access} /> : null}
+              {shown ? <Held cover={held} /> : null}
             </span>
             {first ? <span>{limit}</span> : null}
           </span>
@@ -154,7 +162,7 @@ export function EntryRow({
       </span>
       <span className={wideCell}>
         <span className="text-aomi-fg truncate">{access.text}</span>
-        {shown ? <Held cover={access} /> : null}
+        {shown ? <Held cover={held} /> : null}
       </span>
       <span className={wideCell}>
         <span className="truncate" title={first?.cover.text}>

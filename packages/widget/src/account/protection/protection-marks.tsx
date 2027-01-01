@@ -85,6 +85,8 @@ export type Cover = {
   waiting: readonly string[];
   /** Access only: where the owner signs each time. */
   you_sign?: readonly string[];
+  /** Elsewhere it does what its text says, so the chains are named. */
+  partly?: boolean;
   /** Where it can't be read: nothing else is said of a chain there. */
   unread?: readonly string[];
 };
@@ -127,7 +129,13 @@ export function Held({
     >
       {on.length ? (
         // Beside a missing signature it names the chain that has it.
-        <OnChain>{part ? chainsShort(on) : undefined}</OnChain>
+        <OnChain>
+          {cover.partly
+            ? `You sign on ${chainsShort(on)}`
+            : part
+              ? chainsShort(on)
+              : undefined}
+        </OnChain>
       ) : null}
       {waiting.length ? <NeedsSigning chains={waiting} /> : null}
       {lost.length ? <CantCheck chains={lost} /> : null}

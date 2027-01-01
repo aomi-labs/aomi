@@ -192,7 +192,16 @@ export function rulesLines(
       ...access,
       chains,
     });
-  add("Other apps", other_apps.text, []);
+  const everywhereOn =
+    protection !== "unread" &&
+    Boolean(protection?.chains.every(({ state }) => state === "on"));
+  add(
+    "Other apps",
+    other_apps.you_sign.length && !everywhereOn
+      ? `${other_apps.text}, you sign on ${chainsOf(other_apps.you_sign)}`
+      : other_apps.text,
+    [],
+  );
   for (const { address, name, access, chains, limits } of addresses)
     add(
       name ?? address,

@@ -2423,6 +2423,20 @@ describe("aomi rules", () => {
       ]);
     });
 
+    it("says where the other apps don't run by themselves", async () => {
+      routes[paths.rules] = {
+        ...covered,
+        coverage: {
+          ...covered.coverage,
+          other_apps: { ...access("run"), you_sign: [BASE_ID] },
+        },
+      };
+      routes[paths.protection] = protection();
+      expect((await rules()).stdout).toMatch(
+        /Other apps +Runs without asking, you sign on Base\n/,
+      );
+    });
+
     it.each([
       ["todo", /Sign for Solana: \S+\/rules/],
       ["sent", /Waiting for Solana/],

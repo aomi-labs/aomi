@@ -609,6 +609,10 @@ describe("a protected wallet", () => {
     on([BASE, SOLANA]);
     page();
     await line();
+    // Ethereum is left, so the text is for it and the rest is named.
+    expect(
+      screen.getByRole("button", { name: /Other supported apps/ }),
+    ).toHaveTextContent(/Asks you first.*You sign on 2 chains/);
     await press(/Other supported apps/);
     await screen.findByText("On Base and Solana you always sign.");
   });

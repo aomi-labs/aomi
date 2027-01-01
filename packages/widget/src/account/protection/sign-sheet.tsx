@@ -224,6 +224,10 @@ function planWallets(
   return [...seen.values()];
 }
 
+/** Says what it waits for, and looks like it works. */
+const WORKING =
+  "disabled:not-aria-busy:bg-aomi-action-primary disabled:not-aria-busy:text-aomi-action-ink";
+
 const sentence = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`);
 
 /**
@@ -387,10 +391,15 @@ export function SignSheet({
               {step ? "Cancel" : "Close"}
             </AomiButton>
             {!step ? (
-              <AomiButton variant="primary" size="lg" className={wide} busy>
+              <AomiButton
+                variant="primary"
+                size="lg"
+                className={cn(wide, WORKING)}
+                disabled
+              >
                 {waiting.length
-                  ? `Waiting for ${chainWords(waiting)}`
-                  : "Waiting"}
+                  ? `Waiting for ${chainWords(waiting)}…`
+                  : "Waiting…"}
               </AomiButton>
             ) : switchTo && !signing ? (
               <AomiButton
@@ -408,11 +417,7 @@ export function SignSheet({
                 size="lg"
                 disabled={signing || Boolean(owner.note)}
                 onClick={onSign}
-                className={cn(
-                  wide,
-                  signing &&
-                    "disabled:not-aria-busy:bg-aomi-action-primary disabled:not-aria-busy:text-aomi-action-ink",
-                )}
+                className={cn(wide, signing && WORKING)}
               >
                 <SignerLogo brand={brand} />
                 <span className="min-w-0 truncate">{label}</span>
