@@ -1114,7 +1114,8 @@ describe("selectRuleChangeIds", () => {
   ) =>
     tool(sequence, name, {
       status: waiting ? "waiting" : "applied",
-      waiting_for_user: waiting,
+      rules: { revision: 3, waiting },
+      next: "…",
     });
 
   it("lists the changes the agent filed and left waiting, oldest first, once each", () => {
@@ -1125,6 +1126,14 @@ describe("selectRuleChangeIds", () => {
       propose(4, { id: "c1" }),
     ];
     expect(selectRuleChangeIds(events)).toEqual(["c1", "c2"]);
+  });
+
+  it("ignores a request that was there before a stricter change held at once", () => {
+    const applied = tool(1, "rules_propose", {
+      status: "applied",
+      rules: { revision: 4, waiting: { id: "c0" } },
+    });
+    expect(selectRuleChangeIds([applied])).toEqual([]);
   });
 
   it("ignores other tools, even when they carry a waiting change", () => {

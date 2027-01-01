@@ -294,7 +294,8 @@ export function selectRuleChangeIds(events: readonly Event[]): string[] {
   for (const event of events) {
     const tool = toolRecord(event);
     if (tool?.name !== "rules_propose") continue;
-    const id = string(record(tool.result.waiting_for_user)?.id);
+    if (tool.result.status !== "waiting") continue;
+    const id = string(record(record(tool.result.rules)?.waiting)?.id);
     if (id && !ids.includes(id)) ids.push(id);
   }
   return ids;
