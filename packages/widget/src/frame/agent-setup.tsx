@@ -134,6 +134,9 @@ function Setup({
   const [id, setApp] = useState<AiAppId>("claude");
   const [route, setRoute] = useState<AgentRoute>("mcp");
   const [said, say] = useState<string>();
+  // A copy that finishes after the guest moved on says nothing.
+  const view = useRef("");
+  view.current = `${id}:${route}`;
   useEffect(() => {
     if (!said) return;
     const timer = window.setTimeout(() => say(undefined), 1800);
@@ -159,11 +162,13 @@ function Setup({
     onEvent("action", { agent: id, route });
     const value = setup.copy ?? setup.code?.join(" ");
     if (!value) return say(setup.done);
+    const from = view.current;
+    const tell = (text: string) => view.current === from && say(text);
     try {
       await navigator.clipboard.writeText(value);
-      say(setup.done);
+      tell(setup.done);
     } catch {
-      say("Copy failed");
+      tell("Copy failed");
     }
   };
   // The button keeps its width while it says what it did.
@@ -351,12 +356,10 @@ export default function AgentSetup({
   onEvent: NonNullable<Onboarding["onAgentSetup"]>;
 }) {
   const question = useThread(({ messages }) => guestQuestion(messages));
-  const content = useRef<HTMLDivElement>(null);
   const opener = useRef<Element | null>(null);
   return (
     <Sheet open={open} onOpenChange={(next) => !next && onClose()}>
       <SheetContent
-        ref={content}
         side="bottom"
         showCloseButton={false}
         aria-describedby={undefined}
@@ -365,8 +368,9 @@ export default function AgentSetup({
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           opener.current = document.activeElement;
-          content.current
-            ?.querySelector<HTMLElement>('[role="tab"][tabindex="0"]')
+          // The event's target is the drawer. SheetContent takes no ref in React 18.
+          (event.target as HTMLElement)
+            .querySelector<HTMLElement>('[role="tab"][tabindex="0"]')
             ?.focus({ preventScroll: true });
         }}
         onCloseAutoFocus={(event) => {

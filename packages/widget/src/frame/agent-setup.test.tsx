@@ -4,6 +4,7 @@ import {
   type ThreadMessageLike,
 } from "@assistant-ui/react";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -144,4 +145,15 @@ it("works without a question, and says when nothing was copied", async () => {
   await waitFor(() =>
     expect(drawer.getByRole("status")).toHaveTextContent("Copy failed"),
   );
+});
+
+it("says nothing about a copy once the guest has moved on", async () => {
+  const { drawer } = await open("Is BTC crowded?");
+  let finish = () => {};
+  writeText.mockReturnValueOnce(new Promise<void>((done) => (finish = done)));
+  fireEvent.click(drawer.getByRole("tab", { name: "Hermes" }));
+  fireEvent.click(drawer.getByRole("button", { name: "Copy command" }));
+  fireEvent.click(drawer.getByRole("radio", { name: "Skill" }));
+  await act(async () => finish());
+  expect(drawer.getByRole("status")).toBeEmptyDOMElement();
 });
