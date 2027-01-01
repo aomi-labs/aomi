@@ -474,7 +474,8 @@ Portal's fixed questions after each story (`QUESTIONS` in
 headline but no figure or source, and a tap sends only the question. A new
 batch arrives by itself when the old one ends. It waits until the visitor has stopped turning the
 dial. A card the visitor turned to or opened stays in front while the new list
-still holds it. Otherwise the first story does. A card links to its story. The panel also lists editable starters for
+still holds it. Otherwise the first story does. A card links to its story. Beside the top, a
+headline takes three lines at most, ends at a whole word and keeps its figure. The panel also lists editable starters for
 perpetuals, prediction markets, lending and spot. While stories load or after they
 fail, the dial holds the fixed questions alone, with a short line on how
 the stories are doing and “Try again” once they have failed. A host without

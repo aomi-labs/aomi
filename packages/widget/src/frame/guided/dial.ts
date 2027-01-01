@@ -71,12 +71,26 @@ function rings({ context, pearl, rem }: View, shown: number) {
   }
 }
 
+/** A headline beside the top one has three lines at most, so its figure always
+ * has room. A longer one ends at a whole word. */
+export function clampHeadline(line: HTMLElement) {
+  const full = line.dataset.full ?? "";
+  const most = 3.5 * parseFloat(getComputedStyle(line).lineHeight);
+  const words = full.split(" ");
+  line.textContent = full;
+  while (line.offsetHeight > most && words.length > 1) {
+    words.pop();
+    line.textContent = `${words.join(" ").replace(/[^\p{L}\p{N}%)”’]+$/u, "")}…`;
+  }
+}
+
 /** Wrapped words leave a box wider than they are. Each one hugs its words. */
 function hug(cards: ArrayLike<Element>) {
   const range = document.createRange();
   for (const card of Array.from(cards)) {
     const words = card.lastElementChild as HTMLElement;
     words.style.width = "";
+    clampHeadline(words.firstElementChild as HTMLElement);
     const widths = Array.from(words.children, (line) => {
       range.selectNodeContents(line);
       return range.getBoundingClientRect().width;
