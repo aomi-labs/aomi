@@ -1150,6 +1150,131 @@ describe("discarded staged transactions", () => {
     ).toEqual(["turn-1:evm:1"]);
   });
 
+  describe("steps a flash loan takes in", () => {
+    const names = (events: Event[], commits: CommitView[] = []) =>
+      selectActivity(events, [], commits).transactions.map(
+        ({ label, commit }) => [label, commit?.state],
+      );
+    const call = (sequence: number, id: number, label: string, more = {}) =>
+      tool(sequence, "evm_stage_tx", {
+        ...tx,
+        label,
+        pending_tx_id: id,
+        current_lifecycle: "queued",
+        step: `call:${id}`,
+        steps: [`call:${id}`],
+        ...more,
+      });
+
+    it("are not steps of their own on EVM, before and after it is confirmed", () => {
+      const events = [
+        call(1, 1, "Approve USDC"),
+        call(2, 2, "Supply cbBTC"),
+        call(3, 3, "Send 1 USDC"),
+        call(4, 4, "Flash loan", { consumed: ["call:1", "call:2"] }),
+      ];
+      // What nothing took in and nothing sent still shows.
+      expect(names(events)).toEqual([
+        ["Send 1 USDC", undefined],
+        ["Flash loan", undefined],
+      ]);
+      const sent = durableCommit(4, 0, { state: "confirmed", batch: null });
+      expect(names(events, [sent])).toEqual([
+        ["Send 1 USDC", undefined],
+        ["Flash loan", "confirmed"],
+      ]);
+    });
+
+    it("are not steps of their own on Solana, a whole bundle at a time", () => {
+      const ix = (sequence: number, ids: number[], label: string, more = {}) =>
+        tool(sequence, "svm_stage_ix", {
+          ix_ids: ids,
+          steps: ids.map((id) => `ix:${id}`),
+          instructions: ids.map((id) => ({
+            pending_ix_id: id,
+            cluster: "mainnet",
+            label,
+            current_lifecycle: "queued",
+          })),
+          ...more,
+        });
+      expect(
+        names([
+          // The same number on another chain is another step.
+          call(1, 1, "Approve USDC"),
+          ix(2, [1, 2], "Swap"),
+          ix(3, [3], "Send SOL"),
+          ix(4, [4, 5], "Flash loan", { consumed: ["ix:1", "ix:2"] }),
+        ]),
+      ).toEqual([
+        ["Approve USDC", undefined],
+        ["Send SOL", undefined],
+        ["Flash loan", undefined],
+      ]);
+    });
+
+    // The events of two real chats: a package prepares the swap and the loan,
+    // a program stages what is between them.
+    const entry = (id: number, kind: string, label: string, more = {}) => ({
+      pending_tx_id: id,
+      step: `call:${id}`,
+      kind,
+      label,
+      chain_id: 8453,
+      chain_kind: "evm",
+      current_lifecycle: "queued",
+      ...more,
+    });
+    const prepared = (sequence: number, name: string, staged: unknown[]) =>
+      tool(sequence, name, { staged });
+    const attempt = (sequence: number, first: number) => [
+      prepared(sequence, "swap_prepare", [
+        entry(first, "erc20_approve", "Approve USDC for swap"),
+        entry(first + 1, "swap", "Swap 100 USDC to WETH"),
+      ]),
+      prepared(sequence + 1, "run_code", [
+        entry(first + 2, "erc20_approve", "Approve WETH for Aave"),
+        entry(first + 3, "contract_call", "Supply WETH to Aave"),
+        entry(first + 4, "contract_call", "Borrow USDC from Aave"),
+      ]),
+      prepared(sequence + 2, "flash_flash_loan", [
+        entry(first + 5, "flash_loan", "Flash loan from Morpho", {
+          consumed: [0, 1, 2, 3, 4].map((index) => `call:${first + index}`),
+        }),
+      ]),
+    ];
+
+    it("leave one card for a loan that packages and a program staged", () => {
+      const sent = durableCommit(6, 0, { state: "confirmed", batch: null });
+      expect(names(attempt(1, 1), [sent])).toEqual([
+        ["Flash loan from Morpho", "confirmed"],
+      ]);
+    });
+
+    it("do not come back when the loan is given up for a better one", () => {
+      const events = [
+        ...attempt(1, 1),
+        tool(4, "evm_discard_tx", { discarded: [6], discarded_count: 1 }),
+        ...attempt(5, 7),
+      ];
+      const sent = durableCommit(12, 0, { state: "confirmed", batch: null });
+      expect(names(events)).toEqual([["Flash loan from Morpho", undefined]]);
+      expect(names(events, [sent])).toEqual([
+        ["Flash loan from Morpho", "confirmed"],
+      ]);
+    });
+
+    it("stay when staging the loan failed", () => {
+      const failed = tool(2, "evm_stage_tx", {
+        error: "staged id 1 changed",
+        consumed: ["call:1"],
+      });
+      expect(names([call(1, 1, "Approve USDC"), failed])).toEqual([
+        ["Approve USDC", undefined],
+      ]);
+    });
+  });
+
   it("keeps drafts for failed or incomplete discards and ignores lookalike tools", () => {
     for (const [name, result] of [
       ["evm_discard_tx", { is_error: true, discarded: [1] }],
