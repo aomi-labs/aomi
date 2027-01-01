@@ -647,3 +647,46 @@ test("uses an own server, and only that one", async () => {
   assert.deepEqual(blocked, ["blocked", "blocked", "blocked"]);
   assert(!asked.includes("example.com") && !asked.includes(BASE));
 });
+
+/** A token that says it has a million units, and answers "no" to a transfer. */
+const REFUSES =
+  "0x60003560e01c" +
+  "8063313ce56714602e57" +
+  "806370a0823114603957" +
+  "806395d89b4114604657" +
+  "600060005260206000f3" +
+  "5b600660005260206000f3" +
+  "5b620f424060005260206000f3" +
+  "5b6020600052600360205262" +
+  "4e4f54" +
+  "60e81b60405260606000f3";
+
+test("says that money left only when the balance went down", async () => {
+  const its = await protectedWallet();
+  const token = "0x00000000000000000000000000000000000f0f0f";
+  await ask("anvil_setCode", token, REFUSES);
+  const { me } = await visit(its);
+  await me.openFile({ ...its.file, tokens: [{ chain: 8453, address: token }] });
+  await me.row("NOT").first().getByRole("button").click();
+  await me.next("Continue");
+  await me.next("Sign");
+  await me.next("Send");
+  assert.equal(
+    await me.status(),
+    "Check the balance, the token did not confirm it.",
+  );
+});
+
+test("doesn't run inside another page", async () => {
+  const page = await at.browser.newPage();
+  await page.goto("about:blank");
+  await page.setContent(`<iframe src="${at.url}"></iframe>`);
+  const inside = page.frameLocator("iframe");
+  await inside.locator("body", { hasText: "in its own tab" }).waitFor();
+  assert.equal(
+    await inside.locator("body").innerText(),
+    "Open this page in its own tab.",
+  );
+  assert.equal(await inside.locator("button").count(), 0);
+  await page.close();
+});

@@ -203,7 +203,7 @@ const speaks = ({ account, address, key }, role = 1) =>
   ]);
 
 const servers =
-  ({ lists = true, down = false, start } = {}) =>
+  ({ lists = true, down = false, start, changes } = {}) =>
   async (host, method, params) => {
     assert.equal(host, SOLANA);
     if (typeof down === "function" ? down() : down) return undefined;
@@ -216,7 +216,8 @@ const servers =
       return { error: { code: -32602, message: "Request blocked" } };
     }
     try {
-      return { result: await ask(method, ...params) };
+      const result = await ask(method, ...params);
+      return { result: changes?.(method, result) ?? result };
     } catch (error) {
       return { error: { code: 3, message: error.message } };
     }
@@ -416,4 +417,27 @@ test("doesn't sign without SOL for the fee", async () => {
   await me.next("Sign and send");
   assert.equal(await me.status(), "Phantom needs some SOL for the fee.");
   assert.equal(app.signed, 0);
+});
+
+test("calls no program that a server made up", async () => {
+  const wallet = await protectedWallet();
+  for (const lists of [true, false]) {
+    let named = 0;
+    const { me, app } = await visit(wallet, {
+      lists,
+      changes: (method, result) => {
+        for (const entry of [result?.value].flat()) {
+          const account = entry?.account ?? entry;
+          if (account?.data?.parsed?.info?.mint !== USDC) continue;
+          account.owner = MEMO;
+          named++;
+        }
+      },
+    });
+    await me.add(wallet.account);
+    assert(named > 0, "the server named another program");
+    assert.match(await me.row("SOL").innerText(), /Take out/);
+    assert.equal(await me.row("USDC").count(), 0);
+    assert.equal(app.signed, 0);
+  }
 });

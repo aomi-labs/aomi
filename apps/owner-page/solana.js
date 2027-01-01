@@ -176,7 +176,8 @@ async function readSolana(account, owner, commitment) {
   );
   if (!full) return { state: "foreign" };
   const others = roles.filter(
-    (role) => role.key !== owner && !same(role.says, NOTHING),
+    (role) =>
+      role.key !== owner && role.id !== full.id && !same(role.says, NOTHING),
   );
   return {
     state: "ours",
@@ -232,11 +233,22 @@ async function readSolanaTokens(address, known) {
     if (info?.owner !== address || !info.tokenAmount) return [];
     const { amount, decimals } = info.tokenAmount;
     const program = account.owner;
+    // The wallet will call it, so a server can't name one of its own.
+    if (!TOKENS.includes(program)) return [];
     return [
       { place, program, token: info.mint, amount: BigInt(amount), decimals },
     ];
   });
   return { tokens, all };
+}
+
+/** How much of one holding `address` has now. */
+async function readHeld(address, { token, place }) {
+  if (!token) return (await readSol(address)).amount;
+  const [account] = await accounts([place], "jsonParsed");
+  const { amount } = account?.data?.parsed?.info?.tokenAmount ?? {};
+  if (!amount) throw new Problem("Solana gave no balance.");
+  return BigInt(amount);
 }
 
 // ------------------------------------------------------------ what gets signed
@@ -289,6 +301,9 @@ async function solanaPayment(wallet, owner, { held, to, amount }) {
   if (!held.token) {
     const data = join([2, 0, 0, 0], little(amount, 8));
     return [pays(SYSTEM, [signer(from), writes(to)], data)];
+  }
+  if (!TOKENS.includes(held.program)) {
+    throw new Problem("That is no token program.");
   }
   const place = await tokenAccount(to, held.token, held.program);
   return [

@@ -6,6 +6,12 @@
 // says that the connected owner owns it. Everything that gets signed is built
 // in evm.js and solana.js, from what was read there and what was typed here.
 
+// Inside another page, that one could draw over what is signed here.
+if (window.top !== window) {
+  document.body.textContent = "Open this page in its own tab.";
+  throw new Error("This page doesn't run in a frame.");
+}
+
 const byId = (id) => document.getElementById(id);
 const short = (address) => `${address.slice(0, 6)}…${address.slice(-4)}`;
 const names = (some) => [...new Set(some)].join(", ");
@@ -460,9 +466,9 @@ function form(title, fields, label, go) {
 
 /**
  * Steps the owner presses one by one. None starts by itself, and one that
- * failed can be pressed again.
+ * failed can be pressed again. The last one may say how it ended.
  */
-function openSteps(title, lines, steps, done) {
+function openSteps(title, lines, steps, done = "") {
   const items = steps.map(({ words }) => put("li", "", words));
   const answer = put("p", "");
   answer.setAttribute("role", "status");
@@ -475,7 +481,7 @@ function openSteps(title, lines, steps, done) {
       answer.className = "quiet";
       answer.textContent = steps[at].waits;
       try {
-        await steps[at].run();
+        done = (await steps[at].run()) ?? done;
         items[at].className = "done";
         at++;
         moved = true;
@@ -587,42 +593,61 @@ function confirmTakeOut(held, amount, to) {
     ["From", addressText(address, true)],
     ["To", put("span", "", addressText(to, true), ` ${own}`)],
   ];
-  const done = `${what} left the wallet.`;
   const waits = `Look at ${owner.name}.`;
   if (chain === SOLANA) {
-    const run = async () =>
+    const run = leaving(held, amount, what, async () =>
       sendSolana(
         owner,
         await solanaPayment(wallet, owner.address, { held, to, amount }),
-      );
-    const words = `Sign and send with SOL of ${owner.name}`;
-    openSteps(
-      "Check and sign",
-      lines,
-      [{ words, label: "Sign and send", waits, run }],
-      done,
+      ),
     );
+    const words = `Sign and send with SOL of ${owner.name}`;
+    const step = { words, label: "Sign and send", waits, run };
+    openSteps("Check and sign", lines, [step]);
     return;
   }
   let signed;
-  openSteps(
-    "Check and sign",
-    lines,
-    [
-      {
-        words: `Sign that ${what} leave the wallet`,
-        label: "Sign",
-        waits,
-        run: async () => {
-          await checkFee(chain, owner);
-          const calls = [payment({ token, to, amount })];
-          signed = [await signEvm(chain, owner, address, calls)];
-        },
+  const send = sendStep(chain, owner, () => signed);
+  openSteps("Check and sign", lines, [
+    {
+      words: `Sign that ${what} leave the wallet`,
+      label: "Sign",
+      waits,
+      run: async () => {
+        await checkFee(chain, owner);
+        const calls = [payment({ token, to, amount })];
+        signed = [await signEvm(chain, owner, address, calls)];
       },
-      sendStep(chain, owner, () => signed),
-    ],
-    done,
-  );
+    },
+    { ...send, run: leaving(held, amount, what, send.run) },
+  ]);
+}
+
+/**
+ * Runs `run`, and says that it left only when the balance says so: a token can
+ * answer "no" while the operation around it still counts as done.
+ */
+function leaving(held, amount, what, run) {
+  const { chain, address } = held.wallet;
+  const balance = () =>
+    chain === SOLANA
+      ? readHeld(address, held)
+      : readBalance(chain, address, held.token);
+  return async () => {
+    const before = await balance();
+    await run();
+    // A token with interest grows a little meanwhile.
+    const grown = before / 1_000_000n + 2n;
+    // A public server can be a block behind.
+    for (let tries = 0; tries < 10; tries++) {
+      const now = await balance().catch(() => before);
+      if (now < before && before - now + grown >= amount) {
+        return `${what} left the wallet.`;
+      }
+      await pause(1500);
+    }
+    return "Check the balance, the token did not confirm it.";
+  };
 }
 
 const sendStep = (chain, owner, signed, after = async () => undefined) => ({

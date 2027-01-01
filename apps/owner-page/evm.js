@@ -203,6 +203,8 @@ async function operation(chain, wallet, calls) {
     ENTRY_POINT,
     CALL.getNonce + values(word(wallet), word(0)),
   );
+  // The low 64 bits count; the rest is a row of its own that never ends here.
+  if (nonce >> 64n) throw new Problem(`${chain.name} gave a wrong number.`);
   const [check, run] = [300_000n, gas + gas / 2n + 50_000n];
   return {
     sender: wallet,
