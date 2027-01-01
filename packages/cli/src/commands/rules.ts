@@ -103,13 +103,14 @@ export function protectionLines(protection: Shown, url: string): string[] {
 /** Who checks a line, once protection is on somewhere. */
 const checkedBy = (
   { on_chain, waiting }: { on_chain: string[]; waiting: string[] },
+  unread: string[],
   all = "on chain",
-) =>
-  waiting.length
-    ? `sign for ${chainsOf(waiting)}`
-    : on_chain.length
-      ? all
-      : "Aomi only";
+) => {
+  const lost = on_chain.filter((chain) => unread.includes(chain));
+  if (waiting.length) return `sign for ${chainsOf(waiting)}`;
+  if (lost.length) return `can't check ${chainsOf(lost)}`;
+  return on_chain.length ? all : "Aomi only";
+};
 
 /** Every place with what runs there, its limits and what they used. */
 export function rulesLines(
@@ -119,6 +120,9 @@ export function rulesLines(
 ): string[] {
   const { everywhere, apps, addresses, other_apps } = rules.coverage;
   const on = protectedOn(protection);
+  const unread = chainsIn(protection, (state) => state === "unread").map(
+    ({ chain }) => chain,
+  );
   const shown =
     chainsIn(protection, (state) => state !== "off" && state !== "unread")
       .length > 0;
@@ -131,11 +135,11 @@ export function rulesLines(
     each?: string,
   ) => {
     const lines = [
-      ...(access ? [[access, "", by ? checkedBy(by) : ""]] : []),
+      ...(access ? [[access, "", by ? checkedBy(by, unread) : ""]] : []),
       ...limits.map((limit) => [
         limit.text,
         limit.used ? `${limit.used} used` : "",
-        checkedBy(limit, each),
+        checkedBy(limit, unread, each),
       ]),
     ];
     lines.forEach((line, at) =>

@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext } from "react";
+import type { AomiProtectionChain } from "@aomi-labs/client";
 import type { ProtectionFlow } from "./use-protection-flow";
 import { openChains, protectedChains } from "./protection-model";
 
@@ -12,6 +13,8 @@ export type Protected = {
   chains: readonly string[];
   /** Not on yet: a signature is missing, or the chain has not said so. */
   waiting: readonly string[];
+  /** Couldn't be read right now: nothing is said to be checked there. */
+  unread: readonly string[];
   /** On everywhere it can be. */
   everywhere: boolean;
   /** It is off and can be turned on. */
@@ -21,6 +24,7 @@ const NONE: Protected = {
   shown: false,
   chains: [],
   waiting: [],
+  unread: [],
   everywhere: false,
 };
 
@@ -33,12 +37,15 @@ export function protectedBy(
 ): Protected {
   if (!protection || !standing) return NONE;
   const more = openChains(protection);
+  const which = (is: AomiProtectionChain["state"]) =>
+    protection.chains
+      .filter(({ state }) => state === is)
+      .map(({ chain }) => chain);
   return {
     shown: protection.chains.some(({ state }) => state !== "off"),
     chains: protectedChains(protection),
-    waiting: protection.chains
-      .filter(({ state }) => state === "waiting")
-      .map(({ chain }) => chain),
+    waiting: which("waiting"),
+    unread: which("unread"),
     everywhere: !more.length,
     turnOn:
       standing.is === "off" && more.length && !readOnly

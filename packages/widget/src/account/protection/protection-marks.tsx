@@ -10,6 +10,7 @@ import {
 import { MarkStack } from "@/icons/mark-stack";
 import { cn } from "@/lib/cn";
 import { ChainMark } from "@/account/rules/rule-marks";
+import { useProtected } from "./protection-context";
 
 const SHIELDS = {
   on: [ShieldCheckIcon, "text-aomi-fg"],
@@ -68,6 +69,12 @@ export const NeedsSigning = ({ chains }: { chains: readonly string[] }) => (
     <span className="truncate">Sign {chainsShort(chains)}</span>
   </span>
 );
+const CantCheck = ({ chains }: { chains: readonly string[] }) => (
+  <span className={cn(tag, "text-aomi-warning-ink")}>
+    <Shield is="act" />
+    <span className="truncate">Can’t check {chainsShort(chains)}</span>
+  </span>
+);
 /** `Base`, `3 chains`. */
 export const chainsShort = (chains: readonly string[]) =>
   chains.length === 1 ? tokenChainLabel(chains[0]!) : `${chains.length} chains`;
@@ -79,6 +86,19 @@ export type Cover = {
   /** Access only: where the owner signs each time. */
   you_sign?: readonly string[];
 };
+
+/** The chains a line names, by what is known: a chain that can't be read right
+ * now never keeps its shield. */
+function useHeld({ on_chain, you_sign = [], waiting }: Cover) {
+  const { unread } = useProtected();
+  const named = [...new Set([...on_chain, ...you_sign])].filter(
+    (chain) => !waiting.includes(chain),
+  );
+  return {
+    on: named.filter((chain) => !unread.includes(chain)),
+    lost: named.filter((chain) => unread.includes(chain)),
+  };
+}
 
 /**
  * Who checks a line: a shield where the chain does, "Sign Base" where the
@@ -92,37 +112,37 @@ export function Held({
   className?: string;
 }) {
   const { waiting } = cover;
-  const held = [...new Set([...cover.on_chain, ...(cover.you_sign ?? [])])];
-  const on = held.filter((chain) => !waiting.includes(chain));
+  const { on, lost } = useHeld(cover);
+  const part = waiting.length + lost.length > 0;
   return (
     <span
-      data-held={waiting.length ? "sign" : on.length ? "chain" : "aomi"}
+      data-held={part ? "sign" : on.length ? "chain" : "aomi"}
       className={cn("flex min-w-0 items-center gap-2", className)}
     >
       {on.length ? (
         // Beside a missing signature it names the chain that has it.
-        <OnChain>{waiting.length ? chainsShort(on) : undefined}</OnChain>
+        <OnChain>{part ? chainsShort(on) : undefined}</OnChain>
       ) : null}
       {waiting.length ? <NeedsSigning chains={waiting} /> : null}
-      {on.length || waiting.length ? null : (
-        <span className="truncate">Aomi only</span>
-      )}
+      {lost.length ? <CantCheck chains={lost} /> : null}
+      {on.length || part ? null : <span className="truncate">Aomi only</span>}
     </span>
   );
 }
 
 /** The same under a limit that counts on each chain by itself. */
 export function HeldEach({ cover: { on_chain, waiting } }: { cover: Cover }) {
-  const on = on_chain.filter((chain) => !waiting.includes(chain));
+  const { on, lost } = useHeld({ on_chain, waiting });
   if (!on.length) return <Held cover={{ on_chain, waiting }} />;
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-x-2">
       <OnChain>
-        {on.length > 1 && !waiting.length
+        {on.length > 1 && !waiting.length && !lost.length
           ? "On each chain"
           : `On ${chainsShort(on)}`}
       </OnChain>
       {waiting.length ? <NeedsSigning chains={waiting} /> : null}
+      {lost.length ? <CantCheck chains={lost} /> : null}
     </span>
   );
 }

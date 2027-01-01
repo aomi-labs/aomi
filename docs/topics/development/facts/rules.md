@@ -88,7 +88,8 @@ Portal (`OWNER_SIGNATURE`) prepares and submits. A CLI session gets 403
 
 - A chain is called protected only when its `state` is `on`, which the server
   says after reading it from the chain. A signed step reads "Waiting for Base",
-  and the page reads again until it is live.
+  and the page reads again until it is live. A chain that can't be read right now
+  has no shield on any line: they read "Can't check Base".
 - `usePayloadSigner` signs exactly the payload it got. An EVM wallet is on the
   payload's chain first, and typed data that names no chain or another one is
   refused; a Solana transaction is signed and not sent.

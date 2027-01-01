@@ -2360,6 +2360,20 @@ describe("aomi rules", () => {
       text: "",
     });
 
+    it("says a chain that can't be read checks nothing", async () => {
+      routes[paths.rules] = covered;
+      routes[paths.protection] = protection({
+        chains: [
+          chain(BASE_ID, "unread", "Can't check Base right now"),
+          chain(SOLANA_ID, "on"),
+        ],
+      });
+      const { stdout } = await rules();
+      expect(stdout).toContain("Trading · protected on Solana");
+      expect(stdout).toMatch(/Everywhere .* can't check Base\n/);
+      expect(stdout).not.toMatch(/ on chain\n/);
+    });
+
     it("says where it is on, and who checks each line", async () => {
       routes[paths.rules] = covered;
       routes[paths.protection] = protection();

@@ -487,7 +487,9 @@ describe("a protected wallet", () => {
     const everywhere = await screen.findByRole("region", {
       name: "Everywhere",
     });
-    await waitFor(() => expect(everywhere).toHaveTextContent("On each chain"));
+    await waitFor(() =>
+      expect(everywhere).toHaveTextContent("On BaseCan’t check Arbitrum"),
+    );
     fireEvent.click(within(everywhere).getByRole("button", { name: /USDC/ }));
     const chains = await screen.findByRole("region", { name: "On each chain" });
     expect(chains).toHaveTextContent("Base60 of 200");
@@ -592,6 +594,11 @@ describe("a protected wallet", () => {
       expect(top).toHaveTextContent("Can't check Base right now"),
     );
     expect(screen.queryByText(/protection is off/)).toBeNull();
+    // Nor does any rule keep its shield meanwhile.
+    expect(
+      await screen.findByRole("button", { name: /Aave/ }),
+    ).toHaveTextContent("Can’t check Base");
+    expect(document.querySelector('[data-shield="on"]')).toBeNull();
     protection.seed({ unread: [] });
     fireEvent.click(within(top).getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(top).toHaveTextContent("Protected by"));

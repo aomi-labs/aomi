@@ -387,7 +387,7 @@ function RuleSections({
   const limits = everywhereLimits(rules);
   const apps = entryViews(rules, "app");
   const everywhere = limits.length > 0;
-  const { chains, waiting, everywhere: all } = useProtected();
+  const { chains, waiting, unread, everywhere: all } = useProtected();
   const add = (target: RuleTarget) =>
     readOnly ? undefined : () => onOpen(target);
   const rows = (kind: EntryView["kind"], first: number, label: string) => (
@@ -515,7 +515,7 @@ function RuleSections({
                   ? "You sign"
                   : `You sign on ${chainWords(chains)}`
             }
-            held={{ on_chain: chains, waiting }}
+            held={{ on_chain: [...chains, ...unread], waiting }}
           />
           {rows("address", 3, "Addresses")}
         </div>
