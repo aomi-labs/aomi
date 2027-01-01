@@ -7,7 +7,7 @@ import {
   shortAddress,
   tokenChainLabel,
 } from "@aomi-labs/client";
-import { formatUsd } from "@aomi-labs/client/trace";
+import { formatUsd, type PortfolioWalletInfo } from "@aomi-labs/client/trace";
 import { cn } from "@/lib/cn";
 import {
   ago,
@@ -49,6 +49,7 @@ import {
   onTestnet,
   signedUsd,
   tokenGroups,
+  tokenHistory,
   walletGroup,
   type TokenGroup,
 } from "./model";
@@ -59,6 +60,7 @@ import {
   TokenMark,
   WalletLabel,
 } from "./parts";
+import { SheetHistory } from "./sheet-history";
 
 /** The request each button writes before the token's tag. */
 const VERBS = ["Swap", "Send", "Bridge"] as const;
@@ -348,7 +350,10 @@ export function TokenSheet({
   total,
   balancesAt,
   history,
+  wallets,
+  chain,
   onAsk,
+  onSeeAll,
   onClose,
 }: {
   group: TokenGroup;
@@ -356,7 +361,12 @@ export function TokenSheet({
   total: number | null;
   balancesAt: number | null;
   history: LoadHistory;
+  /** The wallets and the one network in view, for its transactions. */
+  wallets: readonly PortfolioWalletInfo[];
+  chain?: string;
   onAsk: (group: TokenGroup, text?: string, walletId?: string) => void;
+  /** Opens the History tab on a search, for one wallet when one is picked. */
+  onSeeAll: (search: string, walletId?: string) => void;
   onClose: () => void;
 }) {
   const [picked, setPicked] = useState<string>();
@@ -386,6 +396,23 @@ export function TokenSheet({
     all.usd !== null && total && total > 0 && !onTestnet(all)
       ? all.usd / total
       : null;
+  const scope = tokenHistory(all, chain);
+  const details = (
+    <DetailSection title="Details">
+      <div className="divide-aomi-border-soft divide-y tabular-nums">
+        {share !== null && share <= 1 && (
+          <Fact label="Share of portfolio">{formatPercent(share)}</Fact>
+        )}
+        {price && (
+          <Fact label="Price source">
+            <PriceSource source={price.source} />
+          </Fact>
+        )}
+        {observed != null && <Fact label="Updated">{ago(observed)}</Fact>}
+        <Contracts group={all} />
+      </div>
+    </DetailSection>
+  );
   return (
     <DetailSheet
       kind="token"
@@ -398,6 +425,7 @@ export function TokenSheet({
       }
       title={all.symbol}
       description={all.name && all.name !== all.symbol ? all.name : "Token"}
+      details={scope && details}
       picked={picked}
       onClose={onClose}
       onAsk={
@@ -429,22 +457,22 @@ export function TokenSheet({
                 picked={picked}
               />
             </DetailSection>
-            <DetailSection title="Details">
-              <div className="divide-aomi-border-soft divide-y tabular-nums">
-                {share !== null && share <= 1 && (
-                  <Fact label="Share of portfolio">{formatPercent(share)}</Fact>
-                )}
-                {price && (
-                  <Fact label="Price source">
-                    <PriceSource source={price.source} />
-                  </Fact>
-                )}
-                {observed != null && (
-                  <Fact label="Updated">{ago(observed)}</Fact>
-                )}
-                <Contracts group={all} />
-              </div>
-            </DetailSection>
+            {scope ? (
+              <SheetHistory
+                scope={scope}
+                wallets={wallets}
+                picked={picked}
+                sole={
+                  all.wallets.length === 1
+                    ? all.wallets[0]!.wallet.id
+                    : undefined
+                }
+                onSeeAll={() => onSeeAll(scope.search, picked)}
+                onClose={onClose}
+              />
+            ) : (
+              details
+            )}
           </>
         }
       >

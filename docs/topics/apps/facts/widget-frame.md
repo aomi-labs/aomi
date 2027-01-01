@@ -204,6 +204,19 @@ React chat widget and for first-party host composition.
   hides its row, tile or chart. Wallets and chains appear only where the
   asset is held, with a share bar only for several. Shares use listed dollar
   values and are omitted for missing prices, negative balances or a zero total.
+  The facts (price source, contracts, when it was read) open from the info
+  button beside Close. Rows that open something have no hover fill: the arrow
+  moves. The picked wallet has a check, the others and their shares go quiet.
+- The second column ends with the History of that token or position, from the
+  same read as the History tab. It scrolls in the room that is left and follows
+  the picked wallet. A row opens the transaction sheet on top; "See all" opens
+  the History tab searching for the token's ticker or the position's app. The
+  filter is the ticker for a listed token and the contract for an unlisted one;
+  for a position, the app and chain for lending, the share token for a vault,
+  receipt, stake or pool share, else the contract. Ranges share one contract,
+  so one range lists what moved its own NFT or only its two tokens: two ranges
+  of one pair show each other's. Trades and everything on an exchange have no
+  history; their facts stay in the column.
 - An exchange is one more chain (`service:<publisher>:<package>:<network>`)
   in the same lists, filters and sheets, shown only when a wallet holds
   something there. Its USDC joins the USDC held elsewhere and its trades are

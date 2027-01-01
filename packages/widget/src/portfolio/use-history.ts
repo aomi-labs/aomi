@@ -17,6 +17,12 @@ export type HistoryFilter = {
   /** CAIP-2, or every network. */
   chain?: string;
   kind?: WalletTransactionKind;
+  /** A package. */
+  app?: string;
+  /** A contract or a ticker. */
+  token?: string;
+  /** The contract called, the spender approved or the other side. */
+  address?: string;
   q?: string;
   aomi?: boolean;
 };
@@ -67,10 +73,22 @@ export function useHistory(filter: HistoryFilter) {
       wallets: filter.wallets,
       ...(filter.chain ? { chain: filter.chain } : {}),
       ...(filter.kind ? { kind: filter.kind } : {}),
+      ...(filter.app ? { app: filter.app } : {}),
+      ...(filter.token ? { token: filter.token } : {}),
+      ...(filter.address ? { address: filter.address } : {}),
       ...(filter.aomi ? { aomi: true } : {}),
       ...(typed.trim() ? { q: typed.trim() } : {}),
     }),
-    [filter.wallets, filter.chain, filter.kind, filter.aomi, typed],
+    [
+      filter.wallets,
+      filter.chain,
+      filter.kind,
+      filter.app,
+      filter.token,
+      filter.address,
+      filter.aomi,
+      typed,
+    ],
   );
   const key = JSON.stringify(query);
   const [pages, setPages] = useState<Pages | null>(null);
