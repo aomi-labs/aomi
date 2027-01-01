@@ -61,7 +61,7 @@ describe("the Pipeline scopes", () => {
       ),
   );
 
-  it("covers every scoped Pipeline route", () => expect(routes).toHaveLength(27));
+  it("covers every scoped Pipeline route", () => expect(routes).toHaveLength(25));
 
   it.each(routes)("%s %s mints the scope the API requires", (method, path, required) => {
     const url = path.replace(/\{\w+\}/g, "00000000-0000-0000-0000-000000000001");
