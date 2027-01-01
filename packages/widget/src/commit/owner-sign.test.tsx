@@ -691,3 +691,43 @@ it("says that only Ask makes a trade within the rules wait", async () => {
   await button("Sign transaction");
   expect(screen.queryByText(why)).toBeNull();
 });
+
+it("says that the Solana wallet signs v1 transactions, and only on Solana", async () => {
+  const phantom = "7YttLkHDoNj9wyDur5pM1ejNaAvT9X4eqaYcHQqtj2G5";
+  kit.identity = {
+    address: rabby.address,
+    chainId: 8453,
+    svmAddress: phantom,
+    svmCapabilities: { canSignV1Transaction: true },
+  } as never;
+  await open();
+  fireEvent.click(await button("Sign transaction"));
+  await waitFor(() => expect(posts.length).toBeGreaterThan(0));
+  expect(posts[0]!.body).toEqual({ version: 2 });
+  handle.close();
+  cleanup();
+
+  posts = [];
+  const chain = "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
+  kit.wallets = [
+    {
+      ...row(phantom, "Phantom"),
+      key: `svm:${phantom}`,
+      family: "svm",
+      address: phantom,
+    },
+  ] as never;
+  held = commit({
+    chain_family: "svm",
+    chain_ref: "mainnet-beta",
+    owner_sign: { signer: phantom, name: null, chain, text: TEXT },
+  });
+  instead = (path) => (path.endsWith("/owner-sign") ? "lost" : undefined);
+  await open();
+  fireEvent.click(await button("Sign transaction"));
+  await waitFor(() => expect(posts.length).toBeGreaterThan(0));
+  expect(posts[0]!.body).toEqual({
+    version: 2,
+    can_sign_v1_transaction: true,
+  });
+});
