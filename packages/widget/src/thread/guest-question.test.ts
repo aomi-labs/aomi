@@ -22,6 +22,7 @@ it("finds the last question a guest asked in their own words", () => {
       user(`${story}\n\n${HELP_REQUEST}`),
       { role: "assistant", content: "Sure." },
       user(CONTINUE_REQUEST),
+      user("Continue"),
     ]),
   ).toBe("Is BTC done?");
   // One line, so a paste never sends half of it.

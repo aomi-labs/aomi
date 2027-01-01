@@ -16,7 +16,8 @@ export function guestQuestion(messages: readonly Message[]) {
     const { role, content } = messages[at]!;
     if (role !== "user") continue;
     const text = content.map((part) => part.text ?? "").join("");
-    if (fixedRequestLabel(text)) continue;
+    // "Continue" resumes a paused turn (ContinueAfterPause in thread.tsx).
+    if (text === "Continue" || fixedRequestLabel(text)) continue;
     const question = text
       .split("\n\n")
       .filter(
