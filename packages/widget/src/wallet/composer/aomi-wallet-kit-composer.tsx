@@ -547,7 +547,7 @@ export function AomiWalletKitComposer({
         sheetChannel?.request({ kind: "connect", key });
         return "connecting";
       },
-      openAddWallet: () => sheetChannel?.request({ kind: "add" }),
+      openAddWallet: (family) => sheetChannel?.request({ kind: "add", family }),
       openVerify: () => sheetChannel?.request({ kind: "verify" }),
       unlinkedWallet:
         account.user && !account.guest

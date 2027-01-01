@@ -16,6 +16,10 @@ import {
 import { useOwnerWallet } from "@/account/protection/use-owner-wallet";
 import { usePayloadSigner } from "@/account/protection/use-payload-signer";
 import { useShellAomi } from "@/account/transport";
+import {
+  refusedSigned,
+  reviewErrorTitle,
+} from "@/sidebar/activity/presentation";
 import { walletKey } from "@/wallet/wallet-utils";
 
 /** A signature takes a moment: one this close to its end is made again. */
@@ -80,6 +84,8 @@ function refusal(error: unknown, chain: string): string {
     case "commit_waits_for_the_one_before":
       return "The one before has to land first.";
   }
+  const refused = refusedSigned(protectionCode(error));
+  if (refused) return refused;
   const why = commitReason(protectionCode(error));
   return why ? `${why} Nothing was sent.` : protectionFailure(error);
 }
@@ -145,7 +151,7 @@ export function useOwnerSign(
         try {
           signed = { commit: id, version, seen, until, result: await ask(now) };
         } catch (caught) {
-          failed = caught instanceof Error ? caught.message : String(caught);
+          failed = reviewErrorTitle(caught);
           return;
         }
         if (signed.result.kind !== "rejected") kept.current = signed;

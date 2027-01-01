@@ -1,11 +1,12 @@
 "use client";
 
 import { createContext, useContext } from "react";
-import { type AomiWalletOption } from "@/wallet/types";
+import type { AomiWalletOption, WalletFamily } from "@/wallet/types";
 
 /** What the kit asks the wallet sheet to show. */
 export type SheetRequest =
-  | { kind: "add" }
+  /** `family`: only wallets that sign there. */
+  | { kind: "add"; family?: WalletFamily }
   | { kind: "verify" }
   | { kind: "switch"; key: string }
   | { kind: "connect"; key: string };

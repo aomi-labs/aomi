@@ -16,7 +16,7 @@ import { Notice } from "@/ui/aomi/notice";
 import { ScrollRows } from "@/ui/aomi/scroll-rows";
 import { OwnerStrip, type PickOwner } from "./owner-strip";
 import { OnChain, Shield } from "./protection-marks";
-import { openChains } from "./protection-model";
+import { knownChains, openChains } from "./protection-model";
 import { ownersOf, ownedFamilies } from "./protection-owners";
 import { RecoveryRow } from "./recovery-row";
 
@@ -57,7 +57,7 @@ export function ManageSheet({
   onOff: () => void;
   onClose: () => void;
 }) {
-  const chains = protection.chains.filter(({ state }) => state !== "off");
+  const chains = knownChains(protection);
   return (
     <>
       <SheetHeader

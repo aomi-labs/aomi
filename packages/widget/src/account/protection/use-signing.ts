@@ -9,6 +9,7 @@ import {
 } from "@aomi-labs/client";
 import type { useShellAomi } from "@/account/transport";
 import { usePayloadSigner } from "./use-payload-signer";
+import { isTooLargeForWallet } from "@/wallet/runtime/svm/signing-errors";
 import {
   currentStep,
   protectionCode,
@@ -25,7 +26,14 @@ type Kept = { plan: string; step: string; result: AomiSignResult };
 /** The wallet could not sign; its own words. */
 class WalletError extends Error {
   constructor(cause: unknown) {
-    super(cause instanceof Error ? cause.message : String(cause), { cause });
+    super(
+      isTooLargeForWallet(cause)
+        ? "This change is too large for this wallet. Change fewer rules at once."
+        : cause instanceof Error
+          ? cause.message
+          : String(cause),
+      { cause },
+    );
   }
 }
 

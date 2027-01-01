@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { shortAddress, type AomiProtectionOwner } from "@aomi-labs/client";
 import { BrandMark } from "@/account/account-management/controls";
 import { Mono } from "@/account/account-management/labels";
@@ -61,6 +62,21 @@ function OwnerSlot({
   const kit = useAomiWalletKit();
   const named = useNamedWallet();
   const { rows, smart } = ownerWallets(kit, family);
+  const pick = (row: WalletRow) =>
+    onPick?.(family, { address: row.address, name: rowTitle(row).title });
+  // Which wallets were there, and active, when one was asked for.
+  const adding = useRef<Map<string, boolean>>(undefined);
+  useEffect(() => {
+    const before = adding.current;
+    const added =
+      before &&
+      rows.find(({ key, active }) =>
+        before.has(key) ? active && !before.get(key) : true,
+      );
+    if (!added) return;
+    adding.current = undefined;
+    pick(added);
+  });
   const tag = familyTag(family);
   const { title, brand } = owner
     ? named(family, owner)
@@ -112,9 +128,9 @@ function OwnerSlot({
         },
       ]}
       onChange={(key) => {
+        adding.current = undefined;
         const row = rows.find((one) => one.key === key);
-        if (row)
-          onPick(family, { address: row.address, name: rowTitle(row).title });
+        if (row) pick(row);
         else if (key === AOMI) onPick(family, null);
       }}
       footer={(close) => (
@@ -131,7 +147,10 @@ function OwnerSlot({
               leading={<PlusIcon />}
               onClick={() => {
                 close();
-                kit.openAddWallet?.();
+                adding.current = new Map(
+                  rows.map(({ key, active }) => [key, active]),
+                );
+                kit.openAddWallet?.(family);
               }}
             />
           ) : null}

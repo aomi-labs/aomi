@@ -91,7 +91,7 @@ export function RulesDetail({ rules }: { rules: AomiCommitRules }) {
       {[...over, ...within].map((check) => (
         <CheckRow
           // A chain counts the same limit once more by itself.
-          key={`${check.limit}:${check.chain ?? ""}`}
+          key={`${check.limit}:${check.chain ?? check.name}`}
           check={check}
           catalog={catalog ?? null}
           reason={reasons.find((one) => isAbout(one, check))?.text}

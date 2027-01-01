@@ -209,6 +209,57 @@ describe("activity projection", () => {
     expect(committed.transactions[0].commit?.state).toBe("confirmed");
   });
 
+  it("shows one card for a swap that was prepared again", () => {
+    // As `swap_prepare` reports it. The agent did not discard the first two.
+    const prepare = (sequence: number, members: number[], what: string) =>
+      tool(sequence, "swap_prepare", {
+        staged: [
+          {
+            pending_ix_ids: members,
+            cluster: "mainnet-beta",
+            description: what,
+            kind: "jupiter_swap",
+            current_lifecycle: "queued",
+            chain_kind: "svm",
+          },
+        ],
+      });
+    const swap = "Swap 120 USDC to PYTH";
+    const commit = (members: string) =>
+      durableCommit(1, 0, {
+        commit_id: members,
+        chain_family: "svm",
+        chain_ref: "mainnet-beta",
+        stage_id: `svm:${members}`,
+        batch: null,
+      });
+    const cards = (events: Event[], commits: CommitView[]) =>
+      selectActivity(events, [], commits).transactions.map((card) => [
+        card.label,
+        card.commit?.commit_id,
+      ]);
+    const events = [
+      prepare(1, [1, 2], swap),
+      prepare(2, [3, 4], "Swap 5 USDC to SOL"),
+      prepare(3, [5, 6], swap),
+      prepare(4, [7, 8], swap),
+    ];
+    // Nothing went to be signed yet, so nothing was replaced.
+    expect(cards(events, [])).toHaveLength(4);
+    expect(cards(events, [commit("7,8")])).toEqual([
+      ["Swap 5 USDC to SOL", undefined],
+      [swap, "7,8"],
+    ]);
+    // Two equal swaps that both went to be signed are two.
+    expect(cards(events, [commit("5,6"), commit("7,8")])).toEqual([
+      ["Swap 5 USDC to SOL", undefined],
+      [swap, "5,6"],
+      [swap, "7,8"],
+    ]);
+    // A draft prepared after the one to sign is new work.
+    expect(cards(events, [commit("1,2")])).toHaveLength(4);
+  });
+
   it("binds an unbatched commit by its own stage id, also a later turn's", () => {
     // As svm_stage_ix reports it; the commit tool's model-facing result names
     // no sources, so the commit's own stage id is the link.
@@ -356,6 +407,28 @@ describe("activity projection", () => {
     if (other.request.type === "execute_evm")
       other.request.transactions = [{ ...tx, to: "0x999" }];
     expect(selectActivity([stage, other]).transactions).toHaveLength(2);
+  });
+  it("shows one card for the same call prepared again with a new quote", () => {
+    const again = (data: string, patch = {}) =>
+      tool(2, "evm_stage_tx", {
+        ...tx,
+        ...patch,
+        data,
+        pending_tx_id: 2,
+        current_lifecycle: "queued",
+      });
+    const first = tool(1, "evm_stage_tx", {
+      ...tx,
+      data: "0xabcdef0100",
+      pending_tx_id: 1,
+      current_lifecycle: "queued",
+    });
+    const count = (event: Event) =>
+      selectActivity([first, event], [], [durableCommit(2, 1)]).transactions
+        .length;
+    expect(count(again("0xabcdef0199"))).toBe(1);
+    expect(count(again("0x1234567899"))).toBe(2);
+    expect(count(again("0xabcdef0199", { to: "0x999" }))).toBe(2);
   });
   it("handles repeated identical transactions one-to-one", () => {
     const batch = action(3);

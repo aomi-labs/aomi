@@ -246,6 +246,46 @@ describe("wallet sheet", () => {
     vi.unstubAllGlobals();
   });
 
+  it("lists only the wallets of the family one is added for, also after going back", async () => {
+    render(
+      <Harness
+        initial={baseKit({
+          accountUser: { id: "acct-1" },
+          connectSolanaWallet: () => new Promise<void>(() => {}),
+        })}
+        open={false}
+      />,
+    );
+    act(() => channel.request({ kind: "add", family: "svm" }));
+    const only = () => {
+      const solana = screen.getByRole("region", { name: "Solana" });
+      expect(within(solana).getAllByRole("button")).toHaveLength(1);
+      expect(screen.queryByRole("region", { name: "EVM networks" })).toBeNull();
+      expect(screen.queryByText("New agent wallet")).toBeNull();
+      expect(screen.queryByText("Privy")).toBeNull();
+      return within(solana).getByRole("button", { name: /Phantom/ });
+    };
+    fireEvent.click(only());
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Use another wallet" }),
+    );
+    only();
+  });
+
+  it("says when this browser has no wallet of that family", () => {
+    render(
+      <Harness
+        initial={baseKit({
+          accountUser: { id: "acct-1" },
+          solanaWallets: [],
+        })}
+        open={false}
+      />,
+    );
+    act(() => channel.request({ kind: "add", family: "svm" }));
+    screen.getByText("No Solana wallet found in this browser.");
+  });
+
   it("never offers an agent wallet when signing in", () => {
     render(<Harness initial={baseKit()} />);
     expect(screen.queryByText("New agent wallet")).toBeNull();

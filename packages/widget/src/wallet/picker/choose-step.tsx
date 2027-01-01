@@ -8,6 +8,7 @@ import { ListGroup } from "@/ui/aomi/list-group";
 import { SectionHeader } from "@/ui/aomi/section-header";
 import { testIds } from "@/test-ids";
 import { useAomiWalletKit } from "@/wallet/context";
+import type { WalletFamily } from "@/wallet/types";
 import { WalletSignInOptionsContext } from "@/wallet/picker/picker-context";
 import { useApprovalAuthority } from "@/commit/approval-authority";
 import { FamilyMark } from "@/icons/family-mark";
@@ -27,11 +28,14 @@ const FAMILIES = [
 /** An agent wallet and social sign-in, then each family's wallets, installed first. */
 export function ChooseStep({
   mode,
+  only,
   error,
   flow,
   purpose,
 }: {
   mode: SheetMode;
+  /** Only wallets that sign there. */
+  only?: WalletFamily;
   error?: string;
   flow: SheetFlow;
   purpose?: SheetPurpose;
@@ -47,14 +51,16 @@ export function ChooseStep({
   );
   // Without host choices, the active provider's own methods (Google, email…).
   const social = (
-    hostOptions.length
-      ? hostOptions.map((option) => ({ ...option, brand: option.id }))
-      : (kit.socialLoginOptions ?? []).map((option) => ({
-          ...option,
-          brand: kit.identity.sessionProvider,
-          connect: () => kit.connectSocial?.(option.id) ?? Promise.resolve(),
-          preload: undefined,
-        }))
+    only
+      ? []
+      : hostOptions.length
+        ? hostOptions.map((option) => ({ ...option, brand: option.id }))
+        : (kit.socialLoginOptions ?? []).map((option) => ({
+            ...option,
+            brand: kit.identity.sessionProvider,
+            connect: () => kit.connectSocial?.(option.id) ?? Promise.resolve(),
+            preload: undefined,
+          }))
   ).filter(
     (option) =>
       mode !== "add" ||
@@ -83,9 +89,12 @@ export function ChooseStep({
   );
   // Adding to a signed-in account can also create a wallet Aomi hosts, from
   // the portal only: an embed on a partner site can't create one.
-  const agent = mode === "add" && !kit.accountGuest && approvalAuthority;
+  const agent =
+    !only && mode === "add" && !kit.accountGuest && approvalAuthority;
   // Phantom has both families, so it is in both lists: the heading says which.
-  const wallets = FAMILIES.map(({ family, title }) => {
+  const families = FAMILIES.filter(({ family }) => !only || family === only);
+  const none = only && !choices.some((choice) => choice.options[only]);
+  const wallets = families.map(({ family, title }) => {
     const rows = choices.filter((choice) => choice.options[family]);
     return rows.length ? (
       <section key={family} aria-label={title} className="flex flex-col gap-2">
@@ -186,6 +195,11 @@ export function ChooseStep({
           </ListGroup>
         ) : null}
         {wallets}
+        {none ? (
+          <Notice tone="neutral">
+            No {only === "svm" ? "Solana" : "EVM"} wallet found in this browser.
+          </Notice>
+        ) : null}
       </div>
     </>
   );

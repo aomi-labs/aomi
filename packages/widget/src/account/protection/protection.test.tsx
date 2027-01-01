@@ -10,7 +10,7 @@ import {
 } from "@testing-library/react";
 import { privateKeyToAccount } from "viem/accounts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AomiWalletRules } from "@aomi-labs/client";
+import { shortAddress, type AomiWalletRules } from "@aomi-labs/client";
 import { ScheduledContext } from "@/scheduled/frame";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
 import { RulesPage } from "@/account/rules/rules-page";
@@ -339,6 +339,51 @@ describe("turning protection on", () => {
     expect(asked[0]!.payload).toMatchObject({ primaryType: "Protection" });
   });
 
+  it("is for the rules the person just saved", async () => {
+    page();
+    await line();
+    const everywhere = await screen.findByRole("region", {
+      name: "Everywhere",
+    });
+    fireEvent.click(within(everywhere).getByRole("button", { name: /USDC/ }));
+    await press("Edit");
+    fireEvent.change(await screen.findByRole("textbox", { name: "Amount" }), {
+      target: { value: "300" },
+    });
+    await press("Save");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(
+      within(await line()).getByRole("button", { name: "Turn on" }),
+    );
+    await screen.findByRole("button", { name: /^Continue · / });
+    expect(screen.queryByText(/The rules changed/)).toBeNull();
+  });
+
+  it("takes a wallet as the owner as soon as it is added", async () => {
+    const [evm, , , solana] = browser.kit.wallets as WalletRow[];
+    const openAddWallet = vi.fn();
+    setKit({ wallets: [evm!], openAddWallet });
+    page();
+    fireEvent.click(
+      within(await line()).getByRole("button", { name: "Turn on" }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /^SVM owner/ }));
+    await press("Add a wallet");
+    expect(openAddWallet).toHaveBeenCalledWith("svm");
+    // Another family's wallet, and one not in the account yet, are no answer.
+    act(() =>
+      setKit({
+        wallets: [evm!, row("evm", second.address, "MetaMask")],
+      }),
+    );
+    act(() =>
+      setKit({ wallets: [evm!, { ...solana!, linked: false } as WalletRow] }),
+    );
+    screen.getByRole("button", { name: "SVM owner: Aomi" });
+    act(() => setKit({ wallets: [evm!, solana!] }));
+    await screen.findByRole("button", { name: "SVM owner: Phantom" });
+  });
+
   it("leaves nothing open when it is closed before the first signature", async () => {
     await setUp();
     await press("Cancel");
@@ -560,6 +605,14 @@ describe("a protected wallet", () => {
     );
   });
 
+  it("says where the other supported apps are always signed", async () => {
+    on([BASE, SOLANA]);
+    page();
+    await line();
+    await press(/Other supported apps/);
+    await screen.findByText("On Base and Solana you always sign.");
+  });
+
   it("changes a limit with one signature a chain", async () => {
     on([BASE, ARBITRUM]);
     page();
@@ -626,6 +679,11 @@ describe("a protected wallet", () => {
     page();
     await press("Manage");
     await press("Turn off");
+    await screen.findByRole("button", { name: "Sign 1 of 2" });
+    // The whole address would push the line's words out of the sheet.
+    const sheet = screen.getByRole("dialog");
+    expect(sheet).toHaveTextContent(`${shortAddress(rabby.address)} → Aomi`);
+    expect(sheet).not.toHaveTextContent(rabby.address);
     await press("Sign 1 of 2");
     await press("Sign 2 of 2");
     await press("Done");
@@ -633,6 +691,23 @@ describe("a protected wallet", () => {
       expect(await line()).toHaveTextContent("On-chain protection is off"),
     );
     expect(asked.map(({ chain }) => chain)).toEqual([8453, "solana"]);
+  });
+
+  it("turns off where it is on while a chain without it doesn’t answer", async () => {
+    on([BASE]);
+    protection.seed({ unread: [ETHEREUM] });
+    page();
+    await press("Manage");
+    const manage = await screen.findByRole("dialog");
+    expect(manage).toHaveTextContent("Protected");
+    expect(manage).not.toHaveTextContent("Ethereum");
+    await press("Turn off");
+    await press("Sign message");
+    await press("Done");
+    const off = sent.filter(({ path }) => path.endsWith("/protection/prepare"));
+    expect(off[0]?.body).toMatchObject({
+      action: { kind: "off", chains: [BASE] },
+    });
   });
 
   it("hands it to another wallet: the new one signs, then the old one", async () => {

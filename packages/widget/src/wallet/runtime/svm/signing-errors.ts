@@ -58,3 +58,9 @@ export async function requestSignature<T>(
     throw signingFailure("wallet", error);
   }
 }
+
+/** A wallet that signs only the older, smaller Solana transactions. Every page
+ * has its own plain words for it. */
+export const NO_V1 = "The connected SVM wallet cannot sign v1 transactions.";
+export const isTooLargeForWallet = (error: unknown) =>
+  error instanceof Error && error.message === NO_V1;

@@ -44,6 +44,7 @@ export function WalletPicker({
       {sheet.step === "choose" ? (
         <ChooseStep
           mode={sheet.mode}
+          only={sheet.only}
           error={sheet.error}
           flow={flow}
           purpose={

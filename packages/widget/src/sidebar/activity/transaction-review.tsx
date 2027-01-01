@@ -1051,7 +1051,7 @@ function ReviewFacts({
       ) : null}
       {asked ? (
         <p className="text-aomi-muted pb-1 pl-9">
-          You chose to be asked every time.
+          Aomi asks you before every trade.
         </p>
       ) : null}
       <Fold open={open && opens} keep>

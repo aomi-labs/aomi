@@ -390,6 +390,31 @@ it("lists each app and each count, the chain's own too", async () => {
   expect(row("Base")).toHaveTextContent("90 / 200 USDC");
 });
 
+it("says in plain words that a trade is too large for the wallet", async () => {
+  kit.signTypedData.mockRejectedValueOnce(
+    new Error("The connected SVM wallet cannot sign v1 transactions."),
+  );
+  await open();
+  fireEvent.click(await button("Sign transaction"));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "This trade is too large for this wallet. Ask Aomi to look for a smaller one.",
+  );
+  expect(screen.queryByText(/v1 transactions/)).toBeNull();
+});
+
+it("says to ask again when the trade would fail by now", async () => {
+  instead = (path) =>
+    path.endsWith("/owner-sign")
+      ? Response.json({ error: "commit_signed_would_fail" }, { status: 422 })
+      : undefined;
+  await open();
+  fireEvent.click(await button("Sign transaction"));
+  expect(
+    await screen.findByText(/would fail now, so nothing was sent/),
+  ).toBeInTheDocument();
+  expect(kit.signTypedData).not.toHaveBeenCalled();
+});
+
 it.each([
   ["no chain", undefined],
   ["an empty chain", null],
@@ -546,7 +571,7 @@ it("offers no tap when only the owner can decide and there is nothing to sign", 
 it("says that only Ask makes a trade within the rules wait", async () => {
   const { rules } = commit();
   const within = { ...rules!, title: "Within your rules", reasons: [] };
-  const why = "You chose to be asked every time.";
+  const why = "Aomi asks you before every trade.";
   held = commit({
     owner_sign: undefined,
     can_approve: true,

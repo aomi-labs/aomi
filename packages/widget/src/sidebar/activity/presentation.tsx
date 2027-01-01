@@ -8,6 +8,7 @@ import {
 } from "@aomi-labs/client";
 import { tokenChainLabel } from "@/lib/format";
 import { groupedExact, shownAmount } from "@aomi-labs/client/trace";
+import { isTooLargeForWallet } from "@/wallet/runtime/svm/signing-errors";
 
 /**
  * Commit Service holds the transaction the wallet sent: it is submitted, or
@@ -316,6 +317,8 @@ export function olderReviewRef(error: unknown): string | undefined {
 /** A failed send or signature as one readable line: a transaction the
  * network refused in its preflight check keeps its reason, not its logs. */
 export function reviewErrorTitle(error: unknown): string {
+  if (isTooLargeForWallet(error))
+    return "This trade is too large for this wallet. Ask Aomi to look for a smaller one.";
   const message =
     error instanceof Error ? error.message : "Action response failed";
   // Ref routes type the code; thread routes leave it in the response body.

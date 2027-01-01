@@ -14,6 +14,7 @@ import { ManageSheet } from "./manage-sheet";
 import type { Owners, PickOwner } from "./owner-strip";
 import {
   familyOf,
+  heldChains,
   isUnsigned,
   ownerKey,
   protectionFailure,
@@ -155,11 +156,9 @@ export function useProtectionFlow({
     // The rules are saved: the chain is behind until it is signed.
     void start({ kind: "rules" }, { title, preview: false });
   const chainsHeld = (family: "evm" | "svm") =>
-    (protection?.chains ?? [])
-      .filter(
-        ({ chain, state }) => state !== "off" && familyOf(chain) === family,
-      )
-      .map(({ chain }) => chain);
+    (protection ? heldChains(protection) : [])
+      .map(({ chain }) => chain)
+      .filter((chain) => familyOf(chain) === family);
   const pickOwner: PickOwner = (family, owner) => {
     const today = protection?.owners[ownerKey(family)];
     if (!owner) {
@@ -211,6 +210,7 @@ export function useProtectionFlow({
         {view.at === "setup" ? (
           <SetupSheet
             protection={protection}
+            revision={Math.max(protection.revision, rules?.revision ?? 0)}
             startChains={view.chains ?? []}
             startOwners={view.owners}
             catalog={catalog}

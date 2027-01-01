@@ -159,13 +159,14 @@ export function useSheetFlow(
   }, [dispatch]);
 
   const open = useCallback(
-    (mode?: SheetMode) => {
+    (mode?: SheetMode, only?: WalletFamily) => {
       start();
       const current = kitRef.current;
       if (mode) {
         dispatch({
           type: "open",
           mode: current.accountUser ? mode : "sign-in",
+          only,
         });
         return;
       }
@@ -430,7 +431,7 @@ export function useSheetFlow(
     (request: SheetRequest) => {
       const current = kitRef.current;
       if (request.kind === "add") {
-        open("add");
+        open("add", request.family);
         return;
       }
       if (request.kind === "verify") {
