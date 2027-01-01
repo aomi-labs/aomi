@@ -19,6 +19,7 @@ const require = createRequire(
 const bs58 = require("bs58").default;
 const nacl = require("tweetnacl");
 
+const REFUSED = "User rejected the request.";
 const LOOPBACK = new Set(["127.0.0.1", "localhost"]);
 const local = (url) => {
   if (!LOOPBACK.has(new URL(url).hostname))
@@ -78,7 +79,7 @@ export async function installWallets(context, options) {
     asked.push({ method, detail });
     if (refusals > 0) {
       refusals--;
-      throw new Error("User rejected the request.");
+      throw new Error(REFUSED);
     }
   };
   const copy = (chainId) => {
@@ -170,8 +171,17 @@ export async function installWallets(context, options) {
   );
 
   await context.addInitScript(
-    ({ evmAddress, solanaAddress, publicKey, firstChain, icon }) => {
-      const bridge = window.__copiesWallet;
+    ({ evmAddress, solanaAddress, publicKey, firstChain, icon, refused }) => {
+      // An error loses its code on the way here, and 4001 is how a page knows
+      // that a person said no.
+      const bridge = async (...request) => {
+        try {
+          return await window.__copiesWallet(...request);
+        } catch (error) {
+          if (String(error?.message).includes(refused)) error.code = 4001;
+          throw error;
+        }
+      };
       const memory = {
         get: (key) => {
           try {
@@ -357,6 +367,7 @@ export async function installWallets(context, options) {
       evmAddress: account.address,
       solanaAddress,
       publicKey: [...pair.publicKey],
+      refused: REFUSED,
       firstChain: options.chainId ?? 8453,
       icon,
     },
