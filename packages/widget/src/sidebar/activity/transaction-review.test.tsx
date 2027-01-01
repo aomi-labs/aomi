@@ -616,9 +616,15 @@ describe("TransactionReview labels", () => {
           checks: [],
           loans: [{ text: "Borrowed for a moment: 450 USDC from Morpho" }],
           moves: [
-            { text: "450 USDC borrowed on Aave", symbol: "USDC", token: "u" },
+            { text: "Borrow 450 USDC from Aave", symbol: "USDC", token: "u" },
             {
               text: "5 USDC to Rent",
+              symbol: "USDC",
+              token: "u",
+              address: stranger,
+            },
+            {
+              text: "2 USDC to 0x9999…9999",
               symbol: "USDC",
               token: "u",
               address: stranger,
@@ -633,8 +639,9 @@ describe("TransactionReview labels", () => {
       loan();
       const lines = screen.getAllByTestId("result-line");
       expect(lines.map((line) => line.textContent)).toEqual([
-        expect.stringContaining("450 USDC borrowed on Aave"),
+        expect.stringContaining("Borrow 450 USDC from Aave"),
         expect.stringContaining("5 USDC to Rent0x9999…9999"),
+        expect.stringMatching(/2 USDC to 0x9999…9999$/),
       ]);
       expect(screen.queryByTestId("asset-effect")).toBeNull();
       const [stays, ...gone] = screen.getAllByTestId("approval-effect");
@@ -646,7 +653,7 @@ describe("TransactionReview labels", () => {
         screen.getByLabelText("Simulated wallet impact").dataset.changeCount,
       ).toBe("2");
       fireEvent.click(screen.getByRole("button", { name: "Result" }));
-      expect(screen.getAllByTestId("result-line")).toHaveLength(2);
+      expect(screen.getAllByTestId("result-line")).toHaveLength(3);
     });
 
     it.each([

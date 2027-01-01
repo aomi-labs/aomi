@@ -268,26 +268,9 @@ export type AomiRuleCatalog = {
 };
 
 /** How the rules judged a commit's whole request. */
-export type AomiCommitRules = components["schemas"]["CommitRules"] & {
-  /** What the trade comes to, in the numbers the limits count. Not every
-   * server sends it. */
-  moves?: AomiRuleMove[];
-};
+export type AomiCommitRules = components["schemas"]["CommitRules"];
 
-export type AomiRuleMove = {
-  deed: string;
-  /** CAIP-2. */
-  chain: string;
-  token: string;
-  symbol: string;
-  /** In token units. */
-  amount: string;
-  /** The app it happens in, or the address that gets it. */
-  app?: string | null;
-  address?: string | null;
-  name?: string | null;
-  text: string;
-};
+export type AomiRuleMove = AomiCommitRules["moves"][number];
 
 /**
  * What a trade with a loan that is paid back at once comes to. Empty when its
@@ -297,6 +280,7 @@ export type AomiRuleMove = {
 export const loanResult = (
   rules: AomiCommitRules | null | undefined,
 ): AomiRuleMove[] =>
+  // An older server leaves `moves` out.
   rules?.loans?.length && rules.coverage === "full" ? (rules.moves ?? []) : [];
 /** One reason a trade does not run by itself, and who can settle it. */
 export type AomiRuleReason = AomiCommitRules["reasons"][number];

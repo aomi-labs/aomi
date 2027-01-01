@@ -10891,7 +10891,8 @@
           "coverage",
           "reasons",
           "access",
-          "checks"
+          "checks",
+          "moves"
         ],
         "properties": {
           "verdict": {
@@ -10932,12 +10933,61 @@
               "$ref": "#/components/schemas/CommitRuleCheck"
             }
           },
+          "moves": {
+            "type": "array",
+            "description": "What the limits count of the trade: what leaves the wallet, gets smaller or is owed. Fees, what comes back and `loans` are not in it.",
+            "items": {
+              "$ref": "#/components/schemas/CommitRuleMove"
+            }
+          },
           "loans": {
             "type": "array",
             "description": "What it borrows and pays back in the same transaction. No limit counts it. Left out when there is none.",
             "items": {
               "$ref": "#/components/schemas/CommitRuleLoan"
             }
+          }
+        }
+      },
+      "CommitRuleMove": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["deed", "chain", "token", "symbol", "amount", "text"],
+        "properties": {
+          "deed": {
+            "type": "string",
+            "enum": ["spend", "take_out", "borrow", "send"],
+            "description": "`spend`: into an app. `take_out`: a position gets smaller. `borrow`: a debt gets bigger. `send`: to an address."
+          },
+          "chain": {
+            "type": "string",
+            "description": "CAIP-2."
+          },
+          "token": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string",
+            "description": "In token units."
+          },
+          "app": {
+            "type": "string",
+            "description": "Left out for `send`, and when it is not known which app it is."
+          },
+          "address": {
+            "type": "string",
+            "description": "Who gets it, only for `send`."
+          },
+          "name": {
+            "type": "string",
+            "description": "The app's name, or what the owner calls the address."
+          },
+          "text": {
+            "type": "string",
+            "description": "`0.0099 cbBTC into Aave`."
           }
         }
       },

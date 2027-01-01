@@ -99,6 +99,14 @@ export type FakeTrade = {
 };
 type FakeAuthor = AomiRuleChange["by"];
 
+/** What a trade comes to, in the server's words. */
+const moveText = ({ action, amount, token, to }: FakeTrade, place: string) => {
+  const what = `${amount} ${symbolOf(token)}`;
+  if (action === "take_out") return `Take out ${what} from ${place}`;
+  if (action === "borrow") return `Borrow ${what} from ${place}`;
+  return "app" in to ? `${what} into ${place}` : `${what} to ${place}`;
+};
+
 export class FakeRulesError extends Error {
   constructor(
     readonly status: number,
@@ -602,6 +610,18 @@ export class FakeWalletRules {
       reasons,
       access,
       checks,
+      moves: [
+        {
+          deed: trade.action ?? (kind === "app" ? "spend" : "send"),
+          chain: trade.chain,
+          token: trade.token,
+          symbol: symbolOf(trade.token),
+          amount: trade.amount,
+          ...(kind === "app" ? { app: who } : { address: who }),
+          ...((kind === "app" || entry) && { name }),
+          text: moveText(trade, name),
+        },
+      ],
     };
   }
 

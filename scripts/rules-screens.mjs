@@ -227,8 +227,8 @@ const LEVERAGE = (() => {
 })();
 /** What the rules say it comes to. */
 const MOVES = [
-  ["deposit", "cbbtc", "cbBTC", "0.01903", "0.01903 cbBTC goes into Aave"],
-  ["borrow", "usdc", "USDC", "450", "450 USDC borrowed on Aave"],
+  ["spend", "cbbtc", "cbBTC", "0.0099", "0.0099 cbBTC into Aave"],
+  ["borrow", "usdc", "USDC", "450", "Borrow 450 USDC from Aave"],
 ].map(([deed, token, symbol, amount, text]) => ({
   deed,
   chain: BASE,
@@ -236,6 +236,7 @@ const MOVES = [
   symbol,
   amount,
   app: "aave",
+  name: "Aave",
   text,
 }));
 let commits = 0;

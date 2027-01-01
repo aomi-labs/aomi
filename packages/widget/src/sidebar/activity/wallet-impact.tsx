@@ -413,7 +413,8 @@ function ResultLine({ move, icon }: { move: AomiRuleMove; icon?: string }) {
       <AssetMark icon={icon} symbol={move.symbol} />
       <div className="min-w-0">
         <p className="type-control font-medium wrap-anywhere">{move.text}</p>
-        {move.address ? (
+        {/* Without a name the words have it already. */}
+        {move.address && !move.text.includes(move.address.slice(0, 4)) ? (
           <p
             className="type-meta text-aomi-muted truncate"
             title={move.address}
