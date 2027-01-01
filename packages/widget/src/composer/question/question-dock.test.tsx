@@ -988,6 +988,72 @@ describe("Full-page guest controls", () => {
     ).toBeTruthy();
   });
 
+  const pick = (
+    options: { id: string; label: string; description?: string }[],
+  ) =>
+    guided(
+      {
+        ...formRequest,
+        fields: [
+          {
+            name: "asset",
+            label: "Which asset?",
+            field_type: "select",
+            required: true,
+            options,
+          },
+        ],
+      },
+      slot,
+    );
+  const keys = () =>
+    [...slot.querySelectorAll("[data-kind=keys] .aomi-guided-option")].map(
+      (key) => key.textContent!.trim(),
+    );
+  const base = "token:eip155:8453/0x" + "a".repeat(40);
+  const ethereum = "token:eip155:1/0x" + "b".repeat(40);
+
+  it("puts plain assets on the keyboard and submits the chosen ID", async () => {
+    pick([
+      { id: "BTC", label: "BTC" },
+      { id: "token:ETH", label: "ETH" },
+      { id: "asset:sol", label: "SOL" },
+      { id: "gold", label: "Gold" },
+    ]);
+    expect(keys()).toEqual(["BTC", "ETH", "SOL", "Gold"]);
+    click("ETH");
+    click("Continue");
+    await waitFor(() => reply({ asset: "token:ETH" }));
+  });
+
+  it("keeps on a key only what tells two assets apart", () => {
+    pick([
+      { id: base, label: "USDC" },
+      { id: ethereum, label: "USDC" },
+      { id: ethereum.replace(/b/g, "c"), label: "USDT on Ethereum" },
+    ]);
+    expect(keys()).toEqual(["USDC Base", "USDC Ethereum", "USDT on Ethereum"]);
+    cleanup();
+    pick([
+      { id: base, label: "USDC", description: "Native" },
+      { id: base.replace(/a/g, "d"), label: "USDC", description: "Bridged" },
+      { id: base.replace(/a/g, "e"), label: "DAI", description: "Stable" },
+    ]);
+    expect(keys()).toEqual(["USDC Native", "USDC Bridged", "DAI"]);
+  });
+
+  it.each(["holding:w_1/eip155:8453/0x" + "ab".repeat(20), "wallet:w_1"])(
+    "keeps a choice that belongs to a wallet in the box (%s)",
+    (id) => {
+      pick([
+        { id, label: "USDC" },
+        { id: "token:ETH", label: "ETH" },
+      ]);
+      expect(slot).toBeEmptyDOMElement();
+      expect(screen.getByRole("button", { name: /ETH/ })).toBeInTheDocument();
+    },
+  );
+
   it("replaces a submitted Help question with live choices", async () => {
     const form = {
       ...formRequest,
