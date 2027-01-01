@@ -543,6 +543,24 @@ describe("the list", () => {
     expect(onNew).not.toHaveBeenCalled();
   });
 
+  it("keeps the card in front when a line under a question changes", async () => {
+    const view = open();
+    const top = { name: "Story 1. Question 1?" };
+    fireEvent.keyDown(
+      screen.getByRole("button", { name: "Story 0. Question 0?" }),
+      { key: "ArrowRight" },
+    );
+    expect(screen.getByRole("button", top)).toBeVisible();
+    const live = stories.map((story) => ({ ...story, topic: "$1B in bets" }));
+    await view.show({ onboarding: { suggestions: live } });
+    // The dial takes no change until it has rested.
+    await waitFor(
+      () => expect(screen.getAllByText("$1B in bets")[0]).toBeVisible(),
+      { timeout: 2500 },
+    );
+    expect(screen.getByRole("button", top)).toBeVisible();
+  });
+
   it("offers Try again as its last row only when loading failed", async () => {
     const refresh = vi.fn();
     open({ onboarding: { suggestions: [], refresh } });

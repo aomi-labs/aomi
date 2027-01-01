@@ -181,6 +181,9 @@
 }
 /* How the news is doing: as tall as a story's line, so nothing moves. */
 .aomi-guided-note {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 0 0.75rem;
   font-size: var(--guided-small);
   line-height: calc(var(--guided-rem) * 1.5);
@@ -278,6 +281,8 @@
   text-wrap: balance;
   font: 500 var(--guided-small) / 1.4 var(--font-geist-mono, monospace);
   letter-spacing: -0.02em;
+  /* Its width is measured the moment another line takes its place. */
+  transition: none;
 }
 .aomi-guided-card b[data-length] {
   font-family: var(--font-geist-sans, sans-serif);

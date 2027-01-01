@@ -405,7 +405,13 @@ function PagedTranscript({
     !runtime?.pendingActions.length &&
     runtime?.turnState === "processing";
   const stories = onDial(onboarding.suggestions);
-  const story = Math.max(0, card ? stories.indexOf(card) : 0);
+  // By its words: a new figure under a question makes it a new object.
+  const story = Math.max(
+    0,
+    stories.findIndex(
+      ({ label, prompt }) => label === card?.label && prompt === card.prompt,
+    ),
+  );
   const top = preview ?? stories[story];
   const scene = index === 0 && !preview ? "home" : waiting ? "wait" : "result";
   return (
