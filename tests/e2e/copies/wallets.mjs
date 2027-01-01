@@ -47,9 +47,24 @@ function compactLength(bytes, at) {
   }
 }
 
+/** A v1 transaction (SIMD-0385): its signatures come after the message. */
+function signBigSolana(signed, pair) {
+  const slots = signed[1];
+  const end = signed.length - 64 * slots;
+  const message = signed.subarray(0, end);
+  for (let slot = 0; slot < slots; slot++) {
+    const key = message.subarray(42 + 32 * slot, 42 + 32 * (slot + 1));
+    if (Buffer.compare(key, pair.publicKey)) continue;
+    signed.set(nacl.sign.detached(message, pair.secretKey), end + 64 * slot);
+    return signed;
+  }
+  throw new Error("This wallet is not a signer of the transaction");
+}
+
 /** The same transaction with this key's signature in its place. */
 function signSolana(transaction, pair) {
   const signed = Uint8Array.from(transaction);
+  if (signed[0] === 0x81) return signBigSolana(signed, pair);
   const [slots, first] = compactLength(signed, 0);
   const message = signed.subarray(first + 64 * slots);
   const header = message[0] & 0x80 ? 1 : 0;
@@ -65,9 +80,10 @@ function signSolana(transaction, pair) {
 
 /**
  * @param {import("playwright").BrowserContext} context
- * @param {{ origin: string, evm: Record<string, string>, solana: string, secret: string, name?: string, chainId?: number }} options
+ * @param {{ origin: string, evm: Record<string, string>, solana: string, secret: string, name?: string, chainId?: number, bigSolana?: boolean }} options
  *   `evm` maps chain numbers to the copies' URLs. The same `secret` and `name`
- *   are the same wallets.
+ *   are the same wallets. `bigSolana`: the Solana wallet says it can sign v1
+ *   transactions. No wallet is known to, so only for what comes after that.
  */
 export async function installWallets(context, options) {
   const origin = new URL(local(options.origin)).origin;
@@ -181,7 +197,15 @@ export async function installWallets(context, options) {
   );
 
   await context.addInitScript(
-    ({ evmAddress, solanaAddress, publicKey, firstChain, icon, refused }) => {
+    ({
+      evmAddress,
+      solanaAddress,
+      publicKey,
+      firstChain,
+      icon,
+      refused,
+      bigSolana,
+    }) => {
       // An error loses its code on the way here, and 4001 is how a page knows
       // that a person said no.
       const bridge = async (...request) => {
@@ -301,7 +325,7 @@ export async function installWallets(context, options) {
             );
           return results;
         };
-      const versions = ["legacy", 0];
+      const versions = bigSolana ? ["legacy", 0, 1] : ["legacy", 0];
       const wallet = {
         version: "1.0.0",
         name: "Phantom",
@@ -378,6 +402,7 @@ export async function installWallets(context, options) {
       solanaAddress,
       publicKey: [...pair.publicKey],
       refused: REFUSED,
+      bigSolana: Boolean(options.bigSolana),
       firstChain: options.chainId ?? 8453,
       icon,
     },
