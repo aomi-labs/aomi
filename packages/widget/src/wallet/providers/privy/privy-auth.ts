@@ -20,7 +20,6 @@ export type SmartWalletsHook = ReturnType<typeof useSmartWallets>;
 export type SolanaWalletsHook = ReturnType<typeof useSolanaWallets>;
 export type PrivyUser = PrivyHook["user"];
 export type PrivySolanaWallet = SolanaWalletsHook["wallets"][number];
-export type PrivyConnectedWallet = ConnectedWallet;
 export type PrivyEmbeddedEvmUserWallet = {
   id?: string | null;
   address: string;

@@ -147,6 +147,3 @@ export type AomiWalletKitComposerProps = {
   canManageAccount?: (account: AomiAccount) => boolean;
   supportedChains: readonly Chain[];
 };
-
-export type WalletKitTxPayload = WalletTxPayload;
-export type WalletKitSignPayload = WalletEip712Payload;

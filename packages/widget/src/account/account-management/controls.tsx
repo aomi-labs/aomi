@@ -77,9 +77,6 @@ export function BrandMark({
   );
 }
 
-export const copyText = (value: string) =>
-  navigator.clipboard.writeText(value).catch(() => undefined);
-
 export type MenuItem = {
   label: string;
   icon: IconComponent;
