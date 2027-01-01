@@ -182,6 +182,22 @@ describe("edge deploy script", () => {
     expect(parse(deployConfig(rc, "")).hyperdrive).toBeUndefined();
   });
 
+  it("binds the environment's KV namespace with the cron, or neither", () => {
+    const id = "9b2f30980123456789abcdef01234567";
+    for (const name of ["wrangler.jsonc", "wrangler.rc.jsonc"]) {
+      const source = readFileSync(new URL(`../${name}`, import.meta.url), "utf8");
+      const deployed = (cacheId) =>
+        ts.parseConfigFileTextToJson(name, deployConfig(source, "", "", "", "", "", "", cacheId)).config;
+      expect(deployed(id)).toMatchObject({
+        kv_namespaces: [{ binding: "EDGE_CACHE", id }],
+        triggers: { crons: ["*/20 * * * *"] },
+      });
+      expect(deployed("").kv_namespaces).toBeUndefined();
+      expect(deployed("").triggers).toEqual({ crons: [] });
+      expect(() => deployed("local")).toThrow(/not a KV namespace id/);
+    }
+  });
+
   it("passes the RC test identity to the rc topology only, and only as a complete set", () => {
     const rc = { ...staging, EDGE_TOPOLOGY: "rc", EDGE_WORKER_NAME: "aomi-edge-rc", EDGE_ROUTES: "api-rc.aomi.dev/*" };
     const identity = {

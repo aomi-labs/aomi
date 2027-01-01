@@ -4,7 +4,7 @@
 import { setAccountInternalFailureObserver } from "@aomi-labs/account/observability";
 import { setBetterAuthFailureObserver } from "@aomi-labs/account/better-auth";
 
-import { handleRequest, type EdgeEnv } from "./handler";
+import { handleRequest, handleScheduled, type EdgeEnv } from "./handler";
 
 export { handleRequest } from "./handler";
 
@@ -28,5 +28,8 @@ setBetterAuthFailureObserver(({ error, status }) => {
 export default {
   async fetch(request: Request, env: EdgeEnv, ctx: WaitUntil): Promise<Response> {
     return handleRequest(request, env, undefined, undefined, (promise) => ctx.waitUntil(promise));
+  },
+  async scheduled(_: unknown, env: EdgeEnv, ctx: WaitUntil): Promise<void> {
+    await handleScheduled(env, (promise) => ctx.waitUntil(promise));
   },
 };

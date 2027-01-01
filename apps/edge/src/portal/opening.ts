@@ -1,19 +1,12 @@
 import type { PortalContext } from "./context";
-import {
-  HOUR,
-  cardsFrom,
-  readOf,
-  type Read,
-  type ToolEvent,
-} from "./opening-cards";
+import { cardsFrom, readOf, type Read, type ToolEvent } from "./opening-cards";
 
-/** At most. A batch ends sooner when one of its figures would turn an hour old. */
-const TTL_MS = 30 * 60_000;
+const KEY = "opening:v1";
+/** The cron runs three times an hour. A younger batch makes a run do nothing,
+ * so one succeeds about hourly and a failed one is tried again in 20 minutes. */
+const REFRESH_MS = 50 * 60_000;
 const TURN_MS = 240_000;
 const POLL_MS = 1_500;
-/** How long a started or failed batch holds the next one off. A page's retries
- * (`use-onboarding.ts`) outlast it. */
-const HOLD_S = (TURN_MS / 1000) * 1.2;
 /** The dial shows the whole batch. "Back to home" turns it by three. */
 const IDEAS = 6;
 
@@ -98,132 +91,48 @@ async function research(ctx: PortalContext, send: Send) {
 
 type Batch = { generatedAt: number; ideas: ReturnType<typeof cardsFrom> };
 
-function serve(
-  { generatedAt, ideas }: Batch,
-  now: number,
-  allowStale: boolean,
-) {
-  const freshUntil = Math.min(
-    generatedAt + TTL_MS,
-    ...ideas.map(({ observedAt, validUntil }) =>
-      Math.min(observedAt + HOUR, validUntil),
-    ),
+async function stored(ctx: PortalContext): Promise<Batch | null> {
+  return JSON.parse((await ctx.env.EDGE_CACHE?.get(KEY)) ?? "null");
+}
+
+/**
+ * The cron's side: today's ideas, researched by the guest agent and stored once
+ * for everyone. A failure throws and leaves the stored batch as it is.
+ */
+export async function refreshOpening(ctx: PortalContext, send: Send) {
+  const cache = ctx.env.EDGE_CACHE;
+  if (!cache) throw new Error("EDGE_CACHE is not bound");
+  const last = await stored(ctx);
+  if (last && ctx.now() - last.generatedAt < REFRESH_MS) return;
+  const { reply, reads } = await research(ctx, send);
+  const generatedAt = ctx.now();
+  const ideas = cardsFrom(reply, reads, generatedAt);
+  if (!ideas.length) throw new Error("No idea had a current source");
+  const end = Math.max(...ideas.map(({ validUntil }) => validUntil));
+  await cache.put(KEY, JSON.stringify({ generatedAt, ideas } satisfies Batch), {
+    // KV keeps an entry for at least a minute.
+    expirationTtl: Math.max(60, Math.ceil((end - generatedAt) / 1000)),
+  });
+}
+
+/** The visitor's side: the stored ideas that still hold. It starts no research. */
+export async function opening(request: Request, ctx: PortalContext) {
+  if (request.method !== "GET") return new Response(null, { status: 405 });
+  const headers = { "cache-control": "no-store" };
+  const batch = await stored(ctx).catch(() => null);
+  const usable = (batch?.ideas ?? []).filter(
+    ({ validUntil }) => validUntil > ctx.now(),
   );
-  const stale = now >= freshUntil;
-  if (stale && !allowStale) return;
-  const usable = ideas.filter(({ validUntil }) => validUntil > now);
-  if (!usable.length) return;
-  const expires = new Date(
-    stale
-      ? Math.min(...usable.map(({ validUntil }) => validUntil))
-      : freshUntil,
-  );
+  if (!batch || !usable.length)
+    return new Response(null, { status: 503, headers });
+  const end = Math.min(...usable.map(({ validUntil }) => validUntil));
   return Response.json(
     {
       headline: "What’s on your mind this week?",
       suggestions: usable.map(({ card }) => card),
-      generatedAt: new Date(generatedAt).toISOString(),
-      expiresAt: expires.toISOString(),
+      generatedAt: new Date(batch.generatedAt).toISOString(),
+      expiresAt: new Date(end).toISOString(),
     },
-    {
-      headers: {
-        "cache-control": allowStale
-          ? "no-store"
-          : `public, max-age=${Math.floor((freshUntil - now) / 1000)}`,
-        expires: expires.toUTCString(),
-        ...(stale && { "X-Aomi-Stale": "1" }),
-      },
-    },
+    { headers },
   );
-}
-
-/**
- * Today's ideas, researched once by the guest agent and shared by everyone.
- * One visitor's request does the research. Later ones are told to come back, and
- * a failed batch holds the next attempt off until its marker expires. The marker
- * is not a lock: visitors in the same instant can each start, up to the limit.
- */
-export async function opening(
-  request: Request,
-  ctx: PortalContext,
-  send: Send,
-) {
-  if (request.method !== "GET") return new Response(null, { status: 405 });
-  const cache = (
-    globalThis.caches as (CacheStorage & { default?: Cache }) | undefined
-  )?.default;
-  const key = new Request(new URL("/api/onboarding", ctx.portalOrigin));
-  const busy = new Request(new URL("/api/onboarding/busy", ctx.portalOrigin));
-  const allowStale =
-    new URL(request.url).searchParams.get("allowStale") === "1";
-  const later = (pending = false) =>
-    new Response(null, {
-      status: 503,
-      headers: {
-        "cache-control": "no-store",
-        "retry-after": "20",
-        ...(pending && { "X-Aomi-Pending": "1" }),
-      },
-    });
-  const hold = (seconds: number, pendingUntil?: number) =>
-    cache?.put(
-      busy,
-      new Response("", {
-        headers: {
-          "cache-control": `max-age=${seconds}`,
-          ...(pendingUntil && { "X-Aomi-Pending-Until": String(pendingUntil) }),
-        },
-      }),
-    );
-  let holdUntil = 0;
-  try {
-    const hit = await cache?.match(key);
-    if (hit) {
-      const batch: Batch | { expiresAt: string } = await hit.json();
-      // Legacy public responses have no per-story dates. Never extend them.
-      if ("expiresAt" in batch) {
-        if (Date.parse(batch.expiresAt) > ctx.now())
-          return Response.json(batch, {
-            headers: { "cache-control": "no-store" },
-          });
-      } else {
-        const response = serve(batch, ctx.now(), allowStale);
-        if (response) return response;
-      }
-    }
-    const marker = await cache?.match(busy);
-    // A disconnected researcher can leave the marker until cooldown ends.
-    if (marker)
-      return later(
-        Number(marker.headers.get("X-Aomi-Pending-Until")) > ctx.now(),
-      );
-    // Bounds model spend when several visitors miss both entries together.
-    const limit = ctx.env.OPENING_LIMIT;
-    if (limit && !(await limit.limit({ key: "opening" })).success)
-      return later();
-    const started = ctx.now();
-    holdUntil = started + HOLD_S * 1000;
-    await hold(HOLD_S, started + TURN_MS);
-    const { reply, reads } = await research(ctx, send);
-    const now = ctx.now();
-    const ideas = cardsFrom(reply, reads, now);
-    if (!ideas.length) throw new Error("No idea had a current source");
-    const batch = { ideas, generatedAt: now };
-    const seconds = Math.ceil(
-      (Math.max(...ideas.map(({ validUntil }) => validUntil)) - now) / 1000,
-    );
-    await cache?.put(
-      key,
-      Response.json(batch, {
-        headers: { "cache-control": `max-age=${seconds}` },
-      }),
-    );
-    await cache?.delete(busy);
-    return serve(batch, ctx.now(), allowStale) ?? later();
-  } catch (error) {
-    console.warn("edge.opening.failed", { error: String(error) });
-    const seconds = Math.ceil((holdUntil - ctx.now()) / 1000);
-    if (seconds > 0) await hold(seconds)?.catch(() => undefined);
-    return later();
-  }
 }

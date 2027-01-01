@@ -52,6 +52,10 @@ const RC_IDENTITY = [
 // config has no binding at all.
 const LOCAL_HYPERDRIVE =
   '"hyperdrive": [{ "binding": "HYPERDRIVE", "id": "local" }],';
+// Same for the KV namespace (EDGE_CACHE_ID). The cron only fills that store, so
+// without one it is switched off; leaving the key out would keep an earlier one.
+const LOCAL_CACHE =
+  '"kv_namespaces": [{ "binding": "EDGE_CACHE", "id": "local" }],';
 const DEPLOY_CONFIG = "wrangler.deploy.jsonc";
 
 function value(name, env) {
@@ -200,7 +204,12 @@ export function deployArgs(env = process.env) {
 }
 
 /** The config a deploy runs: the checked-in one with the environment's Hyperdrive binding, or none. */
-export function deployConfig(source, hyperdriveId, portalPagesService = "", buildPagesService = "", runnerService = "", landingPagesService = "", portalHosts = "") {
+export function deployConfig(source, hyperdriveId, portalPagesService = "", buildPagesService = "", runnerService = "", landingPagesService = "", portalHosts = "", cacheId = "") {
+  if (cacheId && !/^[0-9a-f]{32}$/.test(cacheId))
+    throw new Error(`EDGE_CACHE_ID: ${cacheId} is not a KV namespace id`);
+  source = cacheId
+    ? source.replace(LOCAL_CACHE, LOCAL_CACHE.replace("local", cacheId))
+    : source.replace(LOCAL_CACHE, "").replace(/"crons": \[.*?\]/, '"crons": []');
   // Local Wrangler must never call hosted inference. Only Portal deployments bind AI.
   if (portalPagesService || portalHosts) source = source.replace('"vars": {},', '"ai": { "binding": "AI" },\n  "vars": {},');
   const services = [];
@@ -237,7 +246,9 @@ export function deploy(env = process.env) {
     const args = deployArgs(env);
     // rc alone binds the replay Durable Object; see wrangler.rc.jsonc.
     const source = value("EDGE_TOPOLOGY", env) === "rc" ? "wrangler.rc.jsonc" : "wrangler.jsonc";
-    writeFileSync(output, deployConfig(readFileSync(resolve(ROOT, source), "utf8"), value("EDGE_HYPERDRIVE_ID", env), value("PORTAL_PAGES_SERVICE", env), value("BUILD_PAGES_SERVICE", env), value("BUILD_RUNNER_SERVICE", env), value("LANDING_PAGES_SERVICE", env), value("PORTAL_HOSTS", env)));
+    writeFileSync(output, deployConfig(readFileSync(resolve(ROOT, source), "utf8"), value("EDGE_HYPERDRIVE_ID", env), value("PORTAL_PAGES_SERVICE", env), value("BUILD_PAGES_SERVICE", env), value("BUILD_RUNNER_SERVICE", env), value("LANDING_PAGES_SERVICE", env), value("PORTAL_HOSTS", env), value("EDGE_CACHE_ID", env)));
+    if (value("PORTAL_HOSTS", env) && !value("EDGE_CACHE_ID", env))
+      console.warn("::warning::EDGE_CACHE_ID is not set: onboarding shows no stories in this environment");
     return spawnSync("pnpm", args, { cwd: ROOT, stdio: "inherit", env }).status ?? 1;
   } catch (error) {
     console.error(error.message);
