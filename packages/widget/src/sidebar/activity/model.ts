@@ -358,6 +358,36 @@ function sameTransaction(
   return false;
 }
 
+/** What a draft does, to tell whether it was prepared again. A name alone is
+ * not enough: on EVM it is the same call to the same contract, on Solana the
+ * same step of a package, whose record names the trade and its amount. */
+const workOf = (tx: ActivityTransaction) => {
+  const does =
+    tx.family === "evm"
+      ? [string(tx.raw.to)?.toLowerCase(), string(tx.raw.data)?.slice(0, 10)]
+      : [tx.kind === "transaction" ? undefined : tx.kind];
+  return tx.label && does.every(Boolean)
+    ? [tx.turnId, tx.chainId, tx.cluster, tx.label, ...does].join("|")
+    : undefined;
+};
+
+/** Without the drafts a later preparation replaced: the same work, prepared
+ * again in the same turn, and that one went to be signed. A draft that goes to
+ * be signed itself stays, so two equal trades are two. */
+const withoutReplaced = (transactions: ActivityTransaction[]) => {
+  const last = new Map<string, number>();
+  for (const tx of transactions) {
+    const work = tx.action || tx.commit ? workOf(tx) : undefined;
+    if (work) last.set(work, Math.max(last.get(work) ?? 0, tx.sequence ?? 0));
+  }
+  return transactions.filter(
+    (tx) =>
+      tx.action ||
+      tx.commit ||
+      (tx.sequence ?? 0) >= (last.get(workOf(tx) ?? "") ?? 0),
+  );
+};
+
 export function selectActivity(
   events: readonly Event[],
   pendingActions: readonly Action[] = [],
@@ -768,16 +798,17 @@ export function selectActivity(
     return sources.every((source) => staged.includes(source));
   };
   for (const tx of transactions) tx.face = faceOf(tx, owns(tx));
+  const shown = withoutReplaced(transactions);
   const runs = Object.values(selectTaskRuns(ordered));
   return {
     turnId,
     agents: runs.filter((run) => run.toolName !== "run_workflow"),
     workflows: runs.filter((run) => run.toolName === "run_workflow"),
     packages: [...packages],
-    history: transactions.filter((tx) =>
+    history: shown.filter((tx) =>
       tx.action ? tx.action.state !== "pending" : tx.turnId !== turnId,
     ),
-    transactions: transactions.filter(
+    transactions: shown.filter(
       (tx) => tx.turnId === turnId || tx.action?.state === "pending",
     ),
   };
