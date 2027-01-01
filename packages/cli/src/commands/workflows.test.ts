@@ -93,6 +93,14 @@ const step = (label: string, status: string) => ({
 let dir: string;
 let snapshots: WorkflowRun[];
 let stored: Workflow;
+const schedule = {
+  id: "sch_1",
+  workflow_id: "wf_1",
+  workflow_run: "report",
+  schedule_version: 4,
+  tz: "Asia/Tokyo",
+  retired: null,
+};
 const calls = {
   save: vi.fn(async (draft: WorkflowDraft) => ({
     ...workflow,
@@ -102,7 +110,7 @@ const calls = {
   })),
   run: vi.fn(async () => ({ id: "job" })),
   remove: vi.fn(async () => ({ removed: true })),
-  create: vi.fn(async () => ({ id: "sch_1" })),
+  create: vi.fn(async () => ({ id: "sch_1", schedule_version: 5 })),
   resume: vi.fn(async () => undefined),
   prepare: vi.fn(async (id: string) => ({ id })),
   follow: vi.fn(async function* () {
@@ -130,10 +138,11 @@ beforeEach(() => {
       },
       schedules: {
         create: calls.create,
+        get: async () => schedule,
         resume: calls.resume,
         list: async () =>
           [
-            { workflow_id: "wf_1", retired: null },
+            schedule,
             { workflow_id: "wf_1", retired: "completed" },
             { workflow_id: "wf_2", retired: null },
             {
@@ -142,7 +151,7 @@ beforeEach(() => {
               retired: "completed",
               manual: true,
             },
-          ] as ScheduledThreadView[],
+          ] satisfies Partial<ScheduledThreadView>[],
       },
     },
   } as unknown as Aomi;
@@ -511,6 +520,69 @@ describe("schedule", () => {
     expect(bad.code).toBe(2);
   });
 
+  const at = ["--at", "2099-01-03 08:00"];
+  const edit = ["--edit", schedule.id, "--version"];
+
+  const create = ["schedule", "wf_1"];
+  const timed = [...create, ...at];
+  it.for([
+    ["run", "wf_1", "--input", "bad"],
+    ["run", "wf_1", "--input", "x=1", "--input", "x=2"],
+    [...timed, "--input", "bad"],
+    [...timed, "--input", "x=1", "--input", "x=2"],
+    create,
+    [...create, "--at", "25:00"],
+    [...timed, "--tz", "Mars/Base"],
+    [...create, "--when", "missing.ts", "--summary", "test"],
+    [...create, "--at", "bad", ...edit, "4"],
+    [...timed, "--version", "4"],
+    [...timed, "--edit", schedule.id],
+    ...["1.5", "0", "2147483648"].map((version) => [
+      ...timed,
+      ...edit,
+      version,
+    ]),
+  ])("rejects invalid arguments before login %#", async (args) => {
+    fake.aomi = { auth: { mode: "guest" } };
+    expect((await cli(...args)).code).toBe(2);
+  });
+
+  it("edits only the schedule version the caller saw", async () => {
+    const update = (id: string, version: string, ...flags: string[]) =>
+      cli("schedule", id, ...at, ...edit, version, ...flags);
+    expect((await update("wf_1", "3")).stderr).toContain("Schedule changed");
+    expect((await update("wf_2", "4")).stderr).toContain("different workflow");
+    expect(calls.create).not.toHaveBeenCalled();
+    const { stdout, code } = await update("wf_1", "4");
+    expect(code).toBe(0);
+    expect(stdout).toContain("Updated sch_1 v5");
+    expect(calls.create).toHaveBeenCalledWith(
+      "wf_1",
+      expect.objectContaining({
+        version: 3,
+        run: "report",
+        schedule_id: "sch_1",
+        schedule_version: 4,
+        tz: "Asia/Tokyo",
+        trigger_at: Date.parse("2099-01-02T23:00Z") / 1000,
+      }),
+    );
+    await update(
+      "wf_1",
+      "4",
+      "--tz",
+      "UTC",
+      "--run",
+      "main",
+      "--input",
+      "amount=5",
+    );
+    expect(calls.create).toHaveBeenLastCalledWith(
+      "wf_1",
+      expect.objectContaining({ tz: "UTC", run: "main" }),
+    );
+  });
+
   it("says where a Portal-only schedule is managed", async () => {
     calls.resume.mockRejectedValueOnce(
       new AomiApiError(403, "portal_required", "portal_required"),
@@ -530,7 +602,9 @@ it("sends someone who is not signed in to aomi login", async () => {
 
 it("lists schedules without the workflows that ran once", async () => {
   const { stdout } = await cli("schedules", "--json");
-  expect(stdout.trim().split("\n")).toHaveLength(3);
+  const rows = stdout.trim().split("\n");
+  expect(rows).toHaveLength(3);
+  expect(JSON.parse(rows[0]!)).toMatchObject(schedule);
   expect(stdout).not.toContain('"job"');
 });
 

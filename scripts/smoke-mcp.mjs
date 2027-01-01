@@ -31,14 +31,34 @@ const baseline = {
     array: ["packages"],
   },
   aomi_read: {
-    string: ["id", "kind", "cap", "cursor"],
+    string: ["id", "kind", "cap", "cursor", "workflow_id", "schedule_id"],
     integer: ["wait_ms"],
-    boolean: ["verbose"],
+    boolean: ["verbose", "catalog"],
+    array: ["include"],
   },
-  aomi_wallet: { string: ["wallet_id"], boolean: ["catalog"] },
-  aomi_wallet_set: {
-    required: ["wallet_id"],
-    string: ["wallet_id", "client_request_id"],
+  aomi_workflow: {
+    required: ["action"],
+    string: [
+      "action",
+      "workflow_id",
+      "run",
+      "client_request_id",
+      "tz",
+      "schedule_id",
+      "run_id",
+    ],
+    object: ["draft", "inputs", "condition"],
+    integer: [
+      "version",
+      "trigger_at",
+      "recurrence_seconds",
+      "schedule_version",
+    ],
+    boolean: ["test"],
+  },
+  aomi_wallet: {
+    required: ["action"],
+    string: ["action", "name", "wallet_id", "client_request_id"],
     object: ["rules", "admin"],
     integer: ["revision"],
     boolean: ["instant_here"],
@@ -129,7 +149,7 @@ async function smoke() {
   const challenge = await rpc(
     3,
     "tools/call",
-    { name: "aomi_wallet", arguments: {} },
+    { name: "aomi_wallet", arguments: { action: "policy" } },
     401,
   );
   const metadata = endpoint + ".well-known/oauth-protected-resource";
