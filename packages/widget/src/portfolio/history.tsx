@@ -107,7 +107,7 @@ export function HistoryTools({
   );
 }
 
-function dayOf(time: number | null | undefined, now = new Date()) {
+export function dayOf(time: number | null | undefined, now = new Date()) {
   if (!time) return "Pending";
   const date = new Date(time * 1000);
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -117,7 +117,7 @@ function dayOf(time: number | null | undefined, now = new Date()) {
 
 /** What a row says moved. A deposit and its receipt token are one thing, and
  * so are a loan and its debt token. */
-function headline(tx: WalletTransaction) {
+export function headline(tx: WalletTransaction) {
   const moves = wantedMoves(tx);
   const one =
     tx.kind === "deposit" || tx.kind === "repay"

@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import type { PortfolioDetails, PortfolioPerp } from "@aomi-labs/client";
+import type {
+  PortfolioDetails,
+  PortfolioPerp,
+  WalletTransaction,
+} from "@aomi-labs/client";
 import {
   cleanup,
   fireEvent,
@@ -7,6 +11,7 @@ import {
   screen,
   within,
 } from "@testing-library/react";
+import { deposit } from "@/test/history";
 import { holdings as response } from "@/test/holdings";
 import { portfolioView, positionGroups, positionTitle } from "./model";
 import { FIXTURE_WALLETS } from "@/test/portfolio";
@@ -16,6 +21,17 @@ import {
   onCapabilityMentionRequest,
   requestCapabilityMention,
 } from "@/composer/capability-composer/model";
+
+const noHistory = vi.hoisted(() =>
+  vi.fn(async () => ({
+    transactions: [] as WalletTransaction[],
+    chains: [],
+    hidden_spam: 0,
+  })),
+);
+vi.mock("./portfolio-context", () => ({
+  usePortfolio: () => ({ transactions: noHistory, updating: false }),
+}));
 
 const view = portfolioView(response, FIXTURE_WALLETS, {
   wallet: "all",
@@ -43,6 +59,8 @@ function open(
       group={positionGroups(rows)[0]!}
       names={names}
       details={load}
+      wallets={FIXTURE_WALLETS}
+      onSeeAll={vi.fn()}
       onAsk={onAsk}
       onClose={vi.fn()}
     />,
@@ -97,13 +115,15 @@ describe("position sheet", () => {
 
   it("folds the technical facts behind More details", () => {
     const sheet = openPosition({ id: "0xabc", block: 123 });
-    for (const name of ["Wallet", "Updated"])
-      expect(sheet.getByText(name)).toBeVisible();
+    expect(part("Where you hold it")).toHaveTextContent("MetaMask");
+    expect(sheet.queryByText("Updated")).toBeNull();
+    click("Details");
+    expect(screen.getByText("Updated")).toBeVisible();
     const technical = ["Position ID", "Held as", "Contract", "Source", "Block"];
-    for (const name of technical) expect(sheet.queryByText(name)).toBeNull();
+    for (const name of technical) expect(screen.queryByText(name)).toBeNull();
     click("More details");
-    for (const name of technical) expect(sheet.getByText(name)).toBeVisible();
-    expect(sheet.getByText("aEthWETH")).toBeVisible();
+    for (const name of technical) expect(screen.getByText(name)).toBeVisible();
+    expect(screen.getByText("aEthWETH")).toBeVisible();
   });
 
   it("opens one wallet of a group and goes back with focus", () => {
@@ -127,6 +147,46 @@ describe("position sheet", () => {
     );
     click("Back to holdings");
     expect(screen.getByRole("button", { name: /^Safe/ })).toHaveFocus();
+  });
+
+  it("keeps the history on the only holder when a refresh adds another", async () => {
+    const other = {
+      ...changed(aave, { key: "other" }),
+      wallet: FIXTURE_WALLETS[1]!,
+      address: FIXTURE_WALLETS[1]!.addresses[0]!,
+    };
+    noHistory.mockResolvedValueOnce({
+      transactions: [
+        { ...deposit, wallet: aave.address },
+        { ...deposit, hash: "0x9", wallet: other.address },
+      ],
+      chains: [],
+      hidden_spam: 0,
+    });
+    const onSeeAll = vi.fn();
+    const sheet = (rows: Row[]) => (
+      <MarketSheet
+        group={positionGroups(rows)[0]!}
+        names={names}
+        details={async () => ({})}
+        wallets={FIXTURE_WALLETS}
+        onSeeAll={onSeeAll}
+        onAsk={vi.fn()}
+        onClose={vi.fn()}
+      />
+    );
+    const { rerender } = render(sheet([aave]));
+    expect(await screen.findAllByTestId("sheet-history-row")).toHaveLength(2);
+    rerender(sheet([aave, other]));
+    expect(screen.getAllByTestId("sheet-history-row")).toHaveLength(1);
+    click("See all");
+    expect(onSeeAll).toHaveBeenCalledWith("Aave", aave.wallet.id);
+    // Gone altogether, it is still the one the popup is about.
+    rerender(sheet([other]));
+    expect(screen.getByText("This wallet no longer holds it")).toBeVisible();
+    expect(screen.getAllByTestId("sheet-history-row")).toHaveLength(1);
+    click("See all");
+    expect(onSeeAll).toHaveBeenLastCalledWith("Aave", aave.wallet.id);
   });
 });
 
@@ -245,7 +305,9 @@ describe("a position with a yield", () => {
 
   it("charts the yield and says what the vault does", async () => {
     const { load } = open([vault], async () => facts);
-    expect(screen.getByRole("status")).toBeInTheDocument();
+    expect(
+      screen.getByRole("status", { name: "Loading history" }),
+    ).toBeInTheDocument();
     expect(await screen.findByTestId("yield-chart")).toBeVisible();
     expect(load.mock.calls).toEqual([[vault.position.key, "30d"]]);
     expect(screen.getByTestId("yield-chart-value")).toHaveTextContent("3.28%");
@@ -258,6 +320,7 @@ describe("a position with a yield", () => {
     expect(
       screen.getByRole("region", { name: "Lent against" }),
     ).toHaveTextContent("cbBTC82%");
+    click("Details");
     expect(line("Run by")).toHaveTextContent("Steakhouse Financial");
     expect(line("Fee")).toHaveTextContent("25% of the yield");
     click("Deposit");
@@ -311,6 +374,8 @@ describe("a position with a yield", () => {
         group={positionGroups([vault])[0]!}
         names={names}
         details={load}
+        wallets={FIXTURE_WALLETS}
+        onSeeAll={vi.fn()}
         onAsk={vi.fn()}
         onClose={vi.fn()}
       />,
@@ -354,6 +419,7 @@ describe("a pool with a range", () => {
     expect(line("WETH price now")).toHaveTextContent("≈ 1,455.4 USDT");
     expect(line("Min price")).toHaveTextContent("1,290.83−11.31% · all WETH");
     expect(line("Max price")).toHaveTextContent("1,684.18+15.72% · all USDT");
+    click("Details");
     expect(line("Pool fee")).toHaveTextContent("0.05%");
     expect(screen.getAllByText("0.3571 WETH")).toHaveLength(1);
     expect(screen.getByText("0.587 USDT")).toBeVisible();
@@ -404,6 +470,7 @@ describe("a claim", () => {
     expect(line("Still waiting").parentElement).toHaveTextContent("$3,697.93");
     expect(screen.getByText("2.543 stETH · asked Dec 26")).toBeVisible();
     expect(screen.getAllByText("0.9985 stETH")).toHaveLength(2);
+    click("Details");
     expect(line("Total")).toHaveTextContent("$5,149.87");
   });
 

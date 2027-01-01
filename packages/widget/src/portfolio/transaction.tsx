@@ -49,14 +49,18 @@ const KIND_ICON: Record<WalletTransactionKind, IconComponent> = {
 /** The app's own mark, else a glyph for what the transaction did. */
 export function TransactionMark({
   tx,
+  plain = false,
   className,
 }: {
   tx: WalletTransaction;
+  /** Always the glyph, in a list of one app's transactions. */
+  plain?: boolean;
   className?: string;
 }) {
-  const Icon = tx.app?.package
-    ? traceIcon("package:" + tx.app.package)
-    : KIND_ICON[tx.kind];
+  const Icon =
+    !plain && tx.app?.package
+      ? traceIcon("package:" + tx.app.package)
+      : KIND_ICON[tx.kind];
   return <Icon aria-hidden className={className} />;
 }
 
@@ -95,10 +99,10 @@ export const wantedMoves = (tx: WalletTransaction) => {
 
 /** A debt token is worth less than nothing: more of it is owed, not gained. */
 export const owed = (item: WalletTransactionMove) => (item.usd ?? 0) < 0;
-const gained = (item: WalletTransactionMove) =>
+export const gained = (item: WalletTransactionMove) =>
   (item.direction === "in") !== owed(item);
 
-const amountOf = (item: WalletTransactionMove) =>
+export const amountOf = (item: WalletTransactionMove) =>
   item.token_id ? `#${item.token_id}` : shownAmount(item.amount);
 
 export function MoveMark({
