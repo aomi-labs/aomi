@@ -1,7 +1,7 @@
 // Aomi Build API paths, shared by the app and its tests.
 //
 // Isomorphic — imported by client call sites, server route handlers, and tests.
-// The Edge serves the control plane; the Build server owns sandbox runs and
+// The Edge serves the control plane; the Build server owns
 // integrations. Backend-contract paths remain owned by their Rust services.
 
 const BUILD_API = "/api/build";
