@@ -532,6 +532,16 @@ export function selectActivity(
       discard(family, ids(result.discarded));
       continue;
     }
+    // A staged wrap, such as a flash loan, holds these steps now (`call:4`,
+    // `ix:4`): they go out inside it, never by themselves.
+    if (Array.isArray(result.consumed))
+      discard(
+        family,
+        result.consumed.flatMap((step) => {
+          const id = /^(?:call|ix|tx):(\d+)$/.exec(String(step))?.[1];
+          return id ? [Number(id)] : [];
+        }),
+      );
     // Protocol staging tools list their pending txs under `staged`; the
     // chain stage tools return one record (SVM wraps it in `tx` or `ix`).
     const stagedRecords = Array.isArray(result.staged)

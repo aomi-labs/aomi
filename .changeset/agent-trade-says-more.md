@@ -19,6 +19,8 @@
 - A trade that Aomi refused before it had a card says "Not prepared" and why. It
   no longer blames the wallet.
 - A step in the chat no longer names a wallet by its internal id.
+- The steps inside a flash loan no longer stand as "Not sent" above the trade that
+  sent them.
 - A trade that was not sent shows no balance changes.
 - A limit's line in the setup names only chains that have the token, and the step
   that proposes a rule is called "Suggested a rule".

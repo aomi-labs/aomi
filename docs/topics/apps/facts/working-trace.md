@@ -267,6 +267,8 @@ when the service may already hold the request (a conflict, a lost connection or
 an internal error). The reason comes from the error code. A rejected, reverted
 or unknown outcome keeps its own words. In the activity panel, a transaction
 nobody was asked to sign reads “Not sent”, with a grey path, once the turn ends.
+Steps that another one takes in, such as those inside a flash loan, leave the
+panel with the result that names them (`consumed`): they go out inside it.
 
 A line with one step opens straight to what that step holds.
 
