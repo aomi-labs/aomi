@@ -170,11 +170,13 @@ test("turning the stories keeps the same guest, selecting one and following up a
   for (const story of suggestions) {
     await expect(headline).toHaveText(story.label);
     await expect(pick).toHaveText(story.prompt);
-    await pick.press("ArrowRight");
-    await expect(pick).not.toHaveText(story.prompt);
-    // One of the Portal's own questions can stand between two stories.
-    if (!stories.includes(await pick.innerText()))
+    // The Portal's own questions can stand between two stories.
+    let asked = story.prompt;
+    do {
       await pick.press("ArrowRight");
+      await expect(pick).not.toHaveText(asked);
+      asked = await pick.innerText();
+    } while (!stories.includes(asked));
   }
   await expect(headline).toHaveText(suggestions[0]!.label);
   await expect(pick).toBeVisible();
