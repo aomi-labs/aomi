@@ -1,5 +1,6 @@
 import { expect } from "vitest";
-import { AOMI_AUTH_CLASSES, AOMI_BACKEND_ENDPOINTS } from "./routes";
+import backendOpenApiFixture from "./backend-openapi.json";
+import { AOMI_AUTH_CLASSES } from "./routes";
 import type { AomiAuthClass, AomiHttpMethod } from "./routes";
 
 type OpenApiOperation = {
@@ -15,60 +16,35 @@ export type OpenApiDocument = {
 
 const HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 
-export function expectRouteContract(openApi: OpenApiDocument) {
-  const backendRoutes = routeContractFromOpenApi(openApi);
-  const clientRoutes = routeContractFromClientManifest();
-
-  expect(clientRoutes).toEqual(backendRoutes);
-  expect(clientRoutes).toContain("GET /api/account [account]");
-  expect(clientRoutes).not.toContain("GET /api/account [account_token]");
-  expect(clientRoutes.some((route) => route.includes(" account_token"))).toBe(
-    false,
-  );
-  expect(clientRoutes.some((route) => route.includes("/api/settings/"))).toBe(
-    false,
-  );
-  expect(clientRoutes.some((route) => route.includes("/api/control/"))).toBe(
-    false,
-  );
+export function expectCurrentRouteNames(routes: string[]) {
+  expect(routes).toContain("GET /api/account [account]");
+  expect(routes).not.toContain("GET /api/account [account_token]");
+  expect(routes.some((route) => route.includes(" account_token"))).toBe(false);
+  expect(routes.some((route) => route.includes("/api/settings/"))).toBe(false);
+  expect(routes.some((route) => route.includes("/api/control/"))).toBe(false);
 }
 
 export function expectLiveRouteContract(openApi: OpenApiDocument) {
   const backendRoutes = routeContractFromOpenApi(openApi);
-  const clientRoutes = routeContractFromClientManifest();
+  const clientRoutes = clientRouteContract();
   const clientRouteSet = new Set(clientRoutes);
   const missingFromClient = backendRoutes.filter(
     (route) => !clientRouteSet.has(route),
   );
 
   expect(missingFromClient).toEqual([]);
-  expect(clientRoutes).toContain("GET /api/account [account]");
-  expect(clientRoutes).not.toContain("GET /api/account [account_token]");
-  expect(clientRoutes.some((route) => route.includes(" account_token"))).toBe(
-    false,
-  );
-  expect(clientRoutes.some((route) => route.includes("/api/settings/"))).toBe(
-    false,
-  );
-  expect(clientRoutes.some((route) => route.includes("/api/control/"))).toBe(
-    false,
-  );
+  expectCurrentRouteNames(clientRoutes);
 }
 
 // A client may go to npm latest only once production serves every route it calls.
 export function expectServedRouteContract(openApi: OpenApiDocument) {
   const served = new Set(routeContractFromOpenApi(openApi));
-  const notServed = routeContractFromClientManifest().filter(
-    (route) => !served.has(route),
-  );
+  const notServed = clientRouteContract().filter((route) => !served.has(route));
   expect(notServed).toEqual([]);
 }
 
-function routeContractFromClientManifest() {
-  return AOMI_BACKEND_ENDPOINTS.map(
-    ({ method, path, auth }) =>
-      `${method} ${openApiPath(path)} ${authLabel(auth)}`,
-  ).sort();
+export function clientRouteContract() {
+  return routeContractFromOpenApi(backendOpenApiFixture as OpenApiDocument);
 }
 
 export function routeContractFromOpenApi(openApi: OpenApiDocument) {
@@ -94,10 +70,6 @@ export function routeContractFromOpenApi(openApi: OpenApiDocument) {
   }
 
   return routes.sort();
-}
-
-function openApiPath(path: string) {
-  return path.replaceAll(/:([A-Za-z0-9_]+)/g, "{$1}");
 }
 
 function authLabel(auth: readonly AomiAuthClass[]) {

@@ -30,10 +30,6 @@ export type PortalContext = {
   now: () => number;
 };
 
-export function isPortalHost(env: EdgeEnv, host: string): boolean {
-  return config(env).portal.hosts.has(host.toLowerCase());
-}
-
 export function portalContext(
   request: Request,
   env: EdgeEnv,
