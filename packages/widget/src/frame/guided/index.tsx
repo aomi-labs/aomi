@@ -17,6 +17,7 @@ import { Keyboard, keyPlace, type Key } from "./scene";
 import { lengthOf } from "./stories";
 import type { GuidedVisual } from "./series";
 
+export { GuidedKeypad } from "./keypad";
 export { GuidedStage } from "./stage";
 export { GuidedStories } from "./stories";
 export { GuidedWorking, type GuidedStep } from "./working";
@@ -176,12 +177,16 @@ function keysFor(choices: readonly GuidedChoiceOption[]) {
   return { gap: { i: keys[0]!.i + 2, j: keys[0]!.j }, keys };
 }
 
-/** Whether five keys fit beside the words with text that is easy to read. The
- * width is where stage.css puts the choices beside the words. */
-function useRoomy(group: RefObject<HTMLElement | null>) {
+/** Whether the page has room for five choices, or for the amount keypad, with
+ * text that is easy to read. The width is where stage.css puts the choices
+ * beside the words. */
+export function useRoomy(
+  inside: RefObject<HTMLElement | null> | HTMLElement | null,
+) {
   const [roomy, setRoomy] = useState(false);
   useLayoutEffect(() => {
-    const page = group.current!.closest(".aomi-guided-page");
+    const element = inside && "current" in inside ? inside.current : inside;
+    const page = element?.closest(".aomi-guided-page");
     if (!page || typeof ResizeObserver === "undefined") return;
     const measure = () =>
       setRoomy(page.clientWidth >= 1040 && page.clientHeight >= 700);
@@ -189,7 +194,7 @@ function useRoomy(group: RefObject<HTMLElement | null>) {
     const resized = new ResizeObserver(measure);
     resized.observe(page);
     return () => resized.disconnect();
-  }, [group]);
+  }, [inside]);
   return roomy;
 }
 

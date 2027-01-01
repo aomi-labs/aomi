@@ -487,6 +487,98 @@
   letter-spacing: -0.02em;
   white-space: nowrap;
 }
+/* The amount keypad: words in the sky, and under them the room that pad.ts
+   fills with keys. It also lays each button over its key. */
+.aomi-guided[data-kind="keypad"] {
+  container-type: normal;
+  height: 100%;
+  max-width: none;
+  padding: 0;
+  gap: 0;
+}
+.aomi-guided[data-kind="keypad"] .aomi-guided-title {
+  max-width: 40%;
+  font: 500 calc(var(--guided-rem) * 1.375) / 1.35
+    var(--font-geist-sans, sans-serif);
+  letter-spacing: -0.01em;
+}
+.aomi-guided[data-kind="keypad"] > p {
+  max-width: 44rem;
+  font-size: calc(var(--guided-rem) * 1.1875);
+  font-weight: 450;
+  line-height: 1.4;
+}
+.aomi-guided[data-kind="keypad"] > .aomi-guided-typed {
+  max-width: none;
+  margin-block: 0.02em 0;
+  font-family: var(--guided-serif);
+  font-size: min(
+    var(--guided-h) * 0.165,
+    var(--guided-w) * 0.85 / var(--guided-chars)
+  );
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+.aomi-guided-typed[data-empty] > span {
+  opacity: 0.6;
+}
+.aomi-guided-pad {
+  position: relative;
+  flex: 1 0 17rem;
+  width: 100%;
+  outline: none;
+}
+.aomi-guided-pad button {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 18px;
+  background: none;
+  color: var(--guided-key-ink);
+  font: 500 50px / 1 var(--font-geist-sans, sans-serif);
+  letter-spacing: -0.02em;
+  transform-origin: 0 0;
+  touch-action: manipulation;
+  user-select: none;
+  cursor: pointer;
+}
+/* The sides of the key can be pressed too. */
+.aomi-guided-pad button::before {
+  content: "";
+  position: absolute;
+  inset: -16px;
+}
+.aomi-guided-pad button > span {
+  display: grid;
+  place-items: center;
+  scale: 1 1.25;
+}
+.aomi-guided-pad svg {
+  width: 64px;
+  height: 64px;
+  stroke: currentColor;
+  stroke-width: 8;
+}
+.aomi-guided-pad button[data-key="Enter"] {
+  color: var(--guided-key-coral-ink);
+  font-size: 38px;
+  font-weight: 600;
+}
+.aomi-guided-pad button:disabled {
+  cursor: default;
+}
+.aomi-guided-pad button[data-key="Enter"]:disabled > span {
+  opacity: 0.6;
+}
+.aomi-guided-pad button:focus-visible {
+  outline: 5px solid var(--guided-text);
+  outline-offset: -4px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .aomi-guided,
   .aomi-guided-scene {

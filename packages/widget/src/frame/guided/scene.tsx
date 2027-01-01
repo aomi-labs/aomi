@@ -1,5 +1,6 @@
 import { useEffect, useRef, type RefObject } from "react";
-import { ball, css, resize, smooth, stroke } from "./paint";
+import { createPad, type PadKey } from "./pad";
+import { ball, css, noise, resize, smooth, stroke } from "./paint";
 import { blend, mix, paintPearl } from "./pearl";
 
 /** Where a key sits on the board, in key widths from the middle. */
@@ -9,13 +10,9 @@ export const keyPlace = (i: number, j: number) => ({
 });
 export type Key = { i: number; j: number; wide: boolean };
 
-const noise = (i: number, j: number) => {
-  const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5;
-  return s - Math.floor(s);
-};
-
 /** A keyboard across the page. The answers are its white keys, and the pearl
- * floats where one key is missing. */
+ * floats where one key is missing. With `pad` the same keyboard runs to the
+ * horizon instead, and its white keys are the pad's. */
 export function Keyboard({
   anchor,
   ...board
@@ -24,6 +21,7 @@ export function Keyboard({
   active: number;
   keys: readonly Key[];
   gap: { i: number; j: number };
+  pad?: readonly PadKey[];
   disabled: boolean;
 }) {
   const latest = useRef(board);
@@ -43,13 +41,17 @@ export function Keyboard({
     const context = canvas.getContext("2d");
     if (!context) return () => canvas.remove();
     const down: number[] = [];
+    const paintPad = createPad();
     const still = window.matchMedia("(prefers-reduced-motion: reduce)");
     let last = 0;
     let request = 0;
     const paint = (now: number) => {
       request = requestAnimationFrame(paint);
       const passed = Math.min(0.06, (now - last) / 1000);
-      const ease = still.matches || !last ? 1 : 1 - Math.exp(-passed * 7);
+      const { keys, gap, pad, active, disabled } = latest.current;
+      // A pressed key goes down at once. A key under the pointer takes its time.
+      const speed = pad ? 24 : 7;
+      const ease = still.matches || !last ? 1 : 1 - Math.exp(-passed * speed);
       const width = canvas.clientWidth;
       const height = canvas.clientHeight;
       if (!width || !height) return;
@@ -58,15 +60,25 @@ export function Keyboard({
       const scale = Math.min(2, window.devicePixelRatio || 1);
       resize(canvas, Math.round(width * scale), Math.round(height * scale));
       context.setTransform(scale, 0, 0, scale, 0, 0);
-      context.clearRect(0, 0, width, height);
-      context.lineJoin = "bevel";
-      const { keys, gap, active, disabled } = latest.current;
       const buttons = group.querySelectorAll("button");
       if (!buttons.length) return;
-      // A button is one key deep, less the space between keys.
-      const size = buttons[0]!.offsetHeight / 0.86;
       const bounds = canvas.getBoundingClientRect();
       const box = group.getBoundingClientRect();
+      const drawn = pad ?? keys;
+      for (let i = 0; i < drawn.length; i++) {
+        const target = +(i === active && !disabled);
+        down[i] = mix(down[i] ?? target, target, ease);
+      }
+      if (pad) {
+        const room = { x: box.x - bounds.x, y: box.y - bounds.y };
+        const { width: w, height: h } = box;
+        paintPad(context, { ...room, width: w, height: h }, pad, down, buttons);
+        return;
+      }
+      context.clearRect(0, 0, width, height);
+      context.lineJoin = "bevel";
+      // A button is one key deep, less the space between keys.
+      const size = buttons[0]!.offsetHeight / 0.86;
       const centre = {
         x: box.x - bounds.x + box.width / 2,
         y: box.y - bounds.y + box.height / 2,
@@ -75,10 +87,6 @@ export function Keyboard({
       const boardLeft = box.x - bounds.x;
       // Beside the words, not under them.
       const beside = boardLeft > width / 3;
-      for (let i = 0; i < keys.length; i++) {
-        const target = +(i === active && !disabled);
-        down[i] = mix(down[i] ?? target, target, ease);
-      }
       const base = context.getTransform();
       const cap = (
         x: number,

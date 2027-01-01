@@ -1049,4 +1049,125 @@ describe("Full-page guest controls", () => {
     click("Continue");
     await waitFor(() => reply({ size: "73.410003" }));
   });
+
+  describe("with room for the keypad", () => {
+    const page = document.createElement("div");
+    page.className = "aomi-guided-page";
+    beforeEach(() => {
+      document.body.append(page);
+      page.append(slot);
+      vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+      vi.stubGlobal("matchMedia", () => ({ matches: false }));
+      vi.stubGlobal(
+        "ResizeObserver",
+        class {
+          observe() {}
+          disconnect() {}
+        },
+      );
+      size(1440, 900);
+    });
+    afterEach(() => {
+      page.remove();
+      vi.restoreAllMocks();
+    });
+    const size = (width: number, height: number) => {
+      vi.spyOn(page, "clientWidth", "get").mockReturnValue(width);
+      vi.spyOn(page, "clientHeight", "get").mockReturnValue(height);
+    };
+    const ask = (quantity: object) =>
+      guided(
+        {
+          ...formRequest,
+          fields: [
+            {
+              name: "size",
+              label: "How much?",
+              field_type: "amount",
+              required: true,
+              quantity: {
+                token: "USDC",
+                decimals: 6,
+                max: "1000",
+                ...quantity,
+              },
+            },
+          ],
+        },
+        slot,
+      );
+    const type = (...keys: string[]) =>
+      keys.forEach((key) =>
+        fireEvent.keyDown(document.activeElement!, { key }),
+      );
+    const last = () => screen.getByRole("button", { name: "Continue" });
+
+    it("takes an amount from the keys on screen and sends it once", async () => {
+      ask({});
+      expect(screen.queryByRole("slider")).toBeNull();
+      expect(screen.queryByLabelText(/Exact amount/)).toBeNull();
+      expect(screen.getByText("No amount yet")).toBeInTheDocument();
+      expect(last()).toBeDisabled();
+      for (const key of ["2", "5", "0", "0", "Delete"]) click(key);
+      expect(screen.getAllByText("250 USDC")).not.toHaveLength(0);
+      const submit = last();
+      fireEvent.click(submit);
+      fireEvent.click(submit);
+      await waitFor(() => reply({ size: "250" }));
+      expect(runtimeState.respondToAction).toHaveBeenCalledTimes(1);
+    });
+
+    it("takes the computer's own keys, but never from a field or a shortcut", async () => {
+      ask({});
+      expect(screen.getByRole("group", { name: "How much?" })).toHaveFocus();
+      type("2", "5", "6", "Backspace", "0", ".", "5");
+      expect(screen.getAllByText("250.5 USDC")).not.toHaveLength(0);
+      fireEvent.keyDown(document.activeElement!, { key: "1", metaKey: true });
+      const field = document.body.appendChild(document.createElement("input"));
+      fireEvent.keyDown(field, { key: "7" });
+      fireEvent.keyDown(field, { key: "Enter" });
+      field.remove();
+      expect(screen.getAllByText("250.5 USDC")).not.toHaveLength(0);
+      expect(runtimeState.respondToAction).not.toHaveBeenCalled();
+      type("Enter", "Enter");
+      await waitFor(() => reply({ size: "250.5" }));
+      expect(runtimeState.respondToAction).toHaveBeenCalledTimes(1);
+    });
+
+    it("says why an amount over the limit cannot be sent", () => {
+      ask({});
+      type("2", "5", "0", "0", "9", "Enter");
+      expect(screen.getAllByText("2500 USDC")).not.toHaveLength(0);
+      expect(screen.getByRole("alert")).toHaveTextContent("Max 1000");
+      expect(last()).toBeDisabled();
+      expect(runtimeState.respondToAction).not.toHaveBeenCalled();
+      click("Delete");
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(last()).toBeEnabled();
+    });
+
+    it("has a point for a small limit and stops after the token's decimals", async () => {
+      ask({ token: "ETH", decimals: 2, max: "2" });
+      for (const key of ["Point", "2", "5", "1", "1"]) click(key);
+      expect(screen.getAllByText("0.251 ETH")).not.toHaveLength(0);
+      expect(screen.getByRole("alert")).toHaveTextContent("Up to 2 decimals");
+      expect(last()).toBeDisabled();
+      click("Delete");
+      fireEvent.click(last());
+      await waitFor(() => reply({ size: "0.25" }));
+    });
+
+    it("has no point where whole numbers are enough", () => {
+      ask({});
+      expect(screen.queryByRole("button", { name: "Point" })).toBeNull();
+    });
+
+    it("keeps the pearl on a smaller page", () => {
+      size(1280, 640);
+      ask({});
+      expect(screen.getByRole("slider")).toBeInTheDocument();
+      expect(screen.getByLabelText(/Exact amount/)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+    });
+  });
 });

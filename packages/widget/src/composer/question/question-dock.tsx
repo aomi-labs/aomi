@@ -23,7 +23,12 @@ import {
 } from "@aomi-labs/client/viem";
 import { QuestionContext, guidedVisual } from "@/frame/guided-evidence";
 import { guidedRates, HELP, isHelp } from "@/frame/guided-rates";
-import { GuidedChoice, GuidedAmount } from "@/frame/guided";
+import {
+  GuidedAmount,
+  GuidedChoice,
+  GuidedKeypad,
+  useRoomy,
+} from "@/frame/guided";
 import { GuidedQuestionSlot, useOnboarding } from "@/frame/onboarding";
 import { useChoices } from "./options";
 import { QuestionField } from "./field";
@@ -122,6 +127,7 @@ function Question({
   const written = action.request.kind === "form";
   const guided = Boolean(useOnboarding());
   const slot = useContext(GuidedQuestionSlot);
+  const roomy = useRoomy(slot);
   // A guest can always ask for help with a choice. The agent usually offers it.
   const helpChoice = field.options?.find(isHelp);
   const singleChoice =
@@ -253,19 +259,41 @@ function Question({
       guidedRates(choices, runtime.events ?? [], action.turn_id, Date.now());
     const problem =
       amount && amountDraft(String(drafts[step] ?? ""), amount).hint;
+    const failure = error && <p role="alert">{error}</p>;
+    const submit = busy ? "Sending…" : "Continue";
+    const keypad = amount && roomy;
     const notes = (
       <>
         <QuestionContext block={context} />
         {problem && <p role="alert">{problem}</p>}
         {field.description && <p>{field.description}</p>}
-        {error && <p role="alert">{error}</p>}
+        {failure}
       </>
     );
     return (
       <>
         {createPortal(
           <div className="aui-guided-form">
-            {amount ? (
+            {keypad ? (
+              <GuidedKeypad
+                question={field.label}
+                value={String(drafts[step] ?? "")}
+                unit={amount.token}
+                min={amount.min ?? "0"}
+                max={amount.max!}
+                decimals={amount.decimals}
+                problem={problem}
+                hint={field.description}
+                disabled={busy}
+                canSubmit={!busy && !invalid}
+                submit={submit}
+                onChange={update}
+                onSubmit={() => void send(false)}
+              >
+                <QuestionContext block={context} />
+                {failure}
+              </GuidedKeypad>
+            ) : amount ? (
               <>
                 <GuidedAmount
                   visual={visual}
@@ -307,7 +335,7 @@ function Question({
                 {notes}
               </GuidedChoice>
             )}
-            {amount && notes}
+            {amount && !keypad && notes}
             <div className="aui-guided-actions flex flex-wrap justify-center gap-2">
               {rates && helpChoice && (
                 <AomiButton
@@ -327,13 +355,15 @@ function Question({
               >
                 Skip
               </AomiButton>
-              <AomiButton
-                variant="primary"
-                disabled={busy || invalid}
-                onClick={() => void send(false)}
-              >
-                {busy ? "Sending…" : "Continue"}
-              </AomiButton>
+              {!keypad && (
+                <AomiButton
+                  variant="primary"
+                  disabled={busy || invalid}
+                  onClick={() => void send(false)}
+                >
+                  {submit}
+                </AomiButton>
+              )}
             </div>
           </div>,
           fullPage,
