@@ -559,6 +559,10 @@ const commands = {
           ...json,
           ...conn,
           ...starting,
+          edit: text("Replace a schedule in place (needs --version)", {
+            placeholder: "schedule-id",
+          }),
+          version: int("schedule_version from workflows schedules --json"),
           at: text('08:00, "2026-12-30 08:00" or an ISO time', {
             placeholder: "time",
           }),
@@ -566,7 +570,7 @@ const commands = {
             parse: workflows.parseEvery,
             placeholder: "duration",
           }),
-          tz: text("Time zone of --at (default: this machine's)", {
+          tz: text("Time zone of --at (saved zone or local time)", {
             placeholder: "zone",
           }),
           when: text("TypeScript condition to wait for", {

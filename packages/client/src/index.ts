@@ -2,6 +2,7 @@
 // ======================================================================
 export type {
   RunRequest,
+  ScheduleSaved,
   ScheduledRun,
   ScheduledThreadView,
   Workflow,

@@ -3,7 +3,7 @@
 import { formatUsd } from "@aomi-labs/client/trace";
 import type { ReactNode } from "react";
 import { BrandMark } from "@/account/account-management/controls";
-import { CaretRightIcon } from "@/icons/ui-icons";
+import { CaretRightIcon, CheckIcon } from "@/icons/ui-icons";
 import { cn } from "@/lib/cn";
 import { formatPercent, shortAddress } from "@/lib/format";
 import { Fact } from "@/ui/aomi/fact";
@@ -28,8 +28,21 @@ export const holderName = ({ wallet, address }: Holder) =>
 
 const FADE = [1, 0.5, 0.28, 0.14];
 
+/** A row that opens something: its arrow darkens and steps aside on hover. */
+export const rowCaret =
+  "text-aomi-muted group-hover:text-aomi-fg duration-base -mr-1 -ml-1 size-3.5 shrink-0 transition-[translate,color] group-hover:translate-x-[3px] motion-reduce:transition-none";
+export const rowRing =
+  "before:rounded-control focus-visible:before:ring-aomi-ring outline-none before:absolute before:-inset-x-2 before:inset-y-0 before:-z-10 focus-visible:before:ring-2";
+
 /** Shares of one whole, largest first. What they leave out stays empty. */
-export function ShareBar({ shares }: { shares: readonly number[] }) {
+export function ShareBar({
+  shares,
+  picked,
+}: {
+  shares: readonly number[];
+  /** The one share in colour. */
+  picked?: number;
+}) {
   return (
     <div aria-hidden className="aui-draw mt-2 mb-1 flex gap-[3px]">
       {shares.map(
@@ -37,8 +50,17 @@ export function ShareBar({ shares }: { shares: readonly number[] }) {
           share > 0 && (
             <span
               key={i}
-              className="bg-aomi-accent h-2 min-w-1 rounded-full"
-              style={{ flex: share, opacity: FADE[i] ?? FADE.at(-1) }}
+              className={cn(
+                "duration-base h-2 min-w-1 rounded-full transition-colors",
+                picked === undefined || picked === i
+                  ? "bg-aomi-accent"
+                  : "bg-aomi-border",
+              )}
+              style={{
+                flex: share,
+                opacity:
+                  picked === undefined ? (FADE[i] ?? FADE.at(-1)) : undefined,
+              }}
             />
           ),
       )}
@@ -82,9 +104,12 @@ export function Holdings({
     shared && items.length > 1 && total
       ? items.map(({ usd }) => usd! / total)
       : null;
+  const chosen = items.findIndex(({ key }) => key === picked);
   return (
     <>
-      {shares && <ShareBar shares={shares} />}
+      {shares && (
+        <ShareBar shares={shares} picked={chosen < 0 ? undefined : chosen} />
+      )}
       <ScrollRows
         rows={5}
         label={label}
@@ -103,8 +128,8 @@ export function Holdings({
               onClick={onSelect}
               className={cn(
                 "group relative isolate flex w-full items-center gap-3 py-2.5 text-left",
-                onSelect &&
-                  "before:rounded-control hover:before:bg-aomi-hover data-picked:before:bg-aomi-hover focus-visible:before:ring-aomi-ring outline-none before:absolute before:-inset-x-2 before:inset-y-0 before:-z-10 before:transition-colors focus-visible:before:ring-2",
+                onSelect && rowRing,
+                chosen >= 0 && key !== picked && "text-aomi-muted",
               )}
             >
               {mark}
@@ -120,12 +145,15 @@ export function Holdings({
                   {under && <span className="shrink-0">{under}</span>}
                 </span>
               </span>
-              {onSelect && (
-                <CaretRightIcon
-                  aria-hidden
-                  className="text-aomi-muted group-hover:text-aomi-fg -mr-1 -ml-1 size-3.5 shrink-0 transition-colors"
-                />
-              )}
+              {onSelect &&
+                (key === picked ? (
+                  <CheckIcon
+                    aria-hidden
+                    className="-mr-1 -ml-1 size-3.5 shrink-0"
+                  />
+                ) : (
+                  <CaretRightIcon aria-hidden className={rowCaret} />
+                ))}
             </Row>
           );
         })}

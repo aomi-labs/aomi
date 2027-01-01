@@ -9,6 +9,15 @@ import { PositionTile, TokenTile } from "./parts";
 import { TokenSheet } from "./token-sheet";
 import { formatPrice } from "@/lib/format";
 
+const noHistory = vi.hoisted(() => async () => ({
+  transactions: [],
+  chains: [],
+  hidden_spam: 0,
+}));
+vi.mock("./portfolio-context", () => ({
+  usePortfolio: () => ({ transactions: noHistory, updating: false }),
+}));
+
 // jsdom has no PointerEvent; a MouseEvent carries clientX and pointerType.
 if (typeof window.PointerEvent === "undefined")
   window.PointerEvent = class extends MouseEvent {
@@ -106,6 +115,8 @@ function open(props: Partial<ComponentProps<typeof TokenSheet>> = {}) {
       total={112_144.91}
       balancesAt={april}
       history={load}
+      wallets={FIXTURE_WALLETS}
+      onSeeAll={vi.fn()}
       onAsk={onAsk}
       onClose={vi.fn()}
       {...props}
@@ -123,7 +134,7 @@ const region = (name: string) => within(screen.getByRole("region", { name }));
 const line = (label: string) => screen.getByText(label).parentElement!;
 
 describe("token sheet", () => {
-  it("shows the balance, the day in dollars, the wallets and the details at once", async () => {
+  it("shows the balance, the day in dollars, and the wallets at once, the facts behind Details", async () => {
     const { sheet } = open();
     expect(await sheet.findByTestId("token-chart")).toBeVisible();
     expect(sheet.queryByRole("group", { name: "Token" })).toBeNull();
@@ -136,6 +147,8 @@ describe("token sheet", () => {
     expect(held.getByText("1.2 ETH")).toBeVisible();
     expect(held.getAllByRole("img", { name: "Base" })[0]).toBeVisible();
     expect(held.getByText("91.3%")).toBeVisible();
+    expect(sheet.queryByText("Share of portfolio")).toBeNull();
+    click("Details");
     expect(line("Share of portfolio")).toHaveTextContent("1.7%");
     expect(line("Price source")).toHaveTextContent("DefiLlama");
     expect(screen.getAllByText("Updated")).toHaveLength(1);
@@ -148,6 +161,7 @@ describe("token sheet", () => {
       total: null,
       group: { ...eth, price: { ...eth.price!, change_24h: null } },
     });
+    click("Details");
     expect(screen.queryByText("Share of portfolio")).toBeNull();
     expect(screen.queryByText("Last 24h")).toBeNull();
   });
@@ -271,6 +285,7 @@ describe("token sheet", () => {
     expect(held.getByText("· 1,473 MORPHO")).toBeVisible();
     expect(held.queryByText(/%$/)).toBeNull();
     expect(held.queryByRole("button")).toBeNull();
+    click("Details");
     expect(line("Contract")).toHaveTextContent("0x58D9…c2B2");
     expect(
       screen.getByRole("button", { name: "Copy token address" }),
@@ -280,13 +295,15 @@ describe("token sheet", () => {
   it("opens several contracts, each once with its network", () => {
     const usdc = view.tokens.find((group) => group.symbol === "USDC")!;
     open({ group: tokenGroups([...usdc.rows, usdc.rows[0]!])[0]! });
+    click("Details");
     expect(screen.queryByText("Contract")).toBeNull();
     click("Contracts");
     expect(
       screen.getAllByRole("button", { name: "Copy token address" }),
     ).toHaveLength(2);
-    expect(screen.getByText("Ethereum")).toBeVisible();
-    expect(screen.getByText("Base")).toBeVisible();
+    const facts = within(screen.getByRole("dialog", { name: "Details" }));
+    expect(facts.getByText("Ethereum")).toBeVisible();
+    expect(facts.getByText("Base")).toBeVisible();
   });
 
   it("follows the pointer on the chart and returns to now on leaving", async () => {

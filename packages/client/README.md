@@ -183,6 +183,11 @@ token for every call, including discovery. Other tools use Better Auth OAuth wit
 PKCE and an exact resource audience, and a token without the tool's scope gets
 an `insufficient_scope` challenge naming it.
 
+After login, call `aomi_read` with `{"kind":"wallets"}` to check wallet access.
+Both this call and REST `GET /v1/account/wallets` use `aomi:read`.
+Wallet changes use `aomi_wallet` with `aomi:act` and an explicit `action`
+of `create`, `rename`, `archive` or `policy`.
+
 OAuth providers receive the operation's least-privilege scopes and may return
 Bearer or DPoP credentials. The client serializes refresh through one mutex,
 retries one invalid-token/insufficient-scope response, and performs one DPoP
@@ -277,7 +282,7 @@ to look and `aomi:act` to change or run them. Anything that signs without
 asking (`automatic_signer`) needs the Portal.
 
 ```ts
-const { workflows } = await aomi.workflows.list();
+const { workflows } = await aomi.workflows.list({ workflowId: "wf_1a2b" });
 const { id, version } = workflows[0];
 
 const job = await aomi.workflows.run(id, { version, inputs: {} });
@@ -288,13 +293,27 @@ for await (const run of aomi.workflows.runs.follow(job.id, {
   if (runNeedsDecision(run) || run.status === "review") break; // the person's turn
 }
 
-await aomi.workflows.schedules.create(id, {
+const { schedules } = aomi.workflows;
+const daily = {
   version,
   inputs: {},
   trigger_at: Math.floor(Date.now() / 1000) + 3600,
   recurrence_seconds: 86_400,
+};
+const saved = await schedules.create(id, daily);
+
+// Move the first run an hour later, keeping the same schedule.
+const updated = await schedules.create(id, {
+  ...daily,
+  trigger_at: daily.trigger_at + 3600,
+  schedule_id: saved.id,
+  schedule_version: saved.schedule_version,
 });
 ```
+
+Both writes return a `ScheduleSaved` with `id` and `schedule_version`.
+For a later edit, use the version you reviewed in `schedules.get` or
+`schedules.list`. The workflow's `version` stays separate.
 
 Portfolio and price reads need no login for a public address. A login adds the
 account's own wallet ids (`w_...`) and token choices.

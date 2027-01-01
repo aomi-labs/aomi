@@ -742,7 +742,9 @@ function GuestAnswer({
     (block
       ? !result || onlyExplores(result.action, block)
       : !text.includes("{{offer_sign_in")) && (
-      <Invite onInvite={guest.onInvite}>{exit}</Invite>
+      <Invite inAgent onInvite={guest.onInvite}>
+        {exit}
+      </Invite>
     );
   if (!block || !result)
     return (

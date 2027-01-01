@@ -9,7 +9,11 @@ import {
   type PortfolioPosition,
   type PriceHistorySpan,
 } from "@aomi-labs/client";
-import { formatUsd, packageName } from "@aomi-labs/client/trace";
+import {
+  formatUsd,
+  packageName,
+  type PortfolioWalletInfo,
+} from "@aomi-labs/client/trace";
 import { cn } from "@/lib/cn";
 import { ago, formatAmount, formatPercent } from "@/lib/format";
 import { traceIcon } from "@/thread/trace-icons";
@@ -43,6 +47,7 @@ import {
   oldest,
   perpPnl,
   positionGroups,
+  positionHistory,
   positionSource,
   positionState,
   positionTitle,
@@ -76,6 +81,7 @@ import {
   PerpFacts,
   PoolRange,
 } from "./position-facts";
+import { SheetHistory } from "./sheet-history";
 
 const GROUPS = [
   { title: "Supplied", roles: ["supplied", "collateral"] },
@@ -241,13 +247,19 @@ export function MarketSheet({
   group,
   names,
   details,
+  wallets: inView,
   onAsk,
+  onSeeAll,
   onClose,
 }: {
   group: PositionGroup;
   names: ReadonlyMap<string, string>;
   details: LoadDetails;
+  /** The wallets in view, for its transactions. */
+  wallets: readonly PortfolioWalletInfo[];
   onAsk: AskPosition;
+  /** Opens the History tab on a search, for one wallet when one is picked. */
+  onSeeAll: (search: string, walletId?: string) => void;
   onClose: () => void;
 }) {
   const { wallets } = group;
@@ -256,12 +268,37 @@ export function MarketSheet({
   const [selected, setSelected] = useState<{
     key: string;
     walletId?: string;
-  } | null>(wallets.length === 1 ? { key: first.position.key } : null);
+  } | null>(
+    wallets.length === 1
+      ? { key: first.position.key, walletId: first.wallet.id }
+      : null,
+  );
   const member = wallets.find((row) => row.position.key === selected?.key);
   const picked = !!selected && (!member || wallets.length > 1);
+  // A refresh can add a holder beside the only one, which stays picked.
+  const pickedWallet = picked ? selected.walletId : undefined;
   const rows = member ? [member] : wallets;
   const ask: AskPosition = (targets, text) =>
-    onAsk(targets, text, member ? selected?.walletId : undefined);
+    onAsk(targets, text, member ? pickedWallet : undefined);
+
+  // A pool, a vault or a loan is one market; its yield is every wallet's.
+  const { key, kind } = first.position;
+  const readDetails = useCallback(
+    (span: PriceHistorySpan) => details(key, span),
+    [key, details],
+  );
+  const read = useSpanRead(YIELDING.includes(kind) ? readDetails : null);
+
+  const scope = positionHistory(first.position, names);
+  const shown = member ? positionGroups([member])[0]! : group;
+  const facts = (
+    <PositionDetails
+      group={shown}
+      listed={!!scope || wallets.length > 1}
+      names={names}
+      facts={read.last}
+    />
+  );
   return (
     <DetailSheet
       kind="position"
@@ -270,6 +307,7 @@ export function MarketSheet({
       description={
         <PositionDescription position={first.position} names={names} />
       }
+      details={scope && facts}
       picked={picked ? selected.key : undefined}
       onAsk={selected && !member ? undefined : () => ask(rows)}
       actions={positionActions(rows, ask)}
@@ -277,10 +315,24 @@ export function MarketSheet({
     >
       <PositionBody
         all={group}
-        group={member ? positionGroups([member])[0]! : group}
+        group={shown}
         picked={picked ? selected.key : undefined}
-        names={names}
-        details={details}
+        read={read}
+        recent={
+          scope ? (
+            <SheetHistory
+              scope={scope}
+              wallets={inView}
+              picked={pickedWallet}
+              sole={wallets.length === 1 ? first.wallet.id : undefined}
+              onSeeAll={() => onSeeAll(scope.search, pickedWallet)}
+              onClose={onClose}
+            />
+          ) : (
+            facts
+          )
+        }
+        listed={!!scope}
         back={
           picked && (
             <BackToHoldings onBack={() => setSelected(null)}>
@@ -327,8 +379,9 @@ function PositionBody({
   all,
   group,
   picked,
-  names,
-  details: loadDetails,
+  read,
+  recent,
+  listed,
   back,
   onPick,
 }: {
@@ -337,8 +390,11 @@ function PositionBody({
   /** What the first column shows: all of it, or one wallet's. */
   group: PositionGroup;
   picked?: string;
-  names: ReadonlyMap<string, string>;
-  details: LoadDetails;
+  read: ReturnType<typeof useSpanRead<PortfolioDetails>>;
+  /** What ends the second column: its transactions, or its facts. */
+  recent: ReactNode;
+  /** Names the wallet in the list even when it is the only one. */
+  listed: boolean;
   back: ReactNode;
   onPick: (key: string, walletId: string) => void;
 }) {
@@ -346,16 +402,9 @@ function PositionBody({
   const [row] = wallets;
   const { position } = row;
   const { kind, range } = position;
-  // A pool, a vault or a loan is one market; its yield is every wallet's.
-  const { key } = all.wallets[0].position;
   const one = wallets.length === 1;
   const several = all.wallets.length > 1;
 
-  const readDetails = useCallback(
-    (span: PriceHistorySpan) => loadDetails(key, span),
-    [key, loadDetails],
-  );
-  const read = useSpanRead(YIELDING.includes(kind) ? readDetails : null);
   const facts = read.last;
   // A span can answer without a yield. What another span said still holds.
   const [known, setKnown] = useState(facts?.yield);
@@ -498,7 +547,7 @@ function PositionBody({
       picked={picked}
       aside={
         <>
-          {(several || gone) && (
+          {(listed || several || gone) && (
             <DetailSection title="Where you hold it">
               <Holdings
                 label="Where you hold it"
@@ -513,12 +562,16 @@ function PositionBody({
                     mark: <WalletMark holder={held} />,
                     name: holderName(held),
                     usd: held.position.usd,
-                    subtitle: state ? (
+                    // Alone, its state and amount stand beside the value.
+                    subtitle: !several ? undefined : state ? (
                       <span className={toneText[state.tone]}>{state.text}</span>
                     ) : own.length === 1 ? (
                       legAmount(own[0]!)
                     ) : undefined,
-                    onSelect: () => onPick(held.position.key, held.wallet.id),
+                    onSelect:
+                      several || gone
+                        ? () => onPick(held.position.key, held.wallet.id)
+                        : undefined,
                   };
                 })}
               />
@@ -528,12 +581,7 @@ function PositionBody({
           {beside.length > 0 && assets(beside)}
           {facts?.backing && <Backing backing={facts.backing} />}
           {position.perp && <Funding perp={position.perp} />}
-          <PositionDetails
-            group={group}
-            listed={several}
-            names={names}
-            facts={facts}
-          />
+          {recent}
         </>
       }
     >

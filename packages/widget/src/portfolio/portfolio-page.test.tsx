@@ -13,6 +13,7 @@ import { dirname, join } from "node:path";
 import { Aomi, type PortfolioResponse } from "@aomi-labs/client";
 import { portfolioView } from "./model";
 import { holdings as response } from "@/test/holdings";
+import { deposit } from "@/test/history";
 import { emptyFixtureWallet, FIXTURE_WALLETS } from "@/test/portfolio";
 import type { PortfolioContextValue } from "./portfolio-context";
 import { PortfolioPage } from "./portfolio-page";
@@ -44,6 +45,11 @@ afterEach(() => {
 });
 let data = response;
 let busy = { updating: false };
+const transactions = vi.fn<PortfolioContextValue["transactions"]>(async () => ({
+  transactions: [],
+  chains: [],
+  hidden_spam: 0,
+}));
 vi.mock("./portfolio-context", () => ({
   usePortfolio: (): Partial<PortfolioContextValue> => ({
     data,
@@ -62,6 +68,7 @@ vi.mock("./portfolio-context", () => ({
       fetched_at: 1765411260,
     }),
     details: async () => ({}),
+    transactions,
     inventory: async () => ({
       total: 1,
       rows: [
@@ -247,6 +254,31 @@ describe("one lending market in two wallets", () => {
       ],
       "Withdraw USDC from",
       FIXTURE_WALLETS[1]!.id,
+    );
+  });
+
+  it("continues a popup's history in the History tab, for the picked wallet", async () => {
+    render(<PortfolioPage />);
+    transactions.mockResolvedValue({
+      transactions: [{ ...deposit, wallet: data.wallets[1]!.wallet }],
+      chains: [],
+      hidden_spam: 0,
+    });
+    click("Open Aave");
+    click(/^Safe/);
+    fireEvent.click(await screen.findByRole("button", { name: "See all" }));
+    expect(screen.queryByTestId("portfolio-position-sheet")).toBeNull();
+    expect(screen.getByRole("button", { name: "History" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(await screen.findByTestId("history-row")).toBeVisible();
+    expect(transactions).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        wallets: FIXTURE_WALLETS[1]!.addresses,
+        q: "Aave",
+      }),
+      expect.anything(),
     );
   });
 

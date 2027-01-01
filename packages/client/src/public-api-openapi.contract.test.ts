@@ -51,8 +51,22 @@ describe("public Agent, Pipeline, and Account OpenAPI snapshot", () => {
     expect(publicApi.paths["/v1/mcp/{publisher}/{name}"].post.operationId).toBe(
       "agentMcp",
     );
-    // Eight operations, one table; `pnpm check:contracts` keeps every copy in step.
-    expect(publicApi["x-aomi-operations"]).toHaveLength(8);
+    const tools = publicApi["x-aomi-operations"];
+    expect(tools).toHaveLength(8);
+    const schema = (name: string) =>
+      tools.find(({ tool }) => tool === name)?.inputSchema;
+    const wallet = schema("aomi_wallet");
+    expect(wallet?.required).toEqual(["action"]);
+    expect(wallet?.properties.action?.enum).toEqual([
+      "create",
+      "rename",
+      "archive",
+      "policy",
+    ]);
+    expect(schema("aomi_read")?.properties.kind?.enum).toContain("wallets");
+    expect(publicApi.paths["/v1/account/wallets"].get.security).toEqual([
+      { aomiOAuth: ["aomi:read"] },
+    ]);
     expect(
       publicApi.components.securitySchemes.aomiOAuth.flows.authorizationCode
         .scopes,

@@ -16,7 +16,6 @@ import {
   type WorkflowDraft,
   type WorkflowInput,
   type WorkflowRun,
-  type WorkflowSchedule,
 } from "@aomi-labs/client";
 import { plural } from "@aomi-labs/client/trace";
 import {
@@ -63,7 +62,9 @@ const refusals = (flags: Flags) => ({
 });
 
 async function saved(aomi: Aomi, id: string): Promise<Workflow> {
-  const { workflows } = await explained(aomi.workflows.list());
+  const { workflows } = await explained(
+    aomi.workflows.list({ workflowId: id }),
+  );
   const found = workflows.find((workflow) => workflow.id === id);
   if (!found) throw new CliError(`No workflow ${id}; see aomi workflows`);
   return found;
@@ -249,14 +250,16 @@ export function parseInputs(pairs: string[] = []): Record<string, string> {
 }
 
 /** The named run with exactly the inputs it asks for. */
-function binding(flags: Starting, workflow: Workflow) {
-  const name = flags.run ?? "main";
+function binding(
+  workflow: Workflow,
+  inputs: Record<string, string>,
+  name = "main",
+) {
   const run = workflow.runs.find((entry) => entry.name === name);
   if (!run)
     throw usage(
       `No run ${name}; pass --run ${workflow.runs.map((entry) => entry.name).join(" or ")}`,
     );
-  const inputs = parseInputs(flags.input);
   const missing = run.inputs.filter(({ name }) => !inputs[name]?.trim());
   if (missing.length)
     throw usage(`Missing --input ${missing.map(inputText).join(", ")}`);
@@ -375,8 +378,9 @@ export async function run(
   flags: Starting & Following & { test?: boolean },
   id: string,
 ): Promise<void> {
+  const inputs = parseInputs(flags.input);
   const aomi = await signedIn(flags);
-  const bound = binding(flags, await saved(aomi, id));
+  const bound = binding(await saved(aomi, id), inputs, flags.run);
   const job = await explained(
     aomi.workflows.run(id, { ...bound, test: flags.test }),
   );
@@ -449,11 +453,8 @@ function wallClock(ms: number, zone: string): number {
   return Date.UTC(year!, month! - 1, day, hour, minute, second);
 }
 
-/**
- * `--at` in Unix seconds: `08:00` (the next one), `2026-12-30 08:00` in
- * `zone`, or an ISO time with its own offset.
- */
-export function parseAt(value: string, zone: string, now = Date.now()): number {
+/** Parse the clock before login. A schedule edit can supply its saved zone later. */
+function clockInput(value: string, now: number, zone = "UTC") {
   const bad = usage(
     `--at takes a coming time such as 08:00, "2026-12-30 08:00" or 2026-12-30T08:00Z, not ${value}`,
   );
@@ -463,19 +464,18 @@ export function parseAt(value: string, zone: string, now = Date.now()): number {
     );
   if (!match || (match[3] && !match[1])) throw bad;
   const [, date, time, offset] = match;
-  const today = new Date(wallClock(now, zone)).toISOString().slice(0, 10);
-  const wall = Date.parse(`${date ?? today}T${time}${offset ?? "Z"}`);
+  const day = date ?? new Date(wallClock(now, zone)).toISOString().slice(0, 10);
+  const wall = Date.parse(`${day}T${time}${offset ?? "Z"}`);
   // A day the calendar doesn't have (Feb 30) rolls over instead of failing.
-  const day = Date.parse(`${date ?? today}T00:00Z`);
-  if (
-    Number.isNaN(wall) ||
-    new Date(day).toISOString().slice(0, 10) !== (date ?? today)
-  )
+  if (Number.isNaN(wall) || new Date(day).toISOString().slice(0, 10) !== day)
     throw bad;
-  if (offset) {
-    if (wall <= now) throw bad;
-    return Math.floor(wall / 1000);
-  }
+  if (offset && wall <= now) throw bad;
+  return { date, offset, wall, bad };
+}
+
+export function parseAt(value: string, zone: string, now = Date.now()): number {
+  const { date, offset, wall, bad } = clockInput(value, now, zone);
+  if (offset) return Math.floor(wall / 1000);
   const instant = (clock: number) => {
     // The offset at the guess can differ from the one at the answer (DST).
     let at = clock;
@@ -500,12 +500,19 @@ export type When = {
 };
 
 /** A time or a condition, never both. */
-export function parseSchedule(flags: When, now = Date.now()) {
+export function parseSchedule(
+  flags: When & { edit?: string },
+  now = Date.now(),
+) {
   if ((flags.at === undefined) === (flags.when === undefined))
     throw usage("Pass --at <time>, or --when <file.ts> with --summary");
   if (flags.at !== undefined) {
     if (flags.summary !== undefined || flags.recurring)
       throw usage("--summary and --recurring go with --when");
+    if (flags.edit && flags.tz === undefined) {
+      clockInput(flags.at, now);
+      return;
+    }
     const tz = flags.tz ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
     try {
       Intl.DateTimeFormat("en-US", { timeZone: tz });
@@ -538,20 +545,51 @@ export function parseSchedule(flags: When, now = Date.now()) {
 }
 
 export async function schedule(
-  flags: Starting & When,
+  flags: Starting & When & { edit?: string; version?: number },
   id: string,
 ): Promise<void> {
-  const when = parseSchedule(flags);
+  const { edit, version } = flags;
+  let target;
+  if (edit !== undefined || version !== undefined) {
+    if (
+      !edit?.trim() ||
+      version === undefined ||
+      !Number.isInteger(version) ||
+      version < 1 ||
+      version > 2_147_483_647
+    )
+      throw usage(
+        "Pass --edit <schedule-id> and --version <schedule-version> together",
+      );
+    target = { schedule_id: edit, schedule_version: version };
+  }
+  const inputs = parseInputs(flags.input);
+  const timing = parseSchedule(flags);
   const aomi = await signedIn(flags);
-  const bound = binding(flags, await saved(aomi, id));
-  const body: WorkflowSchedule = { ...bound, ...when };
+  const current = edit
+    ? await explained(aomi.workflows.schedules.get(edit), refusals(flags))
+    : undefined;
+  if (current) {
+    if (current.workflow_id !== id)
+      throw usage("The schedule belongs to a different workflow");
+    if (current.schedule_version !== version)
+      throw new CliError(
+        "Schedule changed. Review it with aomi workflows schedules --json",
+      );
+  }
+  const when =
+    timing ??
+    parseSchedule({ ...flags, edit: undefined, tz: current?.tz ?? undefined })!;
+  const run = flags.run ?? current?.workflow_run ?? undefined;
+  const bound = binding(await saved(aomi, id), inputs, run);
+  const body = { ...bound, ...when };
   const made = await explained(
-    aomi.workflows.schedules.create(id, body),
+    aomi.workflows.schedules.create(id, target ? { ...body, ...target } : body),
     refusals(flags),
   );
   if (flags.json) return json(made);
   out(
-    `Scheduled ${made.id} · ${
+    `${edit ? "Updated" : "Scheduled"} ${made.id} v${made.schedule_version} · ${
       when.condition
         ? `when ${plain(when.condition.summary)}`
         : [
@@ -580,9 +618,10 @@ export async function schedules(flags: Flags): Promise<void> {
   if (flags.json) return rows.forEach((item) => json(item));
   if (!rows.length) return out("No schedules");
   print([
-    ["ID", "NAME", "WHEN", "NEXT", "STATE"],
+    ["ID", "VERSION", "NAME", "WHEN", "NEXT", "STATE"],
     ...rows.map((item) => [
       item.id,
+      String(item.schedule_version),
       item.intent.slice(0, 50),
       timing(item),
       item.next_run_at && !item.paused ? localTime(item.next_run_at) : "-",

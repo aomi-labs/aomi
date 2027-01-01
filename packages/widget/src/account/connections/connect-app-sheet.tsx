@@ -14,6 +14,7 @@ import {
   FootnoteLink,
   SheetFootnote,
 } from "@/wallet/picker/sheet-parts";
+import { aiApp, mcpAddress } from "./ai-apps";
 import { useAlerts } from "./use-alerts";
 import { ConnectionMark } from "./connection-mark";
 import { CopyButton } from "@/ui/aomi/copy-button";
@@ -26,20 +27,10 @@ type Agent = {
 };
 
 const AI_CLIENTS: Agent[] = [
-  {
-    name: "ChatGPT",
-    kind: "ai",
-    instructions:
-      "In ChatGPT settings, add a custom MCP server. Paste the URL and select OAuth. For a managed app, ask an admin to approve Aomi or refresh outdated tools.",
-  },
-  {
-    name: "Claude",
-    kind: "ai",
-    instructions:
-      "In Customize → Connectors, choose Add → Custom → Web. Name it Aomi and paste the server URL.",
-  },
-  { name: "Codex", kind: "ai" },
-  { name: "Cursor", kind: "ai" },
+  ...(["chatgpt", "claude", "codex", "cursor"] as const).map((id) => {
+    const { name, instructions } = aiApp(id);
+    return { name, kind: "ai" as const, instructions };
+  }),
   {
     name: "Other MCP client",
     kind: "ai",
@@ -53,12 +44,6 @@ const MORE: Agent[] = [
 ];
 
 const MCP_GUIDE = "https://aomi.dev/docs/guides/mcp";
-
-const MCP_ORIGINS: Record<string, string> = {
-  "https://aomi.chat": "https://mcp.aomi.dev",
-  "https://staging.aomi.chat": "https://mcp-staging.aomi.dev",
-  "https://rc.aomi.chat": "https://mcp-rc.aomi.dev",
-};
 
 const SDK_GUIDE = "https://aomi.dev/docs/reference/sdk";
 
@@ -139,14 +124,7 @@ export function ConnectAppSheet({ onClose }: { onClose: () => void }) {
             `Add Aomi’s MCP server in ${other ? "your client" : app.name}.`,
           body: (
             <>
-              <CopyRow
-                value={
-                  new URL(
-                    MCP_ORIGINS[window.location.origin] ?? "/v1/mcp",
-                    window.location.origin,
-                  ).href
-                }
-              />
+              <CopyRow value={mcpAddress()} />
               <GuideLink href={MCP_GUIDE}>Open the setup guide</GuideLink>
             </>
           ),
