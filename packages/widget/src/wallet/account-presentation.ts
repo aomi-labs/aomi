@@ -2,28 +2,7 @@ import {
   type LinkedAuthAccount,
   type AomiUserRef,
 } from "@/wallet/account/types";
-import { type WalletRow } from "@/wallet/composer/wallet-state";
 import { type AomiSessionIdentity } from "@/wallet/types";
-import { plural } from "@/lib/format";
-
-export function walletConnectionSummary(wallets: readonly WalletRow[]): string {
-  const linked = wallets.filter((wallet) => wallet.linked);
-  const linkedOffline = linked.filter((wallet) => !wallet.connected).length;
-
-  if (linked.length > 0) {
-    const linkedLabel = plural(linked.length, "wallet");
-    if (linkedOffline > 0) {
-      return `${linkedLabel} · ${linkedOffline} not connected on this device`;
-    }
-    return `${linkedLabel} · all connected on this device`;
-  }
-
-  const connected = wallets.filter((wallet) => wallet.connected).length;
-  if (connected > 0) {
-    return `${plural(connected, "wallet")} connected on this device`;
-  }
-  return "No wallets yet";
-}
 
 export function visibleSignInMethods(
   accounts: readonly LinkedAuthAccount[],

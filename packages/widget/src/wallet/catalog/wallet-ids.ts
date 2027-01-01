@@ -16,8 +16,6 @@ export type SvmWalletId =
   | "glow"
   | (string & {});
 
-export type WalletId = EvmWalletId | SvmWalletId | (string & {});
-
 export type EvmWalletPreset = "popular" | "evm-only" | "minimal";
 export type SvmWalletPreset = "popular" | "minimal";
 

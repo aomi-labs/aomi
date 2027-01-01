@@ -8,11 +8,7 @@ import {
   type WalletTransactionKind,
   type WalletTransactionMove,
 } from "@aomi-labs/client";
-import {
-  shownAmount,
-  walletTitle,
-  type PortfolioWalletInfo,
-} from "@aomi-labs/client/trace";
+import { shownAmount, type PortfolioWalletInfo } from "@aomi-labs/client/trace";
 import { cn } from "@/lib/cn";
 import { formatDate, formatTime, formatUsd, formatWorth } from "@/lib/format";
 import {
@@ -308,11 +304,6 @@ export const transactionWallet = (
       (address) => address.toLowerCase() === tx.wallet.toLowerCase(),
     ),
   ) ?? { id: tx.wallet, addresses: [tx.wallet] };
-
-export const transactionWalletName = (
-  tx: WalletTransaction,
-  wallets: readonly PortfolioWalletInfo[],
-) => walletTitle(transactionWallet(tx, wallets));
 
 /** "Made in" and its chat, or nothing for a transaction made elsewhere. */
 export function MadeInAomi({

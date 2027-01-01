@@ -2,40 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   providerEmailDisplayHint,
   visibleSignInMethods,
-  walletConnectionSummary,
 } from "@/wallet/account-presentation";
 
 describe("wallet management classification", () => {
-  it("summarizes wallets that are offline on this device", () => {
-    expect(
-      walletConnectionSummary([
-        {
-          key: "evm:0x1",
-          family: "evm",
-          address: "0x1",
-          kind: "external",
-          state: "ready",
-          connected: true,
-          linked: true,
-          operating: true,
-          actions: [],
-        },
-        {
-          key: "evm:0x2",
-          family: "evm",
-          address: "0x2",
-          kind: "external",
-          state: "offline",
-          reason: "disconnected",
-          connected: false,
-          linked: true,
-          operating: false,
-          actions: [],
-        },
-      ]),
-    ).toBe("2 wallets · 1 not connected on this device");
-  });
-
   it("hides protected transport and email identities but keeps independent sign-ins", () => {
     expect(
       visibleSignInMethods([

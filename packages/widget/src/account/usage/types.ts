@@ -2,21 +2,6 @@
  * Shared per-agent usage statement view model.
  */
 
-/** Static account details used by the first-party theme-audit fixture. */
-export interface UsageAccount {
-  userId: string;
-  handle: string;
-  authType: string;
-  address: string;
-  network: string;
-  tier: string;
-  status: string;
-  byok: boolean;
-  verifiedEmail: string;
-  createdAt: string;
-  lastSeenAt: string;
-}
-
 export interface UsagePeriod {
   periodLabel: string;
   from: string;
@@ -154,11 +139,4 @@ export interface MonthlyStatement {
   agents: AgentUsageEntry[];
   byAgent: ByAgentRow[];
   columnTotals: UsageColumnTotals;
-}
-
-/** Full statement fixture used by the first-party theme-audit surface. */
-export interface UsageFixtureData {
-  account: UsageAccount;
-  /** Newest month first. */
-  months: MonthlyStatement[];
 }
