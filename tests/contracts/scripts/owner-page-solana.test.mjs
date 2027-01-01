@@ -14,7 +14,7 @@ const code = ["bytes.js", "solana.js"]
   .map((name) => readFileSync(resolve("apps/owner-page", name), "utf8"))
   .join("\n");
 const page = new Function(
-  `${code}\nreturn { fromBase58, transaction, isKey, tokenAccount };`,
+  `${code}\nreturn { fromBase58, transaction, isKey, tokenAccount, solanaPayment };`,
 )();
 
 it("writes a Solana transaction as Solana's own library does", async () => {
@@ -57,5 +57,27 @@ it("writes a Solana transaction as Solana's own library does", async () => {
     expect(
       await page.tokenAccount(owner.toBase58(), SVM, program.toBase58()),
     ).toBe(place.toBase58());
+  }
+});
+
+it("pays tokens through Solana's two token programs only", async () => {
+  const wallet = { account: SVM, address: SVM, role: 1 };
+  const pay = (program) =>
+    page.solanaPayment(wallet, SVM, {
+      held: { token: SVM, place: SVM, decimals: 6, program },
+      to: SVM,
+      amount: 1n,
+    });
+  for (const program of [
+    "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+  ]) {
+    expect(await pay(program)).toHaveLength(2);
+  }
+  for (const program of [
+    "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr",
+    undefined,
+  ]) {
+    await expect(pay(program)).rejects.toThrow("no token program");
   }
 });

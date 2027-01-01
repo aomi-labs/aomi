@@ -127,8 +127,17 @@ the networks, tokens and public servers, `bytes.js` numbers and addresses,
 - Ending the access moves on the number of the agent wallet and of its app wallet
   on EVM, and takes every role but the owner's on Solana. It is done when the
   chain says so. An app wallet that isn't known is named as missing.
+- "Left the wallet" is said when the balance went down by the amount. A token
+  that answers "no" is told apart from one that paid.
+- An operation the owner signed earlier and never sent is valid until the time
+  limit in it, also after the access ended.
 - What can't be read says so. It is never shown as zero.
+- The programs and system contracts are constants in the code. A server's answer
+  can name a wallet, a token or a role in what gets signed, and never a program
+  or who gets the money. The decimals of a token added by address are its own.
 - The Content-Security-Policy lets the page ask the servers in use and no other.
+  A policy inside a page can't forbid framing, so the page refuses to run in a
+  frame, and its host has to send `frame-ancestors 'none'` as a header.
 
 `pnpm run test:owner-page` runs it in a browser on local copies of Base and
 Solana. It needs `anvil` and `surfpool`, and CI doesn't run it. CI checks the
