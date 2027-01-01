@@ -166,12 +166,19 @@ export function OpeningStories({
   const title = onboarding.headline ?? "What’s on your mind this week?";
   const filled = onboarding.suggestions.length > 0;
   const stories = onDial(onboarding.suggestions);
+  // With live figures the page is whole without the stories, and a short wait
+  // needs no words where the question has a line. The composer's list says it too.
+  const quiet =
+    onboarding.suggestions.some(({ topic, source }) => topic && source) ||
+    (onboarding.loading && !onboarding.slow && stories[index]?.topic);
   return (
     <section className="aui-ideas" aria-label={title}>
       {filled && <h1 className="sr-only">{title}</h1>}
       <GuidedStories
         title={filled ? undefined : title}
-        note={!hasStories(onboarding) && <News onboarding={onboarding} />}
+        note={
+          !hasStories(onboarding) && !quiet && <News onboarding={onboarding} />
+        }
         stories={stories.map((story) => ({
           ...story,
           prompt: questionOf(story),

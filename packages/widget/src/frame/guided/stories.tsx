@@ -19,11 +19,11 @@ type GuidedStoriesProps = {
   disabled: boolean;
   /** One title over every question, for ways to start that are not news. */
   title?: string;
-  /** What stands under that title in place of a story's figure. */
+  /** Stands after the figure, or in its place. */
   note?: ReactNode;
 };
 
-/** Longer words step down in size. They are never cut. */
+/** Longer words step down in size. */
 export const lengthOf = (text: string, long: number, longer = Infinity) =>
   text.length > longer ? "longer" : text.length > long ? "long" : undefined;
 
@@ -120,8 +120,7 @@ export function GuidedStories({
           >
             {title ?? story.label}
           </Headline>
-          {note && <p className="aomi-guided-meta aomi-guided-note">{note}</p>}
-          {(story.context || site) && (
+          {(story.context || site || note) && (
             <p className="aomi-guided-meta">
               {story.context && (
                 <b data-length={lengthOf(story.context, 48, 96)}>
@@ -141,6 +140,7 @@ export function GuidedStories({
                 ) : (
                   <span>{site}</span>
                 ))}
+              {note && <span className="aomi-guided-note">{note}</span>}
             </p>
           )}
         </div>
@@ -158,9 +158,6 @@ export function GuidedStories({
       <div ref={room} className="aomi-guided-dial">
         {stories.map((other, i) => {
           const near = Math.abs(placeOf(i, at, count)) === 1;
-          // The longest headlines leave no room for a second line. It shows
-          // once the story is at the top.
-          const size = lengthOf(other.label, 38, 90);
           return (
             <button
               key={i}
@@ -168,12 +165,22 @@ export function GuidedStories({
               className="aomi-guided-card"
               disabled={!near}
               aria-hidden={!near}
+              aria-label={[other.label, other.context]
+                .filter(Boolean)
+                .join(" ")}
               onClick={() => turn(i)}
             >
               <i />
               <span>
-                <em data-length={size}>{other.label}</em>{" "}
-                {other.context && size !== "longer" && (
+                {/* The dial cuts a headline that is too tall, and needs it whole
+                    to fit it again. */}
+                <em
+                  data-length={lengthOf(other.label, 38)}
+                  data-full={other.label}
+                >
+                  {other.label}
+                </em>{" "}
+                {other.context && (
                   <b data-length={lengthOf(other.context, 24, 60)}>
                     {other.context}
                   </b>
