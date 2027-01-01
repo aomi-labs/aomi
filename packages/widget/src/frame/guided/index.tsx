@@ -16,6 +16,7 @@ import { lengthOf } from "./stories";
 import type { GuidedVisual } from "./series";
 
 export { GuidedKeypad } from "./keypad";
+export { GuidedAdvice } from "./advice";
 export { GuidedStage } from "./stage";
 export { GuidedStories } from "./stories";
 export { GuidedWorking, type GuidedStep } from "./working";
@@ -204,14 +205,15 @@ function useRoomLeft(group: RefObject<HTMLElement | null>) {
     let arrived = false;
     const fit = () => {
       const box = keys.getBoundingClientRect();
-      // An open trace pushes the keys down. It does not make them smaller.
-      const trace =
-        form
-          .closest(".aui-paged")
-          ?.querySelector(".aui-working-trace-body")
-          ?.parentElement?.getBoundingClientRect().height ?? 0;
+      // An open trace or advice pushes the keys down. It does not make them
+      // smaller.
+      const paged = form.closest(".aui-paged");
+      const opened = [
+        paged?.querySelector(".aui-working-trace-body")?.parentElement,
+        paged?.querySelector(".aomi-guided-advice[data-open]"),
+      ].reduce((sum, el) => sum + (el?.getBoundingClientRect().height ?? 0), 0);
       const above =
-        box.top - page.getBoundingClientRect().top + page.scrollTop - trace;
+        box.top - page.getBoundingClientRect().top + page.scrollTop - opened;
       const below =
         form.lastElementChild!.getBoundingClientRect().bottom - box.bottom;
       keys.style.setProperty(

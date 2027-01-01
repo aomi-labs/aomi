@@ -25,7 +25,7 @@ import { QuestionContext, guidedVisual } from "@/frame/guided-evidence";
 import { guidedRates, HELP, isHelp } from "@/frame/guided-rates";
 import { GuidedChoice, GuidedKeypad } from "@/frame/guided";
 import { GuidedQuestionSlot, useOnboarding } from "@/frame/onboarding";
-import { useChoices } from "./options";
+import { guidedKeys, useChoices } from "./options";
 import { QuestionField } from "./field";
 import { Fold, FoldCaret } from "@/ui/aomi/fold";
 
@@ -223,7 +223,7 @@ function Question({
     singleChoice &&
     choices.length >= 2 &&
     choices.length <= 5 &&
-    choices.every((o) => !o.owner && !o.chain && !o.detail && !o.Icon);
+    guidedKeys(choices);
   const amount =
     simple && q && q.max && Number(q.max) > Number(q.min ?? 0) ? q : undefined;
   const pick = (value: (typeof drafts)[number]) => {
@@ -292,13 +292,11 @@ function Question({
               <GuidedChoice
                 visual={visual}
                 question={field.label}
-                choices={choices
+                choices={(choose || [])
                   .filter((o) => !rates || o.id !== helpChoice?.id)
-                  .map(({ id, label, description }) => ({
-                    id,
-                    label,
-                    description,
-                    rate: rates ? rates.get(id) : undefined,
+                  .map((o) => ({
+                    ...o,
+                    rate: rates ? rates.get(o.id) : undefined,
                   }))}
                 selected={value}
                 disabled={busy}

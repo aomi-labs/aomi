@@ -842,6 +842,36 @@
   }
 }
 
+/* What Aomi wrote before a question stands above it, in whole lines. */
+.aomi-guided-stage .aui-exchange .aomi-guided-advice {
+  --guided-lines: 3;
+  max-width: calc(var(--guided-column) - var(--guided-rem) * 4);
+  margin-top: var(--guided-rem);
+  font-size: var(--guided-body);
+  font-weight: 450;
+  line-height: 1.5;
+}
+.aomi-guided-advice:not([data-open]) > div {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--guided-lines);
+  line-clamp: var(--guided-lines);
+}
+.aomi-guided-advice > .aomi-guided-link {
+  min-height: calc(var(--guided-rem) * 2.25);
+}
+@container (min-width: 1040px) {
+  .aomi-guided-stage .aui-exchange .aomi-guided-advice {
+    --guided-lines: 4;
+  }
+  @media (min-height: 50rem) {
+    .aomi-guided-stage .aui-exchange .aomi-guided-advice {
+      --guided-lines: 5;
+    }
+  }
+}
+
 /* A question of its own: the words and its buttons go on in the words' column,
    and the choices stand where an answer has its picture. */
 @container (min-width: 1040px) {
