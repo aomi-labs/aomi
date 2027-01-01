@@ -89,6 +89,24 @@ function awaitsAnswer(session: ClientSession) {
   );
 }
 
+/** Stop this turn if the server agrees that it still only waits for an answer. */
+async function endQuestion(
+  session: ClientSession,
+  turnId: string | undefined,
+  allowed = () => true,
+) {
+  // Another tab may have answered it since; that turn is working again.
+  if (
+    (await session.sync()).has_more ||
+    session.getSnapshot().turnId !== turnId ||
+    !awaitsAnswer(session) ||
+    !allowed()
+  )
+    return false;
+  await session.interrupt();
+  return true;
+}
+
 export function useRuntimeOrchestrator(
   aomiClient: AomiClient,
   options: OrchestratorOptions,
@@ -227,6 +245,21 @@ export function useRuntimeOrchestrator(
     sessionManager.closeAll();
   }, [sessionManager]);
 
+  /** The question a guest left open in `threadId` when they signed in. */
+  const guestQuestion = useRef<{ threadId: string; turnId?: string }>(
+    undefined,
+  );
+  const markGuestQuestion = useCallback(
+    (threadId?: string) => {
+      const session = threadId ? sessionManager.get(threadId) : undefined;
+      guestQuestion.current =
+        threadId && session && awaitsAnswer(session)
+          ? { threadId, turnId: session.getSnapshot().turnId }
+          : undefined;
+    },
+    [sessionManager],
+  );
+
   const ensureInitialState = useCallback(
     (threadId: string): Promise<void> => {
       if (loaded.current.has(threadId)) return Promise.resolve();
@@ -236,6 +269,19 @@ export function useRuntimeOrchestrator(
       failedLoads.current.delete(threadId);
       const request = session
         .fetchCurrentState()
+        .then(async () => {
+          const question = guestQuestion.current;
+          if (
+            question?.threadId !== threadId ||
+            sessionManager.get(threadId) !== session
+          )
+            return;
+          guestQuestion.current = undefined;
+          // The account didn't ask for this stop, so a failure leaves the chat as it is.
+          await endQuestion(session, question.turnId).catch((error) =>
+            console.debug("Unable to end the guest's question", error),
+          );
+        })
         .then(
           () => {
             if (sessionManager.get(threadId) === session)
@@ -295,17 +341,9 @@ export function useRuntimeOrchestrator(
       });
       const [session] = waiting;
       if (!session) return false;
-      const { turnId } = session.getSnapshot();
-      // Another tab may have answered it since; that turn is working again.
-      if (
-        (await session.sync()).has_more ||
-        session.getSnapshot().turnId !== turnId ||
-        !awaitsAnswer(session) ||
-        !optionsRef.current.isGuest?.()
-      )
-        return false;
-      await session.interrupt();
-      return true;
+      return endQuestion(session, session.getSnapshot().turnId, () =>
+        Boolean(optionsRef.current.isGuest?.()),
+      );
     },
     [sessionManager],
   );
@@ -439,6 +477,7 @@ export function useRuntimeOrchestrator(
     snapshot,
     getSession,
     ensureInitialState,
+    markGuestQuestion,
     isLoading,
     isLoaded,
     hasLoadFailed,

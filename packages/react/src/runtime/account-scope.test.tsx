@@ -17,6 +17,7 @@ import {
 } from "../contexts/thread-context";
 import { useAomiDisplayCache } from "../query/display-cache";
 import type { Aomi, GetAccountBearer } from "@aomi-labs/client";
+import { FakeAgentBackend } from "../../../../tests/e2e/fake-backend/backend";
 import type { AomiRuntimeApi } from "../interface";
 import { useChatView } from "../state/use-chat-view";
 import type { ChatViewStore } from "../state/chat-view-store";
@@ -712,5 +713,147 @@ describe("account changes without remounting the shell", () => {
     await waitFor(() =>
       expect(screen.getByLabelText("Draft")).toHaveValue("typed after sign-in"),
     );
+  });
+  describe("a question left open in the chat", () => {
+    const guest = { kind: "guest", id: "guest-a" } as const;
+    const user = { kind: "user", id: "account-b" } as const;
+
+    async function openChat(owner: typeof guest | typeof user) {
+      let runtime!: AomiRuntimeApi;
+      function Capture() {
+        runtime = useAomiRuntime();
+        return null;
+      }
+      const backend = new FakeAgentBackend();
+      const fetch = async (
+        input: string | URL | Request,
+        init?: RequestInit,
+      ) => {
+        const url = new URL(String(input), window.location.origin);
+        if (!url.pathname.startsWith("/v1/agent/")) return Response.json([]);
+        const result = await backend.handle({
+          method: init?.method ?? "GET",
+          url,
+          headers: Object.fromEntries(new Headers(init?.headers)),
+          body: init?.body ? JSON.parse(String(init.body)) : undefined,
+        });
+        if (result.kind === "json")
+          return Response.json(result.body, { status: result.status });
+        const encoder = new TextEncoder();
+        return new Response(
+          new ReadableStream({
+            start(controller) {
+              const detach = backend.openStream(
+                result.sessionId,
+                result.cursor,
+                (chunk) => controller.enqueue(encoder.encode(chunk)),
+              );
+              init?.signal?.addEventListener("abort", () => {
+                detach();
+                controller.error(init.signal!.reason);
+              });
+            },
+          }),
+          { headers: { "content-type": "text/event-stream" } },
+        );
+      };
+      const options = { fetch };
+      const frame = (account: typeof guest | typeof user | undefined) => (
+        <AomiRuntimeProvider
+          backendUrl={window.location.origin}
+          persistThread={false}
+          clientOptions={options}
+          accountSessionAvailable={Boolean(account)}
+          account={account}
+          displayPersistence="none"
+        >
+          <Capture />
+        </AomiRuntimeProvider>
+      );
+      const view = render(frame(owner));
+      const thread = runtime.currentThreadId;
+      await act(() => runtime.sendMessage("[wallets] Dip or drop?"));
+      const ask = async () => {
+        act(() => {
+          backend.appendTurnEvents(thread, [
+            {
+              type: "action",
+              id: `view-${backend.starts().length}`,
+              revision: 1,
+              state: "pending",
+              request: {
+                type: "user_input",
+                kind: "options",
+                call_id: "view",
+                prompt: "Which way?",
+                options: [{ id: "dip", label: "A dip" }],
+              },
+            },
+            { type: "turn_state_changed", state: "awaiting_action" },
+          ]);
+        });
+        await waitFor(() => expect(runtime.pendingActions).toHaveLength(1));
+      };
+      const show = (account?: typeof guest | typeof user) =>
+        view.rerender(frame(account));
+      return {
+        ask,
+        show,
+        runtime: () => runtime,
+        starts: () => backend.starts(),
+        interrupts: () => backend.requestsSince(0, "chat.interrupt"),
+        /** The host opens the guest's chat again for the account. */
+        signIn: async () => {
+          show(user);
+          await waitFor(() =>
+            expect(runtime.isRemoteThread?.(thread)).toBe(true),
+          );
+          act(() => runtime.selectThread(thread));
+          await waitFor(() => expect(runtime.turnId).toBe("turn-1"));
+          await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+        },
+      };
+    }
+
+    it("closes once the guest who was asked has signed in", async () => {
+      const chat = await openChat(guest);
+      await chat.ask();
+      await chat.signIn();
+      expect(chat.interrupts()).toHaveLength(1);
+      expect(chat.runtime().pendingActions).toHaveLength(0);
+      expect(chat.runtime().turnState).toBe("interrupted");
+      expect(chat.starts()).toHaveLength(1);
+
+      // The account's next question in that chat is its own.
+      await act(() => chat.runtime().sendMessage("[wallets] And now?"));
+      await chat.ask();
+      chat.show();
+      chat.show(user);
+      await act(() => chat.runtime().refreshThread!());
+      expect(chat.runtime().pendingActions).toHaveLength(1);
+      expect(chat.interrupts()).toHaveLength(1);
+    });
+
+    it.each([
+      ["a guest's, after a cancelled sign-in", guest],
+      ["an account's own", user],
+    ] as const)("stays when it is %s", async (_, owner) => {
+      const chat = await openChat(owner);
+      await chat.ask();
+      // The wallet adapter checks the session again and finds the same owner.
+      chat.show();
+      chat.show(owner);
+      await act(() => chat.runtime().refreshThread!());
+      expect(chat.runtime().pendingActions).toHaveLength(1);
+      expect(chat.runtime().turnState).toBe("awaiting_action");
+      expect(chat.interrupts()).toHaveLength(0);
+    });
+
+    it("leaves a turn that is still working to finish after sign-in", async () => {
+      const chat = await openChat(guest);
+      await chat.signIn();
+      expect(chat.runtime().turnState).toBe("processing");
+      expect(chat.interrupts()).toHaveLength(0);
+    });
   });
 });
