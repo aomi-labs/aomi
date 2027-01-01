@@ -166,7 +166,7 @@ function Setup({
     const value = setup.copy ?? setup.code?.join(" ");
     if (!value) return say(setup.done);
     const at = moves.current;
-    const tell = (text: string) => moves.current === at && say(text);
+    const tell = (text?: string) => moves.current === at && say(text);
     try {
       await navigator.clipboard.writeText(value);
       tell(setup.done);
