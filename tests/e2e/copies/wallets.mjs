@@ -3,7 +3,7 @@
  * (`scripts/copies.py` in product-mono). They sign whatever the page asks for,
  * so they refuse to exist unless the page and every chain are on this machine.
  */
-import { createHash } from "node:crypto";
+import { createHmac } from "node:crypto";
 import { createRequire } from "node:module";
 import {
   createPublicClient,
@@ -29,9 +29,14 @@ const local = (url) => {
 const icon =
   "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4=";
 
-/** Throwaway keys: the same name is the same wallet in every run. */
-const seed = (name, family) =>
-  createHash("sha256").update(`aomi-copies:${name}:${family}`).digest();
+/**
+ * Keys made from a secret of this machine: what they sign would also be valid
+ * on the real chains, so nobody else may know them and nothing may be on them.
+ */
+export const walletSeed = (secret, name, family) => {
+  if (!secret) throw new Error("The test wallets need a secret of their own");
+  return createHmac("sha256", secret).update(`${name}:${family}`).digest();
+};
 
 function compactLength(bytes, at) {
   let value = 0;
@@ -60,16 +65,21 @@ function signSolana(transaction, pair) {
 
 /**
  * @param {import("playwright").BrowserContext} context
- * @param {{ origin: string, evm: Record<string, string>, solana: string, name?: string, chainId?: number }} options
- *   `evm` maps chain numbers to the copies' URLs.
+ * @param {{ origin: string, evm: Record<string, string>, solana: string, secret: string, name?: string, chainId?: number }} options
+ *   `evm` maps chain numbers to the copies' URLs. The same `secret` and `name`
+ *   are the same wallets.
  */
 export async function installWallets(context, options) {
   const origin = new URL(local(options.origin)).origin;
   Object.values(options.evm).forEach(local);
   local(options.solana);
   const name = options.name ?? "tester";
-  const account = privateKeyToAccount(`0x${seed(name, "evm").toString("hex")}`);
-  const pair = nacl.sign.keyPair.fromSeed(seed(name, "solana"));
+  const account = privateKeyToAccount(
+    `0x${walletSeed(options.secret, name, "evm").toString("hex")}`,
+  );
+  const pair = nacl.sign.keyPair.fromSeed(
+    walletSeed(options.secret, name, "solana"),
+  );
   const solanaAddress = bs58.encode(pair.publicKey);
   /** Every request that asked the person for something, for the tests to read. */
   const asked = [];
