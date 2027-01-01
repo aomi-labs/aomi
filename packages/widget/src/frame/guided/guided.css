@@ -198,6 +198,7 @@
   max-width: 13rem;
   border-radius: 0.5rem;
   background: var(--aomi-bg);
+  color: var(--aomi-ink);
   padding: 0.5rem;
 }
 .aui-guided-form .aomi-guided-option[aria-pressed="true"] {
