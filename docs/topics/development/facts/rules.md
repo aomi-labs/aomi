@@ -171,8 +171,8 @@ The owner answers with Save or Reject on one card: at `/rules/:id`, from the
 page's Changes tab, and in the chat's To sign group when the agent asked there.
 
 When the agent's change applied at once, its answer ends with a small card,
-"Rules changed" with the wallet's name and Open. A change that waits has no
-such card.
+"Made stricter" (or "Rules changed") with the wallet's name and Open. A change
+that waits has no such card.
 
 ## The Rules page
 

@@ -643,6 +643,7 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
           ["rules_tighten", "rules_propose"].includes(part.toolName) ? (
             <RuleNote
               key={part.toolCallId}
+              tool={part.toolName}
               result={parseToolResultRecord(part)}
             />
           ) : null,

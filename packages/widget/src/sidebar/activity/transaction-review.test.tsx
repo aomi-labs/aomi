@@ -622,6 +622,7 @@ describe("TransactionReview labels", () => {
               symbol: "USDC",
               token: "u",
               address: stranger,
+              name: "Rent",
             },
             {
               text: "2 USDC to 0x9999…9999",
