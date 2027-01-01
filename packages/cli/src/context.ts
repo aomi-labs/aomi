@@ -687,6 +687,17 @@ export function openUrl(url: string): void {
     .unref();
 }
 
+/** `aomi … | head`: once nobody reads the output, end without a crash. */
+export function endWithReader(
+  output: NodeJS.EventEmitter,
+  exit: (code: number) => void = process.exit,
+): void {
+  output.on("error", (error: NodeJS.ErrnoException) => {
+    if (error.code !== "EPIPE") throw error;
+    exit(Number(process.exitCode ?? 0));
+  });
+}
+
 export const out = (line = ""): void =>
   void process.stdout.write(`${plainText(line)}\n`);
 export const err = (line = ""): void => void process.stderr.write(`${line}\n`);

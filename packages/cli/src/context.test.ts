@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { EventEmitter } from "node:events";
 import { join } from "node:path";
 import bs58 from "bs58";
 import { HttpRequestError, keccak256, RpcRequestError } from "viem";
@@ -62,7 +63,7 @@ vi.mock("viem", async (original) => {
 });
 
 import { PACKAGE_EVM_CHAINS, type CommitRefView } from "@aomi-labs/client";
-import { connect, rpcReady, turnOptions } from "./context";
+import { connect, endWithReader, rpcReady, turnOptions } from "./context";
 
 const CHECKED =
   "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d";
@@ -254,4 +255,14 @@ it("pins the package vocabulary's EVM words to their chain IDs", () => {
     avalanche: 43114,
     katana: 747474,
   });
+});
+
+it("ends quietly when the reader of its output goes away", () => {
+  const output = new EventEmitter();
+  const exit = vi.fn();
+  endWithReader(output, exit);
+  output.emit("error", Object.assign(new Error("write"), { code: "EPIPE" }));
+  expect(exit).toHaveBeenCalledWith(0);
+  const full = Object.assign(new Error("full"), { code: "ENOSPC" });
+  expect(() => output.emit("error", full)).toThrow("full");
 });
