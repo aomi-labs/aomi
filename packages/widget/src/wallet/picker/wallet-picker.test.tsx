@@ -385,6 +385,34 @@ describe("wallet sheet", () => {
     );
   });
 
+  it.each([
+    [undefined, "Sign the message to finish signing in."],
+    [{ id: "acct-1" }, "Sign the message to add this address to your account."],
+  ])("keeps its words when the account arrives (%o)", async (user, words) => {
+    const linkWallet = vi.fn(() => new Promise<void>(() => undefined));
+    const connectEvmWallet = vi.fn(async () => {
+      setKit((kit) => ({ ...kit, wallets: [rabbyRow(MAIN)] }));
+    });
+    let picker!: ReturnType<typeof useWalletPicker>;
+    function Opener() {
+      picker = useWalletPicker();
+      return null;
+    }
+    render(
+      <Harness
+        open={false}
+        initial={baseKit({ accountUser: user, linkWallet, connectEvmWallet })}
+      >
+        <Opener />
+      </Harness>,
+    );
+    act(() => picker.openPicker());
+    fireEvent.click(screen.getByText("Rabby"));
+    expect(await screen.findByText(words)).toBeInTheDocument();
+    act(() => setKit((kit) => ({ ...kit, accountUser: { id: "acct-1" } })));
+    expect(screen.getByText(words)).toBeInTheDocument();
+  });
+
   it("ends a pending sign-in when the user picks another wallet", async () => {
     const linkWallet = vi.fn(() => new Promise<void>(() => undefined));
     const connectEvmWallet = vi.fn(async () => {

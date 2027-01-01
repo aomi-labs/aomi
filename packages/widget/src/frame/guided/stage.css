@@ -181,6 +181,9 @@
 }
 /* How the news is doing: as tall as a story's line, so nothing moves. */
 .aomi-guided-note {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 0 0.75rem;
   font-size: var(--guided-small);
   line-height: calc(var(--guided-rem) * 1.5);
@@ -278,6 +281,8 @@
   text-wrap: balance;
   font: 500 var(--guided-small) / 1.4 var(--font-geist-mono, monospace);
   letter-spacing: -0.02em;
+  /* Its width is measured the moment another line takes its place. */
+  transition: none;
 }
 .aomi-guided-card b[data-length] {
   font-family: var(--font-geist-sans, sans-serif);
@@ -728,6 +733,20 @@
 .aomi-guided-stage .aomi-guided-split > .aomi-guided-picture {
   order: -1;
 }
+/* On a phone the whole headline is above the sign-in button. */
+@media (max-width: 500px) {
+  .aomi-guided-stage .aomi-guided-split > .aomi-guided-picture {
+    --guided-number: 3rem;
+    height: clamp(11rem, var(--guided-h) * 0.28, 20rem);
+    margin-block: 0.5rem 1rem;
+  }
+  /* The story under a question takes some of its room. */
+  .aui-exchange:has(.aui-question-note)
+    .aomi-guided-split
+    > .aomi-guided-picture {
+    height: 12rem;
+  }
+}
 .aomi-guided-stage
   .aomi-guided-split
   > :is(.aomi-guided-room, [data-picture="pearl"]) {
@@ -909,7 +928,7 @@
   .aomi-guided-stage
     .aui-guided-form
     .aomi-guided[data-kind]
-    :is(.aomi-guided-options, .aomi-guided-amount) {
+    .aomi-guided-options {
     --guided-board: calc(
       var(--guided-w) - 2 * var(--guided-side) - var(--guided-column)
     );
@@ -939,16 +958,74 @@
   .aomi-guided-stage
     .aui-guided-form
     .aomi-guided:not([data-kind="keys"])
-    :is(.aomi-guided-options, .aomi-guided-amount) {
+    .aomi-guided-options {
     top: calc(var(--guided-lead) + var(--guided-rem) * 1.25);
   }
-  .aomi-guided-stage
-    .aui-guided-form
-    .aomi-guided[data-kind="amount"]
-    .aomi-guided-amount {
-    --guided-round: min(var(--guided-board), var(--guided-tall) * 0.8);
-    width: var(--guided-round);
-    translate: calc((var(--guided-round) - var(--guided-board)) / 2);
+  /* The keypad takes the whole page: the guest's message keeps its corner, the
+     amount stands in the middle, and Skip is in the other corner. */
+  .aomi-guided-stage:has([data-kind="keypad"])
+    :is(
+      .aui-guided-back,
+      .aui-exchange,
+      .aui-guided-form,
+      .aomi-guided[data-layout="split"]
+    ) {
+    --guided-side: max(
+      var(--guided-pad),
+      var(--guided-w) / 2 - var(--guided-rem) * 44
+    );
+    --guided-lead: 0px;
+  }
+  .aomi-guided-stage:has([data-kind="keypad"]) .aui-exchange {
+    width: calc(var(--guided-w) * 0.255);
+  }
+  .aomi-guided-stage:has([data-kind="keypad"]) .aui-exchange > * {
+    padding-right: 0;
+  }
+  .aomi-guided-stage:has([data-kind="keypad"])
+    .aomi-guided[data-layout="split"] {
+    width: 100%;
+    margin: 0;
+  }
+  .aomi-guided-stage:has([data-kind="keypad"]) .aomi-guided-split {
+    padding: 0;
+  }
+  .aomi-guided-stage:has([data-kind="keypad"]) .aomi-guided-words {
+    width: 100%;
+  }
+  /* An open trace stays in the sky, over the keys. */
+  .aomi-guided-stage:has([data-kind="keypad"])
+    .aomi-guided-trace
+    :has(> .aui-working-trace-body) {
+    max-height: calc(var(--guided-h) * 0.2);
+  }
+  .aomi-guided-stage .aui-guided-form:has([data-kind="keypad"]) {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc((100% - var(--guided-w)) / 2);
+    display: block;
+    width: var(--guided-w);
+    padding: 0;
+    pointer-events: none;
+    text-align: center;
+  }
+  .aomi-guided-stage .aui-guided-form > .aomi-guided[data-kind="keypad"] {
+    align-items: center;
+    gap: 0;
+    text-align: center;
+  }
+  .aomi-guided-stage .aomi-guided[data-kind="keypad"] .aomi-guided-title {
+    font-size: calc(var(--guided-rem) * 1.375);
+  }
+  .aomi-guided[data-kind="keypad"] :is(p, details, button, a) {
+    pointer-events: auto;
+  }
+  .aui-guided-form:has([data-kind="keypad"]) > .aui-guided-actions {
+    position: absolute;
+    top: 0;
+    right: var(--guided-side);
+    pointer-events: auto;
   }
 }
 /* In one column every line counts. */

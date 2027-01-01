@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { cn } from "@/lib/cn";
 import { SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
 import { AomiButton } from "@/ui/aomi/button";
@@ -38,7 +39,8 @@ export function WalletStep({
   const brand =
     (sheet.step === "connecting" ? sheet.brand : target?.brand) ??
     "your wallet";
-  const signedIn = Boolean(kit.accountUser);
+  // The account arrives before a first sign-in closes the sheet.
+  const [signedIn] = useState(Boolean(kit.accountUser));
   const useAnother = (
     <FootnoteLink onClick={flow.back}>Use another wallet</FootnoteLink>
   );

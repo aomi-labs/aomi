@@ -402,6 +402,8 @@ user identifiers belong to separate namespaces. On sign-in the runtime closes
 guest sessions and checks the signed-in thread list before reopening a linked
 guest conversation. It never submits a message on the user's behalf. A question
 the guest left open in that conversation is stopped once the account loads it.
+Choosing a wallet to sign in is allowed while only a question is open. It is
+refused beside an open approval, and in a signed-in account beside either.
 
 The opening is page zero. Each user message and settled user-input decision
 adds a page. Incomplete form fields, assistant streaming and tool revisions
@@ -409,7 +411,7 @@ stay on the same page. Paging projects the existing assistant-ui messages and
 action history. Back and forward never send a message. The composer remains
 available when suggestions fail.
 
-Simple single-choice questions and bounded amounts use the guided page.
+Simple single-choice questions and amounts use the guided page.
 Their exact drafts and responses still belong to the question dock. The
 question can carry facts and readings on its user-input request. They stay
 with that revision and reappear on its history page. The result page reads
@@ -472,19 +474,27 @@ One batch per environment is stored in the `EDGE_CACHE` KV namespace, and a
 successful run replaces it. A failed run leaves it in place. Edge leaves out each
 card six hours after its original reading or 48 hours after publication,
 whichever comes first. Source times stay unchanged and `expiresAt` marks the
-first remaining expiry. With no card left, or no namespace bound, Edge returns 503. `EDGE_CACHE_ID` names the namespace at deploy. Without it the deploy warns
+first remaining expiry. With no card left Edge returns the figures alone, and the Portal still asks for stories once more. With no figure either, or no namespace bound, Edge returns 503. `EDGE_CACHE_ID` names the namespace at deploy. Without it the deploy warns
 and turns the cron off. Responses use `no-store`.
 
 The dial shows the whole batch, with one of the
 Portal's fixed questions after each story (`QUESTIONS` in
-`apps/portal/src/components/shell/use-onboarding.ts`). A fixed question has a
-headline but no figure or source, and a tap sends only the question. A new
+`apps/portal/src/components/shell/use-onboarding.ts`). Each fixed question has one
+line under its headline, and a tap sends only the question. The line is a live
+figure with its source, or a fixed phrase for what the answer looks at while
+there is no current figure. The same cron reads the figures from public
+endpoints without a key or a model (`apps/edge/src/portal/opening-figures.ts`), on
+every run, whatever happens to the stories. They have their own entry in
+`EDGE_CACHE`. A source that fails loses only its own lines, once their last figures
+are two hours old. The page drops a figure at the same age. A new
 batch arrives by itself when the old one ends. It waits until the visitor has stopped turning the
 dial. A card the visitor turned to or opened stays in front while the new list
-still holds it. Otherwise the first story does. A card links to its story. The panel also lists editable starters for
+still holds it. Otherwise the first story does. A card links to its story. Beside the top, a
+headline takes three lines at most, ends at a whole word and keeps its figure. The panel also lists editable starters for
 perpetuals, prediction markets, lending and spot. While stories load or after they
-fail, the dial holds the fixed questions alone, with a short line on how
-the stories are doing and “Try again” once they have failed. A host without
+fail, the dial holds the fixed questions alone. Without live
+figures a short note follows the question's own line when the stories are slow, and
+“Try again” once they have failed. The composer's list always has both. A host without
 questions of its own shows the starters there, under one title. After 15 seconds it
 says that loading failed, or that the stories are taking a while. The Portal
 tries once more by itself, after 10 seconds.
@@ -597,6 +607,22 @@ a list. On a narrow page they share one column and `useRoomLeft`
 the page starts scrolled to the choices and buttons. The pearl among the keys
 fades before it reaches the message box, and the copyright line is hidden while
 keys are drawn.
+
+An amount is typed on keys (`frame/guided/keypad.tsx`, drawn by
+`frame/guided/pad.ts`). From 1040px wide and 560px high, two rows stand in a
+keyboard that runs to the horizon. Narrower pages from 620px high have a phone's
+order of keys on open ground. Lower pages have two rows of plain keys. The last
+key submits, so there is no Continue button. The computer's own keys work unless
+a field has the focus. There is a "." key when the limits need one, or when
+there is no limit. The message box is not on this page. "Write instead", beside
+Skip, brings it back. Skip and Back work without it. The guest's own words and
+the trace are there for screen readers, and show when the keyboard focus gets to
+them.
+The pearl stands behind the keys, and its area follows the amount up to the
+limit (`moon`). Without a limit it grows more slowly the larger the amount is.
+It keeps clear of the words and links at every size. Advice stands in the top
+left corner, or over the question in one column. It is cut shorter here, and
+scrolls when it is open.
 
 `GuidedStage` (`frame/guided/stage.tsx`) keeps the sky and pearl on screen
 across the story dial, waiting screen, questions and results. With reduced

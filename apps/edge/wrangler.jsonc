@@ -34,10 +34,11 @@
     { "name": "RUN_LIMIT_ANONYMOUS", "namespace_id": "1101", "simple": { "limit": 10, "period": 60 } },
     { "name": "RUN_LIMIT_SIGNED_IN", "namespace_id": "1102", "simple": { "limit": 20, "period": 60 } }
   ],
-  // The onboarding stories and the JWKS cache. A deploy swaps in EDGE_CACHE_ID,
+  // The onboarding stories and figures, and the JWKS cache. A deploy swaps in EDGE_CACHE_ID,
   // the environment's KV namespace. Without one it drops the binding and the cron.
   "kv_namespaces": [{ "binding": "EDGE_CACHE", "id": "local" }],
-  // Research onboarding stories (src/portal/opening.ts). Placement does not
+  // Research onboarding stories (src/portal/opening.ts) and read the figures under
+  // its questions (src/portal/opening-figures.ts). Placement does not
   // apply to cron runs, so they share no caches.default with visitors.
   "triggers": { "crons": ["*/20 * * * *"] },
   // No committed vars: constants live in code, per-environment values come

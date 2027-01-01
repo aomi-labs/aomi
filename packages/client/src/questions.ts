@@ -1,4 +1,5 @@
 import { tokenChainLabel } from "./package-chains";
+import { groupedExact } from "./trace/amount";
 import { asRecord } from "./trace/portfolio";
 import { shortAddress } from "./short-address";
 import type { Display, UserInputAction, UserInputField } from "./agent/types";
@@ -58,9 +59,9 @@ export function amountDraft(
   const n = parseUnits(text, q.decimals);
   if (n >= BigInt(1) << BigInt(256)) return { hint: "Amount too large" };
   if (q.min && n < parseUnits(q.min, q.decimals))
-    return { hint: "Min " + q.min };
+    return { hint: "Min " + groupedExact(q.min) };
   if (q.max && n > parseUnits(q.max, q.decimals))
-    return { hint: "Max " + q.max };
+    return { hint: "Max " + groupedExact(q.max) };
   return { units: n };
 }
 

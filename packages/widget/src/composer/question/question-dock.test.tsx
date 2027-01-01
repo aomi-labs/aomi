@@ -1098,30 +1098,192 @@ describe("Full-page guest controls", () => {
       }),
     );
   });
-  it("lets a guest override the slider with an exact decimal and checks its limit", async () => {
-    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
-    guided(
-      {
-        ...formRequest,
-        fields: [
-          {
-            name: "size",
-            label: "How much?",
-            field_type: "amount",
-            required: true,
-            quantity: { token: "USDC", decimals: 6, max: "100" },
-          },
-        ],
+  describe("an amount", () => {
+    const page = document.createElement("div");
+    page.className = "aomi-guided-page";
+    beforeEach(() => {
+      document.body.append(page);
+      page.append(slot);
+      vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+      vi.stubGlobal("matchMedia", () => ({ matches: false }));
+      vi.stubGlobal(
+        "ResizeObserver",
+        class {
+          observe() {}
+          disconnect() {}
+        },
+      );
+      size(1440, 900);
+    });
+    afterEach(() => {
+      page.remove();
+      vi.restoreAllMocks();
+    });
+    const size = (width: number, height: number) => {
+      vi.spyOn(page, "clientWidth", "get").mockReturnValue(width);
+      vi.spyOn(page, "clientHeight", "get").mockReturnValue(height);
+    };
+    const ask = (quantity: object) =>
+      guided(
+        {
+          ...formRequest,
+          fields: [
+            {
+              name: "size",
+              label: "How much?",
+              field_type: "amount",
+              required: true,
+              quantity: {
+                token: "USDC",
+                decimals: 6,
+                max: "1000",
+                ...quantity,
+              },
+            },
+          ],
+        },
+        slot,
+      );
+    const type = (...keys: string[]) =>
+      keys.forEach((key) =>
+        fireEvent.keyDown(document.activeElement!, { key }),
+      );
+    const last = () => screen.getByRole("button", { name: "Continue" });
+
+    it("takes an amount from the keys on screen and sends it once", async () => {
+      ask({ max: "5000" });
+      expect(screen.queryByRole("slider")).toBeNull();
+      expect(screen.getByText("Type an amount, up to 5,000 USDC"));
+      expect(screen.getByText("No amount yet")).toBeInTheDocument();
+      expect(last()).toBeDisabled();
+      for (const key of ["2", "5", "0", "0", "1", "Delete"]) click(key);
+      expect(screen.getAllByText("2,500 USDC")).not.toHaveLength(0);
+      const submit = last();
+      fireEvent.click(submit);
+      fireEvent.click(submit);
+      await waitFor(() => reply({ size: "2500" }));
+      expect(runtimeState.respondToAction).toHaveBeenCalledTimes(1);
+    });
+
+    it("takes the computer's own keys, but never from a field or a shortcut", async () => {
+      ask({});
+      expect(screen.getByRole("group", { name: "How much?" })).toHaveFocus();
+      type("2", "5", "6", "Backspace", "0", ".", "5");
+      expect(screen.getAllByText("250.5 USDC")).not.toHaveLength(0);
+      fireEvent.keyDown(document.activeElement!, { key: "1", metaKey: true });
+      const field = document.body.appendChild(document.createElement("input"));
+      fireEvent.keyDown(field, { key: "7" });
+      fireEvent.keyDown(field, { key: "Enter" });
+      field.remove();
+      expect(screen.getAllByText("250.5 USDC")).not.toHaveLength(0);
+      expect(runtimeState.respondToAction).not.toHaveBeenCalled();
+      type("Enter", "Enter");
+      await waitFor(() => reply({ size: "250.5" }));
+      expect(runtimeState.respondToAction).toHaveBeenCalledTimes(1);
+    });
+
+    it("says why an amount over the limit cannot be sent", () => {
+      ask({});
+      type("2", "5", "0", "0", "9", "Enter");
+      expect(screen.getAllByText("2,500 USDC")).not.toHaveLength(0);
+      expect(screen.getByRole("alert")).toHaveTextContent("Max 1,000");
+      expect(last()).toBeDisabled();
+      expect(runtimeState.respondToAction).not.toHaveBeenCalled();
+      click("Delete");
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(last()).toBeEnabled();
+    });
+
+    it("has a point for a small limit and stops after the token's decimals", async () => {
+      ask({ token: "ETH", decimals: 2, max: "2" });
+      for (const key of ["Point", "2", "5", "1", "1"]) click(key);
+      expect(screen.getAllByText("0.251 ETH")).not.toHaveLength(0);
+      expect(screen.getByRole("alert")).toHaveTextContent("Up to 2 decimals");
+      expect(last()).toBeDisabled();
+      click("Delete");
+      fireEvent.click(last());
+      await waitFor(() => reply({ size: "0.25" }));
+    });
+
+    it.each([null, undefined])(
+      "takes any amount when max is %s",
+      async (max) => {
+        ask({ max });
+        expect(screen.getByText("Type an amount")).toBeInTheDocument();
+        type(..."123456789012345");
+        expect(screen.getAllByText("123,456,789,012 USDC")).not.toHaveLength(0);
+        click("Point");
+        click("5");
+        expect(screen.queryByText(/up to|max/i)).toBeNull();
+        expect(screen.queryByRole("alert")).toBeNull();
+        fireEvent.click(last());
+        await waitFor(() => reply({ size: "123456789012.5" }));
       },
-      slot,
     );
-    fireEvent.keyDown(screen.getByRole("slider"), { key: "End" });
-    const entry = screen.getByLabelText(/Exact amount/);
-    expect(entry).toHaveValue("100");
-    fireEvent.change(entry, { target: { value: "101" } });
-    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
-    fireEvent.change(entry, { target: { value: "73.410003" } });
-    click("Continue");
-    await waitFor(() => reply({ size: "73.410003" }));
+
+    it.each(["0", "5"])("has no keys when max %s is not above min", (max) => {
+      ask({ min: "5", max });
+      expect(page.querySelector("[data-kind=keypad]")).toBeNull();
+      expect(screen.getByRole("button", { name: "Skip" })).toBeInTheDocument();
+    });
+
+    it("keeps the message box away until the guest wants to write", async () => {
+      ask({});
+      const box = () => screen.queryByRole("textbox");
+      expect(box()).toBeNull();
+      type("2");
+      click("Write instead");
+      fireEvent.change(box()!, { target: { value: "Half of it" } });
+      click("Use the keys");
+      expect(box()).toBeNull();
+      expect(screen.getByRole("group", { name: "How much?" })).toHaveFocus();
+      click("Write instead");
+      expect(box()).toHaveValue("");
+      fireEvent.change(box()!, { target: { value: "As little as I can" } });
+      click("Send");
+      await waitFor(() =>
+        reply({ size: { reply: "As little as I can", selection: "2" } }),
+      );
+    });
+
+    it("can be skipped without the message box", async () => {
+      ask({});
+      click("Skip");
+      await waitFor(() => expect(runtimeState.rejectAction).toHaveBeenCalled());
+    });
+
+    it("has no point where whole numbers are enough", () => {
+      ask({});
+      expect(screen.queryByRole("button", { name: "Point" })).toBeNull();
+    });
+
+    it("has the same keys on every page size, in the order of that page", async () => {
+      const names = () =>
+        screen
+          .getByRole("group", { name: "How much?" })
+          .textContent!.replace("Continue", "");
+      const order = (width: number, height: number, quantity = {}) => {
+        size(width, height);
+        ask(quantity);
+        expect(screen.queryByRole("slider")).toBeNull();
+        expect(slot.querySelector("input")).toBeNull();
+        const found = [
+          names(),
+          document.querySelector("section")!.dataset.shape,
+        ];
+        cleanup();
+        return found;
+      };
+      expect(order(1440, 900)).toEqual(["1234567890", "wide"]);
+      expect(order(1280, 640)).toEqual(["1234567890", "wide"]);
+      expect(order(390, 844)).toEqual(["1234567890", "tall"]);
+      expect(order(390, 844, { max: "2" })).toEqual(["123456789.0", "tall"]);
+      expect(order(844, 390)).toEqual(["1234567890", "plain"]);
+      size(390, 844);
+      ask({});
+      for (const key of ["2", "5", "0"]) click(key);
+      fireEvent.click(last());
+      await waitFor(() => reply({ size: "250" }));
+    });
   });
 });

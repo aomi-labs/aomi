@@ -1094,6 +1094,65 @@ test("wallet login returns the same thread to vertical chat without replaying th
   }
 });
 
+for (const family of ["evm", "svm"] as const)
+  test(`a guest can sign in with an ${family} wallet while a question is open, or cancel and keep it`, async ({
+    page,
+    portal,
+    widget,
+    agent,
+  }) => {
+    // The visitor turns the first message down.
+    const options = {
+      family,
+      pageOrigin: portal,
+      evmPrivateKeys: [fixtureKeys.evm[0]!],
+      svmSecretKey: fixtureKeys.svm,
+      rejectSignatures: true,
+    };
+    const wallet = await installBrowserWallet(page, options);
+    await page.reload();
+    await widget.ready();
+    await widget.submit("[wallets] Dip or drop?");
+    await expect(widget.stop).toBeVisible();
+    const thread = agent.sessions()[0]!.id;
+    agent.appendTurnEvents(
+      thread,
+      question("view", "Which way?", [
+        ["dip", "A dip"],
+        ["drop", "More to fall"],
+      ]),
+    );
+    const answer = button(page, "A dip");
+    await expect(answer).toBeVisible();
+    const mark = agent.mark();
+    const dialog = page.getByRole("dialog");
+    await button(page, "Sign in").click();
+    await dialog.getByTestId(walletChoice[family]).click();
+    await expect(
+      dialog.getByRole("button", { name: "Sign message" }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(answer).toBeEnabled();
+    expect(wallet.signatureCount).toBe(0);
+    expect(agent.requestsSince(mark, "chat.interrupt")).toHaveLength(0);
+
+    options.rejectSignatures = false;
+    await button(page, "Sign in").click();
+    await dialog.getByRole("button", { name: "Sign message" }).click();
+    await expect(page.locator("[data-page][data-pages]")).toHaveCount(0);
+    await expect(dialog).toBeHidden();
+    expect(wallet.signatureCount).toBe(1);
+    await expect
+      .poll(() => agent.requestsSince(mark, "chat.interrupt").length)
+      .toBe(1);
+    await expect(button(page, "Skip")).toHaveCount(0);
+    await expect(widget.userMessages).toHaveText("[wallets] Dip or drop?");
+    await widget.sendAndSettle("And now?");
+    expect(agent.sessions().map(({ id }) => id)).toEqual([thread]);
+    expect(agent.requestsSince(mark, "chat.action")).toHaveLength(0);
+  });
+
 test("a guest allowance refusal offers authentication without retrying the rejected turn", async ({
   page,
   widget,
@@ -1376,6 +1435,11 @@ test("a result's next step is in view on a laptop", async ({
     // No scrolling first.
     await expect(next).toBeInViewport({ ratio: 1 });
   }
+  // On a phone the picture leaves room for the whole headline.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(
+    page.getByRole("heading", { name: /^Cautiously bullish/ }),
+  ).toBeInViewport({ ratio: 1 });
 });
 
 test("the opening scene moves with the guest's motion preference", async ({

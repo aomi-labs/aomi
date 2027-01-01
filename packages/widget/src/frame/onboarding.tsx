@@ -43,6 +43,7 @@ export type Onboarding = {
     label: string;
     prompt: string;
     askView?: true;
+    /** Stands in for `context` on the card. A tap never sends it. */
     topic?: string;
     context?: string;
     source?: string;
@@ -98,7 +99,7 @@ export function ideaMessage({
   const story = url
     ? [label !== prompt && `“${label}”`, url].filter(Boolean)
     : [];
-  const figure = [context, source].filter(Boolean);
+  const figure = context ? [context, source].filter(Boolean) : [];
   return [
     prompt,
     story.length && `Story: ${story.join(" ")}`,
