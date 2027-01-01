@@ -75,10 +75,13 @@ type ScheduleForm = ReturnType<typeof useScheduleForm>;
 
 export function ScheduleFields({
   form,
+  asks,
   previous,
   compose,
 }: {
   form: ScheduleForm;
+  /** A missed request for approval does not use up a single run. */
+  asks: boolean;
   /** Conditions Aomi already wrote for this version. */
   previous: ScheduledThreadView[];
   compose: () => void;
@@ -87,6 +90,7 @@ export function ScheduleFields({
     return (
       <ChosenCondition
         form={form}
+        asks={asks}
         summary={form.reuse.condition_summary}
         change={() => form.setReuse(undefined)}
       />
@@ -126,10 +130,12 @@ export function ScheduleFields({
 
 function ChosenCondition({
   form,
+  asks,
   summary,
   change,
 }: {
   form: ScheduleForm;
+  asks: boolean;
   summary?: string | null;
   change: () => void;
 }) {
@@ -150,14 +156,18 @@ function ChosenCondition({
         value={form.repeat}
         onChange={form.setRepeat}
         options={[
-          { value: "Once", label: "Once" },
+          { value: "Once", label: asks ? "Once, until you answer" : "Once" },
           { value: "Recurring", label: "Every time" },
         ]}
       />
       <p className="type-meta text-aomi-muted">
-        {form.repeat === "Once"
-          ? "Runs the first time this is true."
-          : "Runs when this becomes true, then waits until it has been false again."}
+        {asks
+          ? form.repeat === "Once"
+            ? "Stops after you approve or reject. A missed request doesn’t count."
+            : "Keeps watching after you answer."
+          : form.repeat === "Once"
+            ? "Runs the first time this is true."
+            : "Runs when this becomes true, then waits until it has been false again."}
       </p>
     </>
   );

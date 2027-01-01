@@ -11,6 +11,7 @@ import {
 import { TextMessagePartProvider } from "@assistant-ui/react";
 import { MarkdownText } from "@/thread/markdown-text";
 import { useExpiry } from "@/commit/use-expiry";
+import type { ReviewExpiry } from "./run-review";
 import { SearchField } from "@/ui/aomi/search-field";
 import { AomiButton } from "@/ui/aomi/button";
 import { EmptyState } from "@/ui/aomi/empty-state";
@@ -28,9 +29,11 @@ import {
   runTitle,
   sentence,
   shortTime,
+  updates,
   type AnyRun,
 } from "./model";
 import type { Ask } from "./ask";
+import { RequestCard, requestOf, useRenewal } from "./request";
 import {
   Dialog,
   Disclosure,
@@ -127,6 +130,16 @@ export function WaitingCard({
   );
 }
 
+export function RunTime({ run, unsent }: { run: AnyRun; unsent?: boolean }) {
+  const note = unsent ? "nothing was sent" : updates(run);
+  return (
+    <span>
+      <When at={run.started_at} />
+      {note && " · " + note}
+    </span>
+  );
+}
+
 export function RunRow({
   run,
   name,
@@ -140,17 +153,18 @@ export function RunRow({
   select: () => void;
 }) {
   const result = runResult(run);
-  const time = <When at={run.started_at} />;
+  const time = <RunTime run={run} />;
   return (
     <OpenRow
       title={result ?? time}
       detail={
-        (result || name) && (
+        result ? (
           <>
-            {result && time}
-            {result && name && " · "}
-            {name}
+            {time}
+            {name && " · " + name}
           </>
+        ) : (
+          name
         )
       }
       state={<State {...runState(run)} />}
@@ -244,6 +258,8 @@ export function Receipt({
   tasks,
   select,
   restart,
+  fresh = false,
+  renewed,
 }: {
   id: string;
   name: string;
@@ -259,6 +275,10 @@ export function Receipt({
   runs: WorkflowRun[];
   tasks?: ScheduledThreadView[];
   select: (run: WorkflowRun) => void;
+  /** The person just asked for this one with “Get a new price”. */
+  fresh?: boolean;
+  /** Shows the request that replaced this one, in the same popup. */
+  renewed: (id: string, name: string) => void;
 }) {
   const open = useOpenWorkflows();
   const {
@@ -272,15 +292,20 @@ export function Receipt({
     unavailable,
   } = useRun(id, initial, launching);
   const thread = run?.thread_id;
-  const [named, setNamed] = useState(!launching);
+  const [named, setNamed] = useState(!launching || fresh);
   useEffect(() => {
     if (named || !thread) return;
     setNamed(true);
     started(thread);
   }, [named, started, thread]);
   const [history, showHistory] = useState(false);
+  const [expiry, setExpiry] = useState<ReviewExpiry>();
   const definition = workflow(run);
   const title = run ? runTitle(run.name, run.workflow_run, definition) : name;
+  const renewal = useRenewal(run, {
+    renewed: (id) => renewed(id, title),
+    reload,
+  });
   const related = run?.workflow_id
     ? runs.filter((r) => r.workflow_id === run.workflow_id && !r.test)
     : [];
@@ -302,7 +327,15 @@ export function Receipt({
     );
   const review =
     !run?.test && !!run?.transactions?.length && run.permission !== "read";
-  const waiting = review && runNeedsDecision(run);
+  const pending = review && runNeedsDecision(run);
+  const request = requestOf(run, tasks, pending && expiry === "expired");
+  // Local recovery changes the description, never the server's actions.
+  const display =
+    pending && request && expiry === "check_wallet"
+      ? { ...request, check_wallet: true }
+      : request;
+  const waiting = pending && !request?.lapsed;
+  const recovery = request?.recovery;
   const stopped = run?.status === "failed" || run?.status === "interrupted";
   const declined = run?.status === "expired" || run?.status === "rejected";
   // It may have prepared something nobody has seen.
@@ -315,10 +348,10 @@ export function Receipt({
   // Never replay a batch with a leg that may already have moved funds: in a
   // failed run none did.
   const again =
-    run && (stopped ? !unclear : declined && run.can_prepare_again)
+    run && !request && (stopped ? !unclear : declined && run.can_prepare_again)
       ? restart(run)
       : undefined;
-  const retry = run && retryOf(run, tasks);
+  const retry = run && !request && retryOf(run, tasks);
   const partial = run?.status === "partial";
   const main = run && !live && !failed;
   // Another version may give the same input another token.
@@ -327,8 +360,15 @@ export function Receipt({
   const when = run && (
     <>
       {run.test && "Test run · "}
-      <When at={run.started_at} />
+      <RunTime run={run} unsent={request?.unsent} />
     </>
+  );
+  const card = display && (
+    <RequestCard
+      request={display}
+      fresh={fresh}
+      open={(id) => open("runs", id)}
+    />
   );
   const canBrowse = main && !run.test && !waiting && related.length > 1;
   return (
@@ -338,8 +378,13 @@ export function Receipt({
       description={
         run && (
           <span className="flex flex-wrap items-center gap-x-2">
-            <State {...runState(run)} />
-            {waiting ? (
+            <State
+              {...runState({
+                status: display?.status ?? run.status,
+                request: display,
+              })}
+            />
+            {waiting && !display?.check_wallet ? (
               <ReviewCaption run={run} />
             ) : canBrowse ? (
               <button
@@ -359,8 +404,34 @@ export function Receipt({
       leading={<Mark workflow={definition} kind={run?.kind} />}
       close={close}
       actions={
-        waiting ? undefined : main ? (
+        waiting ? undefined : request?.actions ? (
           <>
+            {request.dismiss && (
+              <AomiButton
+                variant="danger-outline"
+                busy={renewal.busy === "dismiss"}
+                disabled={!!renewal.busy}
+                onClick={() => void renewal.act("dismiss")}
+              >
+                Reject
+              </AomiButton>
+            )}
+            <AomiButton
+              variant={run?.status === "rejected" ? "secondary" : "primary"}
+              busy={renewal.busy === "renew"}
+              disabled={!!renewal.busy || !request.can_renew}
+              onClick={() => void renewal.act("renew")}
+            >
+              Get a new price
+            </AomiButton>
+          </>
+        ) : main ? (
+          <>
+            {recovery && (
+              <AomiButton onClick={() => open("schedules", recovery.id)}>
+                View schedule
+              </AomiButton>
+            )}
             {again && (
               <AomiButton onClick={again}>
                 <PlayIcon className="size-4" /> Run again
@@ -405,6 +476,7 @@ export function Receipt({
           is still active.
         </Notice>
       )}
+      {renewal.error && <Notice>{renewal.error}</Notice>}
       {missing ? (
         <p role="status">This run is no longer available.</p>
       ) : failed ? (
@@ -420,7 +492,7 @@ export function Receipt({
           {unclear && (
             <p>Check your wallet activity before starting another run.</p>
           )}
-          {declined && review && !run.can_prepare_again && (
+          {declined && review && !request && !run.can_prepare_again && (
             <p>
               Check your wallet activity before preparing another transaction.
             </p>
@@ -428,13 +500,22 @@ export function Receipt({
           {run.test_result?.outcome === "completed_without_staging" && (
             <p>No transactions were prepared for these inputs.</p>
           )}
-          {review ? (
+          {run.status !== "failed" && card}
+          {request?.unsent && !pending ? null : review ? (
             <Suspense fallback={<ReviewLoading />}>
-              <RunReview run={run} close={close} />
+              <RunReview
+                run={run}
+                close={close}
+                checkWallet={request?.check_wallet}
+                onExpiry={
+                  request && !request.check_wallet ? setExpiry : undefined
+                }
+              />
             </Suspense>
           ) : (
             !stopped && <Report run={run} />
           )}
+          {run.status === "failed" && card}
           {retry && (
             <OpenCard select={() => open("schedules", retry.id)}>
               <span className="block font-medium">Runs again by itself</span>

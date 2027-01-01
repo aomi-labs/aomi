@@ -55,6 +55,8 @@ describe("an OAuth login on workflow, schedule, portfolio and price calls", () =
     await aomi.workflows.list();
     await aomi.workflows.run("w", { version: 1, inputs: {} });
     await aomi.workflows.schedules.pause("s");
+    await aomi.workflows.schedules.renew("s", "r");
+    await aomi.workflows.schedules.dismiss("s", "r");
     await aomi.portfolio.get({ wallets: ["w_1"], stored: true });
     await aomi.portfolio.chooseToken("eip155:1", "0x1", "hidden");
     await aomi.portfolio.priceHistory(price);
@@ -63,6 +65,8 @@ describe("an OAuth login on workflow, schedule, portfolio and price calls", () =
         "/v1/account/workflows",
         "/v1/account/workflows/w/run",
         "/v1/account/schedules/s/pause",
+        "/v1/account/schedules/s/requests/r/renew",
+        "/v1/account/schedules/s/requests/r/dismiss",
         "/v1/portfolio",
         "/v1/portfolio/token-choice",
         "/v1/prices/history",

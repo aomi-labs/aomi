@@ -121,6 +121,19 @@ React chat widget and for first-party host composition.
   it sits in a closed row named for that. Steps and run details follow. The
   full list is not polled while a receipt is open. Known wallet references display their
   wallet names.
+- A condition's run that asks for approval carries a `request`
+  (`scheduled/request.tsx`). A renewed one shows the old and new reading and
+  trade above the review. When its price expires, "Get a new price" takes
+  Approve's place and opens the replacement in the same popup, so the numbers
+  under a button never change. A wallet that was already asked keeps its
+  review. Renewal stays disabled until the server allows it. For an unknown
+  wallet or service outcome, the owner can check activity and open the schedule
+  to pause and resume it explicitly before another request. A closed request says whether its condition still holds, from a later
+  reading and never from the simulation. A run list shows one row per danger,
+  with "updated N times". Without `request` a run reads as any other.
+- A condition's value shows the time it was read (`last_reading_at`), not the
+  time of a later failed check. After five minutes of failed checks the
+  schedule says it couldn't read it.
 - Each workflow wallet input has its own picker. Read-only and Ask first
   runs can also work without wallet inputs. Automatic script schedules
   name an `automatic_signer`, a wallet with Instant access for Portal.
