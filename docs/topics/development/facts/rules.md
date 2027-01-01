@@ -110,8 +110,29 @@ other answer to "Runs without asking" is "You sign". A form says "Continue · 2
 signatures" when a chain checks the edit, and "Only Aomi checks this now" while
 protection is off. A server without the route shows none of this.
 
-`apps/owner-page` is a static folder an owner can open without Aomi. It lists the
-browser's wallets and asks for their address. It reads no chain and signs nothing.
+### The page outside Aomi
+
+`apps/owner-page` is a static folder an owner can open without Aomi, from any
+static host or a disk. It has no library, no build and no server. `chains.js` has
+the networks, tokens and public servers, `bytes.js` numbers and addresses,
+`evm.js` and `solana.js` what each chain reads and signs, and `page.js` the page.
+
+- A wallet is shown only when the chain says that the connected owner owns it.
+  The search by owner, a file and a typed address are places to look at. Most
+  public servers don't search by owner, so the page asks for the file then.
+- The file is `{"wallets": [{"address", "app_wallet"}, {"swig"}], "tokens":
+[{"chain", "address"}]}`. Nothing else in it is read.
+- Taking money out on EVM is a signature of the owner and a transaction the owner
+  sends to the EntryPoint. On Solana it is one transaction. The owner pays.
+- Ending the access moves on the number of the agent wallet and of its app wallet
+  on EVM, and takes every role but the owner's on Solana. It is done when the
+  chain says so. An app wallet that isn't known is named as missing.
+- What can't be read says so. It is never shown as zero.
+- The Content-Security-Policy lets the page ask the servers in use and no other.
+
+`pnpm run test:owner-page` runs it in a browser on local copies of Base and
+Solana. It needs `anvil` and `surfpool`, and CI doesn't run it. CI checks the
+bytes and the texts in `tests/contracts/scripts/owner-page*.test.mjs`.
 
 ## Rule changes
 

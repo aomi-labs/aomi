@@ -39,15 +39,39 @@ h2 {
   font-size: 13px;
   font-weight: 400;
 }
-section:not(.end) h2 {
+section > h2,
+.head {
   margin-bottom: 8px;
+}
+.head {
+  display: flex;
+  justify-content: space-between;
+}
+[hidden] {
+  display: none !important;
 }
 .quiet {
   color: var(--quiet);
   font-size: 13px;
 }
-#said:not(:empty) {
+#said:not(:empty),
+#add {
   margin-top: 8px;
+}
+#add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.notes {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 0;
+  list-style: none;
+}
+.notes:empty {
+  display: none;
 }
 .card {
   border: 1px solid var(--line);
@@ -131,4 +155,89 @@ button:focus-visible {
   background: none;
   padding: 0;
   color: var(--ink);
+}
+.primary {
+  background: var(--ink);
+  color: var(--page);
+}
+.danger-text {
+  color: var(--danger);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+input,
+select {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--fill);
+  color: inherit;
+  padding-inline: 12px;
+  font: inherit;
+}
+#add input {
+  height: 28px;
+  font-size: 13px;
+}
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid currentColor;
+}
+dialog {
+  width: min(100% - 32px, 460px);
+  margin: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--ink);
+  padding: 20px;
+}
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+dialog[open] {
+  display: grid;
+  gap: 16px;
+}
+dialog h2 {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 500;
+}
+dialog p:empty {
+  display: none;
+}
+label {
+  display: grid;
+  gap: 6px;
+}
+dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 16px;
+}
+dd {
+  overflow-wrap: anywhere;
+}
+dd .address {
+  color: var(--ink);
+}
+ol {
+  display: grid;
+  gap: 6px;
+  padding-left: 20px;
+  color: var(--quiet);
+}
+ol .now {
+  color: var(--ink);
+}
+ol .done::after {
+  content: " ✓";
+}
+.buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }

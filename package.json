@@ -73,6 +73,7 @@
     "repowiki:refresh": "./scripts/repowiki refresh",
     "repowiki:doctor": "./scripts/repowiki doctor",
     "test:contracts:node": "node --test tests/contracts/*.test.mjs",
+    "test:owner-page": "node tests/owner-page/run.mjs",
     "test:contracts": "node scripts/check-consumer-compatibility.mjs",
     "check:published-cli": "node scripts/check-published-cli.mjs",
     "check:frontend-boundaries": "node scripts/check-frontend-boundaries.mjs",
