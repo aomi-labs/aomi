@@ -34,6 +34,8 @@ import {
 import { connectionsQuery } from "@/account/account-queries";
 import { ExpandableRow } from "@/account/account-management/expandable-row";
 import { withAgent } from "@/account/account-management/labels";
+import { AlertsRow } from "./alerts-row";
+import { useAlerts } from "./use-alerts";
 import { ConnectAppSheet } from "./connect-app-sheet";
 import { ConnectionMark } from "./connection-mark";
 import { ago, formatDate, plural } from "@/lib/format";
@@ -161,6 +163,8 @@ function sheetDescription(row: AomiAccountConnection): string {
 export function ConnectionsSettings({ active }: { active: boolean }) {
   const aomi = useShellAomi();
   const query = useDisplayQuery(connectionsQuery(aomi));
+  const telegramAlerts = useAlerts();
+  const { alerts } = telegramAlerts;
   const { confirm, dialog } = useConfirmDialog();
   const { rename, dialog: renameDialog } = useRenameDialog();
   const [adding, setAdding] = useState(false);
@@ -228,8 +232,9 @@ export function ConnectionsSettings({ active }: { active: boolean }) {
     if (
       !(await confirm({
         title: "Disconnect Telegram?",
-        description:
-          "Every bot stops using this account. Your chats stay here; the next message on Telegram starts fresh.",
+        description: alerts?.connected
+          ? "Alerts stop, and every bot stops using this account. Your workflows keep running."
+          : "Every bot stops using this account. Your chats stay here; the next message on Telegram starts fresh.",
         confirmLabel: "Disconnect",
         tone: "danger",
       }))
@@ -319,6 +324,7 @@ export function ConnectionsSettings({ active }: { active: boolean }) {
           telegramInstant
             ? `Instant on ${plural(telegramInstant, "wallet")}`
             : null,
+          telegramAlerts.lost ? "alerts can’t reach you" : null,
         ]
           .filter(Boolean)
           .join(" · ")}
@@ -392,6 +398,7 @@ export function ConnectionsSettings({ active }: { active: boolean }) {
         <TelegramSheet
           user={telegramUser ?? null}
           bots={bots}
+          alerts={telegramAlerts}
           onClose={() => setTelegramSheet(false)}
           onBot={(row) => {
             setTelegramSheet(false);
@@ -431,12 +438,14 @@ export function ConnectionsSettings({ active }: { active: boolean }) {
 function TelegramSheet({
   user,
   bots,
+  alerts,
   onClose,
   onBot,
   onDisconnect,
 }: {
   user: string | null;
   bots: AomiAccountConnection[];
+  alerts: ReturnType<typeof useAlerts>;
   onClose: () => void;
   onBot: (row: AomiAccountConnection) => void;
   onDisconnect?: () => void;
@@ -452,6 +461,7 @@ function TelegramSheet({
         onClose={onClose}
       />
       <div className={sheetBody}>
+        <AlertsRow {...alerts} />
         <section className="aomi-section-body">
           <SectionHeader title="Bots" />
           <ListGroup>

@@ -94,14 +94,9 @@ export function knownAskModes(
   );
 }
 
-/** [`knownAskModes`], else `start` (a connection the server doesn't know yet). */
+/** Wallet choices from a link preview or a pending save, keyed for WalletView. */
 export function askModesOf(
-  agents: readonly AomiAgentWallet[],
-  key: string | undefined,
-  start: AomiAskMode,
-): Record<string, AomiAskMode> {
-  const known = knownAskModes(agents, key);
-  return Object.fromEntries(
-    agents.map((wallet) => [wallet.id, known[wallet.id] ?? start]),
-  );
+  wallets: readonly { id: string; ask_mode: AomiAskMode }[],
+) {
+  return Object.fromEntries(wallets.map(({ id, ask_mode }) => [id, ask_mode]));
 }

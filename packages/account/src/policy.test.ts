@@ -148,6 +148,8 @@ const NO_OAUTH: Record<string, string> = {
   "GET account.connections /v1/account/connections": "a client must not see the account's other clients",
   "DELETE account.connection /v1/account/connections/oauth/x": "a client must not cut off another",
   "DELETE account.connection.telegram /v1/account/connections/telegram": "removes a login method",
+  "GET proxy.request /v1/account/alerts": "where the owner's alerts go; set in the Portal",
+  "PATCH proxy.request /v1/account/alerts": "where the owner's alerts go; set in the Portal",
   "GET wallet.link /v1/account/wallets/link": "a linked wallet is a login method",
   "POST wallet.link /v1/account/wallets/link": "a linked wallet is a login method",
   "PATCH account.wallet /v1/account/wallets/x": "a linked wallet is a login method",

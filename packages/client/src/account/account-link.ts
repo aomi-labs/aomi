@@ -9,8 +9,9 @@
  *   - `POST /v1/account/link/<provider>/preview` -> `LinkPreview`
  *   - `POST /v1/account/link/<provider>/confirm` -> `LinkResult`
  *   - `POST /v1/account/link/<provider>/cancel`  -> `{ cancelled: true }`
- * Each takes `{ "code": "<43 chars>" }` in the body, never in the URL.
+ * Codes travel only in the body. Atomic confirmation uses link_code so an older server refuses it.
  */
+import type { AomiAskMode } from "./ask-modes";
 import { AomiApiError } from "../api-error";
 import { asRecord, responseReader, stringValue } from "../internal/record";
 import type { AomiHttpMethod, AomiRequestOptions } from "../types";
@@ -54,6 +55,11 @@ export type TelegramLinkIdentity = {
   bots: LinkBot[];
   /** The bot that issued the code. */
   linked_from: LinkBot | null;
+  /** The server validated this code for enabling official bot alerts. */
+  enable_alerts?: boolean;
+  atomic_wallet_choices?: true;
+  /** Effective agent wallet modes after activation, including existing overrides. */
+  wallets?: { id: string; ask_mode: AomiAskMode }[];
 };
 
 type LinkPreviewShared = {
@@ -87,7 +93,10 @@ type LinkResultShared = {
 
 export type TelegramLinkResult = LinkResultShared & {
   provider: "telegram";
-  identity: Pick<TelegramLinkIdentity, "username">;
+  identity: Pick<
+    TelegramLinkIdentity,
+    "username" | "enable_alerts" | "atomic_wallet_choices"
+  >;
 };
 
 /** `POST /v1/account/link/<provider>/confirm`. A repeat returns the same result. */
@@ -158,7 +167,7 @@ export class AccountLinkTransport {
     provider: AccountLinkProvider,
     code: string,
   ): Promise<LinkPreview> {
-    return parsePreview(await this.post(provider, "preview", code));
+    return parsePreview(await this.post(provider, "preview", { code }));
   }
 
   /**
@@ -168,24 +177,41 @@ export class AccountLinkTransport {
   async confirmLink(
     provider: AccountLinkProvider,
     code: string,
+    choices?: {
+      enable_alerts: boolean;
+      wallet_choices: { id: string; ask_mode: AomiAskMode }[];
+    },
   ): Promise<LinkResult> {
-    return parseResult(await this.post(provider, "confirm", code));
+    const wallet_choices = choices?.wallet_choices ?? [];
+    if (
+      wallet_choices.some(
+        ({ ask_mode }) => ask_mode !== "ask_client" && ask_mode !== "ask_aomi",
+      )
+    )
+      throw invalid("invalid link wallet choice");
+    return parseResult(
+      await this.post(provider, "confirm", {
+        link_code: code,
+        enable_alerts: choices?.enable_alerts === true,
+        wallet_choices,
+      }),
+    );
   }
 
   /** Throw the code away so it can't be used. */
   async cancelLink(provider: AccountLinkProvider, code: string): Promise<void> {
-    await this.post(provider, "cancel", code);
+    await this.post(provider, "cancel", { code });
   }
 
   private async post(
     provider: AccountLinkProvider,
     action: "preview" | "confirm" | "cancel",
-    code: string,
+    payload: Record<string, unknown>,
   ): Promise<unknown> {
     const response = await this.requestResponse(
       "POST",
       `/v1/account/link/${provider}/${action}`,
-      { headers: { "X-Aomi-CSRF": "1" }, body: { code } },
+      { headers: { "X-Aomi-CSRF": "1" }, body: payload },
     );
     const text = await response.text();
     let body: unknown;
@@ -204,17 +230,47 @@ function parseProvider(value: unknown): AccountLinkProvider {
   throw invalid("unknown link provider");
 }
 
+function atomicIdentity(value: unknown) {
+  const identity = asRecord(value);
+  if (
+    identity?.atomic_wallet_choices !== true ||
+    typeof identity.enable_alerts !== "boolean"
+  )
+    throw invalid("atomic wallet choices unavailable");
+  return {
+    username: stringValue(identity.username) ?? null,
+    enable_alerts: identity.enable_alerts,
+    atomic_wallet_choices: true as const,
+  };
+}
+
 function parsePreview(value: unknown): LinkPreview {
   const record = asRecord(value);
   if (!record) throw invalid("preview must be an object");
   const provider = parseProvider(record.provider);
   const identity = asRecord(record.identity) ?? {};
+  const atomic = atomicIdentity(identity);
+  if (!Array.isArray(identity.wallets)) throw invalid("missing wallet preview");
+  const wallets = identity.wallets.map(
+    (entry): { id: string; ask_mode: AomiAskMode } => {
+      const wallet = asRecord(entry);
+      const id = stringValue(wallet?.id);
+      const mode = wallet?.ask_mode;
+      if (
+        !id ||
+        (mode !== "instant" && mode !== "ask_client" && mode !== "ask_aomi")
+      )
+        throw invalid("invalid wallet preview");
+      return { id, ask_mode: mode };
+    },
+  );
   const moves = asRecord(record.moves) ?? {};
   const pending = asRecord(moves.pending_trades) ?? {};
   return {
     provider,
     identity: {
-      username: stringValue(identity.username) ?? null,
+      ...atomic,
+      wallets,
       bots: list(identity.bots).flatMap((entry) => bot(entry) ?? []),
       linked_from: bot(identity.linked_from),
     },
@@ -256,9 +312,7 @@ function parseResult(value: unknown): LinkResult {
   return {
     linked: true,
     provider,
-    identity: {
-      username: stringValue(asRecord(record.identity)?.username) ?? null,
-    },
+    identity: atomicIdentity(record.identity),
     wallets: list(record.wallets).flatMap((entry) => {
       const wallet = asRecord(entry);
       const id = stringValue(wallet?.id);
