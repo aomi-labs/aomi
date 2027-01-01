@@ -73,7 +73,7 @@ it("draws no fan when a rate has no name", () => {
       { role: "other", value: reading({ subject: "eip155:1/0xdAC1/0xbEef" }) },
     ],
   } as GuidedVisual);
-  expect(unnamed).toMatchObject({ name: "pearl", reading: undefined });
+  expect(unnamed).toMatchObject({ name: "pearl" });
 });
 
 it("lists readings in plain words", () => {

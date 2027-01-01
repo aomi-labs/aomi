@@ -958,6 +958,170 @@ export interface components {
       /** Format: double */
       share: number;
     };
+    /** @description One page, newest first. */
+    WalletHistory: {
+      transactions: components["schemas"]["WalletTransaction"][];
+      /**
+       * Format: int64
+       * @description Pass as `until` for the next page; absent at the end of the history.
+       */
+      next_until?: number | null;
+      /**
+       * Format: int64
+       * @description How far back this answer looked (unix seconds); absent when it looked
+       *     at everything.
+       */
+      searched_to?: number | null;
+      /**
+       * Format: int64
+       * @description Spam left out of this page.
+       */
+      hidden_spam: number;
+      /** @description CAIP-2 ids of the networks this answer covers. */
+      chains: string[];
+      failed?: components["schemas"]["UnreadNetwork"][];
+    };
+    WalletTransaction: {
+      /** @description CAIP-2. */
+      chain: string;
+      /** @description EVM hash or Solana signature. */
+      hash: string;
+      /** @description Whose side it is read from. */
+      wallet: string;
+      url?: string | null;
+      /**
+       * Format: uint64
+       * @description Block, or slot on Solana.
+       */
+      block?: number | null;
+      /**
+       * Format: int64
+       * @description Unix seconds.
+       */
+      time?: number | null;
+      status: components["schemas"]["TransactionStatus"];
+      kind: components["schemas"]["TransactionKind"];
+      /**
+       * @description One line for people: `Swapped on Uniswap`.
+       * @default
+       */
+      title: string;
+      /** @description The wallet itself sent it. */
+      signed: boolean;
+      from?: string | null;
+      /** @description The contract or address called; the main program on Solana. */
+      to?: string | null;
+      app?: components["schemas"]["TransactionApp"] | null;
+      call?: components["schemas"]["TransactionCall"] | null;
+      moves?: components["schemas"]["TransactionMove"][];
+      approvals?: components["schemas"]["TransactionApproval"][];
+      fee?: components["schemas"]["TransactionFee"] | null;
+      /** @description Why it failed, when running it again says so. */
+      error?: string | null;
+      unknown?: components["schemas"]["TransactionUnknown"][];
+      aomi?: components["schemas"]["TransactionOrigin"] | null;
+    };
+    /** @enum {string} */
+    TransactionStatus: "confirmed" | "failed" | "pending";
+    /** @description What a transaction was for. */
+    TransactionKind:
+      | (
+          | "swap"
+          | "deposit"
+          | "withdraw"
+          | "borrow"
+          | "repay"
+          | "claim"
+          | "bridge"
+          | "send"
+          | "receive"
+          | "approve"
+        )
+      | "wrap"
+      | "call";
+    /**
+     * @description The app a transaction used: a verified package, or a contract the
+     *     compiled directory knows.
+     */
+    TransactionApp: {
+      name: string;
+      /** @description Its package (`aomi/uniswap`), when it has one: also its icon's key. */
+      package?: string | null;
+    };
+    /** @description The function called. */
+    TransactionCall: {
+      /** @description `0x` and the selector's hex. */
+      selector: string;
+      /** @description Its signature, when a verified release declares one that hashes to it. */
+      function?: string | null;
+    };
+    /** @description What one asset did in the wallet over the whole transaction. */
+    TransactionMove: {
+      direction: components["schemas"]["MoveDirection"];
+      /** @description Decimal units. */
+      amount: string;
+      /** @description Contract or mint; absent for the native coin. */
+      token?: string | null;
+      token_id?: string | null;
+      /** @description The one address on the other side, when there was one. */
+      counterparty?: string | null;
+      /**
+       * Format: double
+       * @description What the amount was worth when it moved.
+       */
+      usd?: number | null;
+      /** @description An airdrop lure, a lookalike or dust nobody asked for. */
+      spam?: boolean;
+      /** @description Its ticker, or its address when nobody vouches for one. */
+      symbol?: string | null;
+      name?: string | null;
+      icon?: string | null;
+      badge?: string | null;
+    };
+    /** @enum {string} */
+    MoveDirection: "in" | "out";
+    /** @description A permission the wallet gave or took back. */
+    TransactionApproval: {
+      token: string;
+      spender: string;
+      /**
+       * @description Decimal units; absent when unlimited, or for every token of an NFT
+       *     contract.
+       */
+      amount?: string | null;
+      unlimited?: boolean;
+      /** @description It took the permission back. */
+      revoked?: boolean;
+      symbol?: string | null;
+      icon?: string | null;
+      /** @description The app the spender belongs to. */
+      spender_name?: string | null;
+    };
+    /** @description What the network charged, layer 1 data included. */
+    TransactionFee: {
+      /** @description Whole units of the native coin. */
+      amount: string;
+      symbol?: string | null;
+      /** Format: double */
+      usd?: number | null;
+      /** @description The wallet paid it; otherwise whoever sent the transaction did. */
+      by_wallet: boolean;
+    };
+    /** @description What the chain could not tell us. */
+    TransactionUnknown: "native";
+    /** @description The chat that made it: known only to the wallet's own account. */
+    TransactionOrigin: {
+      thread_id: string;
+      chat?: string | null;
+      /** @description What the review said would move before it was signed. */
+      reviewed?: components["schemas"]["TransactionMove"][];
+    };
+    /** @description A network that could not be read. */
+    UnreadNetwork: {
+      /** @description CAIP-2. */
+      chain: string;
+      reason: string;
+    };
     PriceHistoryResponse: {
       asset: string;
       /** @enum {string} */

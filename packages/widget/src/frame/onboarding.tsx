@@ -34,8 +34,13 @@ export type Onboarding = {
   }[];
   /** Ideas are still being researched. The composer works meanwhile. */
   loading?: boolean;
+  /** The stories didn't load. Suggestions can still hold the host's own
+   * questions. */
+  failed?: boolean;
   /** That takes so long that the page says so. */
   slow?: boolean;
+  /** A line from the host, in the copyright line's place while it is set. */
+  notice?: ReactNode;
   refresh: () => void;
   onAdvance: () => void;
   onSuggestion?: () => void;
@@ -47,6 +52,9 @@ export const OnboardingContext = createContext<Onboarding | undefined>(
 );
 export const useOnboarding = () => useContext(OnboardingContext);
 
+export const hasStories = ({ suggestions, loading, failed }: Onboarding) =>
+  suggestions.length > 0 && !loading && !failed;
+
 /** Why there are no stories for now. */
 export function StoriesNote({ loading, slow }: Onboarding) {
   if (!loading) return "Today’s stories didn’t load.";
@@ -55,7 +63,8 @@ export function StoriesNote({ loading, slow }: Onboarding) {
     : "Reading today’s markets.";
 }
 
-/** What tapping an idea sends: everything its card shows and nothing else. */
+/** What tapping an idea sends: its question, then the story and figure on its
+ * card. A headline without a link is no story, so it stays behind. */
 export function ideaMessage({
   label,
   prompt,
@@ -63,7 +72,9 @@ export function ideaMessage({
   source,
   url,
 }: Onboarding["suggestions"][number]) {
-  const story = [label !== prompt && `“${label}”`, url].filter(Boolean);
+  const story = url
+    ? [label !== prompt && `“${label}”`, url].filter(Boolean)
+    : [];
   const figure = [context, source].filter(Boolean);
   return [
     prompt,
@@ -149,11 +160,14 @@ export function SignInOffer({
 }
 
 export function Invite({
+  exhausted,
   check,
   onInvite,
   onDismiss,
   children,
 }: {
+  /** The guest has used up the free allowance. */
+  exhausted?: boolean;
   check?: Check;
   onInvite: Onboarding["onInvite"];
   onDismiss?: () => void;
@@ -161,7 +175,7 @@ export function Invite({
   children?: ReactNode;
 }) {
   const { openPicker } = useWalletPicker();
-  const event = onDismiss ? "offered" : "exhausted";
+  const event = exhausted ? "exhausted" : "offered";
   useEffect(() => {
     onInvite(event);
   }, [onInvite, event]);
@@ -182,7 +196,7 @@ export function Invite({
           );
         }}
       >
-        {check?.label ?? (onDismiss ? "Sign in to continue" : "Sign in")}
+        {check?.label ?? (exhausted ? "Sign in" : "Sign up to continue")}
       </AomiButton>
       {children}
       {onDismiss && (

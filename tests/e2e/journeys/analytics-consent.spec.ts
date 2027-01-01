@@ -62,7 +62,7 @@ const serverConsent = async (page: Page) =>
 
 /** A visitor with no session, as an ad click arrives. */
 async function visit(page: Page, search: string) {
-  await page.context().clearCookies();
+  await page.context().clearCookies({ name: /^(?!aomi-seen)/ });
   await page.goto(`/${search}`);
   const widget = new WidgetPage(page);
   await widget.ready();
@@ -86,6 +86,27 @@ test("the cookie banner covers neither the sidebar nor Send", async ({
   expect(await bottom(widget.send)).toBeLessThanOrEqual(
     (await accept.boundingBox())!.y,
   );
+});
+
+test("onboarding asks in the copyright line's place and moves nothing", async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto("/start?show=1");
+  const widget = new WidgetPage(page);
+  await widget.ready();
+  const decline = page.getByRole("button", { name: "Decline", exact: true });
+  const rights = page.getByText("All rights reserved.");
+  await expect(decline).toHaveCount(1);
+  await expect(rights).toHaveCount(0);
+  const send = (await widget.send.boundingBox())!;
+  const line = (await decline.boundingBox())!;
+  expect(line.height).toBeGreaterThanOrEqual(24);
+  expect(line.y).toBeGreaterThanOrEqual(send.y + send.height);
+  await decline.click();
+  await expect(rights).toBeVisible();
+  // On a phone the line wraps.
+  if (!isMobile) expect(await widget.send.boundingBox()).toEqual(send);
 });
 
 test("a page outside the frame shows one cookie banner", async ({ page }) => {

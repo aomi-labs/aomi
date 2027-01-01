@@ -228,11 +228,12 @@
 .aomi-guided-body .aui-md > div[role="group"] {
   padding-bottom: 0;
 }
-/* Show the other ideas once the guest chooses to keep exploring. */
+/* Show the other ideas once the guest chooses to keep exploring, or beside an
+   invitation that brings them. */
 :is(.aomi-guided-body, .aomi-guided-stage:has(> .aui-sign-in-slot)):has(
     .aui-guest-invite
   )
-  .aui-more-ideas {
+  .aui-more-ideas:not(.aui-guest-invite > *) {
   display: none;
 }
 /* On a phone the way to sign in stays above the message box. */

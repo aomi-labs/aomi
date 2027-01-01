@@ -189,9 +189,24 @@
 .aomi-guided-stage[data-scene="home"] .aui-guest-rights {
   color: color-mix(in srgb, var(--guided-text) 62%, transparent);
 }
-/* An open keyboard leaves no room for it. */
+/* The host's line there is as tall, so nothing moves when it goes. */
+.aui-guest-notice {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  text-align: center;
+  gap: 0.5rem 1.25rem;
+  font-size: 0.875rem;
+  line-height: 1rem;
+  color: var(--guided-white);
+}
+.aomi-guided-stage[data-scene="home"] .aui-guest-notice {
+  color: var(--guided-text);
+}
+/* An open keyboard leaves no room for either, except for a refusal. */
 @media (max-height: 34rem) {
-  .aui-guest-rights {
+  .aui-guest-rights,
+  .aui-guest-notice:not(:has([role="alert"])) {
     display: none;
   }
 }

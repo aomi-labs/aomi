@@ -316,8 +316,9 @@ function PagedTranscript({
     () => conversationPages(messages, runtime?.events ?? []),
     [messages, runtime?.events],
   );
-  // Keep the dial position when Back remounts it.
-  const [story, setStory] = useState(0);
+  // The card the visitor turned to stays in front when Back remounts the dial
+  // and when other cards arrive around it.
+  const [card, setCard] = useState<Onboarding["suggestions"][number]>();
   const [preview, setPreview] = useState<Onboarding["suggestions"][number]>();
   // A new batch may have replaced this story while the visitor was reading.
   if (preview && (messages.length || !onboarding.suggestions.includes(preview)))
@@ -404,7 +405,8 @@ function PagedTranscript({
     !runtime?.pendingActions.length &&
     runtime?.turnState === "processing";
   const stories = onDial(onboarding.suggestions);
-  const top = preview ?? stories[story] ?? stories[0];
+  const story = Math.max(0, card ? stories.indexOf(card) : 0);
+  const top = preview ?? stories[story];
   const scene = index === 0 && !preview ? "home" : waiting ? "wait" : "result";
   return (
     <GuidedStage scene={scene}>
@@ -488,9 +490,9 @@ function PagedTranscript({
             <OpeningStories
               key={`${runtime?.currentThreadId}:${Boolean(preview)}`}
               onboarding={onboarding}
-              index={story < stories.length ? story : 0}
+              index={story}
               onIndex={(at) => {
-                setStory(at);
+                setCard(stories[at]);
                 turned();
               }}
               selected={preview}
@@ -506,6 +508,8 @@ function PagedTranscript({
                 value={
                   index === latest
                     ? () => {
+                        // Two on: news follows news, a question a question.
+                        setCard(stories[(story + 2) % stories.length]);
                         onboarding.refresh();
                         select(0);
                       }
@@ -530,6 +534,17 @@ function PagedTranscript({
                     {request.kind === "form" ? request.title : request.prompt}
                   </AssistantMessageRow>
                   <QuestionContext block={request.onboarding} />
+                </div>
+              )}
+              {index < latest && (
+                <div>
+                  <AomiButton
+                    variant="primary"
+                    className="mt-10 h-10 px-5"
+                    onClick={() => select(index + 1)}
+                  >
+                    Continue
+                  </AomiButton>
                 </div>
               )}
             </div>

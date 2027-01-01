@@ -10,6 +10,7 @@ sources_of_truth:
   - packages/widget/src/thread/thread.tsx
   - packages/widget/src/sidebar/thread-list-sidebar.tsx
   - packages/widget/src/portfolio/portfolio-context.tsx
+  - packages/widget/src/portfolio/history.tsx
   - packages/widget/src/controls/index.tsx
   - packages/widget/src/host-composition.ts
   - apps/portal/src/components/shell/portal-aomi-frame.tsx
@@ -202,6 +203,18 @@ React chat widget and for first-party host composition.
   requests `GET /v1/prices/history` on first opening. The day's change in
   dollars comes from the value and its percentage. The 30-day low, high and
   distance below the high always come from the 30-day history.
+- History lists what the wallets in view did, newest first, from
+  `GET /v1/portfolio/transactions`. It reads when the tab opens and again when
+  a portfolio refresh ends. The type, "Made in Aomi", wallet,
+  network and search filters run on the backend. A row opens a sheet without
+  another read: what moved, how that compares with the review for a
+  transaction made in Aomi (more than 1% apart is pointed out), and the
+  technical facts under Details. "Open chat" goes to the chat that made it,
+  "Ask Aomi" starts one about it.
+- A transaction link in a reply or an Activity row shows the same decoded
+  transaction on hover, from `GET /v1/portfolio/transaction`. The widget
+  decodes no receipts itself. While the network does not have the transaction,
+  the card shows only its network and ID.
 - Cards and Ledger combine matching lending markets, vaults, pool shares,
   receipts and stakes across wallets on the same chain. Requests, NFTs and
   trades stay separate. Pool fees appear as claimable amounts and count in
@@ -351,21 +364,22 @@ The Portal's `/sign/:ref` page reads the commit and loads the review sheet's cod
 
 ## Guest conversation layout
 
-Portal home (`/`) is the ordinary home for everyone. The guided layout opens
-only at `/start`, for visitors and guests. A conversation started there carries
+Portal home (`/`) is the ordinary home. The guided layout opens only at
+`/start`, for visitors and guests. A conversation started there carries
 `?onboarding=1` on its thread link. New chat, sign-in and sign-out go to `/`.
 Unmarked threads, agent links and signed-in accounts use the ordinary vertical
 transcript. The flag selects presentation only.
 
 The Edge (`apps/edge/src/portal/start.ts`) decides who reaches `/start`. A
-browser it knows gets a 302 to `/` with the query kept. It knows a browser by
-any Better Auth session cookie, whether or not the session is still valid, or
+browser it knows gets a 302 to `/` with the query kept. A browser it does not
+know gets a 302 from `/` to `/start` when the page load has no query or only
+campaign tags: `utm_*` and ad click IDs such as `gclid`. Any other query keeps
+the ordinary home. It knows a browser by any Better Auth session cookie, whether or not the session is still valid, or
 by `aomi-seen` (`__Host-` prefixed on HTTPS, `HttpOnly`, value `1`, 400 days,
 renewed on every page load). The Edge sets `aomi-seen` when a response starts a
 session, which covers sign-in and a guest's first message, and when the page
-posts to `/start` because someone left onboarding. Opening `/` does not
-set it for a new browser. It survives sign-out. `/start?show=1` skips the check
-and opens the guided page for a signed-in account too.
+posts to `/start` because someone left onboarding. It survives sign-out.
+`/start?show=1` skips the check and opens the guided page for a signed-in account too.
 
 Portal slides two rows of prompts across the signed-in welcome screen with `aui-suggestions-marquee`, which embeds can use too. They pause under the pointer and wrap in place for keyboard focus and reduced motion.
 
@@ -387,7 +401,9 @@ question can carry facts and readings on its user-input request. They stay
 with that revision and reappear on its history page. The result page reads
 the optional `onboarding` block from the completed assistant message. Both
 paths resolve evidence within their own block. Only complete role sets drive a
-relationship, with single readings or the pearl as fallbacks. Readings keep
+relationship. An answer falls back to the pearl over one reading, or to the pearl
+alone without one, and a question to no picture. That number shows its name, and
+its time stays in the disclosure. Readings keep
 their units, times and sources in a disclosure, in plain words
 (`frame/guided/words.ts`). The backend names each subject. A raw id is left out,
 and two rates get no picture unless both have a name.
@@ -400,6 +416,9 @@ ordinary Markdown and the `{{offer_sign_in}}` invitation.
 
 A structured result has one primary action. A guest action sends a fixed
 read-only follow-up on click, never the action's label, target or amount.
+When a guest's latest answer names no concrete next step, that action is
+“Sign up to continue”, which opens the sign-in picker and sends nothing.
+On an earlier page “Continue” only turns to the next page.
 A verified swap or lending option can invite sign-in for an account-specific
 next step. After sign-in, “Continue” shows the same swap or lending request
 and sends it only on click.
@@ -410,9 +429,9 @@ the picker verifies the account and the thread is restored. The permission
 expires after five minutes and is never persisted. Cancelling, changing
 threads or owners, and an unrelated login cannot trigger it. Without a verified
 handoff the user can still tap “Check now” after signing in.
-A trailing Markdown sign-in marker cannot add a second invitation. “Try another idea” returns to page zero in the same
+A trailing Markdown sign-in marker cannot add a second invitation. “Back to home” returns to page zero in the same
 thread, even when the agent omitted follow-ups. Only the newest completed
-answer has active actions. Signing in never changes market limits.
+answer can send or sign in. Signing in never changes market limits.
 
 Portal fetches public ideas from `GET /api/onboarding` without credentials.
 When no batch is cached, Edge signs in its own guest and sends one ordinary
@@ -435,12 +454,17 @@ first. Source times stay unchanged and `expiresAt` marks the first remaining
 expiry. A plain GET refreshes the batch. If another request is researching
 it, Edge returns 503 with `Retry-After: 20` and `X-Aomi-Pending: 1`. Failures,
 their cooldown (up to five minutes) and rate limits omit the pending header.
-`OPENING_LIMIT` bounds starts. The dial shows the whole batch. A new
+`OPENING_LIMIT` bounds starts. The dial shows the whole batch, with one of the
+Portal's fixed questions after each story (`QUESTIONS` in
+`apps/portal/src/components/shell/use-onboarding.ts`). A fixed question has a
+headline but no figure or source, and a tap sends only the question. A new
 batch arrives by itself when the old one ends. It waits until the visitor has stopped turning the
-dial, and takes the same places. A card links to its story. The panel also lists editable starters for
+dial. A card the visitor turned to or opened stays in front while the new list
+still holds it. Otherwise the first story does. A card links to its story. The panel also lists editable starters for
 perpetuals, prediction markets, lending and spot. While stories load or after they
-fail, the same dial holds the starters under one title, with a short line on how
-the stories are doing and “Try again” once they have failed. After 15 seconds it
+fail, the dial holds the fixed questions alone, with a short line on how
+the stories are doing and “Try again” once they have failed. A host without
+questions of its own shows the starters there, under one title. After 15 seconds it
 says that a try failed, or that the stories are taking a while. Trying goes on.
 The first request accepts an ended batch (`allowStale=1`). The Portal shows it at
 once and asks for a new one. That one waits until the visitor asks for new ideas,
@@ -459,7 +483,7 @@ never enters the session. A quote still requires a fresh venue read.
 
 The frame sets `userState.ext.onboarding` for guest turns. If an account adds
 a useful next step, a completed answer may end with a separate
-`{{offer_sign_in}}` paragraph. “Sign in to continue” opens the wallet picker
+`{{offer_sign_in}}` paragraph. “Sign up to continue” opens the wallet picker
 even when the conversation contains no amount or quote. Up to two prompt lines
 above the marker offer alternatives. The frame ignores any label in the marker.
 Only the latest actionable reply can show the invitation. “Keep exploring”
@@ -478,7 +502,7 @@ The marker grants no permissions. The service owns the guest allowance. There is
 
 The guest composer (`composer/guest-questions.tsx`) is one pill with an arrow and
 no placeholder, except where a pending question has its own. A click or Tab into
-it opens a panel of other questions above it: the loaded stories, then the
+it opens a panel of other questions above it: the cards on the dial, then the
 starters. It leaves out the story on the page and questions already asked, and
 “More questions” comes last. It goes away once every question is shown. “Try again”
 is the last row only after stories failed to load. A new batch arrives with the
@@ -497,6 +521,14 @@ answers the pending question or follows up on the running turn.
 The line under the pill is the copyright notice. Its year comes from the
 visitor’s clock, so server HTML leaves the text out. It is small and
 grey on the first page’s pearl and pale on the blue pages, quiet on purpose, and hides on screens under 34rem high.
+The host can put a line of its own there (`notice`), at full strength and also
+over the keys. Portal asks about cookies in it.
+A refusal that stays until a message is sent also shows there, not as a toast.
+
+The server allows a guest one open turn across all chats. When it refuses a send
+for that reason (`session_busy`) and the page has the guest’s other chat loaded
+with only a question waiting, it stops that turn and sends again. A turn that is
+still working is left alone, and the refusal shows.
 
 An arrow named “Back” sits above the words, on their left edge, on every page
 after the first and on an opened story. It goes one page back and sends nothing.

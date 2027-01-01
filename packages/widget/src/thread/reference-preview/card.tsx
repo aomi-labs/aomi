@@ -9,6 +9,7 @@ import {
 } from "react";
 import { Popover, PopoverAnchor, PopoverContent } from "@/ui/popover";
 import { tokenChainLabel } from "@aomi-labs/client";
+import { cn } from "@/lib/cn";
 import { traceIcon } from "../trace-icons";
 
 export type Mark = ComponentType<{ className?: string }>;
@@ -22,11 +23,14 @@ export function Preview({
   card,
   link = false,
   block = false,
+  wide = false,
 }: {
   children: ReactNode;
   card: ReactNode;
   link?: boolean;
   block?: boolean;
+  /** Room for amounts beside their tokens. */
+  wide?: boolean;
 }) {
   const plain = useContext(StaticLabel);
   const [open, setOpen] = useState(false);
@@ -111,7 +115,10 @@ export function Preview({
         onPointerLeave={leave}
         onFocus={cancel}
         onBlur={leave}
-        className="rounded-card text-aomi-fg type-meta max-h-[var(--radix-popover-content-available-height)] w-[290px] max-w-[calc(100vw-24px)] overflow-y-auto px-4 py-3.5 font-normal [overflow-wrap:anywhere] data-[state=closed]:pointer-events-none [@media(max-height:480px)]:py-2"
+        className={cn(
+          "rounded-card text-aomi-fg type-meta max-h-[var(--radix-popover-content-available-height)] max-w-[calc(100vw-24px)] overflow-y-auto px-4 py-3.5 font-normal [overflow-wrap:anywhere] data-[state=closed]:pointer-events-none [@media(max-height:480px)]:py-2",
+          wide ? "w-[320px]" : "w-[290px]",
+        )}
       >
         {card}
       </PopoverContent>

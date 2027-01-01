@@ -5,6 +5,7 @@ import {
   type PortfolioResponse,
   type PortfolioUpdate,
 } from "@aomi-labs/client";
+import { swap } from "@/test/history";
 import { holdings } from "@/test/holdings";
 import { emptyFixtureWallet } from "@/test/portfolio";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
@@ -308,6 +309,30 @@ describe("portfolio reads across wallet changes", () => {
         { kind: "token" },
         { kind: "package", id: "aomi/hyperliquid" },
       ]);
+    } finally {
+      stop();
+    }
+  });
+
+  it("opens the chat that made a transaction, or asks anew once it is gone", async () => {
+    owner = "drafts";
+    const requests: CapabilityMentionRequest[] = [];
+    const stop = onCapabilityMentionRequest(frame, (request) => {
+      requests.push(request);
+      return true;
+    });
+    const selectThread = vi.fn();
+    const known = vi.fn(() => ({}) as object | undefined);
+    Object.assign(runtime, { selectThread, getThreadMetadata: known });
+    try {
+      mount();
+      await act(() => ctx.openChat(swap));
+      expect(selectThread).toHaveBeenCalledWith(swap.aomi!.thread_id);
+      expect(requests).toHaveLength(0);
+      known.mockReturnValue(undefined);
+      await act(() => ctx.openChat(swap));
+      expect(selectThread).toHaveBeenCalledTimes(1);
+      expect(requests[0]!.text).toBe(`Explain transaction ${swap.hash} on`);
     } finally {
       stop();
     }

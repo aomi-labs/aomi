@@ -51,8 +51,8 @@ const restingPearl: Layer = {
   },
 };
 
-/** If we cannot draw the picture, show the last reading of a series or the
- * standalone value, then the pearl alone. */
+/** If we cannot draw the picture, show the pearl over the last reading of a
+ * series or the standalone value, or else the pearl alone. */
 export function drawingOf(visual: GuidedVisual | undefined): Drawing {
   const drawing = visual && drawPicture(visual);
   if (drawing) return drawing;
