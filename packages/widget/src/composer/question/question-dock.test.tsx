@@ -835,6 +835,27 @@ function guided(request: UserInputRequest, slot: HTMLElement | null = null) {
   };
 }
 
+it("calls an amount's max a balance for an account and a range for a guest", () => {
+  const request = {
+    ...formRequest,
+    fields: [
+      {
+        name: "size",
+        label: "Size",
+        field_type: "amount" as const,
+        required: true,
+        quantity: { token: "ETH", decimals: 18, max: "5" },
+      },
+    ],
+  };
+  open(request);
+  expect(screen.getByText("5 available")).toBeInTheDocument();
+  cleanup();
+  guided(request);
+  expect(screen.getByText("Up to 5")).toBeInTheDocument();
+  expect(screen.queryByText(/available/)).toBeNull();
+});
+
 describe("Help for a guest's choice", () => {
   const choice = (...ids: string[]) => ({
     kind: "form" as const,

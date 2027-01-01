@@ -400,7 +400,8 @@ Tabs announce session changes without credentials and re-read their cookie
 on activation. A confirmed sign-out replaces the URL with home. Guest and
 user identifiers belong to separate namespaces. On sign-in the runtime closes
 guest sessions and checks the signed-in thread list before reopening a linked
-guest conversation. It never submits a message on the user's behalf.
+guest conversation. It never submits a message on the user's behalf. A question
+the guest left open in that conversation is stopped once the account loads it.
 
 The opening is page zero. Each user message and settled user-input decision
 adds a page. Incomplete form fields, assistant streaming and tool revisions

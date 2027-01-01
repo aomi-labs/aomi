@@ -16,6 +16,7 @@ import {
   type Field,
 } from "@aomi-labs/client/viem";
 import { formatWorth } from "@/lib/format";
+import { useOnboarding } from "@/frame/onboarding";
 
 type Props = {
   choices: ReturnType<typeof useChoices>;
@@ -120,6 +121,8 @@ function QuantityField({ field, draft, change, choices }: Props) {
     if (editing && fromSlider) input.current?.select();
   }, [editing, fromSlider]);
   const hintId = useId();
+  // A guest has no balance; the max is only an example range.
+  const guided = Boolean(useOnboarding());
   const q = field.quantity!;
   const split = field.field_type === "split";
   const symbol = q.token.replace(/^(?:asset|token):/, "");
@@ -317,7 +320,9 @@ function QuantityField({ field, draft, change, choices }: Props) {
               className="justify-self-end text-right"
               title={q.max ?? undefined}
             >
-              {shownAmount(q.max!, "down")} available
+              {guided
+                ? "Up to " + shownAmount(q.max!, "down")
+                : shownAmount(q.max!, "down") + " available"}
             </span>
           </div>
         </>
