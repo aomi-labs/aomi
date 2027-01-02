@@ -1,6 +1,5 @@
 import type { DisplayQuery } from "@aomi-labs/react";
 import type {
-  AomiAlerts,
   AomiAccountConnections,
   AomiAccountWallet,
   AomiAgentWallets,
@@ -38,13 +37,4 @@ export const connectionsQuery = (aomi: {
 }): DisplayQuery<AomiAccountConnections> => ({
   resource: "connections",
   fetcher: (signal) => aomi.account.connections.list({ signal }),
-});
-
-/** Where the account's workflow alerts go. */
-export const alertsQuery = (aomi: {
-  account: AccountTransport;
-}): DisplayQuery<AomiAlerts> => ({
-  resource: "connections",
-  parameters: ["alerts"],
-  fetcher: (signal) => aomi.account.alerts.get({ signal }),
 });

@@ -16,57 +16,12 @@ import {
   needsYou,
   plain,
   reading,
+  runState,
   sentence,
   unreadableFor,
 } from "./model";
+import type { ReviewExpiry } from "./run-review";
 import { When } from "./when";
-
-/** The card, receipt and actions share the same evidence. The schedule keeps
- * polling after a run becomes final. Never apply another run's reading to it. */
-export function requestOf(
-  run: WorkflowRun | undefined,
-  tasks: ScheduledThreadView[] | undefined,
-  passed: boolean,
-) {
-  if (!run?.request) return;
-  const { request } = run;
-  const task = tasks?.find((t) => t.id === run.job_id);
-  const last = task?.last_run;
-  const same = last?.thread_id === run.thread_id ? last.request : undefined;
-  const after = request.after ?? same?.after ?? null;
-  const pending = needsYou(run);
-  const newer =
-    !after &&
-    !pending &&
-    run.status !== "confirmed" &&
-    last?.request &&
-    last.thread_id !== run.thread_id &&
-    last.started_at > run.started_at
-      ? last
-      : undefined;
-  const check = request.check_wallet || !!same?.check_wallet;
-  const lapsed = passed && !check;
-  const status = lapsed ? "expired" : run.status;
-  const canRenew =
-    !check && !newer && after?.matched !== false && request.can_renew;
-  return {
-    ...request,
-    trade: plain(run.summary),
-    task,
-    newer,
-    after,
-    status,
-    lapsed,
-    check_wallet: check,
-    recovery: check && !task?.retired && !newer ? task : undefined,
-    waiting: pending && !lapsed,
-    unsent: !check && (status === "expired" || status === "rejected"),
-    can_renew: canRenew,
-    // While the server closes a locally expired price, only Reject is enabled.
-    actions: !!run.job_id && !!run.thread_id && (lapsed || canRenew),
-    dismiss: lapsed || (status === "expired" && !!request.next_request_at),
-  };
-}
 
 const REFUSALS: Record<string, string> = {
   request_live: "This request is still closing. Try again in a few seconds.",
@@ -80,7 +35,8 @@ const REFUSALS: Record<string, string> = {
 /** "Get a new price" and Reject, on a request that already ended. */
 export function useRenewal(
   run: WorkflowRun | undefined,
-  { renewed, reload }: { renewed: (id: string) => void; reload: () => void },
+  renewed: (id: string) => void,
+  reload: () => void,
 ) {
   const { schedules } = useAomi().workflows;
   const { refresh } = useContext(ScheduledContext)!;
@@ -117,9 +73,6 @@ export function useRenewal(
   return { busy, error, act };
 }
 
-const now = (observed: string) =>
-  reading(observed) ? `Now ${observed.trim()}.` : sentence(observed.trim());
-
 /** What the condition read last, with that reading's own time. */
 function LastReading({ task }: { task: ScheduledThreadView }) {
   const at = task.last_reading_at;
@@ -143,16 +96,14 @@ function LastReading({ task }: { task: ScheduledThreadView }) {
 }
 
 /** The request this one replaced beside this one, each at its own time. */
-function Change({
-  request: { previous, reading },
-  trade,
-}: {
-  request: RunRequest;
-  trade: string;
-}) {
+function changeTable(
+  previous: NonNullable<RunRequest["previous"]>,
+  reading: RunRequest["reading"],
+  trade: string,
+) {
   const rows = [
-    ["Reading", previous!.observed, reading.observed],
-    ["Trade", plain(previous!.summary), trade],
+    ["Reading", previous.observed, reading.observed],
+    ["Trade", plain(previous.summary), trade],
   ].filter(([, was, is]) => was || is);
   if (!rows.length) return null;
   const cell = "py-2 pr-2 align-top [overflow-wrap:anywhere]";
@@ -161,7 +112,7 @@ function Change({
       <thead className="type-meta text-aomi-muted">
         <tr>
           <td className="w-16" />
-          <th className="pb-2 font-normal">{clockTime(previous!.at)}</th>
+          <th className="pb-2 font-normal">{clockTime(previous.at)}</th>
           <th className="pb-2 font-normal">{clockTime(reading.at)}</th>
         </tr>
       </thead>
@@ -180,29 +131,56 @@ function Change({
   );
 }
 
-/** Why a condition's request is here, or how it ended and where that leaves
- * the person. A first request that still waits needs no words. */
-export function RequestCard({
-  request,
-  fresh,
-  open,
-}: {
-  request: NonNullable<ReturnType<typeof requestOf>>;
-  /** The person just asked for it. */
-  fresh: boolean;
-  open: (id: string) => void;
-}) {
-  const {
-    task,
-    trade,
-    previous,
-    after,
-    newer,
-    status,
+/** The card, receipt and actions share the same evidence. The schedule keeps
+ * polling after a run becomes final. Never apply another run's reading to it. */
+export function requestOf(
+  run: WorkflowRun | undefined,
+  tasks: ScheduledThreadView[] | undefined,
+  expiry: ReviewExpiry,
+  fresh: boolean,
+  open: (id: string) => void,
+) {
+  if (!run?.request) return;
+  const { request } = run;
+  const task = tasks?.find((t) => t.id === run.job_id);
+  const last = task?.last_run;
+  const same = last?.thread_id === run.thread_id ? last.request : undefined;
+  const after = request.after ?? same?.after ?? null;
+  const pending = needsYou(run);
+  const newer =
+    !after &&
+    !pending &&
+    run.status !== "confirmed" &&
+    last?.request &&
+    last.thread_id !== run.thread_id &&
+    last.started_at > run.started_at
+      ? last
+      : undefined;
+  const check = request.check_wallet || !!same?.check_wallet;
+  const lapsed = expiry === "expired" && !check;
+  const status = lapsed ? "expired" : run.status;
+  const canRenew =
+    !check && !newer && after?.matched !== false && request.can_renew;
+  const recovery = check && !task?.retired && !newer ? task : undefined;
+  // A local wallet attempt changes the warning, never the server’s actions.
+  const checkWallet = check || expiry === "check_wallet";
+  const present = (card: ReactNode = null) => ({
+    state: runState({
+      status,
+      request: { ...request, check_wallet: checkWallet },
+    }),
     lapsed,
+    serverCheck: check,
+    checkWallet,
     recovery,
-    next_request_at: next,
-  } = request;
+    unsent: !check && (status === "expired" || status === "rejected"),
+    canRenew,
+    actions: !!run.job_id && !!run.thread_id && (lapsed || canRenew),
+    dismiss: lapsed || (status === "expired" && !!request.next_request_at),
+    card,
+  });
+  const { previous, next_request_at: next } = request;
+  const trade = plain(run.summary);
   const nextTime = next && next * 1000 > Date.now() ? clockTime(next) : null;
   const held = task?.condition_summary?.trim().replace(/\.$/, "");
   const still = held ? `Still true: ${held}.` : "This is still true.";
@@ -217,55 +195,54 @@ export function RequestCard({
   let body: ReactNode = task && <LastReading task={task} />;
   let facts: ReactNode;
 
-  if (request.check_wallet) {
+  if (checkWallet) {
     title = "Outcome unconfirmed.";
     detail = "Verify the outcome in your wallet and the service.";
     if (recovery)
       detail += recovery.paused
         ? " Resume the schedule only if you want another request."
         : " Only if nothing went through, pause the schedule and then resume it.";
-  } else if (request.waiting) {
-    if (!previous) return null;
+  } else if (pending && !lapsed) {
+    if (!previous) return present();
     title = fresh
       ? `New price at ${clockTime(request.reading.at)}.`
       : (current ?? "Updated request.");
     detail = fresh
       ? "Review changes before approving."
       : `Replaces the ${clockTime(previous.at)} request.`;
-    body = <Change request={request} trade={trade} />;
+    body = changeTable(previous, request.reading, trade);
   } else if (newer) {
-    return (
+    return present(
       <OpenCard select={() => open(newer.thread_id)}>
         <span className="block font-medium">A newer request replaced this</span>
         <span className="type-meta text-aomi-muted mt-0.5 block">
           <When at={newer.started_at} />
         </span>
-      </OpenCard>
+      </OpenCard>,
     );
+  } else if (after && !after.matched) {
+    body = null;
+    const value = after.observed?.trim() ?? "";
+    const observed =
+      value && (reading(value) ? `Now ${value}.` : sentence(value));
+    if (status === "confirmed") {
+      title = after.observed ? observed : "Confirmed. This has cleared.";
+      const before = request.reading.observed;
+      detail = [
+        before && `Before: ${sentence(before)}`,
+        watching && "Aomi is still watching.",
+      ]
+        .filter(Boolean)
+        .join(" ");
+    } else {
+      title = observed ? `No longer needed. ${observed}` : "No longer needed.";
+      detail = watching ? "Aomi asks again if this becomes true." : undefined;
+    }
   } else if (status === "confirmed") {
     // Only a later check says whether it helped. Never the simulation.
-    if (!after) return null;
-    const before = request.reading.observed;
-    title = after.matched
-      ? `Confirmed, but ${held ? "still true: " + held : "this is still true"}.`
-      : after.observed
-        ? now(after.observed)
-        : "Confirmed. This has cleared.";
-    detail = after.matched
-      ? "Check the position before you try again."
-      : [
-          before && `Before: ${sentence(before)}`,
-          watching && "Aomi is still watching.",
-        ]
-          .filter(Boolean)
-          .join(" ");
-    if (!after.matched) body = null;
-  } else if (after && !after.matched) {
-    title = ["No longer needed.", after.observed && now(after.observed)]
-      .filter(Boolean)
-      .join(" ");
-    detail = watching ? "Aomi asks again if this becomes true." : undefined;
-    body = null;
+    if (!after) return present();
+    title = `Confirmed, but ${held ? "still true: " + held : "this is still true"}.`;
+    detail = "Check the position before you try again.";
   } else if (status === "rejected") {
     title = current ?? "You rejected this.";
     detail = again;
@@ -274,7 +251,7 @@ export function RequestCard({
     facts = (
       <Facts>
         {trade && <Fact label="Trade">{trade}</Fact>}
-        {!lapsed && (next || (request.can_renew && watching)) && (
+        {!lapsed && (next || (canRenew && watching)) && (
           <Fact label="Next request">
             {next
               ? `${nextTime ?? "Soon"}, if still true`
@@ -287,18 +264,18 @@ export function RequestCard({
     title = current ?? "This may still be true.";
     detail = next
       ? `Aomi asks again ${nextTime ? "at " + nextTime : "soon"} if it’s still true.`
-      : request.can_renew
+      : canRenew
         ? again
         : undefined;
-  } else return null;
+  } else return present();
 
-  return (
+  return present(
     <>
       <div className="bg-aomi-surface-2 rounded-card shrink-0 p-4">
         <Statement detail={detail}>{title}</Statement>
         {body}
       </div>
       {facts}
-    </>
+    </>,
   );
 }

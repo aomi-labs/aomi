@@ -426,33 +426,38 @@ describe("CommitSignPanel", () => {
     expect(signTransaction).not.toHaveBeenCalled();
   });
 
-  it("labels expired history as uncertain when the schedule says to check", async () => {
-    const { handle } = await open(
-      view({ state: "expired", failure_code: "commit_expired", action: null }),
-    );
-    render(
-      <CommitSignPanel
-        handle={handle}
-        onClose={vi.fn()}
-        embedded
-        checkWallet
-      />,
-    );
-    expect(screen.getByText("Check your wallet")).toBeVisible();
-    expect(screen.queryByText("Expired")).toBeNull();
-  });
-
-  it("never says nothing was signed once the wallet was asked", async () => {
+  async function expired(
+    overrides: Partial<CommitRefView> = {},
+    checkWallet = false,
+  ) {
     const { handle } = await open(
       view({
         state: "expired",
         failure_code: "commit_expired",
         action: null,
-        wallet_attempt: pendingAttempt,
+        ...overrides,
       }),
     );
-    render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
-    expect(screen.getByText(/It may have sent this/)).toBeTruthy();
+    await act(async () => {
+      render(
+        <CommitSignPanel
+          handle={handle}
+          onClose={vi.fn()}
+          embedded={checkWallet}
+          checkWallet={checkWallet}
+        />,
+      );
+    });
+  }
+  it("uses the schedule warning for expired history", async () => {
+    await expired({}, true);
+    expect(screen.getByText("Check your wallet")).toBeVisible();
+    expect(screen.queryByText("Expired")).toBeNull();
+  });
+
+  it("never says nothing was signed once the wallet was asked", async () => {
+    await expired({ wallet_attempt: pendingAttempt });
+    screen.getByText(/It may have sent this/);
     expect(screen.queryByText(/Nothing was signed/)).toBeNull();
   });
 
@@ -567,10 +572,7 @@ describe("CommitSignPanel", () => {
   });
 
   it("says nothing was signed when a request nobody opened expires", async () => {
-    const { handle } = await open(
-      view({ state: "expired", failure_code: "commit_expired", action: null }),
-    );
-    render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
+    await expired();
     expect(screen.getByRole("heading", { name: "Expired" })).toBeTruthy();
     expect(screen.getByText(/Nothing was signed/)).toBeTruthy();
   });
@@ -586,18 +588,11 @@ describe("CommitSignPanel", () => {
         "fetch",
         vi.fn(async () => Response.json({ run: { request } })),
       );
-      const { handle } = await open(
-        view({
-          state: "expired",
-          failure_code: "commit_expired",
-          action: null,
-          origin: "cron",
-          thread_id: "run/1",
-        }),
+      await expired({ origin: "cron", thread_id: "run/1" });
+      expect(fetch).toHaveBeenCalledWith(
+        expect.stringContaining("run%2F1"),
+        expect.anything(),
       );
-      render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
-      await waitFor(() => expect(fetch).toHaveBeenCalled());
-      await act(async () => {});
       expect(
         screen
           .queryByRole("link", { name: "Get a new price" })
@@ -802,36 +797,6 @@ describe("CommitSignPanel · sequential batch", () => {
     onTestFinished(() => storage.remove(key));
   }
 
-  const records = [
-    { attemptId: "attempt" },
-    { transactionId: "hash" },
-    { callsId: "bundle" },
-    { attemptId: "attempt", transactionId: "hash" },
-  ];
-
-  it.each(records)(
-    "only checks browser recovery on an expired run %j",
-    async (record) => {
-      recover(record);
-      const onExpiry = vi.fn();
-      const { reads, writes } = openReview(
-        [view({ broadcaster: "wallet" })],
-        onExpiry,
-      );
-      await waitFor(() =>
-        expect(onExpiry).toHaveBeenLastCalledWith("check_wallet"),
-      );
-      expect(onExpiry).not.toHaveBeenCalledWith("expired");
-      expect(screen.getByRole("button", { name: "Reject" })).toBeDisabled();
-      expect(screen.queryByRole("button", { name: SEND })).toBeNull();
-      reads.mockClear();
-      fireEvent.click(screen.getByRole("button", { name: "Check status" }));
-      await waitFor(() => expect(reads).toHaveBeenCalled());
-      expect(writes).not.toHaveBeenCalled();
-      expect(signTransaction).not.toHaveBeenCalled();
-    },
-  );
-
   async function beforeExpiry(initial: CommitRefView, onExpiry?: () => void) {
     vi.useFakeTimers();
     onTestFinished(() => {
@@ -852,33 +817,54 @@ describe("CommitSignPanel · sequential batch", () => {
       await vi.advanceTimersByTimeAsync(1000);
     });
 
+  const button = (name: string | RegExp) =>
+    screen.getByRole("button", { name });
+  const noSend = () => {
+    expect(screen.queryByRole("button", { name: /Approve|Send/ })).toBeNull();
+    expect(signTransaction).not.toHaveBeenCalled();
+  };
+
+  it.each([
+    { attemptId: "attempt" },
+    { transactionId: "hash" },
+    { callsId: "bundle" },
+    { attemptId: "attempt", transactionId: "hash" },
+  ])("keeps recovery across expiry and reopening %j", async (record) => {
+    recover(record);
+    const wallet = view({ broadcaster: "wallet" });
+    const live = vi.fn();
+    await beforeExpiry(wallet, live);
+    const check = button("Check status");
+    await expire();
+    expect(check).toBeVisible();
+    expect(live).toHaveBeenLastCalledWith("check_wallet");
+    cleanup();
+    vi.useRealTimers();
+    const onExpiry = vi.fn();
+    const { reads, writes } = openReview([wallet], onExpiry);
+    await waitFor(() =>
+      expect(onExpiry).toHaveBeenLastCalledWith("check_wallet"),
+    );
+    expect(onExpiry).not.toHaveBeenCalledWith("expired");
+    expect(button("Reject")).toBeDisabled();
+    reads.mockClear();
+    fireEvent.click(button("Check status"));
+    await waitFor(() => expect(reads).toHaveBeenCalled());
+    expect(writes).not.toHaveBeenCalled();
+    noSend();
+  });
+
   it.each(["unasked", "request ID only", "no callback"])(
     "removes approval at expiry (%s)",
     async (scenario) => {
       if (scenario === "request ID only") recover({});
       const onExpiry = scenario === "no callback" ? undefined : vi.fn();
       await beforeExpiry(parked(), onExpiry);
-      expect(
-        screen.getByRole("button", { name: /Approve transaction/ }),
-      ).toBeEnabled();
+      expect(button(/Approve transaction/)).toBeEnabled();
       await expire();
-      expect(screen.queryByRole("button", { name: /Approve|Send/ })).toBeNull();
+      noSend();
       if (onExpiry) expect(onExpiry).toHaveBeenLastCalledWith("expired");
       else expect(screen.getByText("Request expired.")).toBeVisible();
-    },
-  );
-
-  it.each(records)(
-    "keeps browser recovery across expiry %j",
-    async (record) => {
-      recover(record);
-      const onExpiry = vi.fn();
-      await beforeExpiry(view({ broadcaster: "wallet" }), onExpiry);
-      const check = screen.getByRole("button", { name: "Check status" });
-      await expire();
-      expect(check).toBeVisible();
-      expect(onExpiry).toHaveBeenLastCalledWith("check_wallet");
-      expect(signTransaction).not.toHaveBeenCalled();
     },
   );
 

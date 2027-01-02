@@ -1,6 +1,6 @@
 "use client";
 
-import { useContext, useState, type ReactNode } from "react";
+import { useContext, useState } from "react";
 import {
   AomiApiError,
   type AomiNotificationChannel,
@@ -8,7 +8,7 @@ import {
   type Workflow,
 } from "@aomi-labs/client";
 import { useDisplayQuery } from "@aomi-labs/react";
-import { useNotificationChannels } from "./connections/use-alerts";
+import { telegramUrl, useNotificationChannels } from "./connections/use-alerts";
 import { BellIcon, FlowArrowIcon } from "@/icons/ui-icons";
 import { plural } from "@/lib/format";
 import { ActionRow } from "@/ui/aomi/action-row";
@@ -36,7 +36,7 @@ const levels = [
 function useNotifications() {
   const channels = useNotificationChannels();
   const { enabled, aomi } = channels;
-  const workflows = useDisplayQuery({
+  const list = useDisplayQuery({
     resource: "scheduled",
     parameters: ["notification-workflows"],
     enabled,
@@ -47,57 +47,44 @@ function useNotifications() {
         name,
       })),
   });
-  return { ...channels, workflows };
+  function workflowCount(channel: AomiNotificationChannel) {
+    if (!list.data) return;
+    const active = list.data.filter(
+      (w) => channels.level(channel, w.id) !== "off",
+    );
+    return plural(active.length, "workflow");
+  }
+  return { ...channels, list, workflowCount };
 }
 
 export function NotificationLink({
   channel,
   onOpen,
-  legacy,
 }: {
   channel: string;
   onOpen: () => void;
-  legacy: ReactNode;
 }) {
-  const {
-    enabled,
-    query,
-    workflows,
-    level,
-    legacy: unavailable,
-  } = useNotifications();
-  if (!enabled) return null;
-  if (unavailable) return legacy;
+  const { enabled, query, workflowCount, legacy } = useNotifications();
+  if (!enabled || legacy) return null;
   const data = query.data;
   const match = data?.channels.find((c) => c.connection_key === channel);
-  if (data && !match) return legacy;
-  const count =
-    match && workflows.data?.filter((w) => level(match, w.id) !== "off").length;
+  if (data && !match) return null;
   return (
-    <>
-      <ListGroup>
-        <ActionRow
-          icon={BellIcon}
-          label="Notifications"
-          value={count !== undefined && plural(count, "workflow")}
-          step
-          onClick={onOpen}
-        />
-      </ListGroup>
-      {legacy}
-    </>
+    <ListGroup>
+      <ActionRow
+        icon={BellIcon}
+        label="Notifications"
+        value={match && workflowCount(match)}
+        step
+        onClick={onOpen}
+      />
+    </ListGroup>
   );
 }
 
 export function Notifications({ focus }: { focus?: string }) {
-  const {
-    enabled,
-    query,
-    aomi,
-    workflows: list,
-    level,
-    legacy,
-  } = useNotifications();
+  const { enabled, query, aomi, list, workflowCount, level, legacy } =
+    useNotifications();
   const go = useContext(SettingsNavContext);
   const connections = useDisplayQuery({ ...connectionsQuery(aomi), enabled });
   const [view, setView] = useState<"workflow" | "channel">(
@@ -151,11 +138,12 @@ export function Notifications({ focus }: { focus?: string }) {
   );
   const detail = (c: AomiNotificationChannel) =>
     `@${c.bot_username}${c.reachable ? "" : " · Unreachable"}`;
-  const reconnect = (c: AomiNotificationChannel) =>
-    !c.reachable &&
-    /^[a-z][a-z0-9_]{4,31}$/i.test(c.bot_username) && (
+  function reconnect(c: AomiNotificationChannel) {
+    const href = telegramUrl(c.bot_username);
+    if (c.reachable || !href) return null;
+    return (
       <a
-        href={`https://t.me/${c.bot_username}`}
+        href={href}
         target="_blank"
         rel="noopener noreferrer"
         className="type-meta text-aomi-muted underline"
@@ -163,6 +151,7 @@ export function Notifications({ focus }: { focus?: string }) {
         Open Telegram and send /start
       </a>
     );
+  }
   async function save(id: string, cell: AomiSubscription) {
     setSaving((s) => [...s, id]);
     setError("");
@@ -185,6 +174,7 @@ export function Notifications({ focus }: { focus?: string }) {
   }
   function cell(w: Pick<Workflow, "id" | "name">, c: AomiNotificationChannel) {
     const id = c.connection_key + "/" + w.id;
+    const current = level(c, w.id);
     return (
       <div
         key={id}
@@ -204,13 +194,13 @@ export function Notifications({ focus }: { focus?: string }) {
           size="sm"
           className="max-w-full [&_button]:px-2"
           label={w.name + " · @" + c.bot_username}
-          value={level(c, w.id)}
+          value={current}
           options={levels.map((option) => ({
             ...option,
             disabled:
               !c.reachable &&
               option.value !== "off" &&
-              option.value !== level(c, w.id),
+              option.value !== current,
           }))}
           disabled={saving.includes(id)}
           onChange={(value) =>
@@ -224,6 +214,33 @@ export function Notifications({ focus }: { focus?: string }) {
       </div>
     );
   }
+  const rows = byChannel
+    ? channels.map((c) => ({
+        key: c.connection_key,
+        label: name(c) + " · @" + c.bot_username,
+        title: title(c),
+        leading: <ConnectionMark kind="telegram" name={name(c)} />,
+        description: detail(c) + " · " + workflowCount(c),
+        defaultOpen: c.connection_key === focus,
+        header: !c.reachable && <div className="px-4 py-2">{reconnect(c)}</div>,
+        cells: workflows.map((w) => cell(w, c)),
+      }))
+    : workflows.map((w) => ({
+        key: w.id,
+        label: w.name,
+        title: w.name,
+        leading: <FlowArrowIcon className="size-5" />,
+        description:
+          channels
+            .filter((c) => level(c, w.id) !== "off")
+            .map(name)
+            .join(", ") || "In Aomi only",
+        defaultOpen: false,
+        header: (
+          <h3 className="type-meta text-aomi-muted px-4 py-2">{group}</h3>
+        ),
+        cells: channels.map((c) => cell(w, c)),
+      }));
   return (
     <section className="aomi-section-body">
       <Segmented
@@ -245,55 +262,18 @@ export function Notifications({ focus }: { focus?: string }) {
         </div>
       ) : !workflows.length ? (
         <p>Save a workflow to choose where its notifications go.</p>
-      ) : byChannel ? (
+      ) : (
         <>
-          <h3 className="type-meta text-aomi-muted">{group}</h3>
-          {channels.map((c) => (
-            <ListGroup key={c.connection_key}>
-              <ExpandableRow
-                label={name(c) + " · @" + c.bot_username}
-                title={title(c)}
-                leading={<ConnectionMark kind="telegram" name={name(c)} />}
-                description={
-                  detail(c) +
-                  " · " +
-                  plural(
-                    workflows.filter((w) => level(c, w.id) !== "off").length,
-                    "workflow",
-                  )
-                }
-                defaultOpen={c.connection_key === focus}
-              >
-                {!c.reachable && (
-                  <div className="px-4 py-2">{reconnect(c)}</div>
-                )}
-                {workflows.map((w) => cell(w, c))}
+          {byChannel && <h3 className="type-meta text-aomi-muted">{group}</h3>}
+          {rows.map(({ key, header, cells, ...row }) => (
+            <ListGroup key={key}>
+              <ExpandableRow {...row}>
+                {header}
+                {cells}
               </ExpandableRow>
             </ListGroup>
           ))}
         </>
-      ) : (
-        workflows.map((w) => {
-          const selected = channels.filter((c) => level(c, w.id) !== "off");
-          return (
-            <ListGroup key={w.id}>
-              <ExpandableRow
-                label={w.name}
-                title={w.name}
-                leading={<FlowArrowIcon className="size-5" />}
-                description={
-                  selected.length
-                    ? selected.map(name).join(", ")
-                    : "In Aomi only"
-                }
-                defaultOpen={false}
-              >
-                <h3 className="type-meta text-aomi-muted px-4 py-2">{group}</h3>
-                {channels.map((c) => cell(w, c))}
-              </ExpandableRow>
-            </ListGroup>
-          );
-        })
       )}
       <p className="type-meta text-aomi-muted">
         Action needed covers approvals and interrupted monitoring. All adds

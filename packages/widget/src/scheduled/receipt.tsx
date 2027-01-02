@@ -19,6 +19,7 @@ import { CaretDownIcon, ChatCircleIcon, PlayIcon } from "@/icons/ui-icons";
 import { ReviewLoading, RunDetails } from "./run-details";
 import { State } from "./ledger";
 import {
+  awaitsDecision,
   cadence,
   fullTime,
   retryOf,
@@ -33,7 +34,7 @@ import {
   type AnyRun,
 } from "./model";
 import type { Ask } from "./ask";
-import { RequestCard, requestOf, useRenewal } from "./request";
+import { requestOf, useRenewal } from "./request";
 import {
   Dialog,
   Disclosure,
@@ -81,9 +82,7 @@ export function Report({
 
 /** When the first of a run's requests expires. */
 function useReviewExpiry(run: Pick<Partial<WorkflowRun>, "transactions">) {
-  const requests = (run.transactions ?? []).filter(
-    (tx) => tx.state === "needs_signature" || tx.state === "awaiting_approval",
-  );
+  const requests = (run.transactions ?? []).filter(awaitsDecision);
   const expiry = useExpiry(
     requests.length
       ? Math.min(...requests.map((tx) => tx.expires_at))
@@ -302,10 +301,7 @@ export function Receipt({
   const [expiry, setExpiry] = useState<ReviewExpiry>();
   const definition = workflow(run);
   const title = run ? runTitle(run.name, run.workflow_run, definition) : name;
-  const renewal = useRenewal(run, {
-    renewed: (id) => renewed(id, title),
-    reload,
-  });
+  const renewal = useRenewal(run, (id) => renewed(id, title), reload);
   const related = run?.workflow_id
     ? runs.filter((r) => r.workflow_id === run.workflow_id && !r.test)
     : [];
@@ -328,12 +324,13 @@ export function Receipt({
   const review =
     !run?.test && !!run?.transactions?.length && run.permission !== "read";
   const pending = review && runNeedsDecision(run);
-  const request = requestOf(run, tasks, pending && expiry === "expired");
-  // Local recovery changes the description, never the server's actions.
-  const display =
-    pending && request && expiry === "check_wallet"
-      ? { ...request, check_wallet: true }
-      : request;
+  const request = requestOf(
+    run,
+    tasks,
+    pending ? expiry : undefined,
+    fresh,
+    (id) => open("runs", id),
+  );
   const waiting = pending && !request?.lapsed;
   const recovery = request?.recovery;
   const stopped = run?.status === "failed" || run?.status === "interrupted";
@@ -363,13 +360,6 @@ export function Receipt({
       <RunTime run={run} unsent={request?.unsent} />
     </>
   );
-  const card = display && (
-    <RequestCard
-      request={display}
-      fresh={fresh}
-      open={(id) => open("runs", id)}
-    />
-  );
   const canBrowse = main && !run.test && !waiting && related.length > 1;
   return (
     <Dialog
@@ -378,13 +368,8 @@ export function Receipt({
       description={
         run && (
           <span className="flex flex-wrap items-center gap-x-2">
-            <State
-              {...runState({
-                status: display?.status ?? run.status,
-                request: display,
-              })}
-            />
-            {waiting && !display?.check_wallet ? (
+            <State {...(request?.state ?? runState(run))} />
+            {waiting && !request?.checkWallet ? (
               <ReviewCaption run={run} />
             ) : canBrowse ? (
               <button
@@ -419,7 +404,7 @@ export function Receipt({
             <AomiButton
               variant={run?.status === "rejected" ? "secondary" : "primary"}
               busy={renewal.busy === "renew"}
-              disabled={!!renewal.busy || !request.can_renew}
+              disabled={!!renewal.busy || !request.canRenew}
               onClick={() => void renewal.act("renew")}
             >
               Get a new price
@@ -500,22 +485,22 @@ export function Receipt({
           {run.test_result?.outcome === "completed_without_staging" && (
             <p>No transactions were prepared for these inputs.</p>
           )}
-          {run.status !== "failed" && card}
+          {run.status !== "failed" && request?.card}
           {request?.unsent && !pending ? null : review ? (
             <Suspense fallback={<ReviewLoading />}>
               <RunReview
                 run={run}
                 close={close}
-                checkWallet={request?.check_wallet}
+                checkWallet={request?.serverCheck}
                 onExpiry={
-                  request && !request.check_wallet ? setExpiry : undefined
+                  request && !request.serverCheck ? setExpiry : undefined
                 }
               />
             </Suspense>
           ) : (
             !stopped && <Report run={run} />
           )}
-          {run.status === "failed" && card}
+          {run.status === "failed" && request?.card}
           {retry && (
             <OpenCard select={() => open("schedules", retry.id)}>
               <span className="block font-medium">Runs again by itself</span>

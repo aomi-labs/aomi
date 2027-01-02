@@ -85,32 +85,22 @@ accepts either the exact resource OAuth grant or a first-party Better Auth
 session; anonymous/Bearer sessions are bounded to the guest ceiling and are
 never tokenless requests.
 
-`GET /v1/account/notifications` lists verified private Telegram destinations and
-per-workflow overrides for the Portal session. `PATCH` takes one
-`workflow_id`, `connection_key` and `level` and returns the updated list.
-Settings → Notifications shows the same preferences by workflow or channel.
-Missing pairs inherit the official bot's default and are off for other bots.
-Explicit Off preserves in-app history and wallet approvals. Third-party bots
-receive generic reminders to open Aomi. A stale target returns 409 and the UI
-refreshes the list.
+Portal sessions alone can read or change Telegram delivery. Both endpoints reject OAuth.
 
-`/v1/account/alerts` sets the legacy default for Telegram,
-through the environment's official Aomi bot. It needs a Portal session, never an
-OAuth token. Settings → Connections → Telegram, Review schedule and the
-`/link/telegram` page show it only when the server reports an official bot, and
-never in a white-label widget. The widget uses a validated `bot_username` from GET
-for the public `https://t.me/<username>?start=alerts` link. The link grants no access.
-The nullable `connection_key` identifies the official Telegram bot in Connections even before Start. Its Manage sheet links to the channel in Notifications alongside wallet permissions. Manage keeps the official default and recovery action. Changing the default can affect wallet approvals. Workflow notification settings never change approval rights. The official Connect row is available even before the first bot connects. The Telegram group keeps the alerts control when the server omits the key or the connected bot is absent from the list.
-Turning alerts off preserves explicit wallet choices.
-Only a link preview with `identity.enable_alerts: true` offers the official
-bot's alert defaults. The preview shows effective wallet modes after linking.
-Every confirmation, including an ordinary link or alerts set to Off, requires
-`identity.atomic_wallet_choices` and sends `link_code`, `enable_alerts` and
-`wallet_choices` (only changed modes, otherwise an empty list). Only preview
-and cancellation send `code`. A `409 link_choices_changed` response requires
-a fresh preview and another explicit confirmation. Existing
-Instant permissions remain visible. New Instant grants go through Settings.
-Turning alerts off removes the approval default that came with alerts.
+- `GET /v1/account/notifications` lists verified private chats and workflow overrides.
+  `PATCH` sets one `workflow_id`, `connection_key`, `level` and returns the list. Refresh it on 409.
+  Both Settings views inherit the official default and otherwise default to Off. Third-party bots
+  get generic reminders. Even explicit Off leaves wallet approvals and in-app history intact.
+- `/v1/account/alerts` controls the official default. Off drops inherited approval routing
+  and keeps explicit wallet choices. Connections uses `connection_key` even before Start,
+  falling back to the Telegram group for a missing key or connected bot. First-party surfaces
+  offer the configured bot via `https://t.me/<validated username>?start=alerts`, which grants no access.
+
+The Telegram link preview shows effective wallet modes. Only `identity.enable_alerts: true`
+offers alert defaults. Preview and cancel send `code`. Confirmation requires `identity.atomic_wallet_choices`
+and sends `link_code`, `enable_alerts` and `wallet_choices` (changes only, possibly empty).
+Existing Instant grants stay visible. Add new ones in Settings. On `409 link_choices_changed`,
+preview again and require fresh consent.
 
 Settings → Connections offers ChatGPT and Claude the environment’s root MCP
 URL. The client starts OAuth and exchanges the returned code. Portal enables

@@ -18,17 +18,21 @@ const LEVELS: { id: AomiAlertLevel; label: string; detail: string }[] = [
   { id: "off", label: "Off", detail: "Stop default bot alerts" },
 ];
 
-/** Telegram › Alerts: the official default and its approval effect. */
-export function AlertsRow({
-  alerts,
-  busy,
-  error,
-  setLevel,
-  link,
-  lost,
-  preview,
-}: ReturnType<typeof useAlerts>) {
-  if (!alerts || (!alerts.connected && !link)) return null;
+export function telegramButton(
+  link: ReturnType<typeof useAlerts>["link"],
+  label = "Connect",
+) {
+  if (!link) return;
+  return (
+    <a {...link} className={aomiButton({ size: "sm" })}>
+      {label}
+    </a>
+  );
+}
+
+export function AlertsRow(bot: ReturnType<typeof useAlerts>) {
+  const { alerts, link, start, preview, lost, busy, error, setLevel } = bot;
+  if (!alerts || (!alerts.connected && !start)) return null;
   return (
     <div className="flex flex-col gap-2">
       {error && <Notice>{error}</Notice>}
@@ -54,9 +58,7 @@ export function AlertsRow({
                 onChange={(level) => void setLevel(level as AomiAlertLevel)}
               />
             ) : (
-              <a {...link} className={aomiButton({ size: "sm" })}>
-                Connect
-              </a>
+              telegramButton(start)
             )
           }
         />
@@ -64,11 +66,7 @@ export function AlertsRow({
           <ListRow
             title="Can’t reach you"
             description="Press Start in the Aomi bot"
-            trailing={
-              <a {...link} className={aomiButton({ size: "sm" })}>
-                Open Telegram
-              </a>
-            }
+            trailing={telegramButton(link, "Open Telegram")}
           />
         )}
       </ListGroup>

@@ -4,20 +4,36 @@ import { useEffect, useState } from "react";
 import {
   AomiApiError,
   type AomiNotificationChannel,
+  type AomiAccountConnection,
   type AomiAlertLevel,
   type AomiAlerts,
 } from "@aomi-labs/client";
 import { useAomiDisplayCache, useDisplayQuery } from "@aomi-labs/react";
-import { alertsQuery } from "@/account/account-queries";
 import { useShellTransport } from "@/account/transport";
 import { useApprovalAuthority } from "@/commit/approval-authority";
 
 const parameters = ["notifications"] as const;
 
+function refreshChannels(cache: ReturnType<typeof useAomiDisplayCache>) {
+  return cache?.client.invalidateQueries({
+    queryKey: cache.key("connections", parameters),
+  });
+}
+
+function useNotificationAccess() {
+  const { aomi, embedded } = useShellTransport();
+  return { aomi, enabled: useApprovalAuthority() && !embedded };
+}
+
+export function telegramUrl(username: string | null | undefined) {
+  return username && /^[a-z][a-z0-9_]{4,31}$/i.test(username)
+    ? `https://t.me/${username}`
+    : undefined;
+}
+
 /** Schedule review needs destinations, not the entire workflow list. */
 export function useNotificationChannels() {
-  const { aomi, embedded } = useShellTransport();
-  const enabled = useApprovalAuthority() && !embedded;
+  const { aomi, enabled } = useNotificationAccess();
   const query = useDisplayQuery({
     resource: "connections",
     parameters,
@@ -44,53 +60,51 @@ export function useNotificationChannels() {
  * where there is nothing to offer: no official bot, a server without alerts,
  * or a widget on someone else's site.
  */
-export function useAlerts() {
-  const { aomi, embedded } = useShellTransport();
+export function useAlerts(bots?: AomiAccountConnection[]) {
+  const { aomi, enabled: own } = useNotificationAccess();
   const cache = useAomiDisplayCache();
-  const own = useApprovalAuthority() && !embedded;
   // Telegram is in another tab, so what happened there has to be asked for.
   const [away, setAway] = useState(false);
   const { data, refetch } = useDisplayQuery({
-    ...alertsQuery(aomi),
+    resource: "connections",
+    parameters: ["alerts"],
+    fetcher: (signal) => aomi.account.alerts.get({ signal }),
     enabled: own,
   });
-  const waiting = own && away && !(data?.connected && data.reachable);
+  const connected = data?.connected && data.reachable;
   useEffect(() => {
-    if (!waiting) {
-      if (own && away && cache)
-        void cache.client.invalidateQueries({
-          queryKey: cache.key("connections", parameters),
-        });
+    if (!own || !away) return;
+    if (connected) {
+      void refreshChannels(cache);
       return;
     }
     const timer = setInterval(() => {
       if (!document.hidden) void refetch();
     }, 3_000);
     return () => clearInterval(timer);
-  }, [waiting, refetch, own, away, cache]);
+  }, [connected, refetch, own, away, cache]);
   const [save, setSave] = useState<"idle" | "saving" | "failed">("idle");
-  const username = data?.bot_username;
+  const url = telegramUrl(data?.bot_username);
   const alerts = own && data?.available ? data : undefined;
   // Navigation only. Telegram Start and account confirmation establish access.
   const enabled = alerts?.connected && alerts.level !== "off";
   const lost = enabled && !alerts.reachable;
   const link =
-    alerts &&
-    (!alerts.connected || lost) &&
-    username &&
-    /^[a-z][a-z0-9_]{4,31}$/i.test(username)
+    alerts && (!alerts.connected || lost) && url
       ? {
-          href: `https://t.me/${username}?start=alerts`,
+          href: `${url}?start=alerts`,
           target: "_blank",
           rel: "noopener noreferrer",
           onClick: () => setAway(true),
         }
       : undefined;
+  const start = alerts?.connected ? undefined : link;
   return {
     alerts,
+    official: bots?.find((bot) => bot.key === alerts?.connection_key),
     link,
-    preview:
-      alerts && link && !alerts.connected ? approvesWhere(alerts) : undefined,
+    start,
+    preview: start && alerts ? approvesWhere(alerts) : undefined,
     lost,
     active: enabled && alerts.reachable,
     busy: save === "saving",
@@ -100,12 +114,7 @@ export function useAlerts() {
       setSave("saving");
       try {
         await aomi.account.alerts.setLevel(level);
-        await Promise.all([
-          refetch(),
-          cache?.client.invalidateQueries({
-            queryKey: cache.key("connections", parameters),
-          }),
-        ]);
+        await Promise.all([refetch(), refreshChannels(cache)]);
         setSave("idle");
       } catch {
         setSave("failed");

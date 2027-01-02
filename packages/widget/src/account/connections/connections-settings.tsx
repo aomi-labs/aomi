@@ -24,7 +24,7 @@ import type {
 } from "@aomi-labs/client";
 import { AomiSheet, SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
 import { StatusPill } from "@/ui/aomi/status-pill";
-import { AomiButton, aomiButton } from "@/ui/aomi/button";
+import { AomiButton } from "@/ui/aomi/button";
 import { ModalTools } from "@/ui/aomi/modal-shell";
 import { useConfirmDialog } from "@/ui/aomi/confirm-dialog";
 import { ListGroup, listGroupClass } from "@/ui/aomi/list-group";
@@ -43,7 +43,7 @@ import { connectionsQuery } from "@/account/account-queries";
 import { ExpandableRow } from "@/account/account-management/expandable-row";
 import { withAgent } from "@/account/account-management/labels";
 import { NotificationLink } from "../notifications";
-import { AlertsRow } from "./alerts-row";
+import { AlertsRow, telegramButton } from "./alerts-row";
 import { useAlerts } from "./use-alerts";
 import { ConnectAppSheet } from "./connect-app-sheet";
 import { ConnectionMark } from "./connection-mark";
@@ -180,20 +180,20 @@ export function ConnectionsSettings({
 }) {
   const aomi = useShellAomi();
   const query = useDisplayQuery(connectionsQuery(aomi));
-  const telegramAlerts = useAlerts();
-  const { alerts } = telegramAlerts;
   const { confirm, dialog } = useConfirmDialog();
   const { rename, dialog: renameDialog } = useRenameDialog();
   const [adding, setAdding] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
   const [managing, setManaging] = useState<string | null>(null);
-  const [telegramSheet, setTelegramSheet] = useState(false);
+  const closeSheet = () => setManaging(null);
   const [error, setError] = useState<string | null>(null);
 
   const rows = query.data?.connections ?? [];
   const bots = rows.filter((row) => row.kind === "telegram");
 
-  const official = bots.find((row) => row.key === alerts?.connection_key);
+  const bot = useAlerts(bots);
+  const { alerts, official, lost, preview } = bot;
+  const connect = telegramButton(bot.start);
   if (official)
     bots.sort((a, b) => Number(b === official) - Number(a === official));
   const { refetch } = query;
@@ -240,7 +240,7 @@ export function ConnectionsSettings({
   };
   const settings = aomi.account.connections;
   const startRename = (row: AomiAccountConnection) => {
-    setManaging(null);
+    closeSheet();
     rename({
       title: "Rename connection",
       description: "Only you see this name.",
@@ -252,39 +252,36 @@ export function ConnectionsSettings({
         ),
     });
   };
-  const remove = async (row: AomiAccountConnection) => {
-    setManaging(null);
-    if (
-      !(await confirm({
-        title: `Disconnect ${row.name}?`,
-        description:
-          "It stops using your account and has to connect again to come back.",
-        confirmLabel: "Disconnect",
-        tone: "danger",
-      }))
-    )
-      return;
+  const telegram = {
+    kind: "group",
+    key: "telegram",
+    name: "Telegram",
+    removable: bots.some((row) => row.removable),
+  } as const;
+  type Target = AomiAccountConnection | typeof telegram;
+  const remove = async (row: Target) => {
+    closeSheet();
+    const confirmed = await confirm({
+      title: `Disconnect ${row.name}?`,
+      description:
+        row.kind !== "group"
+          ? "It stops using your account and has to connect again to come back."
+          : alerts?.connected
+            ? "Alerts stop, and every bot stops using this account. Your workflows keep running."
+            : "Every bot stops using this account. Your chats stay here; the next message on Telegram starts fresh.",
+      confirmLabel: "Disconnect",
+      tone: "danger",
+    });
+    if (!confirmed) return;
     await run(row.key, () =>
-      settings.disconnectOAuth(row.key.slice("oauth:".length)),
+      row.kind !== "group"
+        ? settings.disconnectOAuth(row.key.slice("oauth:".length))
+        : settings.disconnectTelegram(),
     );
   };
-  const disconnectTelegram = async () => {
-    setTelegramSheet(false);
-    if (
-      !(await confirm({
-        title: "Disconnect Telegram?",
-        description: alerts?.connected
-          ? "Alerts stop, and every bot stops using this account. Your workflows keep running."
-          : "Every bot stops using this account. Your chats stay here; the next message on Telegram starts fresh.",
-        confirmLabel: "Disconnect",
-        tone: "danger",
-      }))
-    )
-      return;
-    await run("telegram", () => settings.disconnectTelegram());
-  };
 
-  const menu = (row: AomiAccountConnection): MenuItem[] => {
+  const canRemove = (row: Target) => row.removable && row.kind !== "telegram";
+  const menu = (row: Target) => {
     const items: MenuItem[] = [
       {
         label: "Manage",
@@ -292,44 +289,45 @@ export function ConnectionsSettings({
         onSelect: () => setManaging(row.key),
       },
     ];
-    if (row.kind === "portal") return items;
-    items.push({
-      label: "Rename",
-      icon: PencilSimpleIcon,
-      onSelect: () => startRename(row),
-    });
-    if (row.removable && row.kind !== "telegram")
+    if (row.kind !== "group" && row.kind !== "portal")
       items.push({
-        label: "Disconnect",
+        label: "Rename",
+        icon: PencilSimpleIcon,
+        onSelect: () => startRename(row),
+      });
+    if (row.kind !== "portal" && canRemove(row))
+      items.push({
+        label: row.kind === "group" ? "Disconnect Telegram" : "Disconnect",
         icon: LinkBreakIcon,
         danger: true,
         onSelect: () => void remove(row),
       });
-    return items;
+    return (
+      <ActionsMenu
+        label={`Actions for ${row.name}`}
+        items={items}
+        disabled={pending !== null}
+        busy={pending === row.key}
+      />
+    );
   };
   const managed = rows.find((row) => row.key === managing);
 
-  const alertsRow = <AlertsRow {...telegramAlerts} />;
-  const notificationLink = (key: string, legacy: ReactNode) =>
-    onNotifications ? (
-      <NotificationLink
-        channel={key}
-        legacy={legacy}
-        onOpen={() => {
-          setManaging(null);
-          setTelegramSheet(false);
-          onNotifications(key);
-        }}
-      />
-    ) : (
-      legacy
-    );
-  const badge = <StatusPill tone="accent">Official</StatusPill>;
-  const connect = !alerts?.connected && telegramAlerts.link && (
-    <a {...telegramAlerts.link} className={aomiButton({ size: "sm" })}>
-      Connect
-    </a>
+  const botSettings = (key?: string | null) => (
+    <>
+      {onNotifications && key && (
+        <NotificationLink
+          channel={key}
+          onOpen={() => {
+            closeSheet();
+            onNotifications(key);
+          }}
+        />
+      )}
+      {key === alerts?.connection_key && <AlertsRow {...bot} />}
+    </>
   );
+  const badge = <StatusPill tone="accent">Official</StatusPill>;
 
   // A gutter in front so marks line up with Telegram's chevron.
   const connectionRow = (row: AomiAccountConnection, nested = false) => (
@@ -353,24 +351,15 @@ export function ConnectionsSettings({
             {row === official && badge}
           </span>
           <span className="type-meta text-aomi-muted truncate">
-            {row === official && telegramAlerts.lost
-              ? "Can’t reach you"
-              : description(row)}
+            {row === official && lost ? "Can’t reach you" : description(row)}
           </span>
-          {row === official && telegramAlerts.preview && (
-            <span className="type-meta text-aomi-muted">
-              {telegramAlerts.preview}
-            </span>
+          {row === official && preview && (
+            <span className="type-meta text-aomi-muted">{preview}</span>
           )}
         </span>
       </div>
       {row === official && connect}
-      <ActionsMenu
-        label={`Actions for ${row.name}`}
-        items={menu(row)}
-        disabled={pending !== null}
-        busy={pending === row.key}
-      />
+      {menu(row)}
     </div>
   );
 
@@ -394,7 +383,7 @@ export function ConnectionsSettings({
         <div className="min-w-0 flex-1">
           <div className="type-row flex items-center gap-1.5">Aomi {badge}</div>
           <div className="type-meta text-aomi-muted">
-            {telegramAlerts.preview ?? "Chat, approvals and workflow alerts"}
+            {preview ?? "Chat, approvals and workflow alerts"}
           </div>
         </div>
         {connect}
@@ -414,36 +403,11 @@ export function ConnectionsSettings({
           telegramInstant
             ? `Instant on ${plural(telegramInstant, "wallet")}`
             : null,
-          !official && telegramAlerts.lost ? "alerts can’t reach you" : null,
+          !official && lost ? "alerts can’t reach you" : null,
         ]
           .filter(Boolean)
           .join(" · ")}
-        trailing={
-          (bots.length > 0 || alerts?.connected) && (
-            <ActionsMenu
-              label="Actions for Telegram"
-              disabled={pending !== null}
-              busy={pending === "telegram"}
-              items={[
-                {
-                  label: "Manage",
-                  icon: SlidersHorizontalIcon,
-                  onSelect: () => setTelegramSheet(true),
-                },
-                ...(bots.some((row) => row.removable)
-                  ? [
-                      {
-                        label: "Disconnect Telegram",
-                        icon: LinkBreakIcon,
-                        danger: true,
-                        onSelect: () => void disconnectTelegram(),
-                      },
-                    ]
-                  : []),
-              ]}
-            />
-          )
-        }
+        trailing={(bots.length > 0 || alerts?.connected) && menu(telegram)}
       >
         {botRows}
       </ExpandableRow>
@@ -492,50 +456,61 @@ export function ConnectionsSettings({
           onClose={() => setAdding(false)}
         />
       ) : null}
-      {telegramSheet ? (
-        <TelegramSheet
-          user={telegramUser ?? null}
-          bots={bots}
-          alerts={
-            !alerts?.connection_key
-              ? alertsRow
-              : missing
-                ? notificationLink(alerts.connection_key, alertsRow)
-                : null
-          }
-          onClose={() => setTelegramSheet(false)}
-          onBot={(row) => {
-            setTelegramSheet(false);
-            setManaging(row.key);
-          }}
-          onDisconnect={
-            bots.some((row) => row.removable)
-              ? () => void disconnectTelegram()
-              : undefined
-          }
-        />
-      ) : null}
+      {managing === telegram.key && (
+        <AomiSheet onClose={closeSheet}>
+          <SheetHeader
+            mark={<ConnectionMark kind="telegram" name="Telegram" />}
+            title="Telegram"
+            description={[telegramUser, "connected to this account"]
+              .filter(Boolean)
+              .join(" · ")}
+            onClose={closeSheet}
+          />
+          <div className={sheetBody}>
+            {(!alerts?.connection_key || missing) &&
+              botSettings(alerts?.connection_key)}
+            {bots.length > 0 && (
+              <section className="aomi-section-body">
+                <SectionHeader title="Bots" />
+                <ListGroup>
+                  {bots.map((row) => (
+                    <ChoiceRow
+                      key={row.key}
+                      leading={botMark}
+                      title={connectionTitle(row)}
+                      description={description(row)}
+                      onClick={() => setManaging(row.key)}
+                    />
+                  ))}
+                </ListGroup>
+              </section>
+            )}
+            {telegram.removable ? (
+              <ListGroup>
+                <ActionRow
+                  icon={LinkBreakIcon}
+                  label="Disconnect Telegram"
+                  description="Every bot stops using this account"
+                  danger
+                  onClick={() => void remove(telegram)}
+                />
+              </ListGroup>
+            ) : null}
+          </div>
+        </AomiSheet>
+      )}
       <Suspense fallback={null}>
         {managed ? (
           <ConnectionManage
             connection={managed}
-            alerts={
-              managed.kind === "telegram"
-                ? notificationLink(
-                    managed.key,
-                    managed === official ? alertsRow : null,
-                  )
-                : null
-            }
+            alerts={managed.kind === "telegram" && botSettings(managed.key)}
             description={sheetDescription(managed)}
-            onClose={() => setManaging(null)}
+            onClose={closeSheet}
             onRename={
               managed.kind === "portal" ? undefined : () => startRename(managed)
             }
             onRemove={
-              managed.removable && managed.kind !== "telegram"
-                ? () => void remove(managed)
-                : undefined
+              canRemove(managed) ? () => void remove(managed) : undefined
             }
           />
         ) : null}
@@ -543,65 +518,5 @@ export function ConnectionsSettings({
       {dialog}
       {renameDialog}
     </section>
-  );
-}
-
-/** Telegram › Manage: the linked account, its bots, and Disconnect. */
-function TelegramSheet({
-  user,
-  bots,
-  alerts,
-  onClose,
-  onBot,
-  onDisconnect,
-}: {
-  user: string | null;
-  bots: AomiAccountConnection[];
-  alerts: ReactNode;
-  onClose: () => void;
-  onBot: (row: AomiAccountConnection) => void;
-  onDisconnect?: () => void;
-}) {
-  return (
-    <AomiSheet onClose={onClose}>
-      <SheetHeader
-        mark={<ConnectionMark kind="telegram" name="Telegram" />}
-        title="Telegram"
-        description={[user, "connected to this account"]
-          .filter(Boolean)
-          .join(" · ")}
-        onClose={onClose}
-      />
-      <div className={sheetBody}>
-        {alerts}
-        {bots.length > 0 && (
-          <section className="aomi-section-body">
-            <SectionHeader title="Bots" />
-            <ListGroup>
-              {bots.map((row) => (
-                <ChoiceRow
-                  key={row.key}
-                  leading={botMark}
-                  title={connectionTitle(row)}
-                  description={description(row)}
-                  onClick={() => onBot(row)}
-                />
-              ))}
-            </ListGroup>
-          </section>
-        )}
-        {onDisconnect ? (
-          <ListGroup>
-            <ActionRow
-              icon={LinkBreakIcon}
-              label="Disconnect Telegram"
-              description="Every bot stops using this account"
-              danger
-              onClick={onDisconnect}
-            />
-          </ListGroup>
-        ) : null}
-      </div>
-    </AomiSheet>
   );
 }
