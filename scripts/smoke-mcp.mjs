@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 const endpoint = "https://mcp-staging.aomi.dev/";
@@ -130,35 +131,47 @@ async function smoke() {
       return response;
     });
 
-  const protocolVersion = "2025-06-18";
-  const init = await rpc(1, "initialize", {
-    protocolVersion,
-    capabilities: {},
-    clientInfo: { name: "aomi-smoke", version: "1" },
-  });
-  const { result } = await init.json();
-  assert.equal(result?.protocolVersion, protocolVersion);
-  assert.ok(result.capabilities.tools);
-  headers["MCP-Protocol-Version"] = protocolVersion;
-  const session = init.headers.get("mcp-session-id");
-  if (session) headers["Mcp-Session-Id"] = session;
-  await rpc(undefined, "notifications/initialized", {}, 202);
-  const list = await (await rpc(2, "tools/list", {})).json();
-  checkTools(list.result.tools);
+  // The live tool list needs a token, so check the committed contract instead.
+  const contract = JSON.parse(
+    await readFile(
+      new URL("../apps/portal/openapi/aomi-agent-v1.json", import.meta.url),
+      "utf8",
+    ),
+  );
+  const tools = contract["x-aomi-operations"].map((operation) => ({
+    name: operation.tool,
+    inputSchema: operation.inputSchema,
+  }));
+  checkTools(tools);
 
-  const challenge = await rpc(
-    3,
-    "tools/call",
-    { name: "aomi_wallet", arguments: { action: "policy" } },
-    401,
-  );
+  const challenges = [
+    await rpc(
+      1,
+      "initialize",
+      {
+        protocolVersion: "2025-06-18",
+        capabilities: {},
+        clientInfo: { name: "aomi-smoke", version: "1" },
+      },
+      401,
+    ),
+    await rpc(2, "tools/list", {}, 401),
+    await rpc(
+      3,
+      "tools/call",
+      { name: "aomi_wallet", arguments: { action: "policy" } },
+      401,
+    ),
+  ];
   const metadata = endpoint + ".well-known/oauth-protected-resource";
-  const auth = challenge.headers.get("www-authenticate") ?? "";
-  assert.match(auth, /^Bearer /i);
-  assert.ok(
-    auth.includes(`resource_metadata="${metadata}"`),
-    "Missing resource discovery link",
-  );
+  for (const challenge of challenges) {
+    const auth = challenge.headers.get("www-authenticate") ?? "";
+    assert.match(auth, /^Bearer /i);
+    assert.ok(
+      auth.includes(`resource_metadata="${metadata}"`),
+      "Missing resource discovery link",
+    );
+  }
   async function discover(url) {
     const response = await fetch(url, options);
     assert.equal(
@@ -188,7 +201,7 @@ async function smoke() {
     );
   }
   console.log(
-    `Staging MCP passed. ${list.result.tools.length} tools, wallet challenge and OAuth discovery verified.`,
+    `Staging MCP passed. ${tools.length} contract tools, sign-in challenges and OAuth discovery verified.`,
   );
 }
 

@@ -920,7 +920,7 @@ describe("portal surface: OAuth tokens", () => {
 });
 
 describe("portal surface: MCP", () => {
-  it.each([false, true])("advertises only the tool's own OAuth scope (authenticated=%s)", async (authenticated) => {
+  it("advertises only the tool's own OAuth scope", async () => {
     mcpReply = ({ id }) => ({
       jsonrpc: "2.0", id,
       result: {
@@ -933,7 +933,7 @@ describe("portal surface: MCP", () => {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        ...(authenticated ? { authorization: `Bearer ${await oauthToken({ sub: "user", scope: "aomi:read", aud: `${PORTAL}/v1/mcp` })}` } : {}),
+        authorization: `Bearer ${await oauthToken({ sub: "user", scope: "aomi:read", aud: `${PORTAL}/v1/mcp` })}`,
       },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
     });
@@ -2567,8 +2567,28 @@ describe("dedicated agent MCP host", () => {
   const bindings = { ...env, AGENT_MCP_HOST: "mcp.example", BETTER_AUTH_URL: PORTAL };
   const call = (url: string, init?: RequestInit) => handleRequest(new Request(url, init), bindings, world);
 
-  it("forwards public discovery anonymously and refuses legacy scopes on the root", async () => {
-    const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" });
+  it.each(["initialize", "server/discover", "tools/list"])("challenges an anonymous %s on the root and on an agent", async (method) => {
+    const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method });
+    for (const path of ["", "aomi/hoodit"]) {
+      const response = await call(resource + path, { method: "POST", body });
+      expect(response.status).toBe(401);
+      expect(response.headers.get("www-authenticate")).toBe(
+        `Bearer error="invalid_token", resource_metadata="${origin}/.well-known/oauth-protected-resource${path && `/${path}`}", scope="aomi:read aomi:act aomi:execute offline_access"`,
+      );
+    }
+    expect(seen).toHaveLength(0);
+  });
+
+  it("challenges a tokenless cap tool that api-server refuses", async () => {
+    const fetchImpl: FetchLike = async () => Response.json({ error: { code: "unauthorized" } }, { status: 401 });
+    const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "aomi_read", arguments: { kind: "sessions" } } });
+    const response = await handleRequest(new Request(resource, { method: "POST", body }), bindings, fetchImpl);
+    expect(response.status).toBe(401);
+    expect(response.headers.get("www-authenticate")).toContain(`resource_metadata="${origin}/.well-known/oauth-protected-resource"`);
+  });
+
+  it("forwards public tools anonymously and refuses legacy scopes on the root", async () => {
+    const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "aomi_search", arguments: {} } });
     expect((await call(resource, { method: "POST", body })).status).toBe(200);
     expect(seen[0].url).toBe(AGENT + "/v1/mcp");
     expect(seen[0].headers.authorization).toBeUndefined();
