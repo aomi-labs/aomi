@@ -2441,24 +2441,35 @@ it.each([
   },
 );
 
+const cleared = { at: 1, observed: "11.5%", matched: false };
 it.each([
-  ["expired", false, /No longer needed.*11.5%/],
-  ["confirmed", false, /11.5%.*Before: SOL 66.10/],
-  ["confirmed", true, /Confirmed, but still true:.*Check the position/],
+  [
+    "rejected",
+    { next_request_at: null },
+    /You rejected this.*won’t ask again/,
+    true,
+  ],
+  ["failed", {}, /This may still be true.*Aomi asks again at /, true],
+  ["expired", { after: cleared }, /No longer needed.*11.5%/, false],
+  ["confirmed", { after: cleared }, /11.5%.*Before: SOL 66.10/, false],
+  [
+    "confirmed",
+    { after: { ...cleared, matched: true } },
+    /Confirmed, but still true:.*Check the position/,
+    false,
+  ],
 ] as const)(
-  "does not resend after %s (matched %s)",
-  async (status, matched, advice) => {
+  "shows the latest evidence after %s",
+  async (status, request, advice, renewable) => {
     await openRequest({
       status,
-      request: {
-        can_renew: status === "expired",
-        after: { at: 1, observed: "11.5%", matched },
-      },
+      task: { last_reading_at: null },
+      request: { ...request, can_renew: status !== "confirmed" },
     });
     await waitFor(() =>
       expect(screen.getByRole("dialog")).toHaveTextContent(advice),
     );
-    expect(screen.queryByText("Get a new price")).toBeNull();
+    expect(!!screen.queryByText("Get a new price")).toBe(renewable);
   },
 );
 

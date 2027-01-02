@@ -484,6 +484,7 @@ describe("Connections tab", () => {
     fireEvent.click(screen.getByText("Telegram"));
     await screen.findByText("Official");
     screen.getByText(/Send \/link/);
+    screen.getByText("You approve Trading in Telegram.");
     screen.getByText("Markets");
     expect(screen.getByRole("link", { name: /Builder/ })).toHaveAttribute(
       "href",
@@ -603,10 +604,19 @@ describe("Connections tab", () => {
   );
 
   it("refreshes review destinations after the first Telegram Start", async () => {
-    alerts = { ...unconnected, level: "off" };
+    alerts = {
+      ...unconnected,
+      level: "off",
+      wallets: [
+        ...unconnected.wallets,
+        { id: "w2", name: "Browser", approve_in: "aomi" },
+      ],
+    };
     notifications = () => delivery(alerts?.connected ? [channel] : []);
     renderReview();
-    await screen.findByText("You approve Trading in Telegram.");
+    await screen.findByText(
+      "You approve Trading in Telegram and other wallets in Aomi.",
+    );
     vi.useFakeTimers();
     try {
       fireEvent.click(screen.getByText("Add Telegram"));
@@ -659,6 +669,7 @@ describe("Connections tab", () => {
     expect(writes()).toEqual([]);
     await chooseDefault(sheet, "Approvals only", "approvals");
     await count(2);
+    await chooseDefault(sheet, "All", "all");
     await chooseDefault(sheet, "Off", "off");
     fireEvent.click(await count(0));
     expect(open).toHaveBeenCalledWith(markets.connection_key);
@@ -781,5 +792,16 @@ describe("Workflow notifications", () => {
     fireEvent.click(choice("aomi_bot", "Off"));
     await screen.findByText(/No Telegram channels/);
     expect(screen.getByText(/workflow or channel changed/)).toBeVisible();
+  });
+
+  it("leaves the server choice active and retryable after a failed save", async () => {
+    notifications = (patch) =>
+      patch ? new Response(null, { status: 503 }) : delivery([markets]);
+    render(<Notifications />);
+    await open("Watch");
+    fireEvent.click(choice("MarketsBot", "All"));
+    await screen.findByText(/Couldn’t save/);
+    await waitFor(() => expect(choice("MarketsBot", "All")).toBeEnabled());
+    selected("MarketsBot", "Off");
   });
 });

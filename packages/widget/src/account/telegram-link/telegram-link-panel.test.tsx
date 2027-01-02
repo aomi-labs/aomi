@@ -168,11 +168,14 @@ describe("TelegramLinkPanel", () => {
   });
 
   const official = { bot_id: "8812345678", label: "@AomiBot" };
-  const previewWith = (identity: object) => () =>
-    Response.json({
-      ...preview,
-      identity: { ...preview.identity, ...identity },
-    });
+  const previewWith =
+    (identity: object, moves: object = preview.moves) =>
+    () =>
+      Response.json({
+        ...preview,
+        moves,
+        identity: { ...preview.identity, ...identity },
+      });
   const trading = { id: agentWallet.id, ask_mode: "ask_client" };
   const botPreview = previewWith({
     wallets: [{ ...trading, ask_mode: "ask_aomi" }],
@@ -241,7 +244,7 @@ describe("TelegramLinkPanel", () => {
     );
     const calls = await renderPanel({
       ...alertsRoutes,
-      preview: previewWith({ ...activation, wallets: [trading, ...saved] }),
+      preview: previewWith({ ...activation, wallets: [trading, ...saved] }, {}),
       "agent-wallets": () => Response.json({ pause_all: false, wallets }),
     });
     await screen.findByRole("button", { name: "Other: Instant" });
