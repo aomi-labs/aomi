@@ -10,6 +10,7 @@ import {
   useState,
   type Dispatch,
 } from "react";
+import { AccountGraphApiError } from "@aomi-labs/client";
 import { useOptionalAomiRuntime } from "@aomi-labs/react";
 import type { AomiWalletKit, WalletFamily } from "@/wallet/types";
 import type { WalletRow } from "@/wallet/composer/wallet-state";
@@ -24,12 +25,7 @@ import {
   type WalletChoice,
 } from "./wallet-options";
 import type { SheetRequest } from "@/wallet/picker/picker-context";
-import type {
-  SheetEvent,
-  SheetMode,
-  SheetState,
-  SheetTarget,
-} from "./sheet-machine";
+import type { SheetEvent, SheetState, SheetTarget } from "./sheet-machine";
 import {
   useSheetChannel,
   WalletSignInOptionsContext,
@@ -159,18 +155,14 @@ export function useSheetFlow(
   }, [dispatch]);
 
   const open = useCallback(
-    (mode?: SheetMode) => {
+    (step?: "choose") => {
       start();
       const current = kitRef.current;
-      if (mode) {
+      if (step === "choose" || current.accountUser) {
         dispatch({
           type: "open",
-          mode: current.accountUser ? mode : "sign-in",
+          mode: current.accountUser ? "add" : "sign-in",
         });
-        return;
-      }
-      if (current.accountUser) {
-        dispatch({ type: "open", mode: "add" });
         return;
       }
       // Signed out with a wallet still connected: go straight to its Verify.
@@ -220,6 +212,18 @@ export function useSheetFlow(
         if (live()) close();
       } catch (cause) {
         if (!live()) return;
+        if (
+          cause instanceof AccountGraphApiError &&
+          cause.status === 409 &&
+          cause.message === "identity_conflict" &&
+          !kitRef.current.accountUser
+        ) {
+          setError(
+            "We couldn’t sign you in with this wallet. Choose another wallet or sign-in method.",
+          );
+          dispatch({ type: "open", mode: "sign-in" });
+          return;
+        }
         const offer = mergeOfferFrom(cause);
         if (offer) {
           dispatch({ type: "merge", target, offer });
@@ -430,7 +434,7 @@ export function useSheetFlow(
     (request: SheetRequest) => {
       const current = kitRef.current;
       if (request.kind === "add") {
-        open("add");
+        open("choose");
         return;
       }
       if (request.kind === "verify") {
@@ -456,7 +460,7 @@ export function useSheetFlow(
         sameWalletBrand(candidate.label, row.brand),
       );
       if (!choice?.options[row.family]) {
-        open("add");
+        open("choose");
         return;
       }
       void connectAndSign(choice, row.family, toTarget(row));
@@ -490,7 +494,7 @@ export function useSheetFlow(
     () => ({
       busy,
       error,
-      open: () => open(),
+      open,
       close,
       notNow: () => {
         const current = sheetRef.current;

@@ -450,6 +450,9 @@ A structured result has one primary action. A guest action sends a fixed
 read-only follow-up on click, never the action's label, target or amount.
 When a guest's latest answer names no concrete next step, that action is
 “Sign up to continue”, which opens the sign-in picker and sends nothing.
+Guest invitations show all available sign-in methods even when external
+wallets are connected. A wallet identity conflict returns the guest to that
+choice with a prompt to try another wallet or sign-in method.
 “Use Aomi in your agent” stands beside every “Sign up to continue” that follows
 an answer, and not beside “Sign in and check my …” or the used-up allowance. It
 opens a drawer (`frame/agent-setup.tsx`) with one row per company, its apps, and

@@ -258,7 +258,7 @@ export function Invite({
         className="h-10 px-5"
         onClick={() => {
           onInvite("started");
-          openPicker(check && { continueKey: check.key });
+          openPicker({ chooseSignIn: true, continueKey: check?.key });
         }}
       >
         {check?.label ?? (exhausted ? "Sign in" : "Sign up to continue")}

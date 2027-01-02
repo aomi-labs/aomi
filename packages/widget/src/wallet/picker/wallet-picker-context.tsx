@@ -27,7 +27,12 @@ export type SheetPurpose = {
   text: string;
 };
 
-type OpenOptions = { purpose?: SheetPurpose; continueKey?: string };
+type OpenOptions = {
+  purpose?: SheetPurpose;
+  continueKey?: string;
+  /** Let guests choose a sign-in method even with a wallet connected. */
+  chooseSignIn?: boolean;
+};
 
 export type WalletPickerContextValue = {
   open: boolean;
@@ -125,7 +130,7 @@ export function WalletPickerProvider({
         });
       }
       setPurpose(options?.purpose);
-      flow.open();
+      flow.open(options?.chooseSignIn ? "choose" : undefined);
     },
     [clearLogin, flow, guestId, ownerId, kit.accountStatus, thread],
   );

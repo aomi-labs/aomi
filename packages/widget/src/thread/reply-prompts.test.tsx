@@ -323,7 +323,7 @@ it("ignores model-provided sign-in labels", async () => {
   fireEvent.click(
     await screen.findByRole("button", { name: "Sign up to continue" }),
   );
-  expect(openPicker).toHaveBeenCalledExactlyOnceWith(undefined);
+  expect(openPicker).toHaveBeenCalledExactlyOnceWith({ chooseSignIn: true });
   expect(screen.queryByText(LURE)).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Keep exploring" }));
   expect(
@@ -562,7 +562,7 @@ it.each<["swap" | "lend" | "generic", string]>([
     await screen.findByRole("button", { name: "Keep exploring" }),
   ).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Sign up to continue" }));
-  expect(openPicker).toHaveBeenCalledExactlyOnceWith(undefined);
+  expect(openPicker).toHaveBeenCalledExactlyOnceWith({ chooseSignIn: true });
   expect(onNew).not.toHaveBeenCalled();
   state.account = { kind: "user", id: "u" };
   rerender(page(false));
@@ -688,7 +688,10 @@ it.each(["positions", "loans"])(
     });
     fireEvent.click(button);
     const key = JSON.stringify(["chat", "answer", target]);
-    expect(openPicker).toHaveBeenCalledExactlyOnceWith({ continueKey: key });
+    expect(openPicker).toHaveBeenCalledExactlyOnceWith({
+      chooseSignIn: true,
+      continueKey: key,
+    });
     expect(onNew).not.toHaveBeenCalled();
     state.account = { kind: "user", id: "u" };
     state.sendDisabled = true;
