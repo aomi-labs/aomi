@@ -53,7 +53,8 @@ const TERMINAL_TURN_STATES = new Set<TurnState>([
   "interrupted",
   "failed",
 ]);
-const TERMINAL_EVENT_DRAIN_MS = 60_000;
+/** How long to wait for what a turn still owes before giving up. */
+export const TERMINAL_EVENT_DRAIN_MS = 60_000;
 const LIVE_PUBLISH_INTERVAL_MS = 16;
 
 function sameTurn(a: SendOptions, b: SendOptions): boolean {
@@ -131,6 +132,8 @@ export class ClientSession {
   private events: Event[] = [];
   private readonly epoch = new StreamEpoch();
   private replaying = false;
+  /** @internal The last page read said that more events or commits follow. */
+  hasMore = false;
   private streamThrough = 0;
   private eventIds = new Set<string>();
   private messages: MessageEvent[] = [];
@@ -518,8 +521,16 @@ export class ClientSession {
     return this.fetchPage();
   }
 
-  async fetchCurrentState(): Promise<void> {
-    const page = await this.sync();
+  /** Read the latest page, or with `all` every page the server still has. */
+  async fetchCurrentState(options: { all?: boolean } = {}): Promise<void> {
+    let page = await this.sync();
+    while (options.all && page.has_more && !this.closed) {
+      this.signal?.throwIfAborted();
+      const { cursor } = this;
+      page = await this.sync();
+      if (page.has_more && this.cursor === cursor)
+        throw new TypeError("Agent event history is incomplete");
+    }
     // An older history completion cannot settle a still-unacknowledged send.
     if (this.isSubmitting || this.startOperation?.uncertain) return;
     if (this.isTerminal() && !this.hasWalletWait()) this.finish();
@@ -931,10 +942,10 @@ export class ClientSession {
     for (let attempt = 0; ; attempt++) {
       let page: EventPage;
       try {
-        page =
-          attempt && !cursor
-            ? await this.client.agent.poll(this.sessionId)
-            : await this.client.agent.poll(this.sessionId, { cursor });
+        page = await this.client.agent.poll(this.sessionId, {
+          cursor,
+          signal: this.signal,
+        });
       } catch (error) {
         if (
           attempt ||
@@ -1167,6 +1178,7 @@ export class ClientSession {
       if (advance) {
         this.cursor = page.cursor;
         this.replaying &&= page.has_more;
+        this.hasMore = page.has_more;
         this.error = undefined;
       }
     } finally {

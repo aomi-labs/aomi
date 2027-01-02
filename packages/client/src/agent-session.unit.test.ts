@@ -500,7 +500,9 @@ describe("ClientSession Agent transport", () => {
     expect(poll).toHaveBeenNthCalledWith(1, "session-agent", {
       cursor: undefined,
     });
-    expect(poll).toHaveBeenNthCalledWith(2, "session-agent");
+    expect(poll).toHaveBeenNthCalledWith(2, "session-agent", {
+      cursor: undefined,
+    });
     expect(session.getSnapshot().cursor).toBe("cursor-recovered");
     expect(session.getSnapshot().turnState).toBe("complete");
     session.close();

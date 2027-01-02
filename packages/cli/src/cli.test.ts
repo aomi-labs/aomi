@@ -1119,6 +1119,34 @@ describe("aomi tx", () => {
       if (key.includes(`/v1/commits/${ref}`)) delete routes[key];
   });
 
+  it("lists the commits still waiting on every page", async () => {
+    const chat = "GET /v1/agent/chat/thread-9";
+    const page = (cursor: string, commits: object[], has_more: boolean) => ({
+      session_id: "thread-9",
+      cursor,
+      events: [],
+      commits,
+      has_more,
+    });
+    const first = { ...waiting, thread_id: "thread-9" };
+    const later = { ...first, commit_id: "commit-later" };
+    routes[chat] = [page("1", [first], true), page("2", [later], false)];
+    const list = () =>
+      cli("tx", "--thread", "thread-9", "--json", "--private-key", KEY);
+    const { code, stdout } = await list();
+    expect(code).toBe(0);
+    const listed = stdout.trim().split("\n");
+    expect(listed.map((line) => JSON.parse(line).commit_id)).toEqual([
+      first.commit_id,
+      later.commit_id,
+    ]);
+
+    // A server that never moves on is an error, not a short list.
+    routes[chat] = page("1", [first], true);
+    expect((await list()).code).toBe(1);
+    delete routes[chat];
+  });
+
   it.each([
     BASE,
     "http://aomi.chat",

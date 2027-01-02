@@ -1049,7 +1049,7 @@ describe("ClientSession merges Start, history and live delivery", () => {
     expect(session.getSnapshot().events).toEqual(waiting);
     expect(poll.mock.calls[2]?.[1]).toEqual({ cursor: "cursor-1" });
     await session.sync();
-    expect(poll.mock.calls[4]?.[1]).toBeUndefined();
+    expect(poll.mock.calls[4]?.[1]?.cursor).toBeUndefined();
     stale.resolve(durable(waiting.slice(1)));
     await previous;
     expect(session.getSnapshot()).toMatchObject({

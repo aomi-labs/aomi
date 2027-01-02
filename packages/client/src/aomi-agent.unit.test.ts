@@ -145,6 +145,124 @@ describe("high-level Aomi Agent", () => {
     },
   );
 
+  it("hands off every waiting commit when they come over several pages", async () => {
+    const [first, later] = ["commit-1", "commit-2"].map((commit_id) => ({
+      ...pendingCommit(),
+      commit_id,
+    }));
+    const start: EventPage = {
+      ...page("agent-commit", [
+        {
+          type: "turn_state_changed",
+          event_id: "event-awaiting-commit",
+          sequence: 2,
+          turn_id: "turn-commit",
+          occurred_at: occurredAt,
+          state: "awaiting_action",
+        },
+      ]),
+      commits: [first],
+      has_more: true,
+    };
+    const rest = { ...page("agent-commit", [], "cursor-2b"), commits: [later] };
+    const fetch = vi.fn(async (url: string) =>
+      url.includes("/stream")
+        ? new Response(`event: page\ndata: ${JSON.stringify(rest)}\n\n`, {
+            headers: { "content-type": "text/event-stream" },
+          })
+        : Response.json(start),
+    );
+    const aomi = new Aomi({
+      baseUrl: "https://api.example",
+      fetch: fetch as typeof globalThis.fetch,
+      guest: false,
+    });
+
+    const result = await aomi.agent.run("Prepare transfers", {
+      sessionId: "agent-commit",
+    });
+
+    expect(result.commits).toEqual([first, later]);
+  });
+
+  it.each(["unavailable", "endless"] as const)(
+    "fails a hand-off whose later pages are %s, naming no partial list",
+    async (pages) => {
+      vi.useFakeTimers();
+      try {
+        const start: EventPage = {
+          ...page("agent-commit", [
+            {
+              type: "turn_state_changed",
+              event_id: "event-awaiting-commit",
+              sequence: 2,
+              turn_id: "turn-commit",
+              occurred_at: occurredAt,
+              state: "awaiting_action",
+            },
+          ]),
+          commits: [pendingCommit()],
+          has_more: true,
+        };
+        let reads = 0;
+        const fetch = vi.fn(async (url: string) => {
+          if (!url.includes("/stream")) return Response.json(start);
+          reads += 1;
+          if (pages === "unavailable")
+            return Response.json({ error: "unavailable" }, { status: 503 });
+          // The cursor moves on, but nothing new ever comes.
+          await new Promise((resolve) => setTimeout(resolve, 1_000));
+          const next = { ...start, events: [], cursor: `cursor-${reads}` };
+          return new Response(
+            `event: page\ndata: ${JSON.stringify(next)}\n\n`,
+            { headers: { "content-type": "text/event-stream" } },
+          );
+        });
+        const aomi = new Aomi({
+          baseUrl: "https://api.example",
+          fetch: fetch as typeof globalThis.fetch,
+          guest: false,
+        });
+        const run = aomi.agent.run("Prepare transfers", {
+          sessionId: "agent-commit",
+        });
+        const failed = expect(run.result()).rejects.toMatchObject({
+          code: "commits_incomplete",
+        });
+        await vi.advanceTimersByTimeAsync(61_000);
+        await failed;
+        expect(reads).toBeGreaterThan(1);
+        const before = reads;
+        await vi.advanceTimersByTimeAsync(30_000);
+        expect(reads).toBe(before);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it("stops opening a session when it is aborted between pages", async () => {
+    const aomi = new Aomi({ baseUrl: "https://api.example", guest: false });
+    const abort = new AbortController();
+    let reads = 0;
+    const poll = vi
+      .spyOn(aomi.raw.agent, "poll")
+      .mockImplementation(async () => {
+        reads += 1;
+        if (reads === 2) abort.abort();
+        return {
+          ...page("agent-commit", [], `cursor-${reads}`),
+          has_more: reads < 40,
+        };
+      });
+
+    await expect(
+      aomi.agent.openSession("agent-commit", { signal: abort.signal }),
+    ).rejects.toMatchObject({ name: "AbortError" });
+    expect(reads).toBe(2);
+    expect(poll.mock.calls[1]![1]!.signal).toBe(abort.signal);
+  });
+
   it("emits the latest commit view, returns it, and wires wallet signing", async () => {
     const commit = pendingCommit();
     const fetch = vi.fn().mockResolvedValue(

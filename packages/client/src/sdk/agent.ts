@@ -19,7 +19,7 @@ import {
   type AomiAgentWallet,
 } from "../account/agent-wallets";
 import { TypedEventEmitter } from "../event";
-import { ClientSession } from "../session";
+import { ClientSession, TERMINAL_EVENT_DRAIN_MS } from "../session";
 import type { SendOptions, SendResult, SessionOptions } from "../session/types";
 import type { UserState as UserStateShape } from "../user-state";
 import { AomiCommits } from "./commits";
@@ -140,15 +140,39 @@ export class AgentRun
     const abort = () => this.session.close();
     signal?.addEventListener("abort", abort, { once: true });
     let unsubscribe: () => void = () => undefined;
-    const handoff = new Promise<SendResult>((resolve) => {
+    let stalled: ReturnType<typeof setTimeout> | undefined;
+    let known = -1;
+    const handoff = new Promise<SendResult>((resolve, reject) => {
       const check = () => {
         const snapshot = this.session.getSnapshot();
         if (
           snapshot.turnState !== "awaiting_action" ||
           this.session.actions.isBlocking() ||
           !snapshot.commits.some((commit) => !isTerminalCommit(commit))
-        )
+        ) {
+          clearTimeout(stalled);
+          known = -1;
           return;
+        }
+        // Commits of a later page belong to the hand-off too. Wait for them
+        // while pages bring anything new, then fail rather than leave some out.
+        if (this.session.hasMore) {
+          const size = snapshot.events.length + snapshot.commits.length;
+          if (size === known) return;
+          known = size;
+          clearTimeout(stalled);
+          stalled = setTimeout(
+            () =>
+              reject(
+                new AomiError(
+                  "commits_incomplete",
+                  "The turn waits for signatures, but not all its commits could be read. Open the thread again instead of sending the message again.",
+                ),
+              ),
+            TERMINAL_EVENT_DRAIN_MS,
+          );
+          return;
+        }
         resolve({ messages: snapshot.messages, title: snapshot.title });
       };
       unsubscribe = this.session.subscribe(check);
@@ -163,6 +187,7 @@ export class AgentRun
       return result;
     } finally {
       signal?.removeEventListener("abort", abort);
+      clearTimeout(stalled);
       unsubscribe();
     }
   }
@@ -296,7 +321,8 @@ export class AomiAgent {
       getUserState: () => userState,
     });
     try {
-      await session.fetchCurrentState();
+      // A caller reads the session's commits once: bring them all.
+      await session.fetchCurrentState({ all: true });
       return session;
     } catch (error) {
       session.close();
