@@ -116,10 +116,11 @@ Settings → Connections offers ChatGPT and Claude the environment’s root MCP
 URL. The client starts OAuth and exchanges the returned code. Portal enables
 Allow only after Better Auth verifies the signed request and returns matching
 client metadata. Deny stays available during lookup and retry. A general
-authorization leaves wallet settings alone. The signing service defaults new
+authorization leaves wallet settings alone unless the user changes one on the
+consent page. The signing service defaults new
 OAuth clients to Ask and keeps existing modes, including Instant.
-For execution access, expanding Review wallet approvals reads current agent
-wallet modes without saving changes or blocking the decision.
+For execution access, the consent page reads current agent wallet modes before
+enabling Allow. A failed read shows an error and leaves the saved modes in force.
 Agent-specific and Ask-only requests wait for wallet settings to load and save
 before Portal submits consent. Edge checks the signed request and the account’s
 stored client restrictions before issuing a code. A failed write leaves consent

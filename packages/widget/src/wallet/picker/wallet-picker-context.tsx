@@ -20,11 +20,16 @@ import { useWalletAppSwitch } from "./use-wallet-app-switch";
 
 export { WalletSignInOptionsContext } from "@/wallet/picker/picker-context";
 
-/** Why a page asks to sign in, shown in one muted row under the header. */
+/**
+ * Why a page asks to sign in. `text` is one muted row under the header; with a
+ * `title`, the header itself says it, under `marks`. The choices never change.
+ */
 export type SheetPurpose = {
   icon?: ReactNode;
   title?: string;
-  text: string;
+  /** What is being connected: Aomi's mark, then the app's. */
+  marks?: readonly ReactNode[];
+  text?: string;
 };
 
 type OpenOptions = {

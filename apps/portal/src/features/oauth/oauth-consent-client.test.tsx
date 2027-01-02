@@ -61,6 +61,7 @@ const trading = {
 function walletServer(
   wallets: unknown[] = [],
   firstFailure?: Response | ((signal: AbortSignal) => Promise<Response>),
+  connections: unknown[] = [],
 ) {
   const writes: unknown[] = [];
   const filed: unknown[] = [];
@@ -102,7 +103,7 @@ function walletServer(
       }
       if (url.includes("/agent-wallets"))
         return Response.json({ pause_all: false, wallets });
-      return Response.json({ wallets: [], connections: [] });
+      return Response.json({ wallets: [], connections });
     }),
   );
   return { writes, filed, assign, consent };
@@ -113,7 +114,7 @@ describe("OAuthConsentClient", () => {
     mocks.search = SEARCH;
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(Response.json({}, { status: 400 })),
+      vi.fn(async () => Response.json({}, { status: 400 })),
     );
   });
 
@@ -155,38 +156,68 @@ describe("OAuthConsentClient", () => {
   it("explains zero-wallet access without provisioning or promising signing", () => {
     mocks.search = SEARCH.replace("+aomi%3Aexecute", "");
     render(<ConsentSheet {...verified} name="Claude" />);
-    expect(screen.getByText("No wallet needed")).toBeInTheDocument();
-    expect(
-      screen.getByText(/Claude can read and plan now/),
-    ).toBeInTheDocument();
+    expect(screen.getByText("It can’t sign them.")).toBeVisible();
+    expect(screen.queryByText(/No wallet needed/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Details" }));
+    expect(screen.getByText(/No wallet needed/)).toBeVisible();
     expect(screen.queryByText(/sign and send/)).toBeNull();
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("names the client and words its scopes plainly", () => {
-    render(<ConsentSheet {...verified} name="Codex" />);
+  it("says who, which account and what it can do without opening Details", async () => {
+    mocks.search = SEARCH.replace("&resource", "+offline_access&resource");
+    walletServer();
+    render(
+      <ConsentSheet
+        {...verified}
+        name="Codex"
+        destination="https://host.test"
+      />,
+    );
     expect(screen.getByRole("heading", { name: "Allow Codex?" })).toBeTruthy();
+    expect(screen.getByText("host.test")).toBeVisible();
     expect(
-      screen.getByText("Review access to your Aomi account."),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/cap is for fees/)).toBeVisible();
+      screen.getByText("Stays connected until you disconnect it"),
+    ).toBeVisible();
+    expect(screen.getByText("me@example.com")).toBeVisible();
+    expect(screen.getByText("Switch account")).toBeVisible();
+    await allowButton();
+    expect(
+      [...screen.getByRole("list", { name: "What Codex can do" }).children].map(
+        (row) => row.textContent,
+      ),
+    ).toEqual([
+      "Read your chats and wallets",
+      "Chat with Aomi and manage agent wallets",
+      "Prepare trades.You approve each one.",
+      "Spend up to $20 a day on fees.Trades can be larger.",
+    ]);
+    expect(screen.queryByText("Who approves trades")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Details" }));
     expect(screen.getByText(/midnight UTC/)).toBeVisible();
+    expect(screen.getByText(/Disconnect it any time/)).toBeVisible();
     expect(screen.queryByText(/Build|MCP|API/)).toBeNull();
-    // One rung, the highest asked for: execute's lines include act's and read's, once each.
-    expect(
-      screen.getAllByText(
-        "Read your chats, transaction plans, wallets and rules.",
-      ),
-    ).toHaveLength(1);
-    expect(
-      screen.getByText(
-        "Aomi can sign and send trades within your wallet rules.",
-      ),
-    ).toBeInTheDocument();
+  });
+
+  it("lists every power outside the Aomi ladder in full", () => {
+    mocks.search = SEARCH.replace(
+      "aomi%3Aread+aomi%3Aact+aomi%3Aexecute",
+      "aomi%3Aread+email+account%3Acredentials%3Awrite+future%3Ascope",
+    );
+    render(<ConsentSheet {...verified} name="Codex" />);
+    for (const line of [
+      "Read your chats and wallets",
+      "Read your email address",
+      "Save and remove package keys",
+      "future:scope",
+    ])
+      expect(screen.getByText(line)).toBeVisible();
+    expect(screen.queryByText(/Prepare trades/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Allow" })).toBeEnabled();
   });
 
   it.each(["Allow", "Deny"])(
-    "hands %s back once without a wallet read or write",
+    "hands %s back once without a wallet write",
     async (action) => {
       mocks.search = SEARCH.replace("&resource", "+offline_access&resource");
       const assign = vi.fn().mockImplementationOnce(() => {
@@ -197,11 +228,11 @@ describe("OAuthConsentClient", () => {
         action === "Allow"
           ? "https://host.test/?code=one"
           : "https://host.test/?error=access_denied";
-      vi.stubGlobal(
-        "fetch",
-        vi
-          .fn()
-          .mockResolvedValue(Response.json({ redirect: true, url: callback })),
+      const { consent, writes } = walletServer();
+      // `walletServer` stubs its own `location`; keep the blocked one.
+      vi.stubGlobal("location", { ...window.location, assign });
+      consent.mockImplementation(() =>
+        Response.json({ redirect: true, url: callback }),
       );
       render(
         <ConsentSheet
@@ -210,22 +241,13 @@ describe("OAuthConsentClient", () => {
           destination="https://host.test"
         />,
       );
-      expect(screen.getByText("me@example.com")).toBeInTheDocument();
-      expect(screen.getByText("https://host.test")).toBeInTheDocument();
-      expect(
-        screen.getByText(/ChatGPT can approve its own trades/),
-      ).toBeVisible();
-      expect(screen.getByText(/without approval/)).toBeVisible();
-      expect(
-        screen.getByText(/Change approvals or disconnect/),
-      ).toHaveTextContent("Connections → ChatGPT → ⋯ → Manage");
-      expect(screen.getByText(/Stay connected/)).toBeInTheDocument();
-      expect(fetch).not.toHaveBeenCalled();
+      await allowButton();
       const button = screen.getByRole("button", { name: action });
       fireEvent.click(button);
       fireEvent.click(button);
       await waitFor(() => expect(assign).toHaveBeenCalledWith(callback));
-      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(consent).toHaveBeenCalledOnce();
+      expect(writes).toEqual([]);
       expect(fetch).toHaveBeenCalledWith(
         "/api/auth/oauth2/consent",
         expect.objectContaining({
@@ -242,7 +264,7 @@ describe("OAuthConsentClient", () => {
         screen.getByRole("button", { name: "Return to ChatGPT" }),
       );
       expect(assign).toHaveBeenCalledTimes(2);
-      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(consent).toHaveBeenCalledOnce();
     },
   );
 
@@ -250,6 +272,7 @@ describe("OAuthConsentClient", () => {
     vi.stubGlobal("navigator", { onLine: false });
     render(<ConsentSheet {...verified} name="Claude" />);
     const allow = await allowButton();
+    vi.mocked(fetch).mockClear();
     fireEvent.click(allow);
     expect(screen.getByText(/offline/)).toBeInTheDocument();
     expect(fetch).not.toHaveBeenCalled();
@@ -263,28 +286,274 @@ describe("OAuthConsentClient", () => {
     expect(fetch).toHaveBeenCalledOnce();
   });
 
-  it("shows current approvals on demand without changing them", async () => {
-    walletServer([
-      trading,
+  describe("agent wallet approvals", () => {
+    const savings = {
+      ...trading,
+      id: "g2",
+      name: "Savings",
+      connections: [{ key: "oauth:other", ask_mode: "instant" }],
+    };
+    /** Stored modes, a key this page never lists included. */
+    const stored = [
       {
-        ...trading,
-        id: "two",
-        name: "Savings",
-        connections: [{ key: "oauth:other", ask_mode: "instant" }],
+        key: "oauth:codex-mcp",
+        kind: "ai",
+        name: "Codex",
+        wallets: [
+          { id: "g1", name: "Trading", ask_mode: "instant" },
+          { id: "delegated", name: "Exchange key", ask_mode: "ask_client" },
+        ],
       },
-    ]);
-    render(<ConsentSheet {...verified} name="Claude" />);
-    expect(fetch).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByText("Agent wallet approvals"));
-    expect(
-      screen.getByText("Privy manages the keys for Aomi agent wallets."),
-    ).toBeVisible();
-    expect(
-      (await screen.findByText("Trading")).parentElement,
-    ).toHaveTextContent("Instant");
-    expect(screen.getByText("Savings").parentElement).toHaveTextContent("Ask");
-    expect(fetch).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole("button", { name: "Allow" })).toBeEnabled();
+    ];
+    const pick = async (wallet: string, mode: RegExp) => {
+      fireEvent.click(
+        await screen.findByRole("button", { name: new RegExp(`^${wallet}: `) }),
+      );
+      fireEvent.click(await screen.findByRole("button", { name: mode }));
+    };
+
+    it("shows saved modes up front, and Allow writes none of them", async () => {
+      const { writes, consent } = walletServer(
+        [trading, savings],
+        undefined,
+        stored,
+      );
+      render(<ConsentSheet {...verified} name="Codex" />);
+      // Who approves trades is unknown until the wallets load.
+      expect(screen.getByRole("button", { name: "Allow" })).toBeDisabled();
+      expect(
+        await screen.findByRole("button", { name: "Trading: Instant" }),
+      ).toBeVisible();
+      expect(
+        screen.getByRole("button", { name: "Savings: Ask" }),
+      ).toBeVisible();
+      expect(screen.getByText("Approvals are shown below.")).toBeVisible();
+      expect(
+        screen.getByText("Codex can trade from Trading without asking you."),
+      ).toBeVisible();
+      fireEvent.click(screen.getByRole("button", { name: "Allow" }));
+      await waitFor(() => expect(consent).toHaveBeenCalledOnce());
+      expect(writes).toEqual([]);
+    });
+
+    it("saves a changed wallet on Allow, before the grant, and keeps every other mode", async () => {
+      const { writes, assign } = walletServer(
+        [trading, savings],
+        undefined,
+        stored,
+      );
+      render(<ConsentSheet {...verified} name="Codex" />);
+      await pick("Savings", /^Ask in Codex/);
+      expect(
+        screen.getByText(
+          "Codex can approve its own trades from Savings, Exchange key.",
+        ),
+      ).toBeVisible();
+      expect(writes).toEqual([]);
+      fireEvent.click(screen.getByRole("button", { name: "Allow" }));
+      await waitFor(() =>
+        expect(assign).toHaveBeenCalledWith("https://codex.test"),
+      );
+      // The server replaces the whole list, so the rest goes back as stored.
+      expect(writes).toEqual([
+        {
+          wallets: [
+            { id: "g1", ask_mode: "instant" },
+            { id: "delegated", ask_mode: "ask_client" },
+            { id: "g2", ask_mode: "ask_client" },
+          ],
+        },
+      ]);
+    });
+
+    it("warns about a new Instant wallet and writes nothing once it is put back", async () => {
+      const { writes, consent } = walletServer(
+        [trading, savings],
+        undefined,
+        stored,
+      );
+      render(<ConsentSheet {...verified} name="Codex" />);
+      await pick("Savings", /^Instant/);
+      const warning =
+        "Codex can trade from Trading, Savings without asking you.";
+      expect(screen.getByText(warning)).toBeVisible();
+      await pick("Savings", /^Ask\s*You/);
+      await waitFor(() => expect(screen.queryByText(warning)).toBeNull());
+      fireEvent.click(screen.getByRole("button", { name: "Allow" }));
+      await waitFor(() => expect(consent).toHaveBeenCalledOnce());
+      expect(writes).toEqual([]);
+    });
+
+    it.each(["Deny", "Close"])(
+      "%s writes no changed wallet",
+      async (action) => {
+        const { writes, consent } = walletServer([savings], undefined, stored);
+        render(<ConsentSheet {...verified} name="Codex" />);
+        await pick("Savings", /^Instant/);
+        fireEvent.click(screen.getByRole("button", { name: action }));
+        await waitFor(() => expect(consent).toHaveBeenCalledOnce());
+        expect(writes).toEqual([]);
+      },
+    );
+
+    it.each(["write", "read"])(
+      "never grants when the %s fails, and a retry saves the same choice",
+      async (step) => {
+        const { writes, assign, consent } = walletServer(
+          [savings],
+          step === "write"
+            ? Response.json({ error: "internal" }, { status: 500 })
+            : undefined,
+          stored,
+        );
+        render(<ConsentSheet {...verified} name="Codex" />);
+        await pick("Savings", /^Instant/);
+        if (step === "read")
+          vi.mocked(fetch).mockRejectedValueOnce(new TypeError("offline"));
+        fireEvent.click(screen.getByRole("button", { name: "Allow" }));
+        expect(
+          await screen.findByText(/Wallet settings didn’t save/),
+        ).toBeVisible();
+        expect(consent).not.toHaveBeenCalled();
+        expect(assign).not.toHaveBeenCalled();
+        fireEvent.click(await allowButton());
+        await waitFor(() => expect(assign).toHaveBeenCalledOnce());
+        expect(writes.at(-1)).toEqual({
+          wallets: [
+            { id: "g1", ask_mode: "instant" },
+            { id: "delegated", ask_mode: "ask_client" },
+            { id: "g2", ask_mode: "instant" },
+          ],
+        });
+      },
+    );
+
+    it("never says the person approves every trade while a linked key does not ask them", async () => {
+      walletServer([], undefined, [
+        {
+          ...stored[0],
+          wallets: [{ id: "key", name: "Exchange key", ask_mode: "instant" }],
+        },
+      ]);
+      render(<ConsentSheet {...verified} name="Codex" />);
+      expect(
+        await screen.findByText(
+          "Codex can trade from Exchange key without asking you.",
+        ),
+      ).toBeVisible();
+      expect(screen.queryByText("You approve each one.")).toBeNull();
+    });
+
+    it("leaves paused and archived linked keys out of the Instant warning", async () => {
+      const key = (id: string, state: object) => ({
+        ...trading,
+        id,
+        name: id,
+        delegation: {
+          package: "aomi/exchange",
+          name: "exchange",
+          network: "mainnet",
+          status: "active",
+          expires_at_ms: 4_102_444_800_000,
+          owner: "0x1111111111111111111111111111111111111111",
+          key_address: "0x2222222222222222222222222222222222222222",
+        },
+        ...state,
+      });
+      const saved = ["live", "paused", "archived"].map((id) => ({
+        id,
+        name: id,
+        ask_mode: "instant",
+      }));
+      walletServer(
+        [
+          key("live", {}),
+          key("paused", { paused: true }),
+          key("archived", { archived_at: 1 }),
+        ],
+        undefined,
+        [
+          {
+            ...stored[0],
+            wallets: [
+              ...saved,
+              // No longer in the wallet list at all.
+              {
+                id: "gone",
+                name: "gone",
+                ask_mode: "instant",
+                archived: true,
+              },
+            ],
+          },
+        ],
+      );
+      render(<ConsentSheet {...verified} name="Codex" />);
+      expect(
+        await screen.findByText(
+          "Codex can trade from live without asking you.",
+        ),
+      ).toBeVisible();
+    });
+
+    it("drops a pick on a wallet that gets paused and shows its saved mode", async () => {
+      const wallets: object[] = [trading];
+      const { writes, consent } = walletServer(wallets, undefined, stored);
+      render(<ConsentSheet {...verified} name="Codex" />);
+      await pick("Trading", /^Ask\s*You/);
+      wallets[0] = { ...trading, paused: true };
+      fireEvent(window, new Event("visibilitychange"));
+      const paused = await screen.findByText("Paused");
+      expect(paused.parentElement).toHaveTextContent("InstantPaused");
+      fireEvent.click(screen.getByRole("button", { name: "Allow" }));
+      await waitFor(() => expect(consent).toHaveBeenCalledOnce());
+      expect(writes).toEqual([]);
+    });
+
+    it("files Instant for an admin wallet to sign and says so before returning", async () => {
+      const { writes, filed, assign } = walletServer(
+        [trading, { ...savings, id: "g-mm", name: "MetaMask" }],
+        Response.json({ error: "rules_signature_required" }, { status: 403 }),
+        stored,
+      );
+      render(<ConsentSheet {...verified} name="Codex" />);
+      await pick("MetaMask", /^Instant/);
+      fireEvent.click(screen.getByRole("button", { name: "Allow" }));
+      expect(
+        await screen.findByText(/needs its admin wallet to sign/),
+      ).toBeVisible();
+      expect(filed).toEqual([{ instant: ["oauth:codex-mcp"] }]);
+      expect(writes.at(-1)).toEqual({
+        wallets: [
+          { id: "g1", ask_mode: "instant" },
+          { id: "delegated", ask_mode: "ask_client" },
+          { id: "g-mm", ask_mode: "ask_aomi" },
+        ],
+      });
+      expect(assign).not.toHaveBeenCalled();
+    });
+
+    it("keeps paused wallets and Ask-only connections read-only", async () => {
+      walletServer([{ ...trading, paused: true }, savings], undefined, [
+        { ...stored[0], ask_only: true },
+      ]);
+      render(<ConsentSheet {...verified} name="Codex" />);
+      expect(await screen.findByText("Paused")).toBeVisible();
+      expect(screen.getByText(/requires your approval on Aomi/)).toBeVisible();
+      expect(
+        screen.queryByRole("button", { name: /^(Trading|Savings): / }),
+      ).toBeNull();
+    });
+
+    it("offers a retry when approvals don’t load, and still allows a plain grant", async () => {
+      render(<ConsentSheet {...verified} name="Codex" />);
+      expect(
+        await screen.findByText("Couldn’t load who approves trades."),
+      ).toBeVisible();
+      expect(screen.getByText("Your saved approvals apply.")).toBeVisible();
+      expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
+      expect(screen.getByRole("button", { name: "Allow" })).toBeEnabled();
+    });
   });
 
   it("blocks Allow until the signed request resolves to the same client, but keeps Deny available", async () => {
@@ -303,6 +572,7 @@ describe("OAuthConsentClient", () => {
           Response.json({ client_id: "codex-mcp", client_name: "Codex" }),
         ),
     );
+    mocks.search = SEARCH.replace("+aomi%3Aexecute", "");
     render(<Review />);
     const allow = screen.getByRole("button", { name: "Allow" });
     expect(allow).toBeDisabled();
@@ -362,7 +632,7 @@ describe("OAuthConsentClient", () => {
       "fetch",
       error === "unknown"
         ? vi.fn().mockRejectedValue(new Error())
-        : vi.fn().mockResolvedValue(Response.json({ error }, { status: 400 })),
+        : vi.fn(async () => Response.json({ error }, { status: 400 })),
     );
     render(<ConsentSheet {...verified} name="Codex" />);
     fireEvent.click(await allowButton());

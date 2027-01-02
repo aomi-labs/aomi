@@ -74,6 +74,8 @@ export { WidgetScope } from "./ui/widget-scope";
 export { ConnectionMark } from "./account/connections/connection-mark";
 export { TelegramMark } from "./wallet/wallet-brands";
 export {
+  ConsentWalletApprovals,
+  type ConsentWalletApprovalsProps,
   ConsentWallets,
   type ConsentWalletsProps,
   type ConsentWalletsState,

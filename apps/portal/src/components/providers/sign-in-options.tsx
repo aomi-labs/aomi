@@ -2,8 +2,6 @@ import type { ReactNode } from "react";
 import { WalletSignInOptionsContext } from "@aomi-labs/widget/host-composition";
 
 const descriptions: Record<string, string> = {
-  email: "We send you a one-time code",
-  wallet: "Choose a wallet to sign in",
   privy: "Through Privy",
 };
 
@@ -11,7 +9,7 @@ const labels = {
   google: "Continue with Google",
   email: "Continue with email",
   retry: "Retry loading sign-in methods",
-  wallet: "Use a wallet",
+  wallet: "Continue with a wallet",
   privy: "Email or social",
   back: "Other sign-in methods",
 };

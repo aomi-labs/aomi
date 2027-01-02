@@ -90,6 +90,11 @@ function askModeOptions(
   ];
 }
 
+const askModeLabel = (askMode: AomiAskMode | undefined, client: string) => {
+  const options = askModeOptions(client);
+  return (options.find(({ id }) => id === askMode) ?? options[0]).label;
+};
+
 /** A row's ask mode picker. */
 export function AskModeSelect({
   wallet,
@@ -265,6 +270,8 @@ export function WalletView({
   disabled = false,
   title = "Your wallets",
   detail,
+  pausedAskMode = false,
+  compact = false,
 }: {
   rows: readonly WalletViewRow[];
   /** The connection's name, for "Ask in <client>". */
@@ -277,8 +284,13 @@ export function WalletView({
   telegramLink?: boolean;
   telegram?: boolean;
   disabled?: boolean;
-  title?: string;
+  /** Null where the host already names the list. */
+  title?: string | null;
   detail?: ReactNode;
+  /** Also name the ask mode a paused wallet keeps. */
+  pausedAskMode?: boolean;
+  /** Agent wallets only: one address and no mark, since they all share Aomi's. */
+  compact?: boolean;
 }) {
   const [query, setQuery] = useState("");
   const [picked, setKind] = useState<WalletViewRow["kind"] | "all">("all");
@@ -294,21 +306,26 @@ export function WalletView({
         row.addresses.some((entry) => entry.address.toLowerCase().includes(q))),
   );
   const { page, setPage, shown } = usePage(matches, PAGE_SIZE);
+  const pager = (
+    <Pager
+      page={page}
+      pageSize={PAGE_SIZE}
+      total={matches.length}
+      onPage={setPage}
+    />
+  );
   return (
     <section className="flex w-full flex-col gap-2" data-wallet-view>
-      <SectionHeader
-        title={title}
-        count={rows.length}
-        detail={detail}
-        action={
-          <Pager
-            page={page}
-            pageSize={PAGE_SIZE}
-            total={matches.length}
-            onPage={setPage}
-          />
-        }
-      />
+      {title !== null ? (
+        <SectionHeader
+          title={title}
+          count={rows.length}
+          detail={detail}
+          action={pager}
+        />
+      ) : rows.length > PAGE_SIZE ? (
+        <div className="flex justify-end">{pager}</div>
+      ) : null}
       {rows.length > SEARCH_FROM ? (
         <SearchField
           query={query}
@@ -349,11 +366,13 @@ export function WalletView({
                 : undefined
             }
             leading={
-              <BrandMark
-                brand={row.brand}
-                dot={row.paused || row.pending ? "off" : "on"}
-                dim={row.paused}
-              />
+              compact ? undefined : (
+                <BrandMark
+                  brand={row.brand}
+                  dot={row.paused || row.pending ? "off" : "on"}
+                  dim={row.paused}
+                />
+              )
             }
             title={
               <span className="flex min-w-0 items-baseline gap-1.5">
@@ -365,13 +384,25 @@ export function WalletView({
                 ) : null}
               </span>
             }
-            description={row.pending ?? addressLine(row)}
+            description={
+              row.pending ??
+              (compact
+                ? row.addresses[0] && shortAddress(row.addresses[0].address)
+                : addressLine(row))
+            }
             descriptionMono={!row.pending}
             trailing={
               row.kind !== "agent" ? (
                 <FixedAskMode />
               ) : row.paused ? (
-                <StatusPill>Paused</StatusPill>
+                <>
+                  {pausedAskMode ? (
+                    <span className="type-meta text-aomi-muted">
+                      {askModeLabel(askModes[row.id], client)}
+                    </span>
+                  ) : null}
+                  <StatusPill>Paused</StatusPill>
+                </>
               ) : (
                 <AskModeSelect
                   wallet={row.name}

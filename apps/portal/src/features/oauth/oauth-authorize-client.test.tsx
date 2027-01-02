@@ -207,9 +207,9 @@ describe("OAuth account gate and wallet sheet", () => {
     );
     mount();
     expect(
-      await screen.findByText("Connect Aomi to ChatGPT"),
+      await screen.findByText("Sign in to connect ChatGPT"),
     ).toBeInTheDocument();
-    expect(screen.getByText("Use a wallet")).toBeInTheDocument();
+    expect(screen.getByText("Continue with a wallet")).toBeInTheDocument();
     fetcher.mockResolvedValue(Response.json({ google_oauth: true }));
     fireEvent.click(screen.getByText("Retry loading sign-in methods"));
     expect(await screen.findByText("Continue with Google")).toBeInTheDocument();
@@ -297,7 +297,14 @@ describe("OAuth account gate and wallet sheet", () => {
     const google = await screen.findByRole("button", {
       name: "Continue with Google",
     });
-    expect(screen.getByText("We send you a one-time code")).toBeInTheDocument();
+    // Three equal rows in one list: no lead button, no heading, no small print.
+    const list = google.parentElement!;
+    expect([...list.children].map((row) => row.textContent)).toEqual([
+      "Continue with Google",
+      "Continue with email",
+      "Continue with a wallet",
+    ]);
+    expect(screen.queryByText(/Optional|Other ways/)).toBeNull();
     fireEvent.click(google);
     await waitFor(() =>
       expect(mocks.initOAuth).toHaveBeenCalledWith({ provider: "google" }),

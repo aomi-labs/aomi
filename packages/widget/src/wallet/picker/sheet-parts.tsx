@@ -6,12 +6,15 @@ import {
   ArrowLeftIcon,
   CaretRightIcon,
   EnvelopeIcon,
-  GoogleLogoIcon,
   WalletIcon,
 } from "@/icons/ui-icons";
 import { AomiButton } from "@/ui/aomi/button";
 import { ListRow } from "@/ui/aomi/list-group";
-import { resolveWalletBrandKey, WalletMark } from "@/wallet/wallet-brands";
+import {
+  GoogleMark,
+  resolveWalletBrandKey,
+  WalletMark,
+} from "@/wallet/wallet-brands";
 import { shortAddress } from "@aomi-labs/client";
 
 /** A wallet app's brand mark from `wallet-brands`, or its own icon. */
@@ -29,10 +32,12 @@ export function BrandMark({
     brand === "email"
       ? EnvelopeIcon
       : brand === "google"
-        ? GoogleLogoIcon
-        : brand === "back"
-          ? ArrowLeftIcon
-          : null;
+        ? GoogleMark
+        : brand === "wallet"
+          ? WalletIcon
+          : brand === "back"
+            ? ArrowLeftIcon
+            : null;
   return (
     <span
       className="flex shrink-0 items-center justify-center"

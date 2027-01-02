@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { connectMarks } from "./connect-marks";
 
 /** Better Auth verifies the signed request before returning public client fields. */
 export function useOAuthClient(query: URLSearchParams) {
@@ -48,8 +49,12 @@ export function useOAuthClient(query: URLSearchParams) {
   const redirect = current?.name
     ? URL.parse(query.get("redirect_uri") ?? "")
     : null;
+  const destination =
+    redirect?.origin === "null" ? redirect.protocol : redirect?.origin;
+  const marks = connectMarks(destination, Boolean(clientId) && !current);
   return {
     name,
+    marks,
     verification:
       !clientId || current?.expired
         ? "expired"
@@ -63,10 +68,9 @@ export function useOAuthClient(query: URLSearchParams) {
       retry((n) => n + 1);
     },
     purpose: {
-      title: name === "Your app" ? "Connect Aomi" : `Connect Aomi to ${name}`,
-      text: "Sign in to access your Aomi account.",
+      title: `Sign in to connect ${name === "Your app" ? "your app" : name}`,
+      marks,
     },
-    destination:
-      redirect?.origin === "null" ? redirect.protocol : redirect?.origin,
+    destination,
   };
 }
