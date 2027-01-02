@@ -154,6 +154,56 @@ test("a new browser gets onboarding at / and /start until it leaves", async ({
   await expect(paged).toHaveCount(0);
 });
 
+test("onboarding opens once for a visitor who connects a wallet but never signs", async ({
+  page,
+  portal,
+}) => {
+  await page.context().clearCookies();
+  await page.addInitScript(declineCookies);
+  await page.route("**/api/onboarding*", (route) =>
+    route.fulfill({ status: 503 }),
+  );
+  await installBrowserWallet(page, {
+    family: "evm",
+    pageOrigin: portal,
+    evmPrivateKeys: fixtureKeys.evm,
+    rejectSignatures: true,
+  });
+  const marked = () =>
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === "POST" &&
+        response.url().endsWith("/start"),
+    );
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/start$/);
+  await at(page, 0);
+  const opened = marked();
+  await button(page, "Sign in").click();
+  await opened;
+  await page.getByRole("dialog").getByTestId(walletChoice.evm).click();
+  await expect(button(page, "Sign message")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  // The new wallet doesn't end the onboarding they are in.
+  await expect(page).toHaveURL(/\/start$/);
+  await at(page, 0);
+  await page.goto("/");
+  await expect(button(page, "Open Library")).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+
+  // A browser from before the mark existed has only the wallet.
+  await page.goto("about:blank");
+  await page.context().clearCookies();
+  const returned = marked();
+  await page.goto("/?utm_source=x");
+  await returned;
+  await expect(page).toHaveURL(/\/\?utm_source=x$/);
+  await expect(button(page, "Open Library")).toBeVisible();
+  await page.goto("/start");
+  await expect(page).toHaveURL(/\/$/);
+});
+
 test("turning the stories keeps the same guest, selecting one and following up advance once", async ({
   widget,
   agent,

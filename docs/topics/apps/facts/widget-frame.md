@@ -410,7 +410,10 @@ the ordinary home. It knows a browser by any Better Auth session cookie, whether
 by `aomi-seen` (`__Host-` prefixed on HTTPS, `HttpOnly`, value `1`, 400 days,
 renewed on every page load). The Edge sets `aomi-seen` when a response starts a
 session, which covers sign-in and a guest's first message, and when the page
-posts to `/start` because someone left onboarding. It survives sign-out.
+posts to `/start`. The page does that when someone leaves onboarding, opens
+sign-in there, or arrives with a wallet that reconnects by itself. The Edge
+can't see that wallet, so the page also takes that visitor home. A wallet
+connected during onboarding keeps them there. The mark survives sign-out.
 `/start?show=1` skips the check and opens the guided page for a signed-in account too.
 
 Portal slides two rows of prompts across the signed-in welcome screen with `aui-suggestions-marquee`, which embeds can use too. They pause under the pointer and wrap in place for keyboard focus and reduced motion.
@@ -545,6 +548,14 @@ A click sends a fixed read-only request (`CONTINUE_REQUEST` in
 `frame/onboarding.tsx`) without adding agent text.
 The client sets `userState.ext.onboardingContinue` for that submission alone.
 It cannot steer a running turn or fall back to a normal composer send on failure.
+
+When the latest answer's turn has a successful Solana `swap_quote` and a signed-in
+account has no Solana wallet, one button, “Connect a Solana wallet”, replaces the
+answer's other primary button. It opens the wallet picker and sends nothing.
+Linked, Privy and agent wallets count even when this browser can't sign with them. A
+connected wallet whose signature was declined does not. Once the account has a
+Solana wallet, “Continue” sends `CONTINUE_REQUEST` on click.
+
 A guest's `select` question gets
 "Help me decide" from the question dock when the agent left it out.
 A later choice replaces the dock’s Help request. A typed answer replaces
