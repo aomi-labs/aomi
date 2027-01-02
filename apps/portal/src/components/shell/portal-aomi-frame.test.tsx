@@ -19,8 +19,10 @@ const walletKitState = vi.hoisted(() => ({
     accountGuest?: boolean;
     accountGuestUserId?: string;
     accountGuestAccountId?: string;
+    identity?: { isConnected: boolean };
   },
 }));
+const pickerState = vi.hoisted(() => ({ open: false }));
 const snapshotState = vi.hoisted(() => ({
   current: null as null | { accountId: string },
 }));
@@ -166,6 +168,7 @@ vi.mock("@aomi-labs/widget/host-composition", async () => {
     Notice,
     DEFAULT_SIDEBAR_PRODUCTS: [],
     useAomiWalletKit: () => walletKitState.current,
+    useWalletPicker: () => pickerState,
     getBackendUrl: () => backendUrlState.current,
     SvmWalletBindingGate: () => null,
     useAccountSnapshot: () => {
@@ -256,6 +259,7 @@ describe("PortalAomiFrame account bootstrap", () => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
     snapshotState.current = null;
+    pickerState.open = false;
     frameInstances.next = 0;
     backendUrlState.current = "https://api.example.test";
     walletKitState.current = {
@@ -362,6 +366,64 @@ describe("PortalAomiFrame account bootstrap", () => {
       expect(screen.getByTestId("aomi-frame").dataset.showSidebar).toBe("true");
     },
   );
+
+  it("takes a visitor whose wallet reconnects from /start to home and marks the browser", async () => {
+    window.history.replaceState({}, "", "/start?utm_source=x");
+    const post = vi.fn(async () => new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", post);
+    walletKitState.current = {
+      accountStatus: "ready",
+      identity: { isConnected: false },
+    };
+    const view = await show();
+    expect(location.pathname).toBe("/start");
+    expect(post).not.toHaveBeenCalled();
+    walletKitState.current = {
+      accountStatus: "ready",
+      identity: { isConnected: true },
+    };
+    await view.rerender();
+    await waitFor(() =>
+      expect(location.pathname + location.search).toBe("/?utm_source=x"),
+    );
+    expect(screen.getByTestId("aomi-frame").dataset.guided).toBe("false");
+    expect(post.mock.calls).toEqual([
+      ["/start", { method: "POST", keepalive: true }],
+    ]);
+  });
+
+  it("marks a visitor who opens sign-in and keeps them in onboarding with the wallet they connect", async () => {
+    window.history.replaceState({}, "", "/start");
+    const post = vi.fn(async () => new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", post);
+    walletKitState.current = { accountStatus: "ready" };
+    const view = await show();
+    pickerState.open = true;
+    await view.rerender();
+    expect(post).toHaveBeenCalledTimes(1);
+    walletKitState.current = {
+      accountStatus: "ready",
+      identity: { isConnected: true },
+    };
+    pickerState.open = false;
+    await view.rerender();
+    expect(location.pathname).toBe("/start");
+    expect(screen.getByTestId("aomi-frame").dataset.guided).toBe("true");
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps forced onboarding open with a connected wallet", async () => {
+    window.history.replaceState({}, "", "/start?show=1");
+    const post = vi.fn();
+    vi.stubGlobal("fetch", post);
+    walletKitState.current = {
+      accountStatus: "ready",
+      identity: { isConnected: true },
+    };
+    await show();
+    expect(location.pathname + location.search).toBe("/start?show=1");
+    expect(post).not.toHaveBeenCalled();
+  });
 
   it("takes a signed-in account from /start to home unless onboarding is forced", async () => {
     walletKitState.current = {

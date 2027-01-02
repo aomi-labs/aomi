@@ -24,6 +24,7 @@ import {
   usePortalWalletAccountMenu,
   useRuntimeAccount,
   useSettingsOpenRequest,
+  useWalletPicker,
   type AomiPage,
   type SettingsTab,
   type WalletAccountMenuOptions,
@@ -175,9 +176,39 @@ function usePortalSession(identity: Identity) {
   }, [owner]);
 }
 
+/** Tells the Edge this browser has used Aomi, so `/` opens the ordinary home. */
+function markSeen() {
+  void fetch("/start", { method: "POST", keepalive: true }).catch(() => {});
+}
+
+/**
+ * The Edge can't see a connected wallet. One that reconnects by itself belongs
+ * to someone who was here before, so they go home. Opening sign-in counts as
+ * using Aomi too, but that visitor stays: the wallet they connect is new.
+ */
+function useReturningVisitor(atStart: boolean, signedOut: boolean) {
+  const { identity } = useAomiWalletKit();
+  const { open } = useWalletPicker();
+  const { isRunning } = useAomiRuntime();
+  const go = useGoToPage();
+  const asked = useRef(false);
+  const connected = Boolean(identity?.isConnected);
+  useEffect(() => {
+    if (!atStart || !signedOut || asked.current) return;
+    if (open) {
+      asked.current = true;
+      markSeen();
+    } else if (connected && !isRunning) {
+      markSeen();
+      go({ name: "chat" }, true);
+    }
+  }, [atStart, signedOut, open, connected, isRunning, go]);
+}
+
 function PortalFrameContents({
   openSettings,
   onWalletAccountMenuChange,
+  atStart,
   signedOut,
   ...chat
 }: {
@@ -185,6 +216,8 @@ function PortalFrameContents({
   onWalletAccountMenuChange: (
     menu: WalletAccountMenuOptions | undefined,
   ) => void;
+  /** On `/start` without `show=1`. */
+  atStart: boolean;
   signedOut: boolean;
   page: AomiPage;
   ready: boolean;
@@ -202,6 +235,7 @@ function PortalFrameContents({
       void refreshAccount?.({ background: true });
     ran.current = isRunning;
   }, [signedOut, isRunning, refreshAccount]);
+  useReturningVisitor(atStart, signedOut);
 
   // AomiFrame.Root creates the runtime provider. Keep this hook in its
   // subtree; calling it in PortalAomiFrame would read the provider before it
@@ -467,11 +501,7 @@ export function PortalAomiFrame() {
           portfolio="api"
           page={page}
           onPageChange={(next) => {
-            if (guided)
-              void fetch("/start", {
-                method: "POST",
-                keepalive: true,
-              }).catch(() => {});
+            if (guided) markSeen();
             // A new chat stays with the page's agent. A saved one may belong to
             // another, which its own thread remembers.
             if (next.name === "chat" && !next.thread) goInAgent(next);
@@ -502,6 +532,7 @@ export function PortalAomiFrame() {
             ready={accountKnown}
             guided={Boolean(onboarding)}
             adopting={adopting}
+            atStart={start && !forced}
             signedOut={identity.kind === "visitor"}
             openSettings={openSettings}
             onWalletAccountMenuChange={setWalletAccountMenu}
