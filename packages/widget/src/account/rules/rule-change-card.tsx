@@ -119,9 +119,6 @@ function ChangeBody({
       </ToSignWell>
       <div className="mt-3 flex min-w-0 flex-col gap-2">
         <ChangeLines lines={change.lines} catalog={catalog} />
-        {change.note ? (
-          <p className="type-meta [overflow-wrap:anywhere]">{change.note}</p>
-        ) : null}
         <p className="type-meta flex h-7 min-w-0 items-center gap-3 whitespace-nowrap">
           <span className={factIcon}>
             <BrandMark brand={AGENT_WALLET} size={16} box={16} />

@@ -121,7 +121,6 @@ const CHANGE = {
   wallet: { id: "aw_1", name: "Trading" },
   state: "waiting",
   by: { kind: "agent", name: "Claude" },
-  note: null,
   base: 3,
   made_at: 10,
   expires_at: 20,
@@ -303,22 +302,19 @@ describe("the requests", () => {
   };
   const draft = rulesDraft(parseRules(RULES));
 
-  it("asks for a change with a note, and leaves an empty note out", async () => {
+  it("asks for a change, or only to sign at once", async () => {
     const { send, rules } = transport({
       status: "waiting",
       rules: { ...RULES, waiting: CHANGE },
       sign: [],
     });
-    const result = await rules.propose("aw 1", { ...draft, note: "more" });
+    const result = await rules.propose("aw 1", draft);
     expect(result.rules.waiting?.id).toBe("ch_1");
     expect(send.mock.lastCall).toMatchObject([
       "POST",
       "/v1/account/wallets/aw%201/rules/propose",
-      { body: { ...draft, note: "more" } },
+      { body: draft },
     ]);
-    await rules.propose("aw 1", { ...draft, note: "" });
-    expect(send.mock.lastCall?.[2]).toMatchObject({ body: draft });
-    expect(JSON.stringify(send.mock.lastCall?.[2])).not.toContain("note");
     await rules.propose("aw 1", { instant_here: true });
     expect(send.mock.lastCall?.[2]).toMatchObject({
       body: { instant_here: true },

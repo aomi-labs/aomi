@@ -174,8 +174,8 @@ const instantLine = (name: string, wallet: string): AomiRuleChangeLine => ({
   looser: true,
   title: name,
   place: wallet,
-  from: "Asks you first",
-  to: "Instant",
+  from: "Asks before each trade",
+  to: "Signs what fits the rules",
   mark: {},
 });
 const what = (limit: AomiRuleLimitDraft) =>
@@ -356,7 +356,6 @@ export class FakeWalletRules {
   save(
     draft: AomiRulesDraft,
     by: FakeAuthor,
-    note: string | null = null,
     instant = false,
   ): AomiRulesResult {
     this.expire();
@@ -374,7 +373,6 @@ export class FakeWalletRules {
       wallet: this.wallet,
       state: waits ? "waiting" : "applied",
       by,
-      note,
       base: this.revision,
       made_at: now,
       expires_at: waits ? now + 86_400 : null,
@@ -400,7 +398,6 @@ export class FakeWalletRules {
       wallet: this.wallet,
       state: "applied",
       by: { kind: "owner", name: "You" },
-      note: null,
       base: this.revision,
       made_at: now,
       expires_at: null,
@@ -423,7 +420,7 @@ export class FakeWalletRules {
 
   /** A connection's request: new rules, Instant for itself, or both. */
   propose(
-    { rules, revision, instant_here, note }: AomiRulesProposal,
+    { rules, revision, instant_here }: AomiRulesProposal,
     by: FakeAuthor,
   ): AomiRulesResult {
     if (!rules && !instant_here) refuse(422, "rules_invalid");
@@ -434,7 +431,6 @@ export class FakeWalletRules {
         ? { rules, revision: revision! }
         : { rules: this.rules, revision: this.revision },
       by,
-      note ?? null,
       instant_here,
     );
   }

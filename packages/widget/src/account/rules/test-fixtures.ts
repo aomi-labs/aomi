@@ -99,7 +99,6 @@ export const changeOf = (
   wallet: { id: "w-1", name: "Trading" },
   state: "waiting",
   by: { kind: "agent", name: "Claude" },
-  note: null,
   base: 7,
   made_at: Math.floor(Date.now() / 1000) - 600,
   expires_at: Math.floor(Date.now() / 1000) + 23 * 3600 + 600,

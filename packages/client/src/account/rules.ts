@@ -89,7 +89,6 @@ export type AomiRulesProposal = (
 ) & {
   /** Sign what fits the rules at once. Always waits for the owner. */
   instant_here?: true;
-  note?: string;
 };
 
 /** Which chains do something about a row. Empty: only Aomi does. */
@@ -181,7 +180,6 @@ export type AomiRuleChange = {
   wallet: { id: string; name: string };
   state: "waiting" | "applied" | "declined" | "expired" | "replaced";
   by: { kind: "owner" | "agent"; name: string };
-  note: string | null;
   /** The revision it was made for. */
   base: number;
   /** Unix seconds, as are the other times. */
@@ -575,7 +573,6 @@ export function parseRuleChange(value: unknown): AomiRuleChange {
     },
     state: word(change.state, "change.state"),
     by: { kind: word(by.kind, "by.kind"), name: text(by.name, "by.name") },
-    note: orNull(change.note),
     base: count(change.base, "change.base"),
     made_at: count(change.made_at, "change.made_at"),
     expires_at: numberOrNull(change.expires_at),
@@ -757,13 +754,13 @@ export class AccountRulesTransport {
    */
   async propose(
     walletId: string,
-    { note, ...asked }: AomiRulesProposal,
+    proposal: AomiRulesProposal,
     options: Signal = {},
   ): Promise<AomiRulesResult> {
     return parseResult(
       await this.request("POST", rulePaths.propose(walletId), {
         ...options,
-        body: { ...asked, ...(note ? { note } : {}) },
+        body: proposal,
       }),
     );
   }
