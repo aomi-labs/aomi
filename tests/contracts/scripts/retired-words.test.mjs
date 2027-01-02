@@ -28,7 +28,10 @@ function named(dir, words) {
     )
     .flatMap((entry) => {
       const file = join(entry.parentPath, entry.name);
-      const js = typescript.transpileModule(readFileSync(file, "utf8"), {
+      const source = readFileSync(file, "utf8");
+      // Compiling every file is slow, and only one that has a word can name it.
+      if (!words.test(source)) return [];
+      const js = typescript.transpileModule(source, {
         compilerOptions: {
           jsx: typescript.JsxEmit.ReactJSX,
           target: typescript.ScriptTarget.ES2022,
