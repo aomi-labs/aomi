@@ -179,7 +179,9 @@ export function SettingsModal({
   accountOnly = false,
   initialTopUp = false,
   policyFocus,
+  buildChannelsUrl,
 }: {
+  buildChannelsUrl?: string;
   onClose: () => void;
   initialTab?: SettingsTab;
   /** The open tab, for a host that keeps it in its URL. */
@@ -295,6 +297,7 @@ export function SettingsModal({
                 fallback={<LoadingRows label="Loading connections" rows={4} />}
               >
                 <ConnectionsSettings
+                  buildChannelsUrl={buildChannelsUrl}
                   active={tab === "connections"}
                   onNotifications={(key) => selectTab("notifications", key)}
                 />

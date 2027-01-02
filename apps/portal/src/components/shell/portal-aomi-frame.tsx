@@ -531,6 +531,7 @@ export function PortalAomiFrame() {
           {settingsTab && settingsAllowed ? (
             <OverlayPortal>
               <SettingsModal
+                buildChannelsUrl={import.meta.env.BUILD_CHANNELS_URL}
                 tab={settingsTab}
                 onTabChange={showTab}
                 initialTopUp={initialTopUp}

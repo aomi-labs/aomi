@@ -767,6 +767,7 @@ export function sessionScopedFetch<T>(path: string, options?: RequestInit & {
 
 // @public
 export function SettingsModal(input: {
+    buildChannelsUrl?: string;
     onClose: () => void;
     initialTab?: SettingsTab;
     tab?: SettingsTab;

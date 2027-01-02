@@ -473,6 +473,7 @@ describe("Connections tab", () => {
     };
     render(
       <ConnectAppSheet
+        buildChannelsUrl="http://localhost:3001/channels"
         bots={connections.filter((row) => row.kind === "telegram")}
         onClose={vi.fn()}
       />,
@@ -485,9 +486,18 @@ describe("Connections tab", () => {
     expect(screen.getByText(/Send \/link/)).toBeVisible();
     expect(screen.getByRole("link", { name: /Builder/ })).toHaveAttribute(
       "href",
-      "https://build.aomi.dev/channels",
+      "http://localhost:3001/channels",
     );
     expect(writes()).toEqual([]);
+  });
+
+  it("keeps /link without offering an unconfigured Builder", async () => {
+    render(<ConnectAppSheet onClose={vi.fn()} />, {
+      wrapper: AccountOverviewFixture,
+    });
+    fireEvent.click(screen.getByText("Telegram"));
+    expect(await screen.findByText(/Send \/link/)).toBeVisible();
+    expect(screen.queryByRole("link", { name: /Builder/ })).toBeNull();
   });
 
   it("offers the official bot even before a first Telegram connection", async () => {

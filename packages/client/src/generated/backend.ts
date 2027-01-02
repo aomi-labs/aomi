@@ -157,7 +157,7 @@ export interface components {
     Subscription: {
       workflow_id: string;
       connection_key: string;
-      level: "off" | "all" | "approvals";
+      level: components["schemas"]["AlertLevel"];
     };
     AlertChange: {
       level: "off" | "all" | "approvals";

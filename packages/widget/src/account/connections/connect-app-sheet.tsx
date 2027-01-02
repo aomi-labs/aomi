@@ -84,7 +84,9 @@ function GuideLink({ href, children }: { href: string; children: ReactNode }) {
 export function ConnectAppSheet({
   onClose,
   bots = [],
+  buildChannelsUrl,
 }: {
+  buildChannelsUrl?: string;
   onClose: () => void;
   bots?: AomiAccountConnection[];
 }) {
@@ -216,9 +218,11 @@ export function ConnectAppSheet({
                   <p className="type-control">
                     Send /link to another bot and confirm in Aomi.
                   </p>
-                  <GuideLink href="https://build.aomi.dev/channels">
-                    Add your own bot in Builder
-                  </GuideLink>
+                  {buildChannelsUrl && (
+                    <GuideLink href={buildChannelsUrl}>
+                      Add your own bot in Builder
+                    </GuideLink>
+                  )}
                 </>
               ),
               footnote: back,

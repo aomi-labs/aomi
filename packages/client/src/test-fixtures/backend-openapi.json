@@ -5822,6 +5822,7 @@
       },
       "Subscription": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "workflow_id": {
             "type": "string"
@@ -5830,32 +5831,14 @@
             "type": "string"
           },
           "level": {
-            "oneOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "off"
-                ]
-              },
-              {
-                "type": "string",
-                "const": "all",
-                "description": "Approvals, results, and a condition that cannot be read."
-              },
-              {
-                "type": "string",
-                "const": "approvals",
-                "description": "Approvals, and a condition that cannot be read."
-              }
-            ]
+            "$ref": "#/components/schemas/AlertLevel"
           }
         },
         "required": [
           "workflow_id",
           "connection_key",
           "level"
-        ],
-        "additionalProperties": false
+        ]
       },
       "AlertChange": {
         "type": "object",

@@ -172,7 +172,9 @@ function sheetDescription(row: AomiAccountConnection): string {
 export function ConnectionsSettings({
   active,
   onNotifications,
+  buildChannelsUrl,
 }: {
+  buildChannelsUrl?: string;
   active: boolean;
   onNotifications?: (key: string) => void;
 }) {
@@ -484,7 +486,11 @@ export function ConnectionsSettings({
         ))}
       </div>
       {adding ? (
-        <ConnectAppSheet bots={bots} onClose={() => setAdding(false)} />
+        <ConnectAppSheet
+          buildChannelsUrl={buildChannelsUrl}
+          bots={bots}
+          onClose={() => setAdding(false)}
+        />
       ) : null}
       {telegramSheet ? (
         <TelegramSheet
