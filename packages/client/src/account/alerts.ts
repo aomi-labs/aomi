@@ -18,6 +18,8 @@ export type AomiAlerts = {
   available: boolean;
   /** The bot's name, without `@`. */
   bot_username: string | null;
+  /** Stable official bot key, including before the owner connects. */
+  connection_key?: string | null;
   /** The person pressed Start in the bot and confirmed the account. */
   connected: boolean;
   /** The last message got through. */
@@ -68,6 +70,7 @@ function parseAlerts(value: unknown): AomiAlerts {
   return {
     available: record?.available === true,
     bot_username: stringValue(record?.bot_username)?.replace(/^@/, "") || null,
+    connection_key: stringValue(record?.connection_key) || null,
     connected: record?.connected === true,
     reachable: record?.reachable !== false,
     level: level === "all" || level === "approvals" ? level : "off",

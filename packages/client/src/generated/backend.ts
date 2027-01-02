@@ -585,6 +585,8 @@ export interface components {
       /** @description False when this deployment has no official bot. */
       available: boolean;
       bot_username: string | null;
+      /** @description Stable official bot key, including before the owner connects. */
+      connection_key: string | null;
       /** @description The owner turned alerts on in Telegram. */
       connected: boolean;
       /** @description False once Telegram refuses the bot's messages, until the next Start. */

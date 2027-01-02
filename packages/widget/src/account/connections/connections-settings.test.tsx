@@ -409,9 +409,9 @@ describe("Connections tab", () => {
     ).toBeInTheDocument();
   });
 
-  const openTelegram = async () => {
+  const openTelegram = async (name = "Telegram") => {
     await renderTab();
-    fireEvent.click(within(menuOf("Telegram")).getByText("Manage"));
+    fireEvent.click(within(menuOf(name)).getByText("Manage"));
     return within(await screen.findByRole("dialog"));
   };
   const official = {
@@ -421,6 +421,48 @@ describe("Connections tab", () => {
     reachable: true,
     level: "all",
   };
+
+  it("offers Aomi first without counting it or identifying a bot by handle", async () => {
+    alerts = {
+      ...official,
+      connection_key: "telegram:99",
+      bot_username: "HooditBot",
+      connected: false,
+      wallets: [{ id: "w", name: "Trading", approve_in: "telegram" }],
+    };
+    const sheet = await openTelegram();
+    const group = rowOf("telegram");
+    expect(group).toHaveTextContent("2 bots");
+    expect(group).toHaveTextContent(/Aomi\s*Official.*Hoodit.*Markets/);
+    expect(group).toHaveTextContent("You approve Trading in Telegram.");
+    expect(
+      within(group).getByRole("link", { name: "Connect" }),
+    ).toHaveAttribute("href", "https://t.me/HooditBot?start=alerts");
+    expect(sheet.queryByText("Alerts")).toBeNull();
+    expect(writes()).toEqual([]);
+  });
+
+  it("keeps alerts on Telegram if a refresh still omits the official bot", async () => {
+    alerts = { ...official, connection_key: "telegram:99" };
+    const sheet = await openTelegram();
+    expect(await sheet.findByRole("button", { name: "Alerts" })).toBeVisible();
+    expect(
+      calls.filter(({ path }) => path === "/v1/account/connections"),
+    ).toHaveLength(2);
+    expect(screen.queryByText("Official")).toBeNull();
+  });
+
+  it("keeps a renamed official bot first with its wallets and Off setting", async () => {
+    alerts = { ...official, connection_key: "telegram:78", level: "off" };
+    const sheet = await openTelegram("Markets");
+    expect(rowOf("telegram")).toHaveTextContent(/MarketsOfficial.*Hoodit/);
+    expect(within(rowOf("telegram")).getAllByText("Markets")).toHaveLength(1);
+    expect(sheet.getByRole("button", { name: "Alerts" })).toHaveTextContent(
+      "Off",
+    );
+    expect(await sheet.findByText("Wallets it can use")).toBeVisible();
+    expect(writes()).toEqual([]);
+  });
 
   it.each([
     ["all", "Approvals only", "approvals"],
@@ -440,8 +482,8 @@ describe("Connections tab", () => {
   });
 
   it("says when the bot can't reach you and opens it again", async () => {
-    alerts = { ...official, reachable: false };
-    const sheet = await openTelegram();
+    alerts = { ...official, connection_key: "telegram:77", reachable: false };
+    const sheet = await openTelegram("@HooditBot");
     expect(await sheet.findByText("Can’t reach you")).toBeVisible();
     const link = sheet.getByRole("link", { name: "Open Telegram" });
     expect(link).toHaveAttribute("href", "https://t.me/aomi_bot?start=alerts");
