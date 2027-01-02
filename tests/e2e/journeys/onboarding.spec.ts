@@ -1209,7 +1209,7 @@ test("a guest allowance refusal offers authentication without retrying the rejec
   await widget.submit("Show another asset");
   const notice = page
     .getByRole("status")
-    .filter({ hasText: "Sign in to check your credits" });
+    .filter({ hasText: "Your free allowance can’t cover the next step." });
   await expect(notice).toBeVisible();
   await hold(page);
   await notice.getByRole("button", { name: "Sign in", exact: true }).click();

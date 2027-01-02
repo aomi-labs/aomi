@@ -1201,6 +1201,8 @@ const AssistantMessageBody = memo(function AssistantMessageBody({
   // The work limit pauses a turn; it did not fail.
   const pause =
     noticeKind === "error" ? workLimitNotice(notice?.aomiNoticeCode) : null;
+  // A guest's only spending limit is the free allowance.
+  const guestLimit = Boolean(useOnboarding()) && pause?.billing === "limit";
   const isBeingSent =
     isEmpty && isRunning && isLast && isSending && !hasLiveTaskRun;
   const showFinishedEmptyMessage = isEmpty && !isRunning;
@@ -1230,8 +1232,13 @@ const AssistantMessageBody = memo(function AssistantMessageBody({
           data-testid={testIds.notice}
           className="mx-auto w-full max-w-[var(--thread-max-width)] pb-4 md:pl-[38px]"
         >
-          {noticeKind === "payment_required" || pause?.billing === "credits" ? (
-            <CreditNotice active={isLast} />
+          {noticeKind === "payment_required" ||
+          pause?.billing === "credits" ||
+          guestLimit ? (
+            <CreditNotice
+              active={isLast}
+              guestAllowanceExhausted={guestLimit}
+            />
           ) : (
             <span className="type-control text-aomi-muted" role="status">
               {pause?.detail}

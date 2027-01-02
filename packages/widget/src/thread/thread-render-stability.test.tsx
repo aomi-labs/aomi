@@ -56,7 +56,9 @@ vi.mock("./trace-attribution", () => ({
 }));
 vi.mock("@/controls/payment-required-gate", () => ({
   PaymentRequiredGate: () => null,
-  CreditNotice: () => <button>Add funds</button>,
+  CreditNotice: (props: { guestAllowanceExhausted?: boolean }) => (
+    <button>{props.guestAllowanceExhausted ? "Sign in" : "Add funds"}</button>
+  ),
 }));
 vi.mock("@/controls/agent-indicator", () => ({
   AgentIndicator: () => null,
@@ -889,6 +891,24 @@ describe("thread rendering under live runtime updates", () => {
         expect(view.queryByText("Add funds")).toBeNull();
     },
   );
+  it("offers a guest sign-in when the free allowance stops a turn", async () => {
+    const { page, rerender, findByTestId } = guestThread([]);
+    const code = "execution_budget_exhausted";
+    rerender(
+      page([
+        { id: "ask", role: "user", content: "Has DOGE fallen too far?" },
+        {
+          id: "notice",
+          role: "assistant",
+          content: code,
+          metadata: {
+            custom: { aomiNoticeKind: "error", aomiNoticeCode: code },
+          },
+        },
+      ]),
+    );
+    expect(await findByTestId(testIds.notice)).toHaveTextContent("Sign in");
+  });
   it("shows a failed saved chat as an error with Retry, not the welcome", () => {
     const retryThreadLoad = vi.fn();
     const view = render(

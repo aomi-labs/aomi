@@ -512,7 +512,8 @@
 
 /* The talk lies on the blue: every word and sign is white, and wells are a
    darker blue so white stays clear on them. */
-.aomi-guided-stage :is(.aui-exchange, .aui-sign-in-slot) {
+.aomi-guided-stage :is(.aui-exchange, .aui-sign-in-slot),
+.aomi-guided-stage:not([data-scene="home"]) .aui-credit-gate {
   --aomi-fg: var(--guided-white);
   --aomi-muted: var(--guided-white);
   --aomi-muted-strong: var(--guided-white);
