@@ -4471,10 +4471,13 @@ export class Session {
     readonly commits: CommitController;
     // @internal
     completedBuilds(): Promise<Pick<EventPage, "builds" | "cap">>;
-    // (undocumented)
-    fetchCurrentState(): Promise<void>;
+    fetchCurrentState(options?: {
+        all?: boolean;
+    }): Promise<void>;
     // (undocumented)
     getSnapshot: () => SessionSnapshot;
+    // @internal
+    hasMore: boolean;
     // (undocumented)
     interrupt(): Promise<void>;
     // (undocumented)
