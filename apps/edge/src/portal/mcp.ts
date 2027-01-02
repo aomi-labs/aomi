@@ -22,6 +22,21 @@ export type McpCall = {
 /** The Build-spending tools that carry the grant's budget upstream. */
 const SPENDING_TOOLS = new Set(["aomi_retrieve", "aomi_commit"]);
 
+/**
+ * A person who opens an MCP address in a browser goes to the guide that shows
+ * how to add it to their agent, on this environment's Portal. Null for an MCP
+ * client, which asks for JSON or an event stream.
+ */
+export function guideForBrowser(request: Request, portalOrigin: string): Response | null {
+  const accept = request.headers.get("accept") ?? "";
+  if (!["GET", "HEAD"].includes(request.method) || !accept.includes("text/html") || accept.includes("text/event-stream"))
+    return null;
+  return new Response(null, {
+    status: 302,
+    headers: { location: `${portalOrigin}/?connect=open`, "cache-control": "no-store", vary: "accept" },
+  });
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
