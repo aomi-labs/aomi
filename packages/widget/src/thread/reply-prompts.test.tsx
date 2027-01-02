@@ -31,7 +31,11 @@ const takeLogin = vi.hoisted(() => vi.fn(() => false));
 vi.mock("@/wallet/picker/wallet-picker-context", () => ({
   useWalletPicker: () => ({ openPicker, takeLogin }),
 }));
+vi.mock("@/wallet/context", () => ({
+  useAomiWalletKit: () => ({ accountStatus: "ready", wallets: state.wallets }),
+}));
 const state = vi.hoisted(() => ({
+  wallets: [] as unknown[],
   account: { kind: "user", id: "u" },
   pendingActions: [] as unknown[],
   events: [] as unknown[],
@@ -85,6 +89,7 @@ function Fixture({
   onboarding,
   running = false,
   stale = false,
+  quote,
 }: {
   source?: string;
   guest?: boolean;
@@ -92,6 +97,8 @@ function Fixture({
   onboarding?: import("@aomi-labs/client").MessageEvent["onboarding"];
   running?: boolean;
   stale?: boolean;
+  /** The quote tool's chain and answer. */
+  quote?: { chain: string; result: object };
 }) {
   const meta = (sequence: number) => ({
     event_id: "event-" + sequence,
@@ -107,6 +114,40 @@ function Fixture({
       message_key: "question",
       content: "My pools",
     },
+    ...(quote
+      ? [
+          {
+            ...meta(1.5),
+            type: "message" as const,
+            sender: "agent" as const,
+            message_key: "quote",
+            content: "",
+            tool_name: "swap_quote",
+            tool_call_id: "quote",
+            tool_result: ["Quoted", JSON.stringify(quote.result)] as [
+              string,
+              string,
+            ],
+            display: {
+              icon: "glyph:price" as const,
+              title: {
+                running: "Quoting",
+                done: "Quoted",
+                source: "host" as const,
+              },
+              tier: 2,
+              chips: [
+                {
+                  kind: "chain" as const,
+                  chain: quote.chain,
+                  label: "Chain",
+                  icon: "chain:" + quote.chain,
+                },
+              ],
+            },
+          },
+        ]
+      : []),
     {
       ...meta(2),
       type: "message",
@@ -165,6 +206,7 @@ afterEach(() => {
   onNew.mockClear();
   takeLogin.mockReset();
   state.account = { kind: "user", id: "u" };
+  state.wallets = [];
   state.pendingActions = [];
   state.events = [];
   state.sendDisabled = false;
@@ -314,6 +356,56 @@ it.each([
     await expectContinuation(CONTINUE_REQUEST);
   },
 );
+
+const solanaQuote = {
+  chain: "solana:mainnet-beta",
+  result: { expected_output: { display: "1.737660994 SOL" } },
+};
+const evm = { family: "evm", kind: "external", state: "ready" };
+
+it("connects a Solana wallet for a Solana quote, then refreshes it once", async () => {
+  const connect = { name: "Connect a Solana wallet" };
+  state.wallets = [evm];
+  const page = (
+    <Fixture source={"Quoted.\n\n{{offer_sign_in}}"} quote={solanaQuote} />
+  );
+  const { rerender } = render(page);
+  fireEvent.click(await screen.findByRole("button", connect));
+  expect(openPicker).toHaveBeenCalledExactlyOnceWith();
+  // The wallet connected, but its signature was turned down.
+  state.wallets = [evm, { family: "svm", kind: "external", state: "unlinked" }];
+  rerender(<Fixture {...page.props} />);
+  expect(screen.getByRole("button", connect)).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+
+  state.wallets = [evm, { family: "svm", kind: "external", state: "ready" }];
+  rerender(<Fixture {...page.props} />);
+  expect(screen.queryByRole("button", connect)).toBeNull();
+  expect(onNew).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  await expectContinuation(CONTINUE_REQUEST);
+  expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+});
+
+it.each([
+  ["an agent wallet", { kind: "agent", state: "ready" }, solanaQuote],
+  [
+    "a Privy wallet that is not loaded",
+    { kind: "embedded", state: "offline" },
+    solanaQuote,
+  ],
+  ["a quote on Base", undefined, { ...solanaQuote, chain: "eip155:8453" }],
+  [
+    "a failed quote",
+    undefined,
+    { ...solanaQuote, result: { error: { code: "tool_call_failed" } } },
+  ],
+])("asks for no Solana wallet with %s", async (_, wallet, quote) => {
+  state.wallets = [evm, ...(wallet ? [{ family: "svm", ...wallet }] : [])];
+  render(<Fixture source="You need a Solana wallet." quote={quote} />);
+  await screen.findByText("You need a Solana wallet.");
+  expect(screen.queryByRole("button", { name: /Solana|Continue/ })).toBeNull();
+});
 
 it("ignores model-provided sign-in labels", async () => {
   state.account = { kind: "guest", id: "g" };

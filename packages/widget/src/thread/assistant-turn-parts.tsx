@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { type FC, useContext, useEffect, useRef } from "react";
+import { Fragment, type FC, useContext, useEffect, useRef } from "react";
 import {
   useMessage,
   type TextMessagePart,
@@ -30,7 +30,12 @@ import {
 } from "./working-agent";
 import { activityItems } from "./trace-display";
 import type { DisplayToolPart } from "./trace-burst";
-import { ExploreIdeas, Invite, useOnboarding } from "@/frame/onboarding";
+import {
+  ExploreIdeas,
+  Invite,
+  SolanaQuoteAnswer,
+  useOnboarding,
+} from "@/frame/onboarding";
 import {
   GuidedAdvice,
   GuidedOutcome,
@@ -466,6 +471,18 @@ function finishedSteps(
   });
 }
 
+/** A swap quote the host read on Solana. A failed one has no output. */
+function isSolanaQuote(part: ThreadMessage["content"][number]) {
+  return (
+    part.type === "tool-call" &&
+    part.toolName === "swap_quote" &&
+    Boolean(parseToolResultRecord(part)?.expected_output) &&
+    (part as DisplayToolPart).display?.chips.some(
+      (chip) => chip.kind === "chain" && chip.chain.startsWith("solana:"),
+    )
+  );
+}
+
 /** Keep working notes with their tools; only the final answer sits outside. */
 export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
   sending = false,
@@ -570,6 +587,7 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
   // The trace folds when a guest is asked something. What Aomi wrote for the
   // question moves out of it, next to the question.
   const advice = guided && question ? standing : "";
+  const Answer = content.some(isSolanaQuote) ? SolanaQuoteAnswer : Fragment;
   const failure = outcome === "failed" && !pausedAtWorkLimit && (
     <TurnFailureFallback />
   );
@@ -664,16 +682,18 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
                 !runtime?.pendingActions?.length
               }
             >
-              {(guided || metadata?.aomiOnboarding) &&
-              index === answerParts.length - 1 &&
-              outcome === "complete" ? (
-                <GuestAnswer
-                  text={part.text}
-                  block={metadata?.aomiOnboarding}
-                />
-              ) : (
-                <RenderedText text={part.text} shared={reply} />
-              )}
+              <Answer>
+                {(guided || metadata?.aomiOnboarding) &&
+                index === answerParts.length - 1 &&
+                outcome === "complete" ? (
+                  <GuestAnswer
+                    text={part.text}
+                    block={metadata?.aomiOnboarding}
+                  />
+                ) : (
+                  <RenderedText text={part.text} shared={reply} />
+                )}
+              </Answer>
             </ReplyPromptsEnabled.Provider>
           </div>
         ) : null,

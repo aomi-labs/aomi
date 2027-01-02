@@ -542,6 +542,14 @@ A click sends a fixed read-only request (`CONTINUE_REQUEST` in
 `frame/onboarding.tsx`) without adding agent text.
 The client sets `userState.ext.onboardingContinue` for that submission alone.
 It cannot steer a running turn or fall back to a normal composer send on failure.
+
+When the latest answer's turn has a successful Solana `swap_quote` and a signed-in
+account has no Solana wallet, one button, “Connect a Solana wallet”, replaces the
+answer's other primary button. It opens the wallet picker and sends nothing.
+Linked, Privy and agent wallets count even when this browser can't sign with them. A
+connected wallet whose signature was declined does not. Once the account has a
+Solana wallet, “Continue” sends `CONTINUE_REQUEST` on click.
+
 A guest's `select` question gets
 "Help me decide" from the question dock when the agent left it out.
 A later choice replaces the dock’s Help request. A typed answer replaces
