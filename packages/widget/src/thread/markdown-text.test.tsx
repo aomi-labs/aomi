@@ -698,6 +698,15 @@ describe("reference previews", () => {
       const { label, images } = await shown(text, { chip: vouched });
       expect([label, images]).toEqual(["USDC", 0]);
     });
+    // A pattern that backtracks would never finish one of these.
+    it.each([
+      ["words before a number", `2.98% ${"a ".repeat(3000)}3`, "USDC"],
+      ["words", `2.98% ${"a ".repeat(3000)}v3`, "2.98% USDC"],
+      ["digits", `${"1".repeat(9000)}!`, "USDC"],
+      ["groups", `1${",111".repeat(3000)} – 1${",111".repeat(3000)}!`, "USDC"],
+    ])("reads a very long link of %s", async (_, text, want) => {
+      expect((await shown(text, { chip: vouched })).label).toBe(want);
+    });
     it("says so in the card of an unverified token, and drops a title", async () => {
       for (const [text, want] of [
         ["2.98%", "2.98%"],

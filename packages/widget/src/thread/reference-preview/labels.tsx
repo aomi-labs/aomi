@@ -129,13 +129,14 @@ const RANGE = `${AMOUNT}(?: ?[–-] ?${AMOUNT})?`;
 const FIGURE = new RegExp(
   `^(?:${RANGE}|\\(${RANGE}\\))(?:(?<=%|bps) AP[YR]| (\\S+))?$`,
 );
-// A digit may only follow a letter (`v3`), so no second number hides here.
-const WORD = String.raw`(?:(?![~≈<>≤≥+−\-\p{Sc}])[^\s\p{N}]+|\(?\p{L}[\p{L}0-9.]*[,;:)]?)`;
-/** A rate before words that hold no other number, which could belong to it. */
+/** The rate a text starts with. */
 const RATE = new RegExp(
-  `^(${RANGE}(?<=%|bps)|\\(${RANGE}(?<=%|bps)\\))(?:\\s+${WORD})*\\s*$`,
-  "u",
+  `^(?:${RANGE}(?<=%|bps)|\\(${RANGE}(?<=%|bps)\\))(?=\\s)`,
 );
+/** One word after a rate. A digit may only follow a letter (`v3`), so no
+ * second number, which could belong to the rate, is dropped. */
+const WORD =
+  /^(?![~≈<>≤≥+−\-\p{Sc}])(?:[^\p{N}]+|\(?\p{L}[\p{L}0-9.]*[,;:)]?)$/u;
 
 /** What stays of the written text: the whole link, or a rate before the
  * verified name. */
@@ -151,8 +152,10 @@ function keep(written?: Written, vouched?: string): Kept | undefined {
   const figure = FIGURE.exec(written.text);
   if (figure && (figure[1] === undefined || figure[1] === vouched))
     return { link: written.link };
-  const rate = RATE.exec(written.text)?.[1];
-  return rate ? { rate } : undefined;
+  const rate = RATE.exec(written.text)?.[0];
+  if (!rate) return undefined;
+  const words = written.text.slice(rate.length).trim().split(/\s+/);
+  return words.every((word) => !word || WORD.test(word)) ? { rate } : undefined;
 }
 
 export function FactLabel({
