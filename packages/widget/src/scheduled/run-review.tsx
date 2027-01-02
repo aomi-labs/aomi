@@ -1,6 +1,6 @@
 "use client";
 import { Notice } from "@/ui/aomi/notice";
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useReducer, useState } from "react";
 import {
   isMessageCommit,
   normalizeSolanaCluster,
@@ -107,8 +107,7 @@ function Batch({
   hidden,
   legacyReject,
   checkWallet,
-  onSettled,
-  onExpiry,
+  onReview,
 }: {
   requests: Requests;
   thread: string;
@@ -119,8 +118,7 @@ function Batch({
   hidden: boolean;
   legacyReject: boolean;
   checkWallet: boolean;
-  onSettled: (moved: boolean) => void;
-  onExpiry: (expiry: ReviewExpiry) => void;
+  onReview: (key: string, expiry: ReviewExpiry, moved?: boolean) => void;
 }) {
   const { commits } = useShellAomi();
   const recovery = useCommitRecovery();
@@ -169,11 +167,6 @@ function Batch({
   const settled = !!handle?.settlement.done;
   const moved =
     settled && state === "ready" ? !noTokensMoved(handle.batch) : undefined;
-  const report = useRef(onSettled);
-  report.current = onSettled;
-  useEffect(() => {
-    if (moved !== undefined) report.current(moved);
-  }, [moved]);
   // A wallet that was already asked keeps its review: its answer still counts.
   const waiting = requests.every(awaitsDecision);
   const members = handle?.members;
@@ -195,9 +188,10 @@ function Batch({
         : asked
           ? undefined
           : "expired";
-  const reportExpiry = useRef(onExpiry);
-  reportExpiry.current = onExpiry;
-  useEffect(() => reportExpiry.current(expiry), [expiry]);
+  useEffect(
+    () => onReview(first.batch, expiry, moved),
+    [onReview, first.batch, expiry, moved],
+  );
   if (hidden) return null;
   if (error || state === "invalid") {
     return <Notice onRetry={retry}>Couldn’t verify this request.</Notice>;
@@ -283,14 +277,23 @@ export function RunReview({
   }
   const thread = run.source === "chat" ? run.parent_thread_id : run.thread_id;
   // Only the settled commits themselves say whether anything moved.
-  const [moved, setMoved] = useState<Record<string, boolean>>({});
-  const [expiries, setExpiries] = useState<Record<string, ReviewExpiry>>({});
-  const keys = [...batches.keys()];
-  const values = keys.map((key) => expiries[key]);
+  const [reviews, setReviews] = useState<
+    Record<string, { expiry: ReviewExpiry; moved?: boolean }>
+  >({});
+  const report = useCallback(
+    (key: string, expiry: ReviewExpiry, moved?: boolean) => {
+      setReviews((all) => ({
+        ...all,
+        [key]: { expiry, moved: moved ?? all[key]?.moved },
+      }));
+    },
+    [],
+  );
+  const current = [...batches.keys()].map((key) => reviews[key]);
   // One unreported attempt matters. Only a fully unanswered run can lapse.
-  const expiry = values.includes("check_wallet")
+  const expiry = current.some((r) => r?.expiry === "check_wallet")
     ? "check_wallet"
-    : values.every((value) => value === "expired")
+    : current.every((r) => r?.expiry === "expired")
       ? "expired"
       : undefined;
   useEffect(() => onExpiry?.(expiry), [onExpiry, expiry]);
@@ -301,7 +304,7 @@ export function RunReview({
         <Statement>
           {sentence(runResult(run) ?? "Transaction failed")}
           {!checkWallet &&
-            keys.every((key) => moved[key] === false) &&
+            current.every((r) => r?.moved === false) &&
             " No tokens moved."}
         </Statement>
       )}
@@ -321,16 +324,7 @@ export function RunReview({
             runNeedsDecision(run)
           }
           checkWallet={checkWallet}
-          onExpiry={(value) =>
-            setExpiries((all) =>
-              all[key] === value ? all : { ...all, [key]: value },
-            )
-          }
-          onSettled={(value) =>
-            setMoved((all) =>
-              all[key] === value ? all : { ...all, [key]: value },
-            )
-          }
+          onReview={report}
         />
       ))}
     </>

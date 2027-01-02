@@ -214,6 +214,33 @@ export function Notifications({ focus }: { focus?: string }) {
       </div>
     );
   }
+  const rows = byChannel
+    ? channels.map((c) => ({
+        key: c.connection_key,
+        label: name(c) + " · @" + c.bot_username,
+        title: title(c),
+        leading: <ConnectionMark kind="telegram" name={name(c)} />,
+        description: detail(c) + " · " + workflowCount(c),
+        defaultOpen: c.connection_key === focus,
+        header: !c.reachable && <div className="px-4 py-2">{reconnect(c)}</div>,
+        cells: workflows.map((w) => cell(w, c)),
+      }))
+    : workflows.map((w) => ({
+        key: w.id,
+        label: w.name,
+        title: w.name,
+        leading: <FlowArrowIcon className="size-5" />,
+        description:
+          channels
+            .filter((c) => level(c, w.id) !== "off")
+            .map(name)
+            .join(", ") || "In Aomi only",
+        defaultOpen: false,
+        header: (
+          <h3 className="type-meta text-aomi-muted px-4 py-2">{group}</h3>
+        ),
+        cells: channels.map((c) => cell(w, c)),
+      }));
   return (
     <section className="aomi-section-body">
       <Segmented
@@ -235,48 +262,18 @@ export function Notifications({ focus }: { focus?: string }) {
         </div>
       ) : !workflows.length ? (
         <p>Save a workflow to choose where its notifications go.</p>
-      ) : byChannel ? (
+      ) : (
         <>
-          <h3 className="type-meta text-aomi-muted">{group}</h3>
-          {channels.map((c) => (
-            <ListGroup key={c.connection_key}>
-              <ExpandableRow
-                label={name(c) + " · @" + c.bot_username}
-                title={title(c)}
-                leading={<ConnectionMark kind="telegram" name={name(c)} />}
-                description={detail(c) + " · " + workflowCount(c)}
-                defaultOpen={c.connection_key === focus}
-              >
-                {!c.reachable && (
-                  <div className="px-4 py-2">{reconnect(c)}</div>
-                )}
-                {workflows.map((w) => cell(w, c))}
+          {byChannel && <h3 className="type-meta text-aomi-muted">{group}</h3>}
+          {rows.map(({ key, header, cells, ...row }) => (
+            <ListGroup key={key}>
+              <ExpandableRow {...row}>
+                {header}
+                {cells}
               </ExpandableRow>
             </ListGroup>
           ))}
         </>
-      ) : (
-        workflows.map((w) => {
-          const selected = channels.filter((c) => level(c, w.id) !== "off");
-          return (
-            <ListGroup key={w.id}>
-              <ExpandableRow
-                label={w.name}
-                title={w.name}
-                leading={<FlowArrowIcon className="size-5" />}
-                description={
-                  selected.length
-                    ? selected.map(name).join(", ")
-                    : "In Aomi only"
-                }
-                defaultOpen={false}
-              >
-                <h3 className="type-meta text-aomi-muted px-4 py-2">{group}</h3>
-                {channels.map((c) => cell(w, c))}
-              </ExpandableRow>
-            </ListGroup>
-          );
-        })
       )}
       <p className="type-meta text-aomi-muted">
         Action needed covers approvals and interrupted monitoring. All adds

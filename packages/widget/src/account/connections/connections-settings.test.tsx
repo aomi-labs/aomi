@@ -179,7 +179,10 @@ beforeEach(() => {
       }
       if (path === "/v1/account/workflows")
         return Response.json({
-          workflows: [{ id: "w", name: "Watch" }],
+          workflows: [
+            { id: "report", name: "Report" },
+            { id: "w", name: "Watch" },
+          ],
           runs: [],
         });
       if (path === "/v1/account/alerts") {
@@ -584,6 +587,21 @@ describe("Connections tab", () => {
     expect(screen.queryByText("Official")).toBeNull();
   });
 
+  async function chooseDefault(
+    sheet: ReturnType<typeof within>,
+    label: string,
+    level: string,
+  ) {
+    calls = [];
+    fireEvent.click(sheet.getByRole("button", { name: "Alerts" }));
+    fireEvent.click(await screen.findByText(label));
+    await sheet.findByText(label);
+    expect(writes()).toEqual([
+      { method: "PATCH", path: "/v1/account/alerts", body: { level } },
+    ]);
+    expect(sheet.queryByText("Can’t reach you")).toBeNull();
+  }
+
   it("saves only the default and refreshes both wallet lists for a bot named Aomi", async () => {
     alerts = { ...official, connection_key: markets.connection_key };
     const renamed = structuredClone(connections);
@@ -596,27 +614,13 @@ describe("Connections tab", () => {
     fireEvent.click(within(screen.getByRole("menu")).getByText("Manage"));
     const sheet = within(await screen.findByRole("dialog"));
     await sheet.findByRole("button", { name: "Trading: Ask in Telegram" });
-    for (const [label, level] of [
-      ["Approvals only", "approvals"],
-      ["Off", "off"],
-      ["All", "all"],
-    ] as const) {
-      calls = [];
-      fireEvent.click(sheet.getByRole("button", { name: "Alerts" }));
-      fireEvent.click(await screen.findByText(label));
-      await sheet.findByText(label);
-      expect(writes()).toEqual([
-        { method: "PATCH", path: "/v1/account/alerts", body: { level } },
-      ]);
-      expect(sheet.queryByText("Can’t reach you")).toBeNull();
-      if (level === "off")
-        expect(calls.map((c) => c.path)).toEqual(
-          expect.arrayContaining([
-            "/v1/account/connections",
-            "/v1/account/agent-wallets",
-          ]),
-        );
-    }
+    await chooseDefault(sheet, "Off", "off");
+    expect(calls.map((c) => c.path)).toEqual(
+      expect.arrayContaining([
+        "/v1/account/connections",
+        "/v1/account/agent-wallets",
+      ]),
+    );
   });
 
   it("says when the bot can't reach you and opens it again", async () => {
@@ -655,6 +659,9 @@ describe("Connections tab", () => {
     await startTelegram(sheet.getByText("Connect"));
     expect(await sheet.findByRole("button", { name: "Alerts" })).toBeVisible();
     expect(sheet.queryByText(line)).toBeNull();
+    await chooseDefault(sheet, "Approvals only", "approvals");
+    await chooseDefault(sheet, "Off", "off");
+    await chooseDefault(sheet, "All", "all");
   });
 
   it.each([
@@ -764,12 +771,10 @@ describe("Connections tab", () => {
       await sheet.findByRole("button", { name: /Notifications.*0 workflows/ }),
     ).toBeVisible();
     expect(sheet.getByText(/move wallet approvals/)).toBeVisible();
-    fireEvent.click(sheet.getByRole("button", { name: "Alerts" }));
-    fireEvent.click(await screen.findByText("All"));
+    await chooseDefault(sheet, "All", "all");
     expect(
-      await sheet.findByRole("button", { name: /Notifications.*1 workflow/ }),
+      await sheet.findByRole("button", { name: /Notifications.*2 workflows/ }),
     ).toBeVisible();
-    expect(writes().map((c) => c.path)).toEqual(["/v1/account/alerts"]);
   });
 
   it.each([

@@ -18,9 +18,21 @@ const LEVELS: { id: AomiAlertLevel; label: string; detail: string }[] = [
   { id: "off", label: "Off", detail: "Stop default bot alerts" },
 ];
 
+export function telegramButton(
+  link: ReturnType<typeof useAlerts>["link"],
+  label = "Connect",
+) {
+  if (!link) return;
+  return (
+    <a {...link} className={aomiButton({ size: "sm" })}>
+      {label}
+    </a>
+  );
+}
+
 export function AlertsRow(bot: ReturnType<typeof useAlerts>) {
-  const { alerts, link, connect, preview, lost, busy, error, setLevel } = bot;
-  if (!alerts || (!alerts.connected && !connect)) return null;
+  const { alerts, link, start, preview, lost, busy, error, setLevel } = bot;
+  if (!alerts || (!alerts.connected && !start)) return null;
   return (
     <div className="flex flex-col gap-2">
       {error && <Notice>{error}</Notice>}
@@ -46,7 +58,7 @@ export function AlertsRow(bot: ReturnType<typeof useAlerts>) {
                 onChange={(level) => void setLevel(level as AomiAlertLevel)}
               />
             ) : (
-              connect
+              telegramButton(start)
             )
           }
         />
@@ -54,11 +66,7 @@ export function AlertsRow(bot: ReturnType<typeof useAlerts>) {
           <ListRow
             title="Can’t reach you"
             description="Press Start in the Aomi bot"
-            trailing={
-              <a {...link} className={aomiButton({ size: "sm" })}>
-                Open Telegram
-              </a>
-            }
+            trailing={telegramButton(link, "Open Telegram")}
           />
         )}
       </ListGroup>

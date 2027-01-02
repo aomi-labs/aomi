@@ -18,6 +18,7 @@ import {
   SheetFootnote,
 } from "@/wallet/picker/sheet-parts";
 import { aiApp, mcpAddress } from "./ai-apps";
+import { telegramButton } from "./alerts-row";
 import { useAlerts } from "./use-alerts";
 import { StatusPill } from "@/ui/aomi/status-pill";
 import { ConnectionMark } from "./connection-mark";
@@ -91,8 +92,8 @@ export function ConnectAppSheet({
   bots?: AomiAccountConnection[];
 }) {
   const [app, setAgent] = useState<Agent | null>(null);
-  const { alerts, official, connect, preview } = useAlerts(bots);
-  const showOfficial = connect || alerts?.connected;
+  const { alerts, official, start, preview } = useAlerts(bots);
+  const showOfficial = start || alerts?.connected;
   const others = showOfficial ? bots.filter((bot) => bot !== official) : bots;
   const back = (
     <FootnoteLink onClick={() => setAgent(null)}>
@@ -180,7 +181,7 @@ export function ConnectAppSheet({
                             ? "Connected"
                             : "Get workflow alerts"
                         }
-                        trailing={connect}
+                        trailing={telegramButton(start)}
                       />
                     </ListGroup>
                   )}

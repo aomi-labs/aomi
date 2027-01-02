@@ -3,7 +3,6 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   AomiApiError,
-  type RunRequest,
   type ScheduledThreadView,
   type WorkflowRun,
 } from "@aomi-labs/client";
@@ -19,6 +18,7 @@ import {
   sentence,
   unreadableFor,
 } from "./model";
+import type { ReviewExpiry } from "./run-review";
 import { When } from "./when";
 
 /** The card, receipt and actions share the same evidence. The schedule keeps
@@ -26,7 +26,7 @@ import { When } from "./when";
 export function requestOf(
   run: WorkflowRun | undefined,
   tasks: ScheduledThreadView[] | undefined,
-  passed: boolean,
+  expiry: ReviewExpiry,
 ) {
   if (!run?.request) return;
   const { request } = run;
@@ -45,7 +45,7 @@ export function requestOf(
       ? last
       : undefined;
   const check = request.check_wallet || !!same?.check_wallet;
-  const lapsed = passed && !check;
+  const lapsed = expiry === "expired" && !check;
   const status = lapsed ? "expired" : run.status;
   const canRenew =
     !check && !newer && after?.matched !== false && request.can_renew;
@@ -57,7 +57,9 @@ export function requestOf(
     after,
     status,
     lapsed,
-    check_wallet: check,
+    // Local recovery changes the description, never the server’s actions.
+    serverCheck: check,
+    check_wallet: check || expiry === "check_wallet",
     recovery: check && !task?.retired && !newer ? task : undefined,
     waiting: pending && !lapsed,
     unsent: !check && (status === "expired" || status === "rejected"),
@@ -67,6 +69,8 @@ export function requestOf(
     dismiss: lapsed || (status === "expired" && !!request.next_request_at),
   };
 }
+
+type ReceiptRequest = NonNullable<ReturnType<typeof requestOf>>;
 
 const REFUSALS: Record<string, string> = {
   request_live: "This request is still closing. Try again in a few seconds.",
@@ -144,16 +148,13 @@ function LastReading({ task }: { task: ScheduledThreadView }) {
 }
 
 /** The request this one replaced beside this one, each at its own time. */
-function Change({
-  request: { previous, reading },
-  trade,
-}: {
-  request: RunRequest;
-  trade: string;
-}) {
+function changeTable(
+  previous: NonNullable<ReceiptRequest["previous"]>,
+  { reading, trade }: ReceiptRequest,
+) {
   const rows = [
-    ["Reading", previous!.observed, reading.observed],
-    ["Trade", plain(previous!.summary), trade],
+    ["Reading", previous.observed, reading.observed],
+    ["Trade", plain(previous.summary), trade],
   ].filter(([, was, is]) => was || is);
   if (!rows.length) return null;
   const cell = "py-2 pr-2 align-top [overflow-wrap:anywhere]";
@@ -162,7 +163,7 @@ function Change({
       <thead className="type-meta text-aomi-muted">
         <tr>
           <td className="w-16" />
-          <th className="pb-2 font-normal">{clockTime(previous!.at)}</th>
+          <th className="pb-2 font-normal">{clockTime(previous.at)}</th>
           <th className="pb-2 font-normal">{clockTime(reading.at)}</th>
         </tr>
       </thead>
@@ -188,7 +189,7 @@ export function RequestCard({
   fresh,
   open,
 }: {
-  request: NonNullable<ReturnType<typeof requestOf>>;
+  request: ReceiptRequest;
   /** The person just asked for it. */
   fresh: boolean;
   open: (id: string) => void;
@@ -233,7 +234,7 @@ export function RequestCard({
     detail = fresh
       ? "Review changes before approving."
       : `Replaces the ${clockTime(previous.at)} request.`;
-    body = <Change request={request} trade={trade} />;
+    body = changeTable(previous, request);
   } else if (newer) {
     return (
       <OpenCard select={() => open(newer.thread_id)}>

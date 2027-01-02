@@ -9,7 +9,6 @@ import {
   type AomiAlerts,
 } from "@aomi-labs/client";
 import { useAomiDisplayCache, useDisplayQuery } from "@aomi-labs/react";
-import { aomiButton } from "@/ui/aomi/button";
 import { useShellTransport } from "@/account/transport";
 import { useApprovalAuthority } from "@/commit/approval-authority";
 
@@ -99,17 +98,12 @@ export function useAlerts(bots?: AomiAccountConnection[]) {
           onClick: () => setAway(true),
         }
       : undefined;
-  const start = alerts && !alerts.connected && link;
-  const connect = bots && start && (
-    <a {...start} className={aomiButton({ size: "sm" })}>
-      Connect
-    </a>
-  );
+  const start = alerts?.connected ? undefined : link;
   return {
     alerts,
     official: bots?.find((bot) => bot.key === alerts?.connection_key),
     link,
-    connect,
+    start,
     preview: start && alerts ? approvesWhere(alerts) : undefined,
     lost,
     active: enabled && alerts.reachable,

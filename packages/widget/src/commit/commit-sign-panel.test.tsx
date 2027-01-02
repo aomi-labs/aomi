@@ -757,22 +757,12 @@ describe("CommitSignPanel · sequential batch", () => {
     })),
   };
 
-  async function openReview(
+  function openReview(
     views: CommitRefView[],
-    mode: "live" | "expired" | "legacy" | "standalone" = "expired",
+    onExpiry?: () => void,
+    expires_at = 1,
+    run = receipt,
   ) {
-    const live = mode === "live" || mode === "standalone";
-    const report = mode === "live" || mode === "expired";
-    const onExpiry = vi.fn();
-    const writes = vi.fn();
-    const reads = vi.fn();
-    if (live) {
-      vi.useFakeTimers();
-      onTestFinished(() => {
-        vi.useRealTimers();
-      });
-    }
-    const expires_at = live ? Math.floor(Date.now() / 1000) + 1 : 1;
     const transactions = views.map(({ commit_id, state }) => ({
       ...receipt.transactions![0]!,
       ref: commit_id,
@@ -780,6 +770,8 @@ describe("CommitSignPanel · sequential batch", () => {
       state,
       expires_at,
     }));
+    const reads = vi.fn();
+    const writes = vi.fn();
     vi.stubGlobal(
       "fetch",
       async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -793,25 +785,14 @@ describe("CommitSignPanel · sequential batch", () => {
         return Response.json(initial);
       },
     );
-    const run = live
-      ? {
-          ...receipt,
-          transactions,
-          source: "schedule" as const,
-          thread_id: views[0]!.thread_id,
-          parent_thread_id: null,
-        }
-      : { ...receipt, transactions };
-    await act(async () => {
-      render(
-        <RunReview
-          run={run}
-          close={vi.fn()}
-          onExpiry={report ? onExpiry : undefined}
-        />,
-      );
-    });
-    return { onExpiry, writes, reads };
+    render(
+      <RunReview
+        run={{ ...run, transactions }}
+        close={vi.fn()}
+        onExpiry={onExpiry}
+      />,
+    );
+    return { reads, writes };
   }
 
   function recover(record: Partial<CommitHandle["recoveryRecord"]>) {
@@ -821,10 +802,26 @@ describe("CommitSignPanel · sequential batch", () => {
     onTestFinished(() => storage.remove(key));
   }
 
+  async function beforeExpiry(initial: CommitRefView, onExpiry?: () => void) {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    await act(async () => {
+      openReview([initial], onExpiry, Math.floor(Date.now() / 1000) + 1, {
+        ...receipt,
+        source: "schedule",
+        thread_id: initial.thread_id,
+        parent_thread_id: null,
+      });
+    });
+  }
+
   const expire = () =>
     act(async () => {
       await vi.advanceTimersByTimeAsync(1000);
     });
+
   const button = (name: string | RegExp) =>
     screen.getByRole("button", { name });
   const noSend = () => {
@@ -840,15 +837,19 @@ describe("CommitSignPanel · sequential batch", () => {
   ])("keeps recovery across expiry and reopening %j", async (record) => {
     recover(record);
     const wallet = view({ broadcaster: "wallet" });
-    const live = await openReview([wallet], "live");
+    const live = vi.fn();
+    await beforeExpiry(wallet, live);
     const check = button("Check status");
     await expire();
     expect(check).toBeVisible();
-    expect(live.onExpiry).toHaveBeenLastCalledWith("check_wallet");
+    expect(live).toHaveBeenLastCalledWith("check_wallet");
     cleanup();
     vi.useRealTimers();
-    const { reads, writes, onExpiry } = await openReview([wallet]);
-    expect(onExpiry).toHaveBeenLastCalledWith("check_wallet");
+    const onExpiry = vi.fn();
+    const { reads, writes } = openReview([wallet], onExpiry);
+    await waitFor(() =>
+      expect(onExpiry).toHaveBeenLastCalledWith("check_wallet"),
+    );
     expect(onExpiry).not.toHaveBeenCalledWith("expired");
     expect(button("Reject")).toBeDisabled();
     reads.mockClear();
@@ -862,24 +863,22 @@ describe("CommitSignPanel · sequential batch", () => {
     "removes approval at expiry (%s)",
     async (scenario) => {
       if (scenario === "request ID only") recover({});
-      const report = scenario !== "no callback";
-      const { onExpiry } = await openReview(
-        [parked()],
-        report ? "live" : "standalone",
-      );
+      const onExpiry = scenario === "no callback" ? undefined : vi.fn();
+      await beforeExpiry(parked(), onExpiry);
       expect(button(/Approve transaction/)).toBeEnabled();
       await expire();
       noSend();
-      if (report) expect(onExpiry).toHaveBeenLastCalledWith("expired");
+      if (onExpiry) expect(onExpiry).toHaveBeenLastCalledWith("expired");
       else expect(screen.getByText("Request expired.")).toBeVisible();
     },
   );
 
   it("waits for the commit before declaring expiry", async () => {
+    const onExpiry = vi.fn();
     const get = vi
       .spyOn(AomiCommits.prototype, "get")
       .mockReturnValueOnce(new Promise(() => {}));
-    const { onExpiry } = await openReview([view()], "live");
+    await beforeExpiry(view(), onExpiry);
     await expire();
     expect(get).toHaveBeenCalled();
     expect(onExpiry).not.toHaveBeenCalledWith("expired");
@@ -889,7 +888,8 @@ describe("CommitSignPanel · sequential batch", () => {
     ["wallet attempt", view({ wallet_attempt: pendingAttempt })],
     ["approval", approved],
   ] as const)("keeps the review after %s across expiry", async (_, initial) => {
-    const { onExpiry } = await openReview([initial], "live");
+    const onExpiry = vi.fn();
+    await beforeExpiry(initial, onExpiry);
     const panel = screen.getByRole("region", { name: "Transaction request" });
     await expire();
     expect(panel).toBeVisible();
@@ -902,7 +902,7 @@ describe("CommitSignPanel · sequential batch", () => {
   it.each([false, true])(
     "keeps only Reject for a locally expired legacy run (parked %s)",
     async (auto) => {
-      const { writes } = await openReview([auto ? parked() : view()], "legacy");
+      const { writes } = openReview([auto ? parked() : view()]);
       const reject = await screen.findByRole("button", { name: "Reject" });
       expect(
         screen.queryByRole("button", { name: /Approve|Send|Check status/ }),
@@ -919,7 +919,7 @@ describe("CommitSignPanel · sequential batch", () => {
   );
 
   it("does not grant legacy rejection to a session without approval rights", async () => {
-    await openReview([parked({ can_approve: false })], "legacy");
+    openReview([parked({ can_approve: false })]);
     await screen.findByText("Request expired.");
     expect(screen.queryByRole("button", { name: "Reject" })).toBeNull();
   });
@@ -937,16 +937,19 @@ describe("CommitSignPanel · sequential batch", () => {
           wallet_attempt: id === asked ? pendingAttempt : null,
         });
       });
-      const { onExpiry } = await openReview(views);
-      expect(button("Check status")).toBeEnabled();
+      const onExpiry = vi.fn();
+      openReview(views, onExpiry);
+      expect(
+        await screen.findByRole("button", { name: "Check status" }),
+      ).toBeEnabled();
       expect(
         screen.getByRole("heading", { name: /Wallet status/ }),
       ).toBeVisible();
       expect(screen.getByText("Add 144 USDC margin")).toBeVisible();
-      expect(screen.getByText("Add 120 USDC margin")).toBeVisible();
-      expect(screen.getByText("Request expired.")).toBeVisible();
-      expect(button("Reject")).toBeDisabled();
-      noSend();
+      expect(await screen.findByText("Add 120 USDC margin")).toBeVisible();
+      expect(await screen.findByText("Request expired.")).toBeVisible();
+      expect(screen.queryByRole("button", { name: SEND })).toBeNull();
+      expect(screen.getByRole("button", { name: "Reject" })).toBeDisabled();
       expect(onExpiry).toHaveBeenLastCalledWith("check_wallet");
     },
   );

@@ -43,7 +43,7 @@ import { connectionsQuery } from "@/account/account-queries";
 import { ExpandableRow } from "@/account/account-management/expandable-row";
 import { withAgent } from "@/account/account-management/labels";
 import { NotificationLink } from "../notifications";
-import { AlertsRow } from "./alerts-row";
+import { AlertsRow, telegramButton } from "./alerts-row";
 import { useAlerts } from "./use-alerts";
 import { ConnectAppSheet } from "./connect-app-sheet";
 import { ConnectionMark } from "./connection-mark";
@@ -192,7 +192,8 @@ export function ConnectionsSettings({
   const bots = rows.filter((row) => row.kind === "telegram");
 
   const bot = useAlerts(bots);
-  const { alerts, official, connect, lost, preview } = bot;
+  const { alerts, official, lost, preview } = bot;
+  const connect = telegramButton(bot.start);
   if (official)
     bots.sort((a, b) => Number(b === official) - Number(a === official));
   const { refetch } = query;

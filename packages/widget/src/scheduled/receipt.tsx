@@ -324,12 +324,7 @@ export function Receipt({
   const review =
     !run?.test && !!run?.transactions?.length && run.permission !== "read";
   const pending = review && runNeedsDecision(run);
-  const request = requestOf(run, tasks, pending && expiry === "expired");
-  // Local recovery changes the description, never the server's actions.
-  const display =
-    pending && request && expiry === "check_wallet"
-      ? { ...request, check_wallet: true }
-      : request;
+  const request = requestOf(run, tasks, pending ? expiry : undefined);
   const waiting = pending && !request?.lapsed;
   const recovery = request?.recovery;
   const stopped = run?.status === "failed" || run?.status === "interrupted";
@@ -359,9 +354,9 @@ export function Receipt({
       <RunTime run={run} unsent={request?.unsent} />
     </>
   );
-  const card = display && (
+  const card = request && (
     <RequestCard
-      request={display}
+      request={request}
       fresh={fresh}
       open={(id) => open("runs", id)}
     />
@@ -376,11 +371,11 @@ export function Receipt({
           <span className="flex flex-wrap items-center gap-x-2">
             <State
               {...runState({
-                status: display?.status ?? run.status,
-                request: display,
+                status: request?.status ?? run.status,
+                request,
               })}
             />
-            {waiting && !display?.check_wallet ? (
+            {waiting && !request?.check_wallet ? (
               <ReviewCaption run={run} />
             ) : canBrowse ? (
               <button
@@ -502,9 +497,9 @@ export function Receipt({
               <RunReview
                 run={run}
                 close={close}
-                checkWallet={request?.check_wallet}
+                checkWallet={request?.serverCheck}
                 onExpiry={
-                  request && !request.check_wallet ? setExpiry : undefined
+                  request && !request.serverCheck ? setExpiry : undefined
                 }
               />
             </Suspense>
