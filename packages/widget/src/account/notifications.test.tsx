@@ -108,14 +108,11 @@ it("distinguishes channels with identical names by handle", async () => {
   selected("desk_bot", "Off");
 });
 it("ignores an older PATCH snapshot that arrives after another channel saved", async () => {
-  let finish!: (r: Response) => void;
+  const first = Promise.withResolvers<void>();
   const { subscriptions, read, writes } = setup(async (change) => {
     subscriptions.push(change);
     const snapshot = read();
-    if (writes.length === 1)
-      await new Promise<Response>((resolve) => {
-        finish = resolve;
-      });
+    if (writes.length === 1) await first.promise;
     return snapshot;
   });
   render(<Notifications />);
@@ -123,7 +120,7 @@ it("ignores an older PATCH snapshot that arrives after another channel saved", a
   fireEvent.click(choice("watch_bot", "Off"));
   fireEvent.click(choice("desk_bot", "All"));
   await waitFor(() => selected("desk_bot", "All"));
-  await act(async () => finish(read()));
+  await act(async () => first.resolve());
   await waitFor(() => expect(choice("watch_bot", "Off")).toBeEnabled());
   selected("desk_bot", "All");
   selected("watch_bot", "Off");

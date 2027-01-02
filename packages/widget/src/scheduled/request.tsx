@@ -3,7 +3,6 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   AomiApiError,
-  type RunRequest,
   type ScheduledThreadView,
   type WorkflowRun,
 } from "@aomi-labs/client";
@@ -142,17 +141,16 @@ function LastReading({ task }: { task: ScheduledThreadView }) {
   );
 }
 
+type Request = NonNullable<ReturnType<typeof requestOf>>;
+
 /** The request this one replaced beside this one, each at its own time. */
-function Change({
-  request: { previous, reading },
-  trade,
-}: {
-  request: RunRequest;
-  trade: string;
-}) {
+function changes(
+  previous: NonNullable<Request["previous"]>,
+  { reading, trade }: Request,
+) {
   const rows = [
-    ["Reading", previous!.observed, reading.observed],
-    ["Trade", plain(previous!.summary), trade],
+    ["Reading", previous.observed, reading.observed],
+    ["Trade", plain(previous.summary), trade],
   ].filter(([, was, is]) => was || is);
   if (!rows.length) return null;
   const cell = "py-2 pr-2 align-top [overflow-wrap:anywhere]";
@@ -161,7 +159,7 @@ function Change({
       <thead className="type-meta text-aomi-muted">
         <tr>
           <td className="w-16" />
-          <th className="pb-2 font-normal">{clockTime(previous!.at)}</th>
+          <th className="pb-2 font-normal">{clockTime(previous.at)}</th>
           <th className="pb-2 font-normal">{clockTime(reading.at)}</th>
         </tr>
       </thead>
@@ -187,7 +185,7 @@ export function RequestCard({
   fresh,
   open,
 }: {
-  request: NonNullable<ReturnType<typeof requestOf>>;
+  request: Request;
   /** The person just asked for it. */
   fresh: boolean;
   open: (id: string) => void;
@@ -232,7 +230,7 @@ export function RequestCard({
     detail = fresh
       ? "Review changes before approving."
       : `Replaces the ${clockTime(previous.at)} request.`;
-    body = <Change request={request} trade={trade} />;
+    body = changes(previous, request);
   } else if (newer) {
     return (
       <OpenCard select={() => open(newer.thread_id)}>

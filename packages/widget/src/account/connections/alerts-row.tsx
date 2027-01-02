@@ -1,6 +1,6 @@
 "use client";
 
-import type { AomiAlertLevel } from "@aomi-labs/client";
+import type { AomiAccountConnection, AomiAlertLevel } from "@aomi-labs/client";
 import { aomiButton } from "@/ui/aomi/button";
 import { Fact } from "@/ui/aomi/fact";
 import { ListGroup, ListRow } from "@/ui/aomi/list-group";
@@ -18,18 +18,15 @@ const LEVELS: { id: AomiAlertLevel; label: string; detail: string }[] = [
   { id: "off", label: "Off", detail: "Stop default bot alerts" },
 ];
 
-/** Telegram › Alerts: the official default and its approval effect. */
-export function AlertsRow({
-  alerts,
-  busy,
-  error,
-  setLevel,
-  link,
-  lost,
-  preview,
-}: ReturnType<typeof useAlerts>) {
-  if (!alerts || (!alerts.connected && !link)) return null;
-  return (
+export function useOfficialBot(bots: AomiAccountConnection[]) {
+  const { alerts, link, preview, lost, busy, error, setLevel } = useAlerts();
+  const official = bots.find((bot) => bot.key === alerts?.connection_key);
+  const connect = !alerts?.connected && link && (
+    <a {...link} className={aomiButton({ size: "sm" })}>
+      Connect
+    </a>
+  );
+  const defaults = alerts && (alerts.connected || connect) && (
     <div className="flex flex-col gap-2">
       {error && <Notice>{error}</Notice>}
       <ListGroup>
@@ -54,9 +51,7 @@ export function AlertsRow({
                 onChange={(level) => void setLevel(level as AomiAlertLevel)}
               />
             ) : (
-              <a {...link} className={aomiButton({ size: "sm" })}>
-                Connect
-              </a>
+              connect
             )
           }
         />
@@ -75,6 +70,7 @@ export function AlertsRow({
       {preview && <p className="type-meta text-aomi-muted">{preview}</p>}
     </div>
   );
+  return { alerts, official, connect, lost, preview, defaults };
 }
 
 /** Review schedule's line for where its alerts go. */

@@ -74,13 +74,16 @@ export function reviewState(
     : "syncing";
 }
 
+const awaitsDecision = ({ state }: { state: string }) =>
+  state === "needs_signature" || state === "awaiting_approval";
+
 // Older runs have no schedule dismissal endpoint. Reject only the displayed
 // commit version, without mounting a panel that can prompt for a signature.
 function LegacyReject({ handle }: { handle: CommitHandle }) {
   const { busy, error, run } = useApprovalStep();
   const { view } = handle;
   if (
-    (view.state !== "needs_signature" && view.state !== "awaiting_approval") ||
+    !awaitsDecision(view) ||
     (view.signing_mode === "auto" && !view.can_approve)
   )
     return null;
@@ -175,9 +178,7 @@ function Batch({
     if (moved !== undefined) report.current(moved);
   }, [moved]);
   // A wallet that was already asked keeps its review: its answer still counts.
-  const waiting = requests.every(
-    (tx) => tx.state === "needs_signature" || tx.state === "awaiting_approval",
-  );
+  const waiting = requests.every(awaitsDecision);
   const members = handle?.members;
   const recovering = members?.some(walletAsked);
   const asked = members?.some((member) => {
@@ -185,9 +186,7 @@ function Batch({
     return (
       submissionPhase ||
       view.approval?.state === "approved" ||
-      (view.state !== "needs_signature" &&
-        view.state !== "awaiting_approval" &&
-        view.state !== "expired")
+      (!awaitsDecision(view) && view.state !== "expired")
     );
   });
   const passed = usePassed(Math.min(...requests.map((tx) => tx.expires_at)));
@@ -289,7 +288,8 @@ export function RunReview({
   // Only the settled commits themselves say whether anything moved.
   const [moved, setMoved] = useState<Record<string, boolean>>({});
   const [expiries, setExpiries] = useState<Record<string, ReviewExpiry>>({});
-  const values = [...batches.keys()].map((key) => expiries[key]);
+  const keys = [...batches.keys()];
+  const values = keys.map((key) => expiries[key]);
   // One unreported attempt matters. Only a fully unanswered run can lapse.
   const expiry = values.includes("check_wallet")
     ? "check_wallet"
@@ -304,7 +304,7 @@ export function RunReview({
         <Statement>
           {sentence(runResult(run) ?? "Transaction failed")}
           {!checkWallet &&
-            [...batches.keys()].every((key) => moved[key] === false) &&
+            keys.every((key) => moved[key] === false) &&
             " No tokens moved."}
         </Statement>
       )}

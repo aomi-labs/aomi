@@ -694,11 +694,12 @@ const script = {
 function openWorkflows(
   item: Record<string, unknown> = workflow,
   tasks: unknown[] = [],
+  runs: unknown[] = [],
 ) {
   aomi.workflows.schedules.list.mockResolvedValue(tasks);
   aomi.workflows.list.mockResolvedValue({
     workflows: [item],
-    runs: [],
+    runs,
   });
   render(
     <ScheduledProvider viewer="alice">
@@ -2277,30 +2278,19 @@ function showRuns({
       ...request,
     },
   };
-  aomi.workflows.list.mockResolvedValue({
-    workflows: [workflow],
-    runs: [receipt],
-  });
   aomi.workflows.runs.get.mockImplementation(async (id: string) =>
     id === receipt.thread_id ? receipt : null,
   );
   aomi.workflows.schedules.runs.mockResolvedValue([receipt]);
-  aomi.workflows.schedules.list.mockResolvedValue([
-    {
-      ...guard,
-      last_checked_at: unix(-1),
-      last_reading_at: unix(-1),
-      unreadable_since: null,
-      last_run: receipt,
-      ...task,
-    },
-  ]);
-  render(
-    <ScheduledProvider viewer="alice">
-      <Nav />
-    </ScheduledProvider>,
-  );
-  fireEvent.click(screen.getByText(/^Tasks/));
+  const schedule = {
+    ...guard,
+    last_checked_at: unix(-1),
+    last_reading_at: unix(-1),
+    unreadable_since: null,
+    last_run: receipt,
+    ...task,
+  };
+  openWorkflows(workflow, [schedule], [receipt]);
   fireEvent.click(screen.getByText("Runs"));
   return receipt;
 }

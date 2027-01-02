@@ -18,7 +18,7 @@ import {
   SheetFootnote,
 } from "@/wallet/picker/sheet-parts";
 import { aiApp, mcpAddress } from "./ai-apps";
-import { useAlerts } from "./use-alerts";
+import { useOfficialBot } from "./alerts-row";
 import { StatusPill } from "@/ui/aomi/status-pill";
 import { ConnectionMark } from "./connection-mark";
 import { CopyButton } from "@/ui/aomi/copy-button";
@@ -91,12 +91,9 @@ export function ConnectAppSheet({
   bots?: AomiAccountConnection[];
 }) {
   const [app, setAgent] = useState<Agent | null>(null);
-  const { alerts, link, preview } = useAlerts();
-  const official = bots.find((bot) => bot.key === alerts?.connection_key);
-  const start = !alerts?.connected && link;
-  const others = bots.filter(
-    (bot) => bot !== official || !(start || alerts?.connected),
-  );
+  const { alerts, official, connect, preview } = useOfficialBot(bots);
+  const showOfficial = connect || alerts?.connected;
+  const others = showOfficial ? bots.filter((bot) => bot !== official) : bots;
   const back = (
     <FootnoteLink onClick={() => setAgent(null)}>
       Choose another app
@@ -169,7 +166,7 @@ export function ConnectAppSheet({
                 "Chat with bots, manage workflows and review approvals.",
               body: (
                 <>
-                  {(start || alerts?.connected) && (
+                  {showOfficial && (
                     <ListGroup>
                       <ListRow
                         title={
@@ -183,16 +180,7 @@ export function ConnectAppSheet({
                             ? "Connected"
                             : "Get workflow alerts"
                         }
-                        trailing={
-                          start && (
-                            <a
-                              {...start}
-                              className={aomiButton({ size: "sm" })}
-                            >
-                              Connect
-                            </a>
-                          )
-                        }
+                        trailing={connect}
                       />
                     </ListGroup>
                   )}

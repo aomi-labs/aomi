@@ -24,7 +24,7 @@ import type {
 } from "@aomi-labs/client";
 import { AomiSheet, SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
 import { StatusPill } from "@/ui/aomi/status-pill";
-import { AomiButton, aomiButton } from "@/ui/aomi/button";
+import { AomiButton } from "@/ui/aomi/button";
 import { ModalTools } from "@/ui/aomi/modal-shell";
 import { useConfirmDialog } from "@/ui/aomi/confirm-dialog";
 import { ListGroup, listGroupClass } from "@/ui/aomi/list-group";
@@ -43,8 +43,7 @@ import { connectionsQuery } from "@/account/account-queries";
 import { ExpandableRow } from "@/account/account-management/expandable-row";
 import { withAgent } from "@/account/account-management/labels";
 import { NotificationLink } from "../notifications";
-import { AlertsRow } from "./alerts-row";
-import { useAlerts } from "./use-alerts";
+import { useOfficialBot } from "./alerts-row";
 import { ConnectAppSheet } from "./connect-app-sheet";
 import { ConnectionMark } from "./connection-mark";
 import { ago, formatDate, plural } from "@/lib/format";
@@ -180,8 +179,6 @@ export function ConnectionsSettings({
 }) {
   const aomi = useShellAomi();
   const query = useDisplayQuery(connectionsQuery(aomi));
-  const telegramAlerts = useAlerts();
-  const { alerts } = telegramAlerts;
   const { confirm, dialog } = useConfirmDialog();
   const { rename, dialog: renameDialog } = useRenameDialog();
   const [adding, setAdding] = useState(false);
@@ -193,7 +190,8 @@ export function ConnectionsSettings({
   const rows = query.data?.connections ?? [];
   const bots = rows.filter((row) => row.kind === "telegram");
 
-  const official = bots.find((row) => row.key === alerts?.connection_key);
+  const { alerts, official, connect, lost, preview, defaults } =
+    useOfficialBot(bots);
   if (official)
     bots.sort((a, b) => Number(b === official) - Number(a === official));
   const { refetch } = query;
@@ -309,27 +307,22 @@ export function ConnectionsSettings({
   };
   const managed = rows.find((row) => row.key === managing);
 
-  const alertsRow = <AlertsRow {...telegramAlerts} />;
-  const notificationLink = (key: string, legacy: ReactNode) =>
-    onNotifications ? (
-      <NotificationLink
-        channel={key}
-        legacy={legacy}
-        onOpen={() => {
-          setManaging(null);
-          setTelegramSheet(false);
-          onNotifications(key);
-        }}
-      />
-    ) : (
-      legacy
-    );
-  const badge = <StatusPill tone="accent">Official</StatusPill>;
-  const connect = !alerts?.connected && telegramAlerts.link && (
-    <a {...telegramAlerts.link} className={aomiButton({ size: "sm" })}>
-      Connect
-    </a>
+  const botSettings = (key?: string | null) => (
+    <>
+      {onNotifications && key && (
+        <NotificationLink
+          channel={key}
+          onOpen={() => {
+            setManaging(null);
+            setTelegramSheet(false);
+            onNotifications(key);
+          }}
+        />
+      )}
+      {key === alerts?.connection_key && defaults}
+    </>
   );
+  const badge = <StatusPill tone="accent">Official</StatusPill>;
 
   // A gutter in front so marks line up with Telegram's chevron.
   const connectionRow = (row: AomiAccountConnection, nested = false) => (
@@ -353,14 +346,10 @@ export function ConnectionsSettings({
             {row === official && badge}
           </span>
           <span className="type-meta text-aomi-muted truncate">
-            {row === official && telegramAlerts.lost
-              ? "Can’t reach you"
-              : description(row)}
+            {row === official && lost ? "Can’t reach you" : description(row)}
           </span>
-          {row === official && telegramAlerts.preview && (
-            <span className="type-meta text-aomi-muted">
-              {telegramAlerts.preview}
-            </span>
+          {row === official && preview && (
+            <span className="type-meta text-aomi-muted">{preview}</span>
           )}
         </span>
       </div>
@@ -394,7 +383,7 @@ export function ConnectionsSettings({
         <div className="min-w-0 flex-1">
           <div className="type-row flex items-center gap-1.5">Aomi {badge}</div>
           <div className="type-meta text-aomi-muted">
-            {telegramAlerts.preview ?? "Chat, approvals and workflow alerts"}
+            {preview ?? "Chat, approvals and workflow alerts"}
           </div>
         </div>
         {connect}
@@ -414,7 +403,7 @@ export function ConnectionsSettings({
           telegramInstant
             ? `Instant on ${plural(telegramInstant, "wallet")}`
             : null,
-          !official && telegramAlerts.lost ? "alerts can’t reach you" : null,
+          !official && lost ? "alerts can’t reach you" : null,
         ]
           .filter(Boolean)
           .join(" · ")}
@@ -497,11 +486,8 @@ export function ConnectionsSettings({
           user={telegramUser ?? null}
           bots={bots}
           alerts={
-            !alerts?.connection_key
-              ? alertsRow
-              : missing
-                ? notificationLink(alerts.connection_key, alertsRow)
-                : null
+            (!alerts?.connection_key || missing) &&
+            botSettings(alerts?.connection_key)
           }
           onClose={() => setTelegramSheet(false)}
           onBot={(row) => {
@@ -519,14 +505,7 @@ export function ConnectionsSettings({
         {managed ? (
           <ConnectionManage
             connection={managed}
-            alerts={
-              managed.kind === "telegram"
-                ? notificationLink(
-                    managed.key,
-                    managed === official ? alertsRow : null,
-                  )
-                : null
-            }
+            alerts={managed.kind === "telegram" && botSettings(managed.key)}
             description={sheetDescription(managed)}
             onClose={() => setManaging(null)}
             onRename={
