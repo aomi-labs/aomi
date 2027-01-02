@@ -385,7 +385,7 @@ export function Launch({
                 {permissionLabel(review.automatic_signer ? "automatic" : "ask")}
               </Fact>
             )}
-            <TellsYou />
+            <TellsYou workflowId={workflow.id} />
           </Facts>
           {review.automatic_signer && (
             <p className="type-row flex gap-2">

@@ -311,8 +311,8 @@ async function serve(
   ctx: PortalContext,
 ): Promise<Response> {
   if (need === "public") return toBackend(row, request, { kind: "none" }, ctx);
-  // The one Aomi MCP (and its per-agent paths): discovery, the public tools and
-  // the cap tools on `/` need no token; every tool called with a token, on both
+  // The one Aomi MCP (and its per-agent paths): the public tools and the cap
+  // tools on `/` need no token; every tool called with a token, on both
   // general and per-agent MCP, checks its own scope on the ladder.
   const isMcp = row.to === "mcp";
   const call = isMcp ? await readMcpCall(request) : null;
@@ -322,7 +322,12 @@ async function serve(
     const response = await proxy(request, target(serviceOrigin(ctx, "agent"), "/v1/mcp", ""), {
       fetchImpl: ctx.fetchImpl, headers: AGENT_API_HEADERS,
     });
-    return call?.method === "tools/list" ? describeToolAuth(response) : response;
+    // api-server refuses a cap tool called without a cap; only the edge knows the public resource to sign in to.
+    if (response.status === 401) {
+      void response.body?.cancel();
+      throw new PrincipalError(401, "invalid_token");
+    }
+    return response;
   }
   if (isMcp && "resource" in need) need = { ...need, scopes: callScopes(call) };
   const started = Date.now();

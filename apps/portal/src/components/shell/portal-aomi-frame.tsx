@@ -53,6 +53,7 @@ const SETTINGS_TABS: readonly SettingsTab[] = [
   "general",
   "account",
   "connections",
+  "notifications",
   "policies",
   "policy",
   "usage",
@@ -530,6 +531,7 @@ export function PortalAomiFrame() {
           {settingsTab && settingsAllowed ? (
             <OverlayPortal>
               <SettingsModal
+                buildChannelsUrl={import.meta.env.BUILD_CHANNELS_URL}
                 tab={settingsTab}
                 onTabChange={showTab}
                 initialTopUp={initialTopUp}

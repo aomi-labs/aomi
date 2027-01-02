@@ -176,10 +176,11 @@ The public MCP resource is `https://mcp.aomi.dev/`. Each of `aomi:read`,
 `https://mcp.aomi.dev/<publisher>/<name>` with the same scopes. A deployment
 without an MCP host serves them at `https://<portal>/v1/mcp` and
 `https://<portal>/v1/mcp/<publisher>/<name>`.
-The retired `/v1/agents/<agent>/mcp`, `/api/mcp` and `/api/mcp/direct` paths are not aliases. On the public MCP, discovery (`initialize`, `tools/list`), the public
+The retired `/v1/agents/<agent>/mcp`, `/api/mcp` and `/api/mcp/direct` paths are not aliases. On the public MCP, the public
 tools (`aomi_search`, `run_code`) and the cap tools (`aomi_read`,
-`aomi_retrieve` with a Build `cap` argument) need no token; an agent-locked MCP needs a
-token for every call, including discovery. Other tools use Better Auth OAuth with
+`aomi_retrieve` with a Build `cap` argument) need no token. Connecting (`initialize`,
+`server/discover`, `tools/list`) needs one, and an agent-locked MCP needs one
+for every call. Other tools use Better Auth OAuth with
 PKCE and an exact resource audience, and a token without the tool's scope gets
 an `insufficient_scope` challenge naming it.
 

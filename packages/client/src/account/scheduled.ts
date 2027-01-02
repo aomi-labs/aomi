@@ -5,6 +5,9 @@ import type { components } from "../generated/backend";
 
 type Backend = components["schemas"];
 
+export type AomiNotifications = Backend["Notifications"];
+export type AomiNotificationChannel = Backend["NotificationChannel"];
+export type AomiSubscription = Backend["Subscription"];
 export type ScheduleSaved = Backend["ScheduleSaved"];
 export type RunRequest = Backend["RunRequest"];
 

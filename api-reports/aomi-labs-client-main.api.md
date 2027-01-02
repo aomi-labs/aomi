@@ -371,6 +371,7 @@ export class AccountTransport extends AccountGraphTransport {
     readonly credits: AccountCreditsTransport;
     readonly keys: AccountKeysTransport;
     readonly link: AccountLinkTransport;
+    readonly notifications: AccountNotificationsTransport;
     readonly policy: AccountPolicyTransport;
     readonly wallets: AccountWalletsTransport;
 }
@@ -791,7 +792,7 @@ export type AomiAccountStatement = {
 };
 
 // @public
-export type AomiAccountWallet = components["schemas"]["AccountWallet"];
+export type AomiAccountWallet = components$1["schemas"]["AccountWallet"];
 
 // @public
 export type AomiAccountWalletKind = AomiAccountWallet["kind"];
@@ -809,7 +810,7 @@ export class AomiAccountWallets extends AccountWalletsTransport {
 }
 
 // @public
-export type AomiActiveWallet = components["schemas"]["ActiveWallet"];
+export type AomiActiveWallet = components$1["schemas"]["ActiveWallet"];
 
 // @public (undocumented)
 export class AomiAgent {
@@ -961,6 +962,7 @@ export type AomiAlertLevel = "all" | "approvals" | "off";
 export type AomiAlerts = {
     available: boolean;
     bot_username: string | null;
+    connection_key?: string | null;
     connected: boolean;
     reachable: boolean;
     level: AomiAlertLevel;
@@ -1455,6 +1457,12 @@ export interface AomiIngestSecretsResponse {
 export interface AomiListSecretsResponse {
     names?: string[];
 }
+
+// @public (undocumented)
+export type AomiNotificationChannel = Backend["NotificationChannel"];
+
+// @public (undocumented)
+export type AomiNotifications = Backend["Notifications"];
 
 // @public (undocumented)
 export class AomiOAuthError extends AomiError {
@@ -2232,6 +2240,9 @@ export interface AomiSimulateResponse {
     result: SimReport;
 }
 
+// @public (undocumented)
+export type AomiSubscription = Backend["Subscription"];
+
 // @public
 export type AomiThreadWallet = {
     active_wallet: AomiActiveWallet;
@@ -2628,16 +2639,16 @@ export class Build {
     get digest(): string;
     // (undocumented)
     get effects(): {
-        balances: components["schemas"]["PipelineBalanceChange"][];
-        approvals: components["schemas"]["PipelineApprovalChange"][];
+        balances: components$1["schemas"]["PipelineBalanceChange"][];
+        approvals: components$1["schemas"]["PipelineApprovalChange"][];
     } | null | undefined;
     // (undocumented)
     get expiresAt(): number | null | undefined;
     exportHandle(): BuildHandle;
     // (undocumented)
     get fees(): {
-        fees: components["schemas"]["PipelineFeeEstimate"][];
-        gas: components["schemas"]["PipelineGasEstimate"] | null;
+        fees: components$1["schemas"]["PipelineFeeEstimate"][];
+        gas: components$1["schemas"]["PipelineGasEstimate"] | null;
     } | null | undefined;
     // (undocumented)
     get id(): BuildId;
@@ -2646,7 +2657,7 @@ export class Build {
     // (undocumented)
     get policy(): {
         guard?: {
-            mode: components["schemas"]["TransactionSafetyMode"];
+            mode: components$1["schemas"]["TransactionSafetyMode"];
             eligibility: "eligible" | "blocked" | "waiting" | "unavailable";
             reason_code: string;
         };
@@ -3106,19 +3117,19 @@ export type CommitState = CommitView["state"];
 export type CommitSubmissionPhase = "preparing" | "switching_chain" | "awaiting_wallet" | "one_by_one" | "submitting";
 
 // @public (undocumented)
-export type CommitTransport = components["schemas"]["CommitTransport"];
+export type CommitTransport = components$1["schemas"]["CommitTransport"];
 
 // @public (undocumented)
-export type CommitView = components["schemas"]["CommitView"];
+export type CommitView = components$1["schemas"]["CommitView"];
 
 // @public (undocumented)
-export type CommitWalletAttemptOutcome = components["schemas"]["CommitWalletAttemptOutcome"];
+export type CommitWalletAttemptOutcome = components$1["schemas"]["CommitWalletAttemptOutcome"];
 
 // @public (undocumented)
-export type CommitWalletAttemptRequest = components["schemas"]["CommitWalletAttemptRequest"];
+export type CommitWalletAttemptRequest = components$1["schemas"]["CommitWalletAttemptRequest"];
 
 // @public (undocumented)
-export type CommitWalletAttemptView = components["schemas"]["CommitWalletAttemptView"];
+export type CommitWalletAttemptView = components$1["schemas"]["CommitWalletAttemptView"];
 
 // @public
 export function conciseSkillDescription(description: string): string;
@@ -3237,10 +3248,10 @@ export function createSiwsAccountAuthAdapter(input: {
 export function credentialLine(input: AomiPackageCredential): string;
 
 // @public (undocumented)
-export type CreditBalance = components["schemas"]["CreditBalance"];
+export type CreditBalance = components$1["schemas"]["CreditBalance"];
 
 // @public (undocumented)
-export type CreditLedger = components["schemas"]["CreditLedger"];
+export type CreditLedger = components$1["schemas"]["CreditLedger"];
 
 // @public (undocumented)
 export type CreditLedgerEntry = CreditLedger["entries"][number];
@@ -3452,7 +3463,7 @@ export function extractBatchTransactionHashes(batchResult: unknown): string[];
 export function extractCapabilityHints(text: string): CapabilityHint[];
 
 // @public
-export type FreshPortfolioPosition = Backend["FreshPosition"];
+export type FreshPortfolioPosition = Backend_2["FreshPosition"];
 
 // @public
 export function fromBaseUnits(amount: string, decimals: number): string;
@@ -4071,16 +4082,16 @@ export function policyKey(rule: Pick<AomiPolicy, "asset" | "to">): string;
 export function policyOnChain(policies: Held, id: string, provider?: string): AomiPolicyOnChain | null;
 
 // @public
-export type PortfolioBacking = Backend["Backing"];
+export type PortfolioBacking = Backend_2["Backing"];
 
 // @public
-export type PortfolioChain = Backend["ChainView"];
+export type PortfolioChain = Backend_2["ChainView"];
 
 // @public
-export type PortfolioCoverage = Backend["Coverage"];
+export type PortfolioCoverage = Backend_2["Coverage"];
 
 // @public
-export type PortfolioDetails = Omit<Backend["Details"], "yield"> & {
+export type PortfolioDetails = Omit<Backend_2["Details"], "yield"> & {
     yield?: PortfolioYield | null;
 };
 
@@ -4094,10 +4105,10 @@ export type PortfolioDetailsQuery = {
 export const portfolioFresh: (response: PortfolioResponse) => boolean;
 
 // @public
-export type PortfolioHealth = Backend["Health"];
+export type PortfolioHealth = Backend_2["Health"];
 
 // @public (undocumented)
-export type PortfolioInventory = Backend["PortfolioInventory"];
+export type PortfolioInventory = Backend_2["PortfolioInventory"];
 
 // @public (undocumented)
 export type PortfolioInventoryQuery = {
@@ -4113,22 +4124,22 @@ export type PortfolioInventoryQuery = {
 export type PortfolioKind = "receipt" | "vault" | "pool-share" | "concentrated" | "lending" | "staked" | "claim" | "perp" | "contingent";
 
 // @public
-export type PortfolioLeg = Backend["LegView"];
+export type PortfolioLeg = Backend_2["LegView"];
 
 // @public
-export type PortfolioPackage = Backend["PackageView"];
+export type PortfolioPackage = Backend_2["PackageView"];
 
 // @public
-export type PortfolioPackageCoverage = Backend["PackageCoverage"];
+export type PortfolioPackageCoverage = Backend_2["PackageCoverage"];
 
 // @public
-export type PortfolioPerp = Backend["Perp"];
+export type PortfolioPerp = Backend_2["Perp"];
 
 // @public
-export type PortfolioPosition = Backend["PositionView"];
+export type PortfolioPosition = Backend_2["PositionView"];
 
 // @public
-export type PortfolioPrice = Backend["PriceView"];
+export type PortfolioPrice = Backend_2["PriceView"];
 
 // @public
 export type PortfolioQuery = {
@@ -4139,34 +4150,34 @@ export type PortfolioQuery = {
 };
 
 // @public
-export type PortfolioRange = Backend["Range"];
+export type PortfolioRange = Backend_2["Range"];
 
 // @public (undocumented)
-export type PortfolioResponse = Backend["PortfolioResponse"];
+export type PortfolioResponse = Backend_2["PortfolioResponse"];
 
 // @public
 export const portfolioSettled: (response: PortfolioResponse) => boolean;
 
 // @public
-export type PortfolioStage = Backend["Stage"];
+export type PortfolioStage = Backend_2["Stage"];
 
 // @public
-export type PortfolioToken = Backend["TokenView"];
+export type PortfolioToken = Backend_2["TokenView"];
 
 // @public (undocumented)
-export type PortfolioTokenChoice = Backend["TokenChoice"] | null;
+export type PortfolioTokenChoice = Backend_2["TokenChoice"] | null;
 
 // @public
-export type PortfolioTokens = Backend["Tokens"];
+export type PortfolioTokens = Backend_2["Tokens"];
 
 // @public (undocumented)
-export type PortfolioUpdate = Backend["PortfolioUpdate"];
+export type PortfolioUpdate = Backend_2["PortfolioUpdate"];
 
 // @public
-export type PortfolioWallet = Backend["WalletView"];
+export type PortfolioWallet = Backend_2["WalletView"];
 
 // @public
-export type PortfolioYield = Omit<Backend["Yield"], "points"> & {
+export type PortfolioYield = Omit<Backend_2["Yield"], "points"> & {
     points: [number, number][];
 };
 
@@ -4183,7 +4194,7 @@ export type PriceHistoryQuery = {
 };
 
 // @public
-export type PriceHistoryResponse = Backend["PriceHistoryResponse"];
+export type PriceHistoryResponse = Backend_2["PriceHistoryResponse"];
 
 // @public
 export type PriceHistorySpan = PriceHistoryResponse["span"];
@@ -4240,7 +4251,7 @@ export function replyFacts(parts: readonly unknown[]): Map<string, {
     entity?: string;
     chain?: string;
     amount?: string;
-    chip?: components["schemas"]["DisplayChip"];
+    chip?: components$1["schemas"]["DisplayChip"];
     unit?: "usd" | "pct" | "apy_pct" | "apy_fraction" | "series";
     value?: string;
     minimum?: string;
@@ -4373,7 +4384,7 @@ export type RunOptions = RequestOptions & {
 };
 
 // @public (undocumented)
-export type RunRequest = Backend$1["RunRequest"];
+export type RunRequest = Backend["RunRequest"];
 
 // @public (undocumented)
 export class RunResult<T = unknown> {
@@ -4394,17 +4405,17 @@ export class RunResult<T = unknown> {
 export function safeEnv(read: () => string | undefined): string | undefined;
 
 // @public (undocumented)
-export type ScheduledRun = Omit<Backend$1["ScheduledRun"], "request"> & Requested;
+export type ScheduledRun = Omit<Backend["ScheduledRun"], "request"> & Requested;
 
 // @public (undocumented)
-export type ScheduledThreadView = Omit<Backend$1["ScheduledThreadView"], "last_run" | "last_reading_at" | "unreadable_since"> & {
+export type ScheduledThreadView = Omit<Backend["ScheduledThreadView"], "last_run" | "last_reading_at" | "unreadable_since"> & {
     last_run: ScheduledRun | null;
     last_reading_at?: number | null;
     unreadable_since?: number | null;
 };
 
 // @public (undocumented)
-export type ScheduleSaved = Backend$1["ScheduleSaved"];
+export type ScheduleSaved = Backend["ScheduleSaved"];
 
 // @public (undocumented)
 export type ScopedStorage = {
@@ -4578,7 +4589,7 @@ export function shortAddress(given: string, visible?: {
 }): string;
 
 // @public (undocumented)
-export type SignableCommit = components["schemas"]["SignableCommit"];
+export type SignableCommit = components$1["schemas"]["SignableCommit"];
 
 // @public
 export function signableTypedData(data: AomiPolicyTypedData, chainId: number): AomiSignableTypedData;
@@ -5282,7 +5293,7 @@ export type WalletEip712Payload = {
 };
 
 // @public
-export type WalletHistory = Backend["WalletHistory"];
+export type WalletHistory = Backend_2["WalletHistory"];
 
 // @public
 export type WalletHistoryQuery = {
@@ -5336,16 +5347,16 @@ export type WalletSolanaSignPayload = {
 };
 
 // @public
-export type WalletTransaction = Backend["WalletTransaction"];
+export type WalletTransaction = Backend_2["WalletTransaction"];
 
 // @public (undocumented)
-export type WalletTransactionApproval = Backend["TransactionApproval"];
+export type WalletTransactionApproval = Backend_2["TransactionApproval"];
 
 // @public (undocumented)
-export type WalletTransactionKind = Backend["TransactionKind"];
+export type WalletTransactionKind = Backend_2["TransactionKind"];
 
 // @public
-export type WalletTransactionMove = Backend["TransactionMove"];
+export type WalletTransactionMove = Backend_2["TransactionMove"];
 
 // @public
 export type WalletTransactionQuery = {
@@ -5409,10 +5420,10 @@ export function withBrowserSessionTransition<T>(transition: () => Promise<T>): P
 export const withoutPolicy: (policies: readonly AomiPolicy[], id: string) => AomiPolicy[];
 
 // @public
-export type Workflow = Backend$1["Workflow"];
+export type Workflow = Backend["Workflow"];
 
 // @public (undocumented)
-export type WorkflowBinding = Pick<Backend$1["WorkflowBinding"], "version" | "run" | "request_id"> & {
+export type WorkflowBinding = Pick<Backend["WorkflowBinding"], "version" | "run" | "request_id"> & {
     inputs: Record<string, string>;
 };
 
@@ -5423,20 +5434,20 @@ export type WorkflowDraft = Pick<Workflow, "name" | "description" | "icon" | "fi
 } | Pick<Workflow, "id" | "version">);
 
 // @public
-export type WorkflowEntry = Backend$1["WorkflowEntry"];
+export type WorkflowEntry = Backend["WorkflowEntry"];
 
 // @public
-export type WorkflowFile = Backend$1["WorkflowFile"];
+export type WorkflowFile = Backend["WorkflowFile"];
 
 // @public (undocumented)
-export type WorkflowInput = Backend$1["WorkflowInput"];
+export type WorkflowInput = Backend["WorkflowInput"];
 
 // @public (undocumented)
-export type WorkflowPermission = Backend$1["WorkflowPermission"];
+export type WorkflowPermission = Backend["WorkflowPermission"];
 
 // @public (undocumented)
-export type WorkflowRun = Omit<Backend$1["WorkflowRun"], "steps" | "request"> & Requested & {
-    steps: (Omit<Backend$1["WorkflowStep"], "display"> & {
+export type WorkflowRun = Omit<Backend["WorkflowRun"], "steps" | "request"> & Requested & {
+    steps: (Omit<Backend["WorkflowStep"], "display"> & {
         display?: Display | null;
     })[];
 };
@@ -5456,7 +5467,7 @@ export type WorkflowSchedule = WorkflowBinding & ({
     tz?: string;
     condition?: never;
 } | {
-    condition: NonNullable<Backend$1["WorkflowSchedule"]["condition"]>;
+    condition: NonNullable<Backend["WorkflowSchedule"]["condition"]>;
     trigger_at?: never;
     recurrence_seconds?: never;
     tz?: never;

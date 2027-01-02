@@ -1,11 +1,43 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { AomiAlertLevel, AomiAlerts } from "@aomi-labs/client";
-import { useDisplayQuery } from "@aomi-labs/react";
+import {
+  AomiApiError,
+  type AomiNotificationChannel,
+  type AomiAlertLevel,
+  type AomiAlerts,
+} from "@aomi-labs/client";
+import { useAomiDisplayCache, useDisplayQuery } from "@aomi-labs/react";
 import { alertsQuery } from "@/account/account-queries";
 import { useShellTransport } from "@/account/transport";
 import { useApprovalAuthority } from "@/commit/approval-authority";
+
+const parameters = ["notifications"] as const;
+
+/** Schedule review needs destinations, not the entire workflow list. */
+export function useNotificationChannels() {
+  const { aomi, embedded } = useShellTransport();
+  const enabled = useApprovalAuthority() && !embedded;
+  const query = useDisplayQuery({
+    resource: "connections",
+    parameters,
+    enabled,
+    staleTime: 0,
+    fetcher: (signal) => aomi.account.notifications.get({ signal }),
+  });
+  const overrides = new Map(
+    query.data?.subscriptions.map((s) => [
+      s.connection_key + "/" + s.workflow_id,
+      s.level,
+    ]),
+  );
+  const level = (channel: AomiNotificationChannel, workflowId: string) =>
+    overrides.get(channel.connection_key + "/" + workflowId) ??
+    (channel.official ? channel.default_level : "off");
+  const legacy =
+    query.error instanceof AomiApiError && query.error.status === 404;
+  return { aomi, enabled, query, level, legacy };
+}
 
 /**
  * The account's Telegram alerts, sent by Aomi's own bot. `alerts` is undefined
@@ -14,6 +46,7 @@ import { useApprovalAuthority } from "@/commit/approval-authority";
  */
 export function useAlerts() {
   const { aomi, embedded } = useShellTransport();
+  const cache = useAomiDisplayCache();
   const own = useApprovalAuthority() && !embedded;
   // Telegram is in another tab, so what happened there has to be asked for.
   const [away, setAway] = useState(false);
@@ -23,12 +56,18 @@ export function useAlerts() {
   });
   const waiting = own && away && !(data?.connected && data.reachable);
   useEffect(() => {
-    if (!waiting) return;
+    if (!waiting) {
+      if (own && away && cache)
+        void cache.client.invalidateQueries({
+          queryKey: cache.key("connections", parameters),
+        });
+      return;
+    }
     const timer = setInterval(() => {
       if (!document.hidden) void refetch();
     }, 3_000);
     return () => clearInterval(timer);
-  }, [waiting, refetch]);
+  }, [waiting, refetch, own, away, cache]);
   const [save, setSave] = useState<"idle" | "saving" | "failed">("idle");
   const username = data?.bot_username;
   const alerts = own && data?.available ? data : undefined;
@@ -61,7 +100,12 @@ export function useAlerts() {
       setSave("saving");
       try {
         await aomi.account.alerts.setLevel(level);
-        await refetch();
+        await Promise.all([
+          refetch(),
+          cache?.client.invalidateQueries({
+            queryKey: cache.key("connections", parameters),
+          }),
+        ]);
         setSave("idle");
       } catch {
         setSave("failed");

@@ -3,8 +3,10 @@
  * JSON-RPC calls pass without a token and which scope each tool needs.
  *
  * The edge reads only the method and the tool name, never tool arguments.
- * Without a token it passes the handshake, the tool list, notifications, the
- * public tools and the cap tools (whose `cap` argument api-server checks).
+ * Without a token it passes `ping`, notifications, the public tools and the cap
+ * tools (whose `cap` argument api-server checks). Connecting (the handshake and
+ * the tool list) needs a token: a client that connects without a 401 may never
+ * offer sign-in again.
  * With a token it checks the tool's one rung (`withScopeLadder`).
  */
 import { MCP_CAP_TOOLS, MCP_TOOL_SCOPES } from "@aomi-labs/account/policy";
@@ -17,7 +19,6 @@ export type McpCall = {
   tool: string | null;
 };
 
-const OPEN_METHODS = new Set(["initialize", "ping", "tools/list", "server/discover"]);
 /** The Build-spending tools that carry the grant's budget upstream. */
 const SPENDING_TOOLS = new Set(["aomi_retrieve", "aomi_commit"]);
 
@@ -54,10 +55,10 @@ function toolScope(call: McpCall | null) {
   return tool !== null && Object.hasOwn(MCP_TOOL_SCOPES, tool) ? MCP_TOOL_SCOPES[tool] : undefined;
 }
 
-/** Served without a token: the handshake, the tool list, notifications, the public tools and the cap tools. */
+/** Served without a token: `ping`, notifications, the public tools and the cap tools. */
 export function passesWithoutToken(call: McpCall | null): boolean {
   if (!call?.method) return false;
-  if (OPEN_METHODS.has(call.method) || call.method.startsWith("notifications/")) return true;
+  if (call.method === "ping" || call.method.startsWith("notifications/")) return true;
   return toolScope(call) === null || (call.tool !== null && MCP_CAP_TOOLS.has(call.tool));
 }
 

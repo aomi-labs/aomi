@@ -3,6 +3,8 @@
  * official Aomi bot for every workflow. Not a connection's setting, and it
  * grants no wallet access.
  */
+import type { AomiNotifications, AomiSubscription } from "./scheduled";
+import { accountRequest } from "./graph";
 import { asRecord, stringValue } from "../internal/record";
 import {
   AomiWalletError,
@@ -18,6 +20,8 @@ export type AomiAlerts = {
   available: boolean;
   /** The bot's name, without `@`. */
   bot_username: string | null;
+  /** Stable official bot key, including before the owner connects. */
+  connection_key?: string | null;
   /** The person pressed Start in the bot and confirmed the account. */
   connected: boolean;
   /** The last message got through. */
@@ -68,6 +72,7 @@ function parseAlerts(value: unknown): AomiAlerts {
   return {
     available: record?.available === true,
     bot_username: stringValue(record?.bot_username)?.replace(/^@/, "") || null,
+    connection_key: stringValue(record?.connection_key) || null,
     connected: record?.connected === true,
     reachable: record?.reachable !== false,
     level: level === "all" || level === "approvals" ? level : "off",
@@ -86,4 +91,26 @@ function parseAlerts(value: unknown): AomiAlerts {
       },
     ),
   };
+}
+
+const NOTIFICATIONS = "/v1/account/notifications";
+
+/** Delivery preferences only. Wallet approvals use connection permissions. */
+export class AccountNotificationsTransport {
+  constructor(private readonly request: RequestResponse) {}
+
+  get(options: { signal?: AbortSignal } = {}): Promise<AomiNotifications> {
+    return accountRequest(this.request, NOTIFICATIONS, options);
+  }
+
+  setLevel({
+    workflow_id,
+    connection_key,
+    level,
+  }: AomiSubscription): Promise<AomiNotifications> {
+    return accountRequest(this.request, NOTIFICATIONS, {
+      method: "PATCH",
+      body: JSON.stringify({ workflow_id, connection_key, level }),
+    });
+  }
 }

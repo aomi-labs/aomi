@@ -524,6 +524,11 @@ const schedules = renamed(
   "/v1/account/schedules",
   "/api/account/scheduled-intents",
 );
+const notifications = renamed(
+  "agentRest",
+  "/v1/account/notifications",
+  "/api/account/notifications",
+);
 const alerts = renamed(
   "agentRest",
   "/v1/account/alerts",
@@ -694,6 +699,10 @@ export const ROUTES: readonly Route[] = [
   backend(/^\/v1\/account\/schedules\/[^/]+\/(?:requests\/\/)?(?:renew|dismiss)$/, {}),
   schedules(/^\/v1\/account\/schedules\/[^/]+\/pause$/, {
     POST: workflowAct,
+  }),
+  notifications(/^\/v1\/account\/notifications$/, {
+    GET: PORTAL_SESSION,
+    PATCH: PORTAL_SESSION,
   }),
   alerts(/^\/v1\/account\/alerts$/, {
     GET: PORTAL_SESSION,
