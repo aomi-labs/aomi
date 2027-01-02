@@ -129,9 +129,11 @@ const RANGE = `${AMOUNT}(?: ?[–-] ?${AMOUNT})?`;
 const FIGURE = new RegExp(
   `^(?:${RANGE}|\\(${RANGE}\\))(?:(?<=%|bps) AP[YR]| (\\S+))?$`,
 );
-/** A rate before words without another digit, which could belong to it. */
+// A digit may only follow a letter (`v3`), so no second number hides here.
+const WORD = String.raw`(?:(?![~≈<>≤≥+−\-\p{Sc}])[^\s\p{N}]+|\(?\p{L}[\p{L}0-9.]*[,;:)]?)`;
+/** A rate before words that hold no other number, which could belong to it. */
 const RATE = new RegExp(
-  `^(${RANGE}(?<=%|bps)|\\(${RANGE}(?<=%|bps)\\))\\s[^\\p{N}]*$`,
+  `^(${RANGE}(?<=%|bps)|\\(${RANGE}(?<=%|bps)\\))(?:\\s+${WORD})*\\s*$`,
   "u",
 );
 
