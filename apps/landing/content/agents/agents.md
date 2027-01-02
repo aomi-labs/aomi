@@ -8,7 +8,7 @@ source: https://aomi.dev/agents.md
 
 Aomi is the blockchain harness for agentic AI, on EVM chains and Solana.
 
-**Start with [skill.md](https://aomi.dev/skill.md).** It covers the three steps every agent uses: search the catalog, run a program for free to get Build previews, then finish. You finish by handing the review link to a person, by buying the unsigned transactions with x402 and signing them yourself, or by committing with an account so Aomi's custody wallet signs within its rules. It gives the exact HTTP calls for `https://api.aomi.dev`.
+**Start with [skill.md](https://aomi.dev/skill.md).** It covers the three steps every agent uses: search the catalog, run a program for free to get Build previews, then finish. You finish by handing the review link to a person, by buying the unsigned transactions with x402 and signing them yourself, or by committing with an account so Aomi's custody wallet signs within its rules. It gives the exact HTTP calls for `https://api.aomi.dev` and the MCP server, `https://mcp.aomi.dev/`.
 
 Three guarantees define the harness:
 

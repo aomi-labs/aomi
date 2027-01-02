@@ -72,3 +72,11 @@ Apply `policy.fix` or the error's `fix` first. Retry a write with the same
 <!-- END GENERATED -->
 
 The same tools are also served over MCP and by the `aomi` CLI.
+
+## Connect over MCP
+
+Add `https://mcp.aomi.dev/` as a remote MCP server. Connecting asks the person
+to sign in. Searching, running and handing off over HTTP need no account.
+Call the tools to plan each step yourself, or `aomi_chat` to have Aomi's hosted
+agent plan and answer. For each app's setup steps, the person can open that
+address in a browser.

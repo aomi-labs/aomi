@@ -197,6 +197,8 @@ vi.mock("@aomi-labs/widget/host-composition", async () => {
         ) : null}
       </>
     ),
+    AgentGuide: ({ open, onClose }: { open: boolean; onClose: () => void }) =>
+      open ? <button onClick={onClose}>Close guide</button> : null,
     PackagesModal: () => <div data-testid="packages-modal" />,
     SettingsModal: ({
       tab,
@@ -401,27 +403,24 @@ describe("PortalAomiFrame account bootstrap", () => {
     ["/start", true],
     ["/start?agent=demo", false],
     ["/agent/alice/demo", false],
-  ] as const)(
-    "restores guest entry %s",
-    async (path, guided) => {
-      window.history.replaceState({}, "", path);
-      walletKitState.current = {
-        accountStatus: "ready",
-        accountGuest: true,
-        accountGuestUserId: "g",
-      };
-      runtimeState.current.threadListLoading = true;
-      const view = await show();
-      const frame = screen.getByTestId("aomi-frame");
-      expect(frame.dataset.guided).toBe(String(guided));
-      walletKitState.current = {
-        accountStatus: "ready",
-        accountUser: { id: "u" },
-      };
-      await view.rerender();
-      expect(frame.dataset.guided).toBe("false");
-    },
-  );
+  ] as const)("restores guest entry %s", async (path, guided) => {
+    window.history.replaceState({}, "", path);
+    walletKitState.current = {
+      accountStatus: "ready",
+      accountGuest: true,
+      accountGuestUserId: "g",
+    };
+    runtimeState.current.threadListLoading = true;
+    const view = await show();
+    const frame = screen.getByTestId("aomi-frame");
+    expect(frame.dataset.guided).toBe(String(guided));
+    walletKitState.current = {
+      accountStatus: "ready",
+      accountUser: { id: "u" },
+    };
+    await view.rerender();
+    expect(frame.dataset.guided).toBe("false");
+  });
 
   it("exchanges only invalidations and re-reads on tab activation", async () => {
     const postMessage = vi.fn();
@@ -921,6 +920,19 @@ describe("PortalAomiFrame account bootstrap", () => {
     fireEvent.click(screen.getByText("Close settings"));
     await waitFor(() => expect(window.location.search).toBe(""));
     expect(screen.queryByTestId("settings-modal")).toBeNull();
+  });
+
+  it.each([
+    ["a visitor", {}],
+    ["a guest", { accountGuest: true, accountGuestUserId: "ba-guest" }],
+    ["a signed-in person", { accountUser: { id: "acct-a" } }],
+  ])("opens the agent guide from its link for %s", async (_who, account) => {
+    window.history.replaceState({}, "", "/?connect=open&agent=demo");
+    walletKitState.current = { accountStatus: "ready", ...account };
+    await show();
+    fireEvent.click(await screen.findByText("Close guide"));
+    await waitFor(() => expect(window.location.search).toBe("?agent=demo"));
+    expect(screen.queryByText("Close guide")).toBeNull();
   });
 
   it("preserves the shell while sign-in establishes an account scope", async () => {
