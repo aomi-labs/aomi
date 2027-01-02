@@ -217,6 +217,27 @@ describe("Google and email from the host's own rows", () => {
     expect(sessionStorage.getItem(KEY)).toBeNull();
   });
 
+  it("never covers the page again when a slow wallet finishes late", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      comeBack();
+      const wallet = Promise.withResolvers<void>();
+      sdk.ethereum.mockReturnValue(wallet.promise);
+      const view = render(<Page account={signedOut} />);
+      await complete(view, signedOut);
+      expect(view.container.querySelector(".fixed")).not.toBeNull();
+      await act(async () => vi.advanceTimersByTime(15_000));
+      act(() => login.settle());
+      expect(view.container.querySelector(".fixed")).toBeNull();
+      await act(async () => wallet.resolve());
+      await waitFor(() => expect(sdk.solana).toHaveBeenCalledOnce());
+      await act(async () => {});
+      expect(view.container.querySelector(".fixed")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("creates only the missing wallet and signs in even if that fails", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     sdk.wallets = [

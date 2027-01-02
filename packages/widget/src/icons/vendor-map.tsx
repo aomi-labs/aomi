@@ -4,18 +4,18 @@ import {
   CohereIcon,
   DeepSeekIcon,
   GLMIcon,
+  GoogleIcon,
   KimiIcon,
   MetaIcon,
   MistralIcon,
   OpenAIIcon,
   XAIIcon,
 } from "./vendor-icons";
-import { GoogleMark } from "@/wallet/wallet-brands";
 
 const VENDOR_ICONS: Record<string, FC<SVGProps<SVGSVGElement>>> = {
   anthropic: AnthropicIcon,
   openai: OpenAIIcon,
-  google: GoogleMark,
+  google: GoogleIcon,
   meta: MetaIcon,
   mistral: MistralIcon,
   deepseek: DeepSeekIcon,

@@ -114,7 +114,15 @@ export function usePrivyMethodLogin(privy: PrivyAccessTokenHook) {
           />
         ) : null}
         {step === "wallets" ? (
-          <CreateWallets privy={privy} onDone={() => setStep("account")} />
+          <CreateWallets
+            privy={privy}
+            // A wallet that took too long must not cover the page again.
+            onDone={() =>
+              setStep((current) =>
+                current === "wallets" ? "account" : current,
+              )
+            }
+          />
         ) : null}
         {step === "return" || step === "wallets" || step === "account" ? (
           <div className="bg-aomi-bg fixed inset-0 z-50 flex">
