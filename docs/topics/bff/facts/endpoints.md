@@ -51,10 +51,11 @@ against discovery. For `invalid_grant` on refresh, check expiry, revocation
 and reuse before prompting reconnection. A 5xx warrants server investigation.
 
 On the one Aomi MCP (`apps/edge/src/portal/mcp.ts`), a request without a
-token is forwarded when it is `initialize`, `ping`, `tools/list`,
-`server/discover` or a notification, a public tool (`aomi_search`,
+token is forwarded when it is `ping` or a notification, a public tool (`aomi_search`,
 `run_code`) or a cap tool (`aomi_read`, `aomi_retrieve`, whose `cap` argument
-api-server checks). Every other call needs an exact-resource OAuth token with
+api-server checks; its 401 becomes the same challenge). Connecting
+(`initialize`, `server/discover`, `tools/list`) needs a token of any rung, so a
+client offers sign-in when the server is added. Every other call needs an exact-resource OAuth token with
 the tool's one rung from `MCP_TOOL_SCOPES`, generated from the contract's
 `x-aomi-operations` (`pnpm generate:contracts`). Wallet reads use
 `aomi_read` with `{"kind":"wallets"}` and require `aomi:read`, as does REST
