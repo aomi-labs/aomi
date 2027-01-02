@@ -8,7 +8,7 @@ import {
   type Workflow,
 } from "@aomi-labs/client";
 import { useDisplayQuery } from "@aomi-labs/react";
-import { useApprovalAuthority } from "@/commit/approval-authority";
+import { useNotificationChannels } from "./connections/use-alerts";
 import { BellIcon, FlowArrowIcon } from "@/icons/ui-icons";
 import { plural } from "@/lib/format";
 import { ActionRow } from "@/ui/aomi/action-row";
@@ -22,7 +22,6 @@ import { ExpandableRow } from "./account-management/expandable-row";
 import { connectionsQuery } from "./account-queries";
 import { ConnectionMark } from "./connections/connection-mark";
 import { SettingsNavContext } from "./settings-events";
-import { useShellTransport } from "./transport";
 
 const views = [
   { value: "workflow", label: "By workflow" },
@@ -35,15 +34,8 @@ const levels = [
 ] as const;
 
 function useNotifications() {
-  const { aomi, embedded } = useShellTransport();
-  const enabled = useApprovalAuthority() && !embedded;
-  const query = useDisplayQuery({
-    resource: "connections",
-    parameters: ["notifications"],
-    enabled,
-    staleTime: 0,
-    fetcher: (signal) => aomi.account.notifications.get({ signal }),
-  });
+  const channels = useNotificationChannels();
+  const { enabled, aomi } = channels;
   const workflows = useDisplayQuery({
     resource: "scheduled",
     parameters: ["notification-workflows"],
@@ -55,16 +47,7 @@ function useNotifications() {
         name,
       })),
   });
-  const overrides = new Map(
-    query.data?.subscriptions.map((s) => [
-      s.connection_key + "/" + s.workflow_id,
-      s.level,
-    ]),
-  );
-  const level = (channel: AomiNotificationChannel, w: Pick<Workflow, "id">) =>
-    overrides.get(channel.connection_key + "/" + w.id) ??
-    (channel.official ? channel.default_level : "off");
-  return { enabled, query, workflows, level, aomi };
+  return { ...channels, workflows };
 }
 
 export function NotificationLink({
@@ -76,30 +59,45 @@ export function NotificationLink({
   onOpen: () => void;
   legacy: ReactNode;
 }) {
-  const { enabled, query, workflows, level } = useNotifications();
+  const {
+    enabled,
+    query,
+    workflows,
+    level,
+    legacy: unavailable,
+  } = useNotifications();
   if (!enabled) return null;
-  if (query.error instanceof AomiApiError && query.error.status === 404)
-    return legacy;
+  if (unavailable) return legacy;
   const data = query.data;
   const match = data?.channels.find((c) => c.connection_key === channel);
   if (data && !match) return legacy;
   const count =
-    match && workflows.data?.filter((w) => level(match, w) !== "off").length;
+    match && workflows.data?.filter((w) => level(match, w.id) !== "off").length;
   return (
-    <ListGroup>
-      <ActionRow
-        icon={BellIcon}
-        label="Notifications"
-        value={count !== undefined && plural(count, "workflow")}
-        step
-        onClick={onOpen}
-      />
-    </ListGroup>
+    <>
+      <ListGroup>
+        <ActionRow
+          icon={BellIcon}
+          label="Notifications"
+          value={count !== undefined && plural(count, "workflow")}
+          step
+          onClick={onOpen}
+        />
+      </ListGroup>
+      {legacy}
+    </>
   );
 }
 
 export function Notifications({ focus }: { focus?: string }) {
-  const { enabled, query, aomi, workflows: list, level } = useNotifications();
+  const {
+    enabled,
+    query,
+    aomi,
+    workflows: list,
+    level,
+    legacy,
+  } = useNotifications();
   const go = useContext(SettingsNavContext);
   const connections = useDisplayQuery({ ...connectionsQuery(aomi), enabled });
   const [view, setView] = useState<"workflow" | "channel">(
@@ -109,7 +107,7 @@ export function Notifications({ focus }: { focus?: string }) {
   const [error, setError] = useState("");
   const data = query.data;
   if (!enabled) return <Notice>Open Aomi to manage notifications.</Notice>;
-  if (query.error instanceof AomiApiError && query.error.status === 404)
+  if (legacy)
     return (
       <Notice>
         Workflow notifications aren’t available here.{" "}
@@ -206,13 +204,13 @@ export function Notifications({ focus }: { focus?: string }) {
           size="sm"
           className="max-w-full [&_button]:px-2"
           label={w.name + " · @" + c.bot_username}
-          value={level(c, w)}
+          value={level(c, w.id)}
           options={levels.map((option) => ({
             ...option,
             disabled:
               !c.reachable &&
               option.value !== "off" &&
-              option.value !== level(c, w),
+              option.value !== level(c, w.id),
           }))}
           disabled={saving.includes(id)}
           onChange={(value) =>
@@ -271,7 +269,7 @@ export function Notifications({ focus }: { focus?: string }) {
                   detail(c) +
                   " · " +
                   plural(
-                    workflows.filter((w) => level(c, w) !== "off").length,
+                    workflows.filter((w) => level(c, w.id) !== "off").length,
                     "workflow",
                   )
                 }
@@ -287,7 +285,7 @@ export function Notifications({ focus }: { focus?: string }) {
         </>
       ) : (
         workflows.map((w) => {
-          const selected = channels.filter((c) => level(c, w) !== "off");
+          const selected = channels.filter((c) => level(c, w.id) !== "off");
           return (
             <ListGroup key={w.id}>
               <ExpandableRow
