@@ -1,6 +1,9 @@
 // ======================================================================// Client
 // ======================================================================
 export type {
+  AomiNotifications,
+  AomiNotificationChannel,
+  AomiSubscription,
   RunRequest,
   ScheduleSaved,
   ScheduledRun,

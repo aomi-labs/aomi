@@ -1,3 +1,4 @@
+import type { AomiAccountConnection } from "@aomi-labs/client";
 import {
   act,
   fireEvent,
@@ -14,7 +15,7 @@ import { ConnectAppSheet } from "./connect-app-sheet";
 import { ConnectionsSettings } from "./connections-settings";
 
 const NOW = Date.parse("2026-10-16T12:00:00Z");
-const connections = [
+const connections: AomiAccountConnection[] = [
   {
     key: "portal",
     kind: "portal",
@@ -142,6 +143,31 @@ beforeEach(() => {
         path,
         body: init?.body ? JSON.parse(String(init.body)) : undefined,
       });
+      if (path === "/v1/account/notifications")
+        return Response.json({
+          channels: [
+            {
+              connection_key: "telegram:78",
+              bot_username: "MarketsBot",
+              label: "Markets",
+              official: false,
+              reachable: true,
+              default_level: "off",
+            },
+          ],
+          subscriptions: [
+            {
+              connection_key: "telegram:78",
+              workflow_id: "w",
+              level: "approvals",
+            },
+          ],
+        });
+      if (path === "/v1/account/workflows")
+        return Response.json({
+          workflows: [{ id: "w", name: "Watch" }],
+          runs: [],
+        });
       if (path === "/v1/account/alerts") {
         if (!alerts) return Response.json({}, { status: 404 });
         if (init?.method === "PATCH")
@@ -423,6 +449,47 @@ describe("Connections tab", () => {
     level: "all",
   };
 
+  it("opens the matching notification channel from a renamed bot's Manage sheet", async () => {
+    const open = vi.fn();
+    render(<ConnectionsSettings active onNotifications={open} />, {
+      wrapper: AccountOverviewFixture,
+    });
+    await screen.findByText("Markets");
+    fireEvent.click(within(menuOf("Markets")).getByText("Manage"));
+    const sheet = within(await screen.findByRole("dialog"));
+    fireEvent.click(
+      await sheet.findByRole("button", { name: /Notifications.*1 workflow/ }),
+    );
+    expect(open).toHaveBeenCalledWith("telegram:78");
+    expect(writes()).toEqual([]);
+  });
+
+  it("shows the official preview, existing bots, /link and Builder together in Add", async () => {
+    alerts = {
+      ...official,
+      connection_key: "telegram:99",
+      connected: false,
+      wallets: [{ id: "w", name: "Trading", approve_in: "telegram" }],
+    };
+    render(
+      <ConnectAppSheet
+        bots={connections.filter((row) => row.kind === "telegram")}
+        onClose={vi.fn()}
+      />,
+      { wrapper: AccountOverviewFixture },
+    );
+    fireEvent.click(screen.getByText("Telegram"));
+    expect(await screen.findByText("Official")).toBeVisible();
+    expect(screen.getByText(/You approve Trading in Telegram/)).toBeVisible();
+    expect(screen.getByText("Markets")).toBeVisible();
+    expect(screen.getByText(/Send \/link/)).toBeVisible();
+    expect(screen.getByRole("link", { name: /Builder/ })).toHaveAttribute(
+      "href",
+      "https://build.aomi.dev/channels",
+    );
+    expect(writes()).toEqual([]);
+  });
+
   it("offers the official bot even before a first Telegram connection", async () => {
     listConnections = () =>
       Response.json({
@@ -539,6 +606,39 @@ describe("Connections tab", () => {
       body: { level },
     });
     expect(sheet.queryByText("Can’t reach you")).toBeNull();
+  });
+
+  it("refreshes both lists after Off, even for a bot named Aomi", async () => {
+    alerts = { ...official, connection_key: "telegram:78" };
+    listConnections = () =>
+      Response.json({
+        connections: connections.map((c) =>
+          c.key === "telegram:78" ? { ...c, name: "Aomi" } : c,
+        ),
+      });
+    await renderTab();
+    fireEvent.click(
+      within(rowOf("telegram:78")).getByRole("button", {
+        name: "Actions for Aomi",
+      }),
+    );
+    fireEvent.click(within(screen.getByRole("menu")).getByText("Manage"));
+    const sheet = within(await screen.findByRole("dialog"));
+    expect(
+      await sheet.findByRole("button", { name: "Trading: Ask in Telegram" }),
+    ).toBeVisible();
+    calls = [];
+    fireEvent.click(sheet.getByRole("button", { name: "Alerts" }));
+    fireEvent.click(await screen.findByText("Off"));
+    await waitFor(() =>
+      expect(calls.map((c) => c.path)).toEqual(
+        expect.arrayContaining([
+          "/v1/account/connections",
+          "/v1/account/agent-wallets",
+        ]),
+      ),
+    );
+    expect(writes()).toHaveLength(1);
   });
 
   it("says when the bot can't reach you and opens it again", async () => {

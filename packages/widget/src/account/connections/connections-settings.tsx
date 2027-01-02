@@ -42,6 +42,7 @@ import {
 import { connectionsQuery } from "@/account/account-queries";
 import { ExpandableRow } from "@/account/account-management/expandable-row";
 import { withAgent } from "@/account/account-management/labels";
+import { NotificationLink } from "../notifications";
 import { AlertsRow } from "./alerts-row";
 import { useAlerts } from "./use-alerts";
 import { ConnectAppSheet } from "./connect-app-sheet";
@@ -168,7 +169,13 @@ function sheetDescription(row: AomiAccountConnection): string {
  * use. Telegram is linked once for the account, so its bots sit under one
  * Telegram row.
  */
-export function ConnectionsSettings({ active }: { active: boolean }) {
+export function ConnectionsSettings({
+  active,
+  onNotifications,
+}: {
+  active: boolean;
+  onNotifications?: (key: string) => void;
+}) {
   const aomi = useShellAomi();
   const query = useDisplayQuery(connectionsQuery(aomi));
   const telegramAlerts = useAlerts();
@@ -301,6 +308,20 @@ export function ConnectionsSettings({ active }: { active: boolean }) {
   const managed = rows.find((row) => row.key === managing);
 
   const alertsRow = <AlertsRow {...telegramAlerts} />;
+  const notificationLink = (key: string, legacy: ReactNode) =>
+    onNotifications ? (
+      <NotificationLink
+        channel={key}
+        legacy={legacy}
+        onOpen={() => {
+          setManaging(null);
+          setTelegramSheet(false);
+          onNotifications(key);
+        }}
+      />
+    ) : (
+      legacy
+    );
   const badge = <StatusPill tone="accent">Official</StatusPill>;
   const connect = !alerts?.connected && telegramAlerts.link && (
     <a {...telegramAlerts.link} className={aomiButton({ size: "sm" })}>
@@ -462,12 +483,20 @@ export function ConnectionsSettings({ active }: { active: boolean }) {
           </div>
         ))}
       </div>
-      {adding ? <ConnectAppSheet onClose={() => setAdding(false)} /> : null}
+      {adding ? (
+        <ConnectAppSheet bots={bots} onClose={() => setAdding(false)} />
+      ) : null}
       {telegramSheet ? (
         <TelegramSheet
           user={telegramUser ?? null}
           bots={bots}
-          alerts={!alerts?.connection_key || missing ? alertsRow : null}
+          alerts={
+            !alerts?.connection_key
+              ? alertsRow
+              : missing
+                ? notificationLink(alerts.connection_key, alertsRow)
+                : null
+          }
           onClose={() => setTelegramSheet(false)}
           onBot={(row) => {
             setTelegramSheet(false);
@@ -484,7 +513,14 @@ export function ConnectionsSettings({ active }: { active: boolean }) {
         {managed ? (
           <ConnectionManage
             connection={managed}
-            alerts={managed === official ? alertsRow : null}
+            alerts={
+              managed.kind === "telegram"
+                ? notificationLink(
+                    managed.key,
+                    managed === official ? alertsRow : null,
+                  )
+                : null
+            }
             description={sheetDescription(managed)}
             onClose={() => setManaging(null)}
             onRename={

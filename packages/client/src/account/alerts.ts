@@ -3,6 +3,8 @@
  * official Aomi bot for every workflow. Not a connection's setting, and it
  * grants no wallet access.
  */
+import type { AomiNotifications, AomiSubscription } from "./scheduled";
+import { accountRequest } from "./graph";
 import { asRecord, stringValue } from "../internal/record";
 import {
   AomiWalletError,
@@ -89,4 +91,26 @@ function parseAlerts(value: unknown): AomiAlerts {
       },
     ),
   };
+}
+
+const NOTIFICATIONS = "/v1/account/notifications";
+
+/** Delivery preferences only. Wallet approvals use connection permissions. */
+export class AccountNotificationsTransport {
+  constructor(private readonly request: RequestResponse) {}
+
+  get(options: { signal?: AbortSignal } = {}): Promise<AomiNotifications> {
+    return accountRequest(this.request, NOTIFICATIONS, options);
+  }
+
+  setLevel({
+    workflow_id,
+    connection_key,
+    level,
+  }: AomiSubscription): Promise<AomiNotifications> {
+    return accountRequest(this.request, NOTIFICATIONS, {
+      method: "PATCH",
+      body: JSON.stringify({ workflow_id, connection_key, level }),
+    });
+  }
 }

@@ -3700,6 +3700,62 @@
         }
       }
     },
+    "/api/account/notifications": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Notifications"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accountBearer": []
+          }
+        ],
+        "x-aomi-auth": [
+          "account"
+        ]
+      },
+      "patch": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Notifications"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accountBearer": []
+          }
+        ],
+        "x-aomi-auth": [
+          "account"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Subscription"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/account/alerts": {
       "get": {
         "responses": {
@@ -5764,6 +5820,43 @@
           }
         }
       },
+      "Subscription": {
+        "type": "object",
+        "properties": {
+          "workflow_id": {
+            "type": "string"
+          },
+          "connection_key": {
+            "type": "string"
+          },
+          "level": {
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "off"
+                ]
+              },
+              {
+                "type": "string",
+                "const": "all",
+                "description": "Approvals, results, and a condition that cannot be read."
+              },
+              {
+                "type": "string",
+                "const": "approvals",
+                "description": "Approvals, and a condition that cannot be read."
+              }
+            ]
+          }
+        },
+        "required": [
+          "workflow_id",
+          "connection_key",
+          "level"
+        ],
+        "additionalProperties": false
+      },
       "AlertChange": {
         "type": "object",
         "properties": {
@@ -7088,6 +7181,61 @@
         },
         "required": [
           "deleted"
+        ]
+      },
+      "Notifications": {
+        "type": "object",
+        "properties": {
+          "channels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationChannel"
+            }
+          },
+          "subscriptions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Subscription"
+            }
+          }
+        },
+        "required": [
+          "channels",
+          "subscriptions"
+        ]
+      },
+      "NotificationChannel": {
+        "type": "object",
+        "properties": {
+          "connection_key": {
+            "type": "string"
+          },
+          "bot_username": {
+            "type": "string"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "official": {
+            "type": "boolean"
+          },
+          "reachable": {
+            "type": "boolean"
+          },
+          "default_level": {
+            "$ref": "#/components/schemas/AlertLevel"
+          }
+        },
+        "required": [
+          "connection_key",
+          "bot_username",
+          "label",
+          "official",
+          "reachable",
+          "default_level"
         ]
       },
       "Alerts": {

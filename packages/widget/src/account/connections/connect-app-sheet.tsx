@@ -4,10 +4,13 @@ import { cn } from "@/lib/cn";
 import { SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
 import { useState, type ReactNode } from "react";
 import { ArrowSquareOutIcon } from "@/icons/ui-icons";
-import type { AomiConnectionKind } from "@aomi-labs/client";
+import type {
+  AomiAccountConnection,
+  AomiConnectionKind,
+} from "@aomi-labs/client";
 import { aomiButton } from "@/ui/aomi/button";
 import { SheetStack } from "@/ui/aomi/sheet-stack";
-import { ListGroup } from "@/ui/aomi/list-group";
+import { ListGroup, ListRow } from "@/ui/aomi/list-group";
 import { SectionHeader } from "@/ui/aomi/section-header";
 import {
   ChoiceRow,
@@ -16,6 +19,7 @@ import {
 } from "@/wallet/picker/sheet-parts";
 import { aiApp, mcpAddress } from "./ai-apps";
 import { useAlerts } from "./use-alerts";
+import { StatusPill } from "@/ui/aomi/status-pill";
 import { ConnectionMark } from "./connection-mark";
 import { CopyButton } from "@/ui/aomi/copy-button";
 
@@ -77,10 +81,20 @@ function GuideLink({ href, children }: { href: string; children: ReactNode }) {
  * Settings › Connections › Add: the wallet popup's choose step with apps
  * instead of wallets, then one screen per app in the same sheet.
  */
-export function ConnectAppSheet({ onClose }: { onClose: () => void }) {
+export function ConnectAppSheet({
+  onClose,
+  bots = [],
+}: {
+  onClose: () => void;
+  bots?: AomiAccountConnection[];
+}) {
   const [app, setAgent] = useState<Agent | null>(null);
   const { alerts, link, preview } = useAlerts();
+  const official = bots.find((bot) => bot.key === alerts?.connection_key);
   const start = !alerts?.connected && link;
+  const others = bots.filter(
+    (bot) => bot !== official || !(start || alerts?.connected),
+  );
   const back = (
     <FootnoteLink onClick={() => setAgent(null)}>
       Choose another app
@@ -148,28 +162,64 @@ export function ConnectAppSheet({ onClose }: { onClose: () => void }) {
           }
         : app.kind === "telegram"
           ? {
-              title: "Connect Telegram",
-              description: start
-                ? "Chat with Aomi, manage workflows, approve requests and get alerts in Telegram."
-                : "Send /link to any Aomi bot.",
-              body: start ? (
+              title: "Telegram",
+              description:
+                "Chat with bots, manage workflows and review approvals.",
+              body: (
                 <>
-                  <a {...start} className={aomiButton({ size: "lg" })}>
-                    Open the Aomi bot
-                  </a>
-                  {preview && (
-                    <p className="type-meta text-aomi-muted text-center">
-                      {preview}
-                    </p>
+                  {(start || alerts?.connected) && (
+                    <ListGroup>
+                      <ListRow
+                        title={
+                          <span className="flex items-center gap-2">
+                            {official?.name ?? "Aomi"}{" "}
+                            <StatusPill tone="accent">Official</StatusPill>
+                          </span>
+                        }
+                        description={
+                          alerts?.connected
+                            ? "Connected"
+                            : "Get workflow alerts"
+                        }
+                        trailing={
+                          start && (
+                            <a
+                              {...start}
+                              className={aomiButton({ size: "sm" })}
+                            >
+                              Connect
+                            </a>
+                          )
+                        }
+                      />
+                    </ListGroup>
                   )}
-                  <p className="type-control text-center">
-                    To connect another bot, send it /link and confirm in Aomi.
+                  {preview && (
+                    <p className="type-meta text-aomi-muted">{preview}</p>
+                  )}
+                  {others.length > 0 && (
+                    <ListGroup>
+                      {others.map((bot) => (
+                        <ListRow
+                          key={bot.key}
+                          title={bot.name}
+                          description={[
+                            bot.telegram?.bot !== bot.name && bot.telegram?.bot,
+                            "Connected",
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        />
+                      ))}
+                    </ListGroup>
+                  )}
+                  <p className="type-control">
+                    Send /link to another bot and confirm in Aomi.
                   </p>
+                  <GuideLink href="https://build.aomi.dev/channels">
+                    Add your own bot in Builder
+                  </GuideLink>
                 </>
-              ) : (
-                <p className="type-control text-center">
-                  The bot sends you a button back here to confirm.
-                </p>
               ),
               footnote: back,
             }

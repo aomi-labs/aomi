@@ -53,6 +53,7 @@ const SETTINGS_TABS: readonly SettingsTab[] = [
   "general",
   "account",
   "connections",
+  "notifications",
   "policies",
   "policy",
   "usage",
