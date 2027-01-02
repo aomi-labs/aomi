@@ -364,7 +364,7 @@ const solanaQuote = {
 const evm = { family: "evm", kind: "external", state: "ready" };
 
 it("connects a Solana wallet for a Solana quote, then refreshes it once", async () => {
-  const connect = { name: "Connect a Solana wallet" };
+  const connect = { name: "Add a Solana wallet" };
   state.wallets = [evm];
   const page = (
     <Fixture source={"Quoted.\n\n{{offer_sign_in}}"} quote={solanaQuote} />

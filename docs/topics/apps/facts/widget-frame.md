@@ -550,7 +550,7 @@ The client sets `userState.ext.onboardingContinue` for that submission alone.
 It cannot steer a running turn or fall back to a normal composer send on failure.
 
 When the latest answer's turn has a successful Solana `swap_quote` and a signed-in
-account has no Solana wallet, one button, “Connect a Solana wallet”, replaces the
+account has no Solana wallet, one button, “Add a Solana wallet”, replaces the
 answer's other primary button. It opens the wallet picker and sends nothing.
 Linked, Privy and agent wallets count even when this browser can't sign with them. A
 connected wallet whose signature was declined does not. Once the account has a
