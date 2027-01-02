@@ -5,12 +5,15 @@ import {
   AomiApiError,
   POLICY_ERROR_CODES,
   type AccountTransport,
+  type AomiConnectionWalletsUpdate,
 } from "@aomi-labs/client";
 import type {
   ConsentWalletsProps,
   ConsentWalletsState,
 } from "./consent-wallets";
+import type { ConsentWalletApprovalsProps } from "./consent-wallet-approvals";
 
+export type { ConsentWalletApprovalsProps } from "./consent-wallet-approvals";
 export type {
   ConsentWalletsProps,
   ConsentWalletsState,
@@ -23,6 +26,21 @@ const Wallets = lazy(() =>
   })),
 );
 
+const Approvals = lazy(() =>
+  import("./consent-wallet-approvals").then((module) => ({
+    default: module.ConsentWalletApprovals,
+  })),
+);
+
+/** An ordinary consent page's agent wallets; see `consent-wallet-approvals.tsx`. */
+export function ConsentWalletApprovals(props: ConsentWalletApprovalsProps) {
+  return (
+    <Suspense fallback={null}>
+      <Approvals {...props} />
+    </Suspense>
+  );
+}
+
 /** The wallet view of a sign-in page; see `consent-wallets.tsx`. */
 export function ConsentWallets(props: ConsentWalletsProps) {
   return (
@@ -30,6 +48,46 @@ export function ConsentWallets(props: ConsentWalletsProps) {
       <Wallets {...props} />
     </Suspense>
   );
+}
+
+/**
+ * `changes` as the full list the server wants. A wallet left out of a write
+ * goes back to the default, so everything saved for the connection is read
+ * again and sent back untouched, keys the page does not show included.
+ */
+async function mergeChanges(
+  { connections, wallets }: AccountTransport,
+  key: string,
+  changes: NonNullable<ConsentWalletsState["changes"]>,
+  signal?: AbortSignal,
+): Promise<{ update: AomiConnectionWalletsUpdate; instant: string[] }> {
+  const [listed, agents] = await Promise.all([
+    connections.list({ signal }),
+    wallets.agentWallets({ signal, includeDelegations: true }),
+  ]);
+  // A client not connected yet is unlisted, but may have settings.
+  const saved =
+    listed.connections.find((entry) => entry.key === key)?.wallets ??
+    agents.wallets.flatMap((wallet) => {
+      const entry = wallet.connections.find((item) => item.key === key);
+      return entry && wallet.archived_at === null
+        ? [{ id: wallet.id, ask_mode: entry.ask_mode }]
+        : [];
+    });
+  const modes = new Map(saved.map(({ id, ask_mode }) => [id, ask_mode]));
+  const instant = changes
+    .filter(
+      ({ id, ask_mode }) =>
+        ask_mode === "instant" && modes.get(id) !== "instant",
+    )
+    .map(({ id }) => id);
+  for (const { id, ask_mode } of changes) modes.set(id, ask_mode);
+  return {
+    update: {
+      wallets: [...modes].map(([id, ask_mode]) => ({ id, ask_mode })),
+    },
+    instant,
+  };
 }
 
 /**
@@ -46,16 +104,33 @@ export function ConsentWallets(props: ConsentWalletsProps) {
 export function useConsentAskModes(client: { account: AccountTransport }) {
   const state = useRef<ConsentWalletsState>({ ready: false, update: null });
   const [ready, setReady] = useState(false);
+  const [changes, setChanges] = useState<
+    NonNullable<ConsentWalletsState["changes"]>
+  >([]);
+  const [modes, setModes] = useState<ConsentWalletsState["modes"]>();
   const onChange = useCallback((next: ConsentWalletsState) => {
     state.current = next;
     setReady(next.ready);
+    if (next.changes) setChanges(next.changes);
+    setModes(next.modes);
   }, []);
   const save = useCallback(
     async (
       key: string,
       signal?: AbortSignal,
     ): Promise<{ saved: boolean; note?: string }> => {
-      const { update, instant = [] } = state.current;
+      let { update, instant = [] } = state.current;
+      const picked = state.current.changes;
+      if (picked?.length) {
+        const merged = await mergeChanges(
+          client.account,
+          key,
+          picked,
+          signal,
+        ).catch(() => null);
+        if (!merged || signal?.aborted) return { saved: false };
+        ({ update, instant } = merged);
+      }
       if (!update) return { saved: true };
       const { connections, policy } = client.account;
       const write = (held: string[] = []) =>
@@ -112,5 +187,5 @@ export function useConsentAskModes(client: { account: AccountTransport }) {
     },
     [client],
   );
-  return { onChange, ready, save };
+  return { onChange, ready, changes, modes, save };
 }

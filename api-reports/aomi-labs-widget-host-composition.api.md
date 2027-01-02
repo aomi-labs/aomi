@@ -11,7 +11,7 @@ import { AccountGraphWallet } from '@aomi-labs/client';
 import { AccountMergeOffer } from '@aomi-labs/client';
 import { AccountTransport } from '@aomi-labs/client';
 import { AomiAccountProfile } from '@aomi-labs/client';
-import type { AomiAskMode } from '@aomi-labs/client';
+import { AomiAskMode } from '@aomi-labs/client';
 import type { AomiConnectionKind } from '@aomi-labs/client';
 import type { AomiConnectionWalletsUpdate } from '@aomi-labs/client';
 import { AomiPackage } from '@aomi-labs/client';
@@ -385,6 +385,19 @@ export function ConnectionMark(input: {
 }): JSX.Element;
 
 // @public
+export function ConsentWalletApprovals(props: ConsentWalletApprovalsProps): JSX.Element;
+
+// @public (undocumented)
+export type ConsentWalletApprovalsProps = {
+    client: {
+        account: AccountTransport;
+    };
+    connectionKey: string;
+    name: string;
+    onChange: (state: ConsentWalletsState) => void;
+};
+
+// @public
 export function ConsentWallets(props: ConsentWalletsProps): JSX.Element;
 
 // @public (undocumented)
@@ -405,6 +418,16 @@ export type ConsentWalletsState = {
     ready: boolean;
     update: AomiConnectionWalletsUpdate | null;
     instant?: string[];
+    changes?: {
+        id: string;
+        name: string;
+        ask_mode: AomiAskMode;
+    }[];
+    modes?: {
+        name: string;
+        ask_mode: AomiAskMode;
+        paused: boolean;
+    }[];
 };
 
 // @public
@@ -797,6 +820,7 @@ export function SheetHeader(input: {
     title: ReactNode;
     description?: ReactNode;
     mark?: ReactNode;
+    marks?: readonly ReactNode[];
     onBack?: () => void;
     actions?: ReactNode;
     onClose: () => void;
@@ -806,7 +830,8 @@ export function SheetHeader(input: {
 export type SheetPurpose = {
     icon?: ReactNode;
     title?: string;
-    text: string;
+    marks?: readonly ReactNode[];
+    text?: string;
 };
 
 // @public (undocumented)
@@ -996,6 +1021,16 @@ export function useConsentAskModes(client: {
 }): {
     onChange: (next: ConsentWalletsState) => void;
     ready: boolean;
+    changes: {
+        id: string;
+        name: string;
+        ask_mode: AomiAskMode;
+    }[];
+    modes: {
+        name: string;
+        ask_mode: AomiAskMode;
+        paused: boolean;
+    }[] | undefined;
     save: (key: string, signal?: AbortSignal) => Promise<{
         saved: boolean;
         note?: string;

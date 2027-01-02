@@ -603,8 +603,9 @@ test("MCP consent reuses the Aomi session through PKCE and the first wallet read
     ).toBeVisible();
     await expect(page.getByText("Continue with Google")).toHaveCount(0);
     const identity = page.getByText(/Signed in as/);
-    await expect(identity).toBeInViewport();
-    expect((await identity.boundingBox())?.height).toBeGreaterThan(18);
+    // One whole 16px line, neither squashed nor cut off by the scroll area.
+    await expect(identity).toBeInViewport({ ratio: 0.9 });
+    expect((await identity.boundingBox())?.height).toBeGreaterThan(15);
     await expect(allow).toBeInViewport();
     await expect(deny).toBeInViewport();
   };

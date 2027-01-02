@@ -2,8 +2,6 @@
 
 import { SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
 import { useContext, useMemo } from "react";
-import { GoogleLogoIcon } from "@/icons/ui-icons";
-import { AomiButton } from "@/ui/aomi/button";
 import { ListGroup } from "@/ui/aomi/list-group";
 import { SectionHeader } from "@/ui/aomi/section-header";
 import { testIds } from "@/test-ids";
@@ -60,27 +58,6 @@ export function ChooseStep({
       mode !== "add" ||
       !linkedProviders.has((option.brand ?? option.id).toLowerCase()),
   );
-  const wallet =
-    mode === "sign-in" && purpose?.title
-      ? social.find((option) => option.id === "wallet")
-      : undefined;
-  const google = wallet
-    ? social.find((option) => option.id === "google")
-    : undefined;
-  const alternatives = social.filter(
-    (option) => option !== google && option !== wallet,
-  );
-  const choiceRow = (option: (typeof social)[number]) => (
-    <ChoiceRow
-      key={option.id}
-      leading={<BrandMark brand={option.brand ?? option.id} />}
-      title={option.label}
-      description={option.description}
-      disabled={flow.busy}
-      onPointerEnter={option.preload}
-      onClick={() => void flow.pickSocial(option.connect)}
-    />
-  );
   // Adding to a signed-in account can also create a wallet Aomi hosts, from
   // the portal only: an embed on a partner site can't create one.
   const agent = mode === "add" && !kit.accountGuest && approvalAuthority;
@@ -109,6 +86,7 @@ export function ChooseStep({
   return (
     <>
       <SheetHeader
+        marks={mode === "sign-in" ? purpose?.marks : undefined}
         title={
           mode === "sign-in"
             ? (purpose?.title ?? "Sign in to Aomi")
@@ -132,30 +110,7 @@ export function ChooseStep({
         {error || flow.error || kit.accountError ? (
           <Notice>{error ?? flow.error ?? kit.accountError}</Notice>
         ) : null}
-        {google && (
-          <AomiButton
-            variant="primary"
-            size="lg"
-            className="w-full"
-            disabled={flow.busy}
-            onClick={() => void flow.pickSocial(google.connect)}
-          >
-            <GoogleLogoIcon className="size-4" aria-hidden />
-            {google.label}
-          </AomiButton>
-        )}
-        {wallet && alternatives.length ? (
-          <section className="flex flex-col gap-2">
-            <SectionHeader title="Other ways to sign in" />
-            <ListGroup>{alternatives.map(choiceRow)}</ListGroup>
-          </section>
-        ) : null}
-        {wallet ? (
-          <section className="flex flex-col gap-2">
-            <SectionHeader title="Wallets" detail="Optional" />
-            <ListGroup>{choiceRow(wallet)}</ListGroup>
-          </section>
-        ) : agent || alternatives.length ? (
+        {agent || social.length ? (
           <ListGroup>
             {agent ? (
               <ChoiceRow
@@ -182,7 +137,17 @@ export function ChooseStep({
                 onClick={flow.newAgentWallet}
               />
             ) : null}
-            {alternatives.map(choiceRow)}
+            {social.map((option) => (
+              <ChoiceRow
+                key={option.id}
+                leading={<BrandMark brand={option.brand ?? option.id} />}
+                title={option.label}
+                description={option.description}
+                disabled={flow.busy}
+                onPointerEnter={option.preload}
+                onClick={() => void flow.pickSocial(option.connect)}
+              />
+            ))}
           </ListGroup>
         ) : null}
         {wallets}
