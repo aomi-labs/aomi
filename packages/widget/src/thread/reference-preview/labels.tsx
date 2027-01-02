@@ -77,33 +77,75 @@ export function linkFor(
   );
 }
 
-function tokenLabel(name: string, Icon: Mark, card: ReactNode, href?: string) {
+function tokenLabel(
+  name: string,
+  Icon: Mark,
+  card: ReactNode,
+  href?: string,
+  figure?: ReactNode,
+) {
   return (
     <Preview card={card} link={!!href}>
-      {href ? (
-        <a
-          className="no-underline"
-          href={href}
-          rel="noopener noreferrer"
-          target="_blank"
-        >
-          {marked(name, Icon)}
-        </a>
-      ) : (
-        marked(name, Icon)
-      )}
+      {figure ??
+        (href ? (
+          <a
+            className="no-underline"
+            href={href}
+            rel="noopener noreferrer"
+            target="_blank"
+          >
+            {marked(name, Icon)}
+          </a>
+        ) : (
+          marked(name, Icon)
+        ))}
     </Preview>
   );
+}
+
+/** The link as the reply wrote it, its text and the element to show. */
+type Written = { text: string | undefined; link: ReactNode };
+
+/** A link's text, or nothing when it holds more than text and emphasis. An
+ * image or a control could show a name this text leaves out. */
+function plainText(node: ReactNode): string | undefined {
+  let text = "";
+  for (const child of Children.toArray(node)) {
+    const part = !isValidElement<{ children?: ReactNode }>(child)
+      ? String(child)
+      : child.type === "strong" || child.type === "em"
+        ? plainText(child.props.children)
+        : undefined;
+    if (part === undefined) return undefined;
+    text += part;
+  }
+  return text;
+}
+
+const AMOUNT = String.raw`[~≈<>≤≥+−-]?[$€£]?\d+(?:,\d{3})*(?:\.\d+)?(?: ?%| ?bps|[xKMBT])?`;
+const RANGE = `${AMOUNT}(?: ?[–-] ?${AMOUNT})?`;
+const FIGURE = new RegExp(`^(?:${RANGE}|\\(${RANGE}\\))(?: (\\S+))?$`);
+
+/** The written link when its text is only a figure, with at most the rate's
+ * name or the symbol of a token the registry vouches for. Any other text
+ * claims a name, so the verified name replaces it. */
+function figureOf(written: Written | undefined, vouched?: string) {
+  const match = written?.text !== undefined && FIGURE.exec(written.text);
+  return match && [undefined, "APY", "APR", vouched].includes(match[1])
+    ? written!.link
+    : undefined;
 }
 
 export function FactLabel({
   fact,
   id,
   href,
+  written,
 }: {
   fact: ReplyFact;
   id?: string;
   href?: string;
+  written?: Written;
 }) {
   const context = useContext(Reply);
   const { packages } = useTraceAttribution();
@@ -196,27 +238,7 @@ export function FactLabel({
       />
     ),
     href,
-  );
-}
-
-const textOf = (node: ReactNode): string =>
-  Children.toArray(node)
-    .map((child) =>
-      isValidElement<{ children?: ReactNode }>(child)
-        ? textOf(child.props.children)
-        : String(child),
-    )
-    .join("");
-
-/** Whether a link's text is a figure, alone or with the token's own symbol.
- * Any other text only claims a name, so the verified name replaces it. */
-function isFigure(text: string, symbol = "") {
-  const rest = text
-    .trim()
-    .replace(/^[~≈<>≤≥+−-]*\s*[$€£]?\d[\d,.]*\s*(?:%|[KMBT]\b)?\s*/i, "");
-  return (
-    rest !== text.trim() &&
-    ["", "apy", "apr", symbol.toLowerCase()].includes(rest.toLowerCase())
+    figureOf(written, chip.vouched && !chip.lookalike ? label : undefined),
   );
 }
 
@@ -233,14 +255,12 @@ export function RegistryLabel({
   symbol?: string;
   href?: string;
   fallback?: ReactNode;
-  /** The link as the reply wrote it, kept when its text is a figure. */
-  written?: { text: string; link: ReactNode };
+  written?: Written;
 }) {
   const deployment = chain && address ? { chain, address } : undefined;
   const { match: row, loading } = useRegistryLookup(symbol, deployment);
   if (!row && fallback) return <>{fallback}</>;
-  if (written && isFigure(written.text, row?.symbol))
-    return <>{written.link}</>;
+  const figure = figureOf(written, row?.symbol);
   const name =
     row?.symbol ||
     symbol ||
@@ -249,7 +269,8 @@ export function RegistryLabel({
   const explorer =
     href ??
     (deployment && linkFor(deployment.chain, deployment.address, "token"));
-  if (loading) return <span data-mark-loading>{name}</span>;
+  if (loading)
+    return figure ? <>{figure}</> : <span data-mark-loading>{name}</span>;
   return tokenLabel(
     name,
     Icon,
@@ -263,6 +284,7 @@ export function RegistryLabel({
       unverified={!row ? "No verified token match" : undefined}
     />,
     href,
+    figure,
   );
 }
 
@@ -413,20 +435,19 @@ export function ReplyLink(props: ComponentPropsWithoutRef<"a">) {
       f?.entity === "token:" + chain + "/" + address &&
       f.chip?.kind === "token",
   );
-  const text = textOf(props.children);
-  if (fact)
-    return isFigure(text, fact.chip?.label) ? (
-      link
-    ) : (
-      <FactLabel fact={fact} href={href} />
-    );
+  const written = {
+    text: plainText(props.children),
+    // Without the reply's own title, which could name another token.
+    link: <OnchainLink href={href}>{props.children}</OnchainLink>,
+  };
+  if (fact) return <FactLabel fact={fact} href={href} written={written} />;
   return (
     <RegistryLabel
       chain={chain}
       address={address}
       href={href}
       fallback={kind === "token" ? undefined : link}
-      written={{ text, link }}
+      written={written}
     />
   );
 }

@@ -29,6 +29,13 @@ vi.mock("remark-gfm", async (importOriginal) => {
     },
   };
 });
+const registry = vi.hoisted(() => ({ value: [] as unknown[] }));
+vi.mock("@/account/transport", async (original) => ({
+  ...(await original<typeof import("@/account/transport")>()),
+  useAomi: () => ({
+    raw: { searchTokens: async () => ({ results: registry.value }) },
+  }),
+}));
 import { wallet } from "@/test/trace-fixtures";
 import { MarkdownText } from "./markdown-text";
 
@@ -565,27 +572,115 @@ describe("reference previews", () => {
     fireEvent.pointerLeave(card);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
-  it("keeps a figure written as a token's link, never a name beside it", async () => {
-    const href = "https://basescan.org/token/" + address;
-    const shown = async (text: string) => {
+  describe("a link to a token's contract", () => {
+    /** What the link shows, and the card behind it. */
+    const shown = async (
+      text: string,
+      {
+        chip,
+        kind = "token",
+        title = "",
+        to = address,
+      }: {
+        chip?: object;
+        kind?: "token" | "address";
+        title?: string;
+        to?: string;
+      } = {},
+    ) => {
+      const href = `https://basescan.org/${kind}/${to}`;
+      const fact = token("USDC", base, "1");
       const { container, unmount } = render(
         <Fixture
           result={result}
-          display={{ references: { "out:t1/out": token("USDC", base, "1") } }}
-          text={`[${text}](${href})`}
+          display={{
+            references: chip
+              ? { "out:t1/out": { ...fact, chip: { ...fact.chip, ...chip } } }
+              : {},
+          }}
+          text={`[${text}](${href}${title})`}
         />,
       );
+      // Let the registry answer, so its name could replace the text.
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
       await waitFor(() =>
         expect(container.querySelector("a")).toHaveAttribute("href", href),
       );
-      const label = container.querySelector("a")!.textContent;
+      const link = container.querySelector("a")!;
+      const label = link.textContent!.replace(" on Base explorer", "");
+      const images = link.querySelectorAll("img").length;
+      fireEvent.pointerEnter(link.parentElement!);
+      const card = (await screen.findByRole("dialog")).textContent;
       unmount();
-      return label;
+      return { label, images, card, title: link.title };
     };
-    for (const figure of ["2.9829%", "**3.03%** APY", "$1.2M", "250 USDC"])
-      expect(await shown(figure)).toContain(figure.replaceAll("*", ""));
-    for (const name of ["FAKE", "250 FAKE", "1FAKE", address])
-      expect(await shown(name)).toBe("USDC");
+    const vouched = { vouched: true };
+    const figures = [
+      "2.9829%",
+      "**3.03%** APY",
+      "$1.2M",
+      "1,250.5 USDC",
+      "12 bps",
+      "1.5x",
+      "(2.98%)",
+      "2.1% – 3.4%",
+    ];
+    const names = [
+      "FAKE",
+      "250 FAKE",
+      "1FAKE",
+      "2.98% supply APY",
+      "(2.98%",
+      "250 usdc",
+      "`2.98%`",
+      "![FAKE](https://example.com/x.png) 2.98%",
+      address,
+    ];
+
+    it("keeps a figure, with the verified name in its card", async () => {
+      for (const text of figures) {
+        const { label, card } = await shown(text, { chip: vouched });
+        expect(label).toBe(text.replaceAll("*", ""));
+        expect(card).toContain("USDC");
+      }
+    });
+    it("replaces anything else with the verified name", async () => {
+      for (const text of names) {
+        const { label, images } = await shown(text, { chip: vouched });
+        expect([text, label, images]).toEqual([text, "USDC", 0]);
+      }
+    });
+    it("keeps no symbol and no title beside an unverified token", async () => {
+      for (const chip of [{ vouched: false }, { ...vouched, lookalike: true }])
+        expect((await shown("250 USDC", { chip })).label).toBe("USDC");
+      const { label, card } = await shown("2.98%", {
+        chip: { vouched: false },
+      });
+      expect(label).toBe("2.98%");
+      expect(card).toContain("Unverified token");
+      const titled = await shown("2.98%", { chip: vouched, title: ' "FAKE"' });
+      expect(titled.title).toBe("");
+    });
+    it("does the same when only the registry knows the contract", async () => {
+      // The reported case: Compound's rate became `cUSDCv3`.
+      const comet = "0x2222222222222222222222222222222222222222";
+      registry.value = [
+        {
+          symbol: "cUSDCv3",
+          name: "Compound USDC",
+          icon: null,
+          deployments: [{ chain: base, address: comet }],
+        },
+      ];
+      const seen = (text: string) =>
+        shown(text, { kind: "address", to: comet });
+      const { label, card } = await seen("2.9829%");
+      expect(label).toBe("2.9829%");
+      expect(card).toContain("Compound USDC");
+      expect((await seen("10 cUSDCv3")).label).toBe("10 cUSDCv3");
+      for (const text of ["FAKE", "10 USDC"])
+        expect((await seen(text)).label).toBe("cUSDCv3");
+    });
   });
   it("never combines endpoints from separate quotes", async () => {
     render(
