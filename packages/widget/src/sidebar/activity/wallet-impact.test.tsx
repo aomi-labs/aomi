@@ -152,8 +152,8 @@ describe("sidebar wallet disclosures", () => {
   });
 
   it.each([
-    ["in", "Debt increased", "+"],
-    ["out", "Debt reduced", "−"],
+    ["in", "Debt in Aave", "+"],
+    ["out", "Debt reduced in Aave", "−"],
   ] as const)(
     "shows signed %s debt changes without treating them as transfers",
     (direction, verb, sign) => {

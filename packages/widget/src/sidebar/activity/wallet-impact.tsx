@@ -154,6 +154,12 @@ export function ImpactPanel({
   // A position's receipt token moving is the position: its own row, with the
   // token's mark and the app's in its corner, already shows it.
   const moved = new Set(balanceChanges.map(({ asset }) => asset));
+  const shownBy = balanceChanges.map((change) => positionOf(change, positions));
+  const alone = positions.filter(
+    (position) =>
+      !shownBy.includes(position) &&
+      !position.tokens?.some((token) => moved.has(token)),
+  );
   const result = action || message || failed ? [] : loanResult(rules);
   // A loan goes in and out again: what is left is what the trade comes to.
   const net = result.length ? netChanges(balanceChanges) : undefined;
@@ -186,9 +192,7 @@ export function ImpactPanel({
             type: "balance" as const,
             value,
           })),
-          ...positions
-            .filter(({ tokens }) => !tokens?.some((token) => moved.has(token)))
-            .map((value) => ({ type: "position" as const, value })),
+          ...alone.map((value) => ({ type: "position" as const, value })),
           ...approvals.map((value) => ({ type: "approval" as const, value })),
         ];
   // Only reorder a paged summary. Preserve relative order within each
@@ -234,8 +238,9 @@ export function ImpactPanel({
       {brief ? "Every step" : "Result"}
     </button>
   ) : null;
+  const appName = useAppName();
   const apps = [
-    ...(rules?.access ?? []).map(({ name }) => name),
+    ...(rules?.access ?? []).map(({ app }) => appName(app)),
     ...(rules?.loans ?? []).map(({ from }) => from),
   ];
   // What may still be spent after it. A fixed amount is one line for all of
@@ -274,19 +279,13 @@ export function ImpactPanel({
             change={change}
             request={request}
             supportedChains={supportedChains}
-            position={positions.find(({ tokens }) =>
-              tokens?.includes(change.asset),
-            )}
+            position={positionOf(change, positions)}
           />
         ))}
         {net
-          ? positions
-              .filter(
-                ({ tokens }) => !tokens?.some((token) => moved.has(token)),
-              )
-              .map((value, index) => (
-                <PositionEffect key={`${value.id}-${index}`} change={value} />
-              ))
+          ? alone.map((value, index) => (
+              <PositionEffect key={`${value.id}-${index}`} change={value} />
+            ))
           : null}
         {said.map((value, index) => (
           <ResultLine
@@ -379,9 +378,7 @@ export function ImpactPanel({
               change={entry.value}
               request={request}
               supportedChains={supportedChains}
-              position={positions.find(({ tokens }) =>
-                tokens?.includes(entry.value.asset),
-              )}
+              position={positionOf(entry.value, positions)}
               recipient={
                 entry.value.direction === "out" && !entry.value.debt
                   ? recipient
@@ -603,7 +600,7 @@ function AssetChange({
   /** Who an outgoing change pays, from the card's `Recipient` detail. */
   recipient?: DisplayChip;
 }) {
-  const { packages } = useTraceAttribution();
+  const appName = useAppName();
   // The host normally supplies a magnitude and a direction. A signed
   // amount must agree with the direction. Never render a double sign.
   const raw = typeof effect.amount === "string" ? effect.amount : "";
@@ -683,18 +680,20 @@ function AssetChange({
     (change.badge?.startsWith("package:")
       ? change.badge.slice("package:".length)
       : undefined);
-  const underlying =
-    change.debt || recipient
-      ? undefined
-      : (position?.symbol ?? underlyingTicker(change));
+  const underlying = recipient
+    ? undefined
+    : (position?.symbol ??
+      (change.debt ? undefined : underlyingTicker(change)));
   // One short thing: who gets it, how a debt moved, where a deposit sits, or
   // the token's own name.
   const place = recipient
     ? `To ${chipName(recipient)}`
     : change.debt
-      ? presentation.verb
+      ? source
+        ? `${incoming ? "Debt" : presentation.verb} in ${appName(source)}`
+        : presentation.verb
       : source
-        ? `In ${packages?.find(({ id }) => id === source || id.endsWith(`/${source}`))?.label ?? packageName(source)}`
+        ? `In ${appName(source)}`
         : assetName;
 
   const tone = incoming ? "in" : outgoing ? "out" : "neutral";
@@ -707,7 +706,7 @@ function AssetChange({
       <ChangeRow
         testId="asset-effect"
         mark={mark}
-        title={change.debt && assetName ? assetName : (underlying ?? symbol)}
+        title={underlying ?? (change.debt && assetName ? assetName : symbol)}
         line={place || presentation.verb}
         network={network}
         lineTitle={
@@ -935,6 +934,29 @@ function spenderChip(
   );
   return new Set(found.map(chipName)).size === 1 ? found[0] : undefined;
 }
+
+/** The position a token stands for. A debt token isn't among a position's own,
+ * so it is the debt that moved by as much. */
+const positionOf = (
+  { asset, amount, debt }: BalanceChange,
+  positions: readonly AomiPositionChange[],
+) =>
+  positions.find(({ tokens, side, before, after }) => {
+    if (!debt) return tokens?.includes(asset);
+    if (side !== "debt" || ![amount, before, after].every(isBaseUnits))
+      return false;
+    const moved = BigInt(after) - BigInt(before);
+    return BigInt(amount) === (moved < BigInt(0) ? -moved : moved);
+  });
+const isBaseUnits = (value: unknown) => /^\d+$/.test(String(value));
+
+/** An app's name by its id, as the Library has it. */
+const useAppName = () => {
+  const { packages } = useTraceAttribution();
+  return (app: string) =>
+    packages?.find(({ id }) => id === app || id.endsWith(`/${app}`))?.label ??
+    packageName(app);
+};
 
 /** A contract by the app of this trade it belongs to, "Uniswap" for its
  * router, as the row has no room for both. Its tooltip has the whole name. */

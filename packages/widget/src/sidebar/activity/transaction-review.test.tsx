@@ -703,7 +703,12 @@ describe("TransactionReview labels", () => {
             symbol: "WETH",
             decimals: 18,
           }),
-          moved("in", "50000001", { asset: stranger, debt: true }),
+          moved("in", "50000001", {
+            asset: stranger,
+            symbol: "USDC-debt",
+            name: "Aave Base USDC debt",
+            debt: true,
+          }),
           moved("in", "50000001"),
           moved("out", "50000000"),
         ],
@@ -711,6 +716,19 @@ describe("TransactionReview labels", () => {
           allow(SPENDER),
           allow(stranger, { amount: "61764788648224854", decimals: 18 }),
           allow(weth, { amount: undefined, unlimited: true }),
+        ],
+        positions: [
+          {
+            id: "pool",
+            app: "aave",
+            chain: "eip155:8453",
+            side: "debt",
+            asset: SPENDER,
+            symbol: "USDC",
+            decimals: 6,
+            before: "0",
+            after: "50000001",
+          },
         ],
       });
       const named = (address: string, label: string) => ({
@@ -729,8 +747,8 @@ describe("TransactionReview labels", () => {
         },
         rules: judged({
           access: [
-            { app: "uniswap", name: "Uniswap", allowed: true },
-            { app: "aave", name: "Aave", allowed: true },
+            { app: "uniswap", name: "Uniswap access", allowed: true },
+            { app: "aave", name: "Aave access", allowed: true },
           ],
           loans: [{ text: "Flash loan: 50 USDC from Morpho", from: "Morpho" }],
           moves: [
@@ -744,9 +762,10 @@ describe("TransactionReview labels", () => {
       ).toEqual([
         expect.stringContaining("−50 USDC"),
         expect.stringContaining("+0.06176 WETH"),
-        expect.stringContaining("50"),
+        expect.stringMatching(/^USDCDebt in Aave.*50/),
       ]);
       expect(screen.queryByTestId("result-line")).toBeNull();
+      expect(screen.queryByTestId("position-effect")).toBeNull();
       // A permission without a limit is never folded away.
       expect(screen.getAllByTestId("approval-effect")).toHaveLength(1);
       const fixed = screen.getByTestId("exact-permissions");
