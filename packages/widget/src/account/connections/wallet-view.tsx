@@ -344,7 +344,7 @@ export function WalletView({
             key={row.id}
             data-wallet-row={row.id}
             className={
-              telegramLink
+              telegram
                 ? "sm:flex-wrap [&>div:first-child]:basis-44 [&>div:last-child]:ml-auto [&>div:last-child]:max-w-full"
                 : undefined
             }

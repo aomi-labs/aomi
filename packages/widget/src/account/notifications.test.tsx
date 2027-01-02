@@ -86,7 +86,7 @@ it("edits the same pair in either view, keeping explicit Off and other channels 
   fireEvent.click(choice("watch_bot", "Off"));
   await waitFor(() => selected("watch_bot", "Off"));
   fireEvent.click(screen.getByRole("radio", { name: "By channel" }));
-  await open("My desk");
+  await open("My desk · @desk_bot");
   fireEvent.click(choice("desk_bot", "Action needed"));
   await waitFor(() => selected("desk_bot", "Action needed"));
   fireEvent.click(screen.getByRole("radio", { name: "By workflow" }));
@@ -97,6 +97,15 @@ it("edits the same pair in either view, keeping explicit Off and other channels 
     { workflow_id: "w", connection_key: "telegram:42", level: "off" },
     { workflow_id: "w", connection_key: "telegram:99", level: "approvals" },
   ]);
+});
+it("distinguishes channels with identical names by handle", async () => {
+  setup(undefined, [other, { ...official, label: other.label }]);
+  render(<Notifications />);
+  fireEvent.click(await screen.findByRole("radio", { name: "By channel" }));
+  await open("My desk · @watch_bot");
+  selected("watch_bot", "All");
+  await open("My desk · @desk_bot");
+  selected("desk_bot", "Off");
 });
 it("ignores an older PATCH snapshot that arrives after another channel saved", async () => {
   let finish!: (r: Response) => void;

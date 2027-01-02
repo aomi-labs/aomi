@@ -233,17 +233,6 @@ export function Notifications({ focus }: { focus?: string }) {
         onChange={setView}
         fullWidth
       />
-      <p className="type-meta text-aomi-muted">
-        Action needed covers approval requests and interrupted monitoring. All
-        adds results and recovery. Off keeps in-app messages and wallet
-        approvals unchanged.
-      </p>
-      {channels.some((c) => !c.official) && (
-        <p className="type-meta text-aomi-muted">
-          Third-party bots only send a reminder to open Aomi. They get no
-          workflow details or new approval rights.
-        </p>
-      )}
       {error && <Notice>{error}</Notice>}
       {!channels.length ? (
         <div>
@@ -262,7 +251,7 @@ export function Notifications({ focus }: { focus?: string }) {
           {channels.map((c) => (
             <ListGroup key={c.connection_key}>
               <ExpandableRow
-                label={name(c)}
+                label={name(c) + " · @" + c.bot_username}
                 title={title(c)}
                 leading={<ConnectionMark kind="telegram" name={name(c)} />}
                 description={
@@ -306,6 +295,13 @@ export function Notifications({ focus }: { focus?: string }) {
           );
         })
       )}
+      <p className="type-meta text-aomi-muted">
+        Action needed covers approvals and interrupted monitoring. All adds
+        results and recovery. Off leaves in-app messages and wallet approvals
+        unchanged.
+        {channels.some((c) => !c.official) &&
+          " Third-party bots only remind you to open Aomi. They get no workflow details or approval rights from notifications."}
+      </p>
     </section>
   );
 }
