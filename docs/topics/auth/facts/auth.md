@@ -95,6 +95,9 @@ started; normal sign-in also resumes a restored Privy session and links a
 login after “Add a wallet”. On normal sign-in a Google return must belong to
 this tab, once and within ten minutes. The widget creates missing embedded
 wallets before the exchange, because Privy creates them only in its dialog.
+It waits for Privy’s hidden wallet frame first. After 15 seconds the exchange
+goes ahead without them, and a wallet that arrives later is added by linking
+the same login to the same account again.
 
 Portal’s OAuth login and consent routes resolve the cookie through `GET /v1/account`
 before starting any wallet SDK. The sign-in sheet offers methods enabled by

@@ -61,23 +61,29 @@ export function PrivyLogin({ auth, ...props }: PrivyLoginProps & PrivyAuth) {
   const clearing = useRef(false);
   const fail = useRef(onError);
   fail.current = onError;
+  // Once its dialog is open, an email login may take as long as it needs.
+  const limited = method !== "email" || !clear;
   useEffect(() => {
-    if (ready && method === "email") return;
+    if (!limited) return;
     const timer = window.setTimeout(
       () => fail.current(),
       ready ? 30_000 : 15_000,
     );
     return () => window.clearTimeout(timer);
-  }, [ready, method]);
+  }, [ready, limited]);
   useEffect(() => {
-    if (!ready || clear) return;
+    if (!ready || clear || clearing.current) return;
     // An old SDK session must not choose the account, and Privy would link a
     // returning Google login to it instead of signing in.
     if (!authenticated) setClear(true);
     else if (method === "return") fail.current();
-    else if (!clearing.current) {
+    else {
+      // Privy reports the logout early, and its last step closes any dialog.
       clearing.current = true;
-      void logout().catch(() => fail.current());
+      void logout().then(
+        () => setClear(true),
+        () => fail.current(),
+      );
     }
   }, [ready, clear, authenticated, method, logout]);
   return clear ? <Attempt auth={auth} {...props} /> : null;

@@ -1169,11 +1169,16 @@ describe("useAomiBackendAccountRuntime", () => {
     });
     mockState.accountClient!.verifySiws.mockResolvedValue({ success: true });
 
+    const clearError = vi.fn();
     const { result } = renderHook(() =>
       useAomiBackendAccountRuntime({
         enabled: true,
         baseUrl: "http://localhost:3000",
-        auth: { status: "unauthenticated", provider: "privy" } as never,
+        auth: {
+          status: "unauthenticated",
+          provider: "privy",
+          clearError,
+        } as never,
         evm: {
           activeEvmConnection: undefined,
           activeAccount: undefined,
@@ -1217,6 +1222,10 @@ describe("useAomiBackendAccountRuntime", () => {
       });
     });
     expect(mockState.accountClient?.verifySiws).toHaveBeenCalledOnce();
+    // The last Google or email error goes as soon as a wallet login starts.
+    expect(clearError.mock.invocationCallOrder[0]).toBeLessThan(
+      mockState.accountClient!.siwsNonce.mock.invocationCallOrder[0]!,
+    );
     expect(mockState.accountClient?.siwsNonce).toHaveBeenCalledWith({
       walletAddress: address,
       chainId: "solana:devnet",

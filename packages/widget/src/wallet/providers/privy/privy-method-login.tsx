@@ -32,6 +32,14 @@ const CALLBACK = [
   "privy_oauth_provider",
 ];
 
+/** Privy's hook runs any callback in the URL, even beside a new login. */
+function clearCallback() {
+  const url = new URL(window.location.href);
+  if (!CALLBACK.some((name) => url.searchParams.has(name))) return;
+  for (const name of CALLBACK) url.searchParams.delete(name);
+  window.history.replaceState(window.history.state, "", url);
+}
+
 /** Only a Google login this tab started, once and in time, may finish here. */
 function takeGoogleReturn(): "return" | "failed" | undefined {
   let expires: number;
@@ -42,13 +50,10 @@ function takeGoogleReturn(): "return" | "failed" | undefined {
     return;
   }
   if (!expires) return;
-  const url = new URL(window.location.href);
-  const back = CALLBACK.every((name) => url.searchParams.get(name));
+  const params = new URLSearchParams(window.location.search);
+  const back = CALLBACK.every((name) => params.get(name));
   if (expires > Date.now()) return back ? "return" : "failed";
-  if (!back) return;
-  for (const name of CALLBACK) url.searchParams.delete(name);
-  window.history.replaceState(window.history.state, "", url);
-  return "failed";
+  return back ? "failed" : undefined;
 }
 
 /**
@@ -61,7 +66,12 @@ export function usePrivyMethodLogin(privy: PrivyAccessTokenHook) {
     PrivyLoginProps["method"] | "wallets" | "account"
   >();
   const [error, setError] = useState<string>();
+  /** The Privy user whose missing wallets are being created. */
+  const [creating, setCreating] = useState<string>();
+  const [lateWallets, setLateWallets] = useState<string>();
+  const clearError = useCallback(() => setError(undefined), []);
   const fail = useCallback(() => {
+    clearCallback();
     setStep(undefined);
     setError("Sign-in didn’t finish. Try again or choose another method.");
     openPicker();
@@ -83,7 +93,10 @@ export function usePrivyMethodLogin(privy: PrivyAccessTokenHook) {
   const start = useCallback((method: "google" | "email") => {
     if (method === "google")
       sessionStorage.setItem(GOOGLE_KEY, String(Date.now() + GOOGLE_MS));
+    clearCallback();
     setError(undefined);
+    setCreating(undefined);
+    setLateWallets(undefined);
     setStep(method);
   }, []);
   const settle = useCallback(
@@ -96,6 +109,9 @@ export function usePrivyMethodLogin(privy: PrivyAccessTokenHook) {
     start,
     settle,
     error,
+    clearError,
+    /** The Privy user who got a wallet after their account was exchanged. */
+    lateWallets,
     /** Google came back, but its session or wallets are not ready to use. */
     finishing: step === "return" || step === "wallets",
     element: (
@@ -105,7 +121,10 @@ export function usePrivyMethodLogin(privy: PrivyAccessTokenHook) {
             key={step}
             auth={auth}
             method={step}
-            onLogin={() => setStep(google ? "wallets" : undefined)}
+            onLogin={(subject) => {
+              setStep(google ? "wallets" : undefined);
+              if (google) setCreating(subject);
+            }}
             onError={() => {
               if (!google) return setStep(undefined);
               sessionStorage.removeItem(GOOGLE_KEY);
@@ -113,15 +132,17 @@ export function usePrivyMethodLogin(privy: PrivyAccessTokenHook) {
             }}
           />
         ) : null}
-        {step === "wallets" ? (
+        {creating ? (
           <CreateWallets
+            key={creating}
             privy={privy}
+            subject={creating}
             // A wallet that took too long must not cover the page again.
-            onDone={() =>
-              setStep((current) =>
-                current === "wallets" ? "account" : current,
-              )
-            }
+            onDone={(created) => {
+              setCreating((now) => (now === creating ? undefined : now));
+              if (step === "wallets") setStep("account");
+              else if (created) setLateWallets(creating);
+            }}
           />
         ) : null}
         {step === "return" || step === "wallets" || step === "account" ? (
@@ -136,26 +157,45 @@ export function usePrivyMethodLogin(privy: PrivyAccessTokenHook) {
   };
 }
 
-/** Privy creates embedded wallets only in its own dialog, which Google skips. */
+/**
+ * Privy creates embedded wallets only in its own dialog, which Google skips.
+ * Its create functions see the wallet frame only as it was when they rendered,
+ * and wait for one that is not there yet only once. So start when the frame is
+ * ready, and call the functions from the newest render.
+ */
 function CreateWallets({
   privy,
+  subject,
   onDone,
 }: {
   privy: PrivyAccessTokenHook;
-  onDone: () => void;
+  subject: string;
+  onDone: (created: boolean) => void;
 }) {
   const { auth, solana } = privySdk();
-  const create = {
-    ethereum: auth.useCreateWallet().createWallet,
-    solana: solana.useSolanaWallets().createWallet,
-  };
-  const started = useRef(false);
-  const user = privy.authenticated ? privy.user : null;
+  const { createWallet: createEthereum } = auth.useCreateWallet();
+  const { createWallet: createSolana, ready } = solana.useSolanaWallets();
+  const user =
+    privy.authenticated && privy.user?.id === subject ? privy.user : null;
+  const latest = useRef({ user, createEthereum, createSolana, onDone });
+  latest.current = { user, createEthereum, createSolana, onDone };
+  const mounted = useRef(true);
   useEffect(() => {
-    if (!user || started.current) return;
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const started = useRef(false);
+  useEffect(() => {
+    if (!user || !ready || started.current) return;
     started.current = true;
     void (async () => {
+      let created = false;
       for (const chain of ["ethereum", "solana"] as const) {
+        const { user, createEthereum, createSolana } = latest.current;
+        // Signed out or switched: never create a wallet for someone else.
+        if (!user || !mounted.current) break;
         const exists = user.linkedAccounts.some(
           (account) =>
             account.type === "wallet" &&
@@ -163,14 +203,17 @@ function CreateWallets({
             !account.imported &&
             account.walletClientType?.startsWith("privy"),
         );
-        // The account works without it, and the next login tries again.
-        if (!exists)
-          await create[chain]().catch(() =>
-            console.warn(`[aomi] Privy could not create a ${chain} wallet.`),
-          );
+        if (exists) continue;
+        try {
+          await (chain === "ethereum" ? createEthereum() : createSolana());
+          created = true;
+        } catch {
+          // The account works without it, and the next login tries again.
+          console.warn(`[aomi] Privy could not create a ${chain} wallet.`);
+        }
       }
-      onDone();
+      latest.current.onDone(created);
     })();
-  }, [user]);
+  }, [user, ready]);
   return null;
 }

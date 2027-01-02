@@ -266,6 +266,15 @@ const APPROVE_AGENT = {
 };
 
 describe("Privy signer readiness", () => {
+  it("passes a cancelled Google login's error to the account, and its clearing", () => {
+    fixture.authenticated = false;
+    sessionStorage.setItem("aomi.privy.google", String(Date.now() + 60_000));
+    mount();
+    expect(fixture.props!.auth.error).toMatch(/didn’t finish/);
+    act(() => fixture.props!.auth.clearError!());
+    expect(fixture.props!.auth.error).toBeUndefined();
+  });
+
   it("exchanges the signed identity token when the SDK provides it", async () => {
     mount();
     await expect(fixture.props!.auth.getCredential?.()).resolves.toEqual({

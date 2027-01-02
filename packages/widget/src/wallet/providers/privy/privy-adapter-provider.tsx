@@ -292,6 +292,10 @@ function PrivySession({
       canOpenModal: Boolean(privy.ready && privy.login),
       modalOpen: privyModalOpen,
       error: methodLogin.error,
+      clearError: methodLogin.clearError,
+      lateWallets: Boolean(
+        privy.user && methodLogin.lateWallets === privy.user.id,
+      ),
       startFlow: startPrivyAuthFlow,
       // Privy ignores login() until it is ready; the caller gets an error instead.
       login: privy.ready
@@ -332,8 +336,10 @@ function PrivySession({
       authMethod,
       identityToken,
       loginMethods,
+      methodLogin.clearError,
       methodLogin.error,
       methodLogin.finishing,
+      methodLogin.lateWallets,
       methodLogin.start,
       primaryLabel,
       privy.authenticated,
