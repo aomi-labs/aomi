@@ -159,7 +159,7 @@ export function SolanaQuoteAnswer({ children }: { children: ReactNode }) {
               : send?.(CONTINUE_REQUEST, "onboardingContinue")
           }
         >
-          {missing ? "Connect a Solana wallet" : "Continue"}
+          {missing ? "Add a Solana wallet" : "Continue"}
         </AomiButton>
       )}
     </SolanaWalletAsked.Provider>
