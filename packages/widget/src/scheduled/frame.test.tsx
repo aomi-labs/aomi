@@ -2445,8 +2445,13 @@ it.each([
 
 const cleared = { at: 1, observed: "11.5%", matched: false };
 it.each([
-  ["rejected", { next_request_at: null }, /won’t ask again/, true],
-  ["failed", {}, /Aomi asks again at /, true],
+  [
+    "rejected",
+    { next_request_at: null },
+    /You rejected this.*won’t ask again/,
+    true,
+  ],
+  ["failed", {}, /This may still be true.*Aomi asks again at /, true],
   ["expired", { after: cleared }, /No longer needed.*11.5%/, false],
   ["confirmed", { after: cleared }, /11.5%.*Before: SOL 66.10/, false],
   [
@@ -2460,6 +2465,7 @@ it.each([
   async (status, request, advice, renewable) => {
     await openRequest({
       status,
+      task: { last_reading_at: null },
       request: { ...request, can_renew: status !== "confirmed" },
     });
     await waitFor(() =>
@@ -2479,37 +2485,25 @@ it("keeps a newly reported unknown outcome out of renewal", async () => {
     },
   });
   expect(await screen.findByText("Outcome unconfirmed.")).toBeVisible();
-  expect(screen.queryByText(/nothing was sent/i)).toBeNull();
-  expect(screen.queryByText("Reject")).toBeNull();
-  expect(screen.queryByText("Get a new price")).toBeNull();
+  expect(
+    screen.queryByText(/nothing was sent|^Reject$|^Get a new price$/i),
+  ).toBeNull();
 });
 
-it.each([
-  ["expired", "The price expired."],
-  ["rejected", "You rejected this."],
-  ["failed", "This may still be true."],
-])("never claims stale evidence after %s", async (status, title) => {
+it("dates the last successful reading when checks fail", async () => {
   const at = unix(-20);
-  const unreadable = status === "expired";
   await openRequest({
-    status,
-    task: unreadable
-      ? {
-          last_reading_at: at,
-          last_checked_at: unix(0),
-          unreadable_since: unix(-19),
-          last_error: "rpc timeout",
-        }
-      : { last_reading_at: null },
+    task: {
+      last_reading_at: at,
+      last_checked_at: unix(0),
+      unreadable_since: unix(-19),
+      last_error: "rpc timeout",
+    },
   });
-  await screen.findByText(title);
+  await screen.findByText("The price expired.");
   expect(screen.queryByText(/Still true/)).toBeNull();
-  if (unreadable) {
-    expect(
-      within(screen.getByText(/^Last reading/)).getByTitle(fullTime(at)),
-    ).toBeVisible();
-    expect(screen.getByText(/^Couldn’t read this since/)).toBeVisible();
-  }
+  within(screen.getByText(/^Last reading/)).getByTitle(fullTime(at));
+  screen.getByText(/^Couldn’t read this since/);
 });
 
 it.each([

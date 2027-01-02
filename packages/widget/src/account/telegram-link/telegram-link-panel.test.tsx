@@ -58,18 +58,7 @@ const linked = {
 const agentWallet = {
   id: "g-trading",
   name: "Trading",
-  paused: false,
-  archived_at: null,
-  agent: null,
-  last_used_at: null,
-  created_at: 1,
-  addresses: [
-    {
-      family: "evm",
-      address: "0xae86000000000000000000000000000000009738",
-      wallet_id: "w_12",
-    },
-  ],
+  addresses: [],
   connections: [],
 };
 
@@ -179,25 +168,20 @@ describe("TelegramLinkPanel", () => {
   });
 
   const official = { bot_id: "8812345678", label: "@AomiBot" };
-  const walletPreview =
-    (enable_alerts: boolean, extra: object[] = []) =>
-    () =>
-      Response.json({
-        ...preview,
-        moves: extra.length ? {} : preview.moves,
-        identity: {
-          ...preview.identity,
-          linked_from: enable_alerts ? official : preview.identity.linked_from,
-          enable_alerts,
-          wallets: [
-            {
-              id: agentWallet.id,
-              ask_mode: enable_alerts ? "ask_client" : "ask_aomi",
-            },
-            ...extra,
-          ],
-        },
-      });
+  const previewWith = (identity: object) => () =>
+    Response.json({
+      ...preview,
+      identity: { ...preview.identity, ...identity },
+    });
+  const trading = { id: agentWallet.id, ask_mode: "ask_client" };
+  const botPreview = previewWith({
+    wallets: [{ ...trading, ask_mode: "ask_aomi" }],
+  });
+  const activation = {
+    linked_from: official,
+    enable_alerts: true,
+    wallets: [trading],
+  };
   const tradingInAomi = confirmCall(true, [
     { id: agentWallet.id, ask_mode: "ask_aomi" },
   ]);
@@ -212,7 +196,7 @@ describe("TelegramLinkPanel", () => {
     await click("Connect");
   };
   const alertsRoutes = {
-    preview: walletPreview(true),
+    preview: previewWith(activation),
     confirm: () =>
       Response.json({
         ...linked,
@@ -228,13 +212,7 @@ describe("TelegramLinkPanel", () => {
     { enable_alerts: "true" },
     { wallets: null },
   ])("blocks incomplete previews %j", async (invalid) => {
-    const calls = await renderPanel({
-      preview: () =>
-        Response.json({
-          ...preview,
-          identity: { ...preview.identity, ...invalid },
-        }),
-    });
+    const calls = await renderPanel({ preview: previewWith(invalid) });
     expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
     expect(linkCalls(calls)).toHaveLength(1);
@@ -242,9 +220,7 @@ describe("TelegramLinkPanel", () => {
 
   it("enables alerts without pinning the default wallet mode", async () => {
     const calls = await renderPanel(alertsRoutes);
-    expect(
-      await screen.findByRole("button", { name: "Trading: Ask in Telegram" }),
-    ).toBeVisible();
+    await screen.findByRole("button", { name: "Trading: Ask in Telegram" });
     await click("Connect");
     expect(screen.getByText(/alerts are on/i)).toBeVisible();
     expect(linkCalls(calls)).toEqual([previewCall, confirmCall(true)]);
@@ -265,7 +241,7 @@ describe("TelegramLinkPanel", () => {
     );
     const calls = await renderPanel({
       ...alertsRoutes,
-      preview: walletPreview(true, saved),
+      preview: previewWith({ ...activation, wallets: [trading, ...saved] }),
       "agent-wallets": () => Response.json({ pause_all: false, wallets }),
     });
     await screen.findByRole("button", { name: "Other: Instant" });
@@ -284,7 +260,7 @@ describe("TelegramLinkPanel", () => {
   ] as const)("requires fresh consent after %s", async (reason, fail) => {
     const calls = await renderPanel({
       ...alertsRoutes,
-      preview: [alertsRoutes.preview, walletPreview(false)],
+      preview: [alertsRoutes.preview, botPreview],
       confirm: [fail, () => Response.json(linked)],
     });
     await changeApproval("Aomi");
@@ -329,13 +305,13 @@ describe("TelegramLinkPanel", () => {
   it("keeps an ordinary bot on Ask and allows explicit bot approval but no new Instant", async () => {
     const calls = await renderPanel({
       ...alertsRoutes,
-      preview: walletPreview(false),
+      preview: botPreview,
       confirm: () => Response.json(linked),
     });
     await changeApproval("HooditBot");
     expect(linkCalls(calls)).toEqual([
       previewCall,
-      confirmCall(false, [{ id: agentWallet.id, ask_mode: "ask_client" }]),
+      confirmCall(false, [trading]),
     ]);
     expect(screen.getByRole("heading", { name: "Connected" })).toBeTruthy();
     expect(screen.getByText("@HooditBot now uses this account.")).toBeTruthy();

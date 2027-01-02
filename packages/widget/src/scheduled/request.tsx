@@ -73,9 +73,6 @@ export function useRenewal(
   return { busy, error, act };
 }
 
-const now = (observed: string) =>
-  reading(observed) ? `Now ${observed.trim()}.` : sentence(observed.trim());
-
 /** What the condition read last, with that reading's own time. */
 function LastReading({ task }: { task: ScheduledThreadView }) {
   const at = task.last_reading_at;
@@ -223,30 +220,29 @@ export function requestOf(
         </span>
       </OpenCard>,
     );
+  } else if (after && !after.matched) {
+    body = null;
+    const value = after.observed?.trim() ?? "";
+    const observed =
+      value && (reading(value) ? `Now ${value}.` : sentence(value));
+    if (status === "confirmed") {
+      title = after.observed ? observed : "Confirmed. This has cleared.";
+      const before = request.reading.observed;
+      detail = [
+        before && `Before: ${sentence(before)}`,
+        watching && "Aomi is still watching.",
+      ]
+        .filter(Boolean)
+        .join(" ");
+    } else {
+      title = observed ? `No longer needed. ${observed}` : "No longer needed.";
+      detail = watching ? "Aomi asks again if this becomes true." : undefined;
+    }
   } else if (status === "confirmed") {
     // Only a later check says whether it helped. Never the simulation.
     if (!after) return present();
-    const before = request.reading.observed;
-    title = after.matched
-      ? `Confirmed, but ${held ? "still true: " + held : "this is still true"}.`
-      : after.observed
-        ? now(after.observed)
-        : "Confirmed. This has cleared.";
-    detail = after.matched
-      ? "Check the position before you try again."
-      : [
-          before && `Before: ${sentence(before)}`,
-          watching && "Aomi is still watching.",
-        ]
-          .filter(Boolean)
-          .join(" ");
-    if (!after.matched) body = null;
-  } else if (after && !after.matched) {
-    title = ["No longer needed.", after.observed && now(after.observed)]
-      .filter(Boolean)
-      .join(" ");
-    detail = watching ? "Aomi asks again if this becomes true." : undefined;
-    body = null;
+    title = `Confirmed, but ${held ? "still true: " + held : "this is still true"}.`;
+    detail = "Check the position before you try again.";
   } else if (status === "rejected") {
     title = current ?? "You rejected this.";
     detail = again;

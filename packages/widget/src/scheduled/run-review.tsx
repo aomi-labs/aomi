@@ -1,6 +1,6 @@
 "use client";
 import { Notice } from "@/ui/aomi/notice";
-import { useCallback, useEffect, useReducer, useState } from "react";
+import { useEffect, useReducer, useState } from "react";
 import {
   isMessageCommit,
   normalizeSolanaCluster,
@@ -23,6 +23,8 @@ import { Statement } from "./dialog";
 import { awaitsDecision, runResult, sentence } from "./model";
 
 export type ReviewExpiry = "expired" | "check_wallet" | undefined;
+type BatchMode = "hidden" | "reject" | "review";
+type Review = { key: string; expiry: ReviewExpiry; moved?: boolean };
 type Requests = NonNullable<WorkflowRun["transactions"]>;
 const signingScope = (family: "evm" | "svm", ref: string) =>
   family === "evm" ? ref : normalizeSolanaCluster(ref);
@@ -104,8 +106,7 @@ function Batch({
   close,
   multiple,
   at,
-  hidden,
-  legacyReject,
+  mode,
   checkWallet,
   onReview,
 }: {
@@ -114,11 +115,9 @@ function Batch({
   close: () => void;
   multiple: boolean;
   at: number;
-  /** The whole request lapsed, so nothing here can be signed. */
-  hidden: boolean;
-  legacyReject: boolean;
+  mode: BatchMode;
   checkWallet: boolean;
-  onReview: (key: string, expiry: ReviewExpiry, moved?: boolean) => void;
+  onReview: (review: Review) => void;
 }) {
   const { commits } = useShellAomi();
   const recovery = useCommitRecovery();
@@ -168,31 +167,29 @@ function Batch({
   const moved =
     settled && state === "ready" ? !noTokensMoved(handle.batch) : undefined;
   // A wallet that was already asked keeps its review: its answer still counts.
-  const waiting = requests.every(awaitsDecision);
-  const members = handle?.members;
-  const recovering = members?.some(walletAsked);
-  const asked = members?.some((member) => {
-    const { view, submissionPhase } = member;
-    return (
-      submissionPhase ||
-      view.approval?.state === "approved" ||
-      (!awaitsDecision(view) && view.state !== "expired")
-    );
-  });
   const passed = usePassed(Math.min(...requests.map((tx) => tx.expires_at)));
-  const expiry =
-    state !== "ready" || !waiting || !passed
-      ? undefined
-      : recovering
-        ? "check_wallet"
-        : asked
-          ? undefined
-          : "expired";
+  let expiry: ReviewExpiry;
+  if (handle && passed && state === "ready" && requests.every(awaitsDecision)) {
+    expiry = "expired";
+    for (const member of handle.members) {
+      if (walletAsked(member)) {
+        expiry = "check_wallet";
+        break;
+      }
+      const { view, submissionPhase } = member;
+      if (
+        submissionPhase ||
+        view.approval?.state === "approved" ||
+        (!awaitsDecision(view) && view.state !== "expired")
+      )
+        expiry = undefined;
+    }
+  }
   useEffect(
-    () => onReview(first.batch, expiry, moved),
+    () => onReview({ key: first.batch, expiry, moved }),
     [onReview, first.batch, expiry, moved],
   );
-  if (hidden) return null;
+  if (mode === "hidden") return null;
   if (error || state === "invalid") {
     return <Notice onRetry={retry}>Couldn’t verify this request.</Notice>;
   }
@@ -248,7 +245,7 @@ function Batch({
         (expiry === "expired" ? (
           <>
             <Statement detail={expiredLabel}>Request expired.</Statement>
-            {legacyReject && <LegacyReject handle={handle.next} />}
+            {mode === "reject" && <LegacyReject handle={handle.next} />}
           </>
         ) : (
           panel
@@ -277,17 +274,15 @@ export function RunReview({
   }
   const thread = run.source === "chat" ? run.parent_thread_id : run.thread_id;
   // Only the settled commits themselves say whether anything moved.
-  const [reviews, setReviews] = useState<
-    Record<string, { expiry: ReviewExpiry; moved?: boolean }>
-  >({});
-  const report = useCallback(
-    (key: string, expiry: ReviewExpiry, moved?: boolean) => {
-      setReviews((all) => ({
-        ...all,
-        [key]: { expiry, moved: moved ?? all[key]?.moved },
-      }));
-    },
-    [],
+  const [reviews, report] = useReducer(
+    (all: Record<string, Review>, review: Review) => ({
+      ...all,
+      [review.key]: {
+        ...review,
+        moved: review.moved ?? all[review.key]?.moved,
+      },
+    }),
+    {},
   );
   const current = [...batches.keys()].map((key) => reviews[key]);
   // One unreported attempt matters. Only a fully unanswered run can lapse.
@@ -298,6 +293,12 @@ export function RunReview({
       : undefined;
   useEffect(() => onExpiry?.(expiry), [onExpiry, expiry]);
   if (!thread || run.test || run.permission === "read") return null;
+  let mode: BatchMode = "review";
+  if (expiry === "expired") {
+    if (onExpiry) mode = "hidden";
+    else if (!run.request && !checkWallet && runNeedsDecision(run))
+      mode = "reject";
+  }
   return (
     <>
       {(run.status === "partial" || run.status === "failed") && (
@@ -316,13 +317,7 @@ export function RunReview({
           close={close}
           multiple={batches.size > 1}
           at={run.last_active_at}
-          hidden={!!onExpiry && expiry === "expired"}
-          legacyReject={
-            !run.request &&
-            !checkWallet &&
-            expiry === "expired" &&
-            runNeedsDecision(run)
-          }
+          mode={mode}
           checkWallet={checkWallet}
           onReview={report}
         />

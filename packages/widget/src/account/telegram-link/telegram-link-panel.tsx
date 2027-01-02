@@ -5,13 +5,7 @@ import {
   ConsentWallets,
   type ConsentWalletsState,
 } from "@/account/connections/consent-wallets";
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useReducer, useEffect, useState, type ReactNode } from "react";
 import {
   ClockIcon,
   PaperPlaneTiltIcon,
@@ -125,12 +119,6 @@ function telegramLinkFailure(
     : { message: "Something went wrong. Try again.", retry: true };
 }
 
-/** The bot whose `/link` code opened this page, as `@name`. */
-const botOf = (preview?: TelegramLinkPreview) => {
-  const label = preview?.identity.linked_from?.label;
-  return label?.startsWith("@") ? label : undefined;
-};
-
 /** What linking changes, one line each. */
 function linkLines(preview: TelegramLinkPreview) {
   const { moves } = preview;
@@ -178,16 +166,9 @@ export function TelegramLinkPanel({
   const [choices, setChoices] = useState<ConsentWalletsState>();
   const [slow, setSlow] = useState(false);
   const [cancelling, setCancelling] = useState(false);
-  const mounted = useRef(true);
+  const [attempt, retry] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
-
-  const load = useCallback(() => {
-    if (!code) return () => undefined;
+    if (!code) return;
     let stale = false;
     setChoices(undefined);
     setState({ step: "loading" });
@@ -220,11 +201,10 @@ export function TelegramLinkPanel({
     return () => {
       stale = true;
     };
-  }, [client, code]);
-  useEffect(load, [load]);
+  }, [client, code, attempt]);
 
-  const confirm = async (preview: TelegramLinkPreview | undefined) => {
-    if (!code || !preview || !choices?.ready) return;
+  const confirm = async (preview: TelegramLinkPreview) => {
+    if (!code || !choices?.ready) return;
     setState({ step: "linking", preview });
     setSlow(false);
     const timer = setTimeout(() => setSlow(true), 3_000);
@@ -233,14 +213,13 @@ export function TelegramLinkPanel({
         enable_alerts: preview.identity.enable_alerts === true,
         wallet_choices: choices.update?.wallets ?? [],
       });
-      if (mounted.current) setState({ step: "linked", result, preview });
+      setState({ step: "linked", result, preview });
     } catch (error) {
-      if (mounted.current)
-        setState({
-          step: "error",
-          failure: telegramLinkFailure(error, "confirm"),
-          preview,
-        });
+      setState({
+        step: "error",
+        failure: telegramLinkFailure(error, "confirm"),
+        preview,
+      });
     } finally {
       clearTimeout(timer);
     }
@@ -251,20 +230,20 @@ export function TelegramLinkPanel({
     setCancelling(true);
     try {
       await client.account.link.cancelLink("telegram", code);
-      if (mounted.current) setState({ step: "cancelled" });
+      setState({ step: "cancelled" });
     } catch (error) {
-      if (mounted.current)
-        setState({
-          step: "error",
-          failure: telegramLinkFailure(error, "preview"),
-        });
+      setState({
+        step: "error",
+        failure: telegramLinkFailure(error, "preview"),
+      });
     } finally {
-      if (mounted.current) setCancelling(false);
+      setCancelling(false);
     }
   };
 
   const preview = "preview" in state ? state.preview : undefined;
-  const bot = botOf(preview);
+  const label = preview?.identity.linked_from?.label;
+  const bot = label?.startsWith("@") ? label : undefined;
   const backToBot = bot ? (
     <a
       href={`https://t.me/${bot.slice(1)}`}
@@ -395,7 +374,7 @@ export function TelegramLinkPanel({
         ) : state.step === "error" && state.failure.retry ? (
           <SheetFooter>
             <AomiButton onClick={onClose}>Close</AomiButton>
-            <AomiButton variant="primary" onClick={() => load()}>
+            <AomiButton variant="primary" onClick={retry}>
               Try again
             </AomiButton>
           </SheetFooter>

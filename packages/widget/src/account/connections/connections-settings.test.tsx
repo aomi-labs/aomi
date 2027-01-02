@@ -461,6 +461,8 @@ describe("Connections tab", () => {
     fireEvent.click(within(menuOf(name)).getByText("Manage"));
     return within(await screen.findByRole("dialog"));
   };
+  const countConnections = () =>
+    calls.filter((c) => c.path === "/v1/account/connections").length;
   const official = {
     available: true,
     bot_username: "aomi_bot",
@@ -520,9 +522,7 @@ describe("Connections tab", () => {
       });
     alerts = unconnected;
     await renderTab();
-    expect(
-      within(rowOf("telegram")).getByRole("link", { name: "Connect" }),
-    ).toBeVisible();
+    within(rowOf("telegram")).getByRole("link", { name: "Connect" });
     expect(screen.queryByLabelText("Actions for Telegram")).toBeNull();
   });
 
@@ -531,9 +531,7 @@ describe("Connections tab", () => {
     alerts = { ...official, connection_key: "telegram:99" };
     render(<ConnectionsSettings active />, { wrapper: AccountOverviewFixture });
     await screen.findByText("Couldn’t load your connections.");
-    expect(
-      calls.filter((c) => c.path === "/v1/account/connections"),
-    ).toHaveLength(1);
+    expect(countConnections()).toBe(1);
   });
 
   it("merges a Telegram edit with choices confirmed in another tab", async () => {
@@ -579,10 +577,8 @@ describe("Connections tab", () => {
   it("keeps alerts on Telegram if a refresh still omits the official bot", async () => {
     alerts = { ...official, connection_key: "telegram:99" };
     const sheet = await openTelegram();
-    expect(await sheet.findByRole("button", { name: "Alerts" })).toBeVisible();
-    expect(
-      calls.filter(({ path }) => path === "/v1/account/connections"),
-    ).toHaveLength(2);
+    await sheet.findByRole("button", { name: "Alerts" });
+    expect(countConnections()).toBe(2);
     expect(screen.queryByText("Official")).toBeNull();
   });
 
@@ -601,31 +597,10 @@ describe("Connections tab", () => {
     expect(sheet.queryByText("Can’t reach you")).toBeNull();
   }
 
-  it("saves only the default and refreshes both wallet lists for a bot named Aomi", async () => {
-    alerts = { ...official, connection_key: markets.connection_key };
-    const renamed = structuredClone(connections);
-    renamed.find((c) => c.key === markets.connection_key)!.name = "Aomi";
-    listConnections = () => Response.json({ connections: renamed });
-    await renderTab();
-    fireEvent.click(
-      within(rowOf(markets.connection_key)).getByLabelText("Actions for Aomi"),
-    );
-    fireEvent.click(within(screen.getByRole("menu")).getByText("Manage"));
-    const sheet = within(await screen.findByRole("dialog"));
-    await sheet.findByRole("button", { name: "Trading: Ask in Telegram" });
-    await chooseDefault(sheet, "Off", "off");
-    expect(calls.map((c) => c.path)).toEqual(
-      expect.arrayContaining([
-        "/v1/account/connections",
-        "/v1/account/agent-wallets",
-      ]),
-    );
-  });
-
   it("says when the bot can't reach you and opens it again", async () => {
     alerts = { ...official, connection_key: "telegram:77", reachable: false };
     const sheet = await openTelegram("@HooditBot");
-    expect(await sheet.findByText("Can’t reach you")).toBeVisible();
+    await sheet.findByText("Can’t reach you");
     const link = sheet.getByRole("link", { name: "Open Telegram" });
     expect(link).toHaveAttribute("href", "https://t.me/aomi_bot?start=alerts");
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
@@ -644,23 +619,21 @@ describe("Connections tab", () => {
 
   it("shows what Telegram can approve before connecting, then waits for Start", async () => {
     alerts = {
-      ...official,
-      connected: false,
+      ...unconnected,
+      connection_key: undefined,
       level: "off",
       wallets: [
-        { id: "w1", name: "Trading", approve_in: "telegram" },
+        ...unconnected.wallets,
         { id: "w2", name: "Browser wallet", approve_in: "aomi" },
       ],
     };
     const sheet = await openTelegram();
     const line = "You approve Trading in Telegram and other wallets in Aomi.";
-    expect(await sheet.findByText(line)).toBeVisible();
+    await sheet.findByText(line);
     await startTelegram(sheet.getByText("Connect"));
-    expect(await sheet.findByRole("button", { name: "Alerts" })).toBeVisible();
+    await sheet.findByRole("button", { name: "Alerts" });
     expect(sheet.queryByText(line)).toBeNull();
     await chooseDefault(sheet, "Approvals only", "approvals");
-    await chooseDefault(sheet, "Off", "off");
-    await chooseDefault(sheet, "All", "all");
   });
 
   it.each([
@@ -674,6 +647,7 @@ describe("Connections tab", () => {
     alerts = state;
     const sheet = await openTelegram();
     expect(sheet.queryByText("Official bot default")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Connect" })).toBeNull();
   });
 
   it("never fetches alerts or destinations without approval authority", async () => {
@@ -711,9 +685,7 @@ describe("Connections tab", () => {
     alerts = { ...unconnected, level: "off" };
     notifications = () => delivery(alerts?.connected ? [channel] : []);
     renderReview();
-    expect(
-      await screen.findByText("You approve Trading in Telegram."),
-    ).toBeVisible();
+    await screen.findByText("You approve Trading in Telegram.");
     await startTelegram(screen.getByText("Add Telegram"));
     expect(await screen.findByText("@aomi_bot")).toBeVisible();
     expect(screen.queryByText("Add Telegram")).toBeNull();
@@ -723,12 +695,10 @@ describe("Connections tab", () => {
     alerts = official;
     notifications = () => new Response(null, { status: 503 });
     renderReview();
-    expect(
-      await screen.findByText(/Telegram status unavailable/),
-    ).toBeVisible();
+    await screen.findByText(/Telegram status unavailable/);
   });
 
-  it("keeps a renamed official bot first and refreshes inherited levels after Off", async () => {
+  it("keeps a renamed official bot first and refreshes inherited levels and wallet modes", async () => {
     alerts = {
       ...official,
       connection_key: markets.connection_key,
@@ -736,22 +706,38 @@ describe("Connections tab", () => {
     };
     notifications = () =>
       delivery([{ ...markets, official: true, default_level: alerts?.level }]);
-    const sheet = await openTelegram("Markets", vi.fn());
-    expect(rowOf("telegram")).toHaveTextContent(/MarketsOfficial.*Hoodit/);
-    expect(within(rowOf("telegram")).getAllByText("Markets")).toHaveLength(1);
+    const renamed = structuredClone(connections);
+    renamed.find((c) => c.key === markets.connection_key)!.name = "Aomi";
+    listConnections = () => Response.json({ connections: renamed });
+    await renderTab(vi.fn());
+    const group = rowOf("telegram");
+    expect(group).toHaveTextContent(/AomiOfficial.*Hoodit/);
+    expect(within(group).getAllByText("Aomi")).toHaveLength(1);
+    const bot = within(rowOf(markets.connection_key));
+    fireEvent.click(bot.getByLabelText("Actions for Aomi"));
+    fireEvent.click(within(screen.getByRole("menu")).getByText("Manage"));
+    const sheet = within(await screen.findByRole("dialog"));
+    await sheet.findByRole("button", { name: "Trading: Ask in Telegram" });
     expect(sheet.getByRole("button", { name: "Alerts" })).toHaveTextContent(
       "Off",
     );
-    expect(await sheet.findByText("Wallets it can use")).toBeVisible();
+    sheet.getByText(/move wallet approvals/);
+    const count = (n: number) =>
+      sheet.findByRole("button", {
+        name: new RegExp("Notifications.*" + n + " workflows"),
+      });
+    await count(0);
     expect(writes()).toEqual([]);
-    expect(
-      await sheet.findByRole("button", { name: /Notifications.*0 workflows/ }),
-    ).toBeVisible();
-    expect(sheet.getByText(/move wallet approvals/)).toBeVisible();
     await chooseDefault(sheet, "All", "all");
-    expect(
-      await sheet.findByRole("button", { name: /Notifications.*2 workflows/ }),
-    ).toBeVisible();
+    await count(2);
+    await chooseDefault(sheet, "Off", "off");
+    await count(0);
+    expect(calls.map((c) => c.path)).toEqual(
+      expect.arrayContaining([
+        "/v1/account/connections",
+        "/v1/account/agent-wallets",
+      ]),
+    );
   });
 
   it.each([

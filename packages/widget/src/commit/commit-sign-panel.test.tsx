@@ -426,33 +426,38 @@ describe("CommitSignPanel", () => {
     expect(signTransaction).not.toHaveBeenCalled();
   });
 
-  it("labels expired history as uncertain when the schedule says to check", async () => {
-    const { handle } = await open(
-      view({ state: "expired", failure_code: "commit_expired", action: null }),
-    );
-    render(
-      <CommitSignPanel
-        handle={handle}
-        onClose={vi.fn()}
-        embedded
-        checkWallet
-      />,
-    );
-    expect(screen.getByText("Check your wallet")).toBeVisible();
-    expect(screen.queryByText("Expired")).toBeNull();
-  });
-
-  it("never says nothing was signed once the wallet was asked", async () => {
+  async function expired(
+    overrides: Partial<CommitRefView> = {},
+    checkWallet = false,
+  ) {
     const { handle } = await open(
       view({
         state: "expired",
         failure_code: "commit_expired",
         action: null,
-        wallet_attempt: pendingAttempt,
+        ...overrides,
       }),
     );
-    render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
-    expect(screen.getByText(/It may have sent this/)).toBeTruthy();
+    await act(async () => {
+      render(
+        <CommitSignPanel
+          handle={handle}
+          onClose={vi.fn()}
+          embedded={checkWallet}
+          checkWallet={checkWallet}
+        />,
+      );
+    });
+  }
+  it("uses the schedule warning for expired history", async () => {
+    await expired({}, true);
+    expect(screen.getByText("Check your wallet")).toBeVisible();
+    expect(screen.queryByText("Expired")).toBeNull();
+  });
+
+  it("never says nothing was signed once the wallet was asked", async () => {
+    await expired({ wallet_attempt: pendingAttempt });
+    screen.getByText(/It may have sent this/);
     expect(screen.queryByText(/Nothing was signed/)).toBeNull();
   });
 
@@ -567,10 +572,7 @@ describe("CommitSignPanel", () => {
   });
 
   it("says nothing was signed when a request nobody opened expires", async () => {
-    const { handle } = await open(
-      view({ state: "expired", failure_code: "commit_expired", action: null }),
-    );
-    render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
+    await expired();
     expect(screen.getByRole("heading", { name: "Expired" })).toBeTruthy();
     expect(screen.getByText(/Nothing was signed/)).toBeTruthy();
   });
@@ -586,18 +588,11 @@ describe("CommitSignPanel", () => {
         "fetch",
         vi.fn(async () => Response.json({ run: { request } })),
       );
-      const { handle } = await open(
-        view({
-          state: "expired",
-          failure_code: "commit_expired",
-          action: null,
-          origin: "cron",
-          thread_id: "run/1",
-        }),
+      await expired({ origin: "cron", thread_id: "run/1" });
+      expect(fetch).toHaveBeenCalledWith(
+        expect.stringContaining("run%2F1"),
+        expect.anything(),
       );
-      render(<CommitSignPanel handle={handle} onClose={vi.fn()} />);
-      await waitFor(() => expect(fetch).toHaveBeenCalled());
-      await act(async () => {});
       expect(
         screen
           .queryByRole("link", { name: "Get a new price" })
