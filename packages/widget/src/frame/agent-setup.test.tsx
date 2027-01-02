@@ -13,6 +13,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { AgentGuide } from "./agent-guide";
 import { Invite, OnboardingContext, type Onboarding } from "./onboarding";
 
 vi.mock("@/wallet/picker/wallet-picker-context", () => ({
@@ -158,4 +159,31 @@ it("says nothing about a copy once the guest has moved on", async () => {
   fireEvent.click(drawer.getByRole("radio", { name: "MCP" }));
   await act(async () => finish());
   expect(drawer.getByRole("status")).toBeEmptyDOMElement();
+});
+
+it("opens from a host's link, without onboarding, and tells the host it closed", async () => {
+  const onClose = vi.fn();
+  function Linked({ open }: { open: boolean }) {
+    const runtime = useExternalStoreRuntime<ThreadMessageLike>({
+      messages: [],
+      convertMessage: (message) => message,
+      onNew: async () => {},
+    });
+    return (
+      <AssistantRuntimeProvider runtime={runtime}>
+        <AgentGuide open={open} onClose={onClose} />
+      </AssistantRuntimeProvider>
+    );
+  }
+  const view = render(<Linked open={false} />);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  view.rerender(<Linked open />);
+  const drawer = within(await screen.findByRole("dialog", trigger));
+  expect(
+    drawer.getByText("Ask Aomi: What can you help me with?"),
+  ).toBeVisible();
+  fireEvent.click(drawer.getByRole("button", { name: "Close" }));
+  expect(onClose).toHaveBeenCalledOnce();
+  view.rerender(<Linked open={false} />);
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });

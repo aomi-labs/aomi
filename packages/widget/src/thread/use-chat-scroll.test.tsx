@@ -92,12 +92,10 @@ function Viewport({ paged }: { paged: boolean }) {
   const scroll = useChatScroll(false, false, paged);
   return (
     <ThreadPrimitive.Root>
-      <ThreadPrimitive.Viewport
-        {...scroll.viewportProps}
-        data-testid="viewport"
-      >
+      <div {...scroll.viewportProps} data-testid="viewport">
         <div>Actual native viewport content</div>
-      </ThreadPrimitive.Viewport>
+      </div>
+      <ThreadPrimitive.ScrollToBottom>Down</ThreadPrimitive.ScrollToBottom>
     </ThreadPrimitive.Root>
   );
 }
@@ -178,6 +176,31 @@ describe("saved scroll with the native assistant viewport", () => {
     height = 2500;
     resize();
     expect(viewport().scrollTop).toBe(100);
+  });
+
+  it("offers the way down only to a reader away from the bottom", async () => {
+    const view = render(<Fixture store={createChatViewStore()} />);
+    await frames();
+    resize();
+    const node = view.getByTestId("viewport");
+    const down = view.getByRole("button", { name: "Down" });
+    expect(down).toBeDisabled();
+    node.scrollTop = 100;
+    fireEvent.scroll(node);
+    expect(down).toBeEnabled();
+    // It jumps: no scroll event or frame is needed to be there.
+    fireEvent.click(down);
+    expect(node.scrollTop).toBe(1700);
+    expect(down).toBeDisabled();
+  });
+
+  it("offers the way down in an idle chat reopened at a saved place", async () => {
+    const store = createChatViewStore();
+    store.patch("a", { scroll: { top: 100, atBottom: false } });
+    const view = render(<Fixture store={store} />);
+    // The browser's first size report; the restore's scroll event was missed.
+    resize();
+    expect(view.getByRole("button", { name: "Down" })).toBeEnabled();
   });
 
   it("opens a page of its own at its question", async () => {

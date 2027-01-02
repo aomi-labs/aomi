@@ -103,6 +103,12 @@ export function accountScopedFetch<T>(path: string, options?: RequestInit): Prom
 // @public (undocumented)
 export type AccountWallet = AccountGraphWallet;
 
+// @public
+export function AgentGuide(input: {
+    open: boolean;
+    onClose: () => void;
+}): JSX.Element | null;
+
 // @public (undocumented)
 export function AnthropicIcon(props: SVGProps<SVGSVGElement>): JSX.Element;
 

@@ -75,6 +75,7 @@ it.each([
   ["a session, live or ended", "/", LIVE],
   ["the mark after sign-out", "/?utm_source=x", SEEN],
   ["an agent link", "/?agent=aomi%2Fhoodit&utm_source=x", undefined],
+  ["the link to the connection guide", "/?connect=open", undefined],
   ["a sign-in return", "/?privy_oauth_code=c", undefined],
   ["another page", "/chat/a", undefined],
 ])("does not redirect %s", async (_what, path, cookie) => {

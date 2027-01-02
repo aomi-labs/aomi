@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, type RefObject } from "react";
+import { useThreadViewportStore } from "@assistant-ui/react";
+import type { StoreApi } from "zustand";
 
 /** Room kept above an answer that reached the top (the pinned header). */
 const READING_TOP_PX = 56;
@@ -56,6 +58,8 @@ export function useFollow(
   const active = useRef(enabled);
   active.current = enabled;
   const wake = useRef<() => void>(() => {});
+  // The runtime's store: "Scroll to bottom" reads and calls it.
+  const store = useThreadViewportStore({ optional: true });
 
   useEffect(() => {
     const el = viewport.current;
@@ -65,6 +69,20 @@ export function useFollow(
     let lastTop = el.scrollTop;
     let lastHeight = el.scrollHeight;
     let touchY = 0;
+    let reportedTop = el.scrollTop;
+
+    // Call this only once layout is done: in a scroll, a resize or a frame.
+    const report = () => {
+      const top = el.scrollTop;
+      const isAtBottom = Math.abs(gap(el)) <= 1;
+      // On its way down it is not away from the bottom yet.
+      const settled = isAtBottom || top <= reportedTop;
+      reportedTop = top;
+      if (settled && store && store.getState().isAtBottom !== isAtBottom)
+        (store as unknown as StoreApi<{ isAtBottom: boolean }>).setState({
+          isAtBottom,
+        });
+    };
 
     const target = () => {
       const bottom = el.scrollHeight - el.clientHeight;
@@ -125,7 +143,13 @@ export function useFollow(
       }
       lastTop = top;
       lastHeight = height;
+      report();
     };
+    const stopListening = store?.getState().onScrollToBottom(() => {
+      el.scrollTop = el.scrollHeight;
+      // Now, not in the scroll event: new text may arrive before it.
+      onScroll();
+    });
     const onWheel = (event: WheelEvent) => {
       if (event.deltaY < 0 && !innerCanScrollUp(event.target)) letGo();
     };
@@ -174,7 +198,10 @@ export function useFollow(
       holding = requestAnimationFrame(hold);
     };
 
-    const sizes = new ResizeObserver(chase);
+    const sizes = new ResizeObserver(() => {
+      chase();
+      report();
+    });
     sizes.observe(el);
     for (const child of el.children) sizes.observe(child);
     const rows = new MutationObserver((changes) => {
@@ -192,6 +219,7 @@ export function useFollow(
     el.addEventListener("click", onClick, true);
     el.addEventListener(HOLD_EVENT, onHold);
     return () => {
+      stopListening?.();
       sizes.disconnect();
       rows.disconnect();
       cancelAnimationFrame(frame);
@@ -203,7 +231,7 @@ export function useFollow(
       el.removeEventListener("click", onClick, true);
       el.removeEventListener(HOLD_EVENT, onHold);
     };
-  }, [viewport]);
+  }, [store, viewport]);
 
   // Sending brings the chat down to the new message, once, gently.
   const seen = useRef({ threadId, sentCount });

@@ -2587,6 +2587,44 @@ describe("dedicated agent MCP host", () => {
     expect(response.headers.get("www-authenticate")).toContain(`resource_metadata="${origin}/.well-known/oauth-protected-resource"`);
   });
 
+  const BROWSER = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
+
+  it.each([
+    ["https://aomi.chat", "mcp.aomi.dev"],
+    ["https://staging.aomi.chat", "mcp-staging.aomi.dev"],
+    ["https://rc.aomi.chat", "mcp-rc.aomi.dev"],
+  ])("sends a browser to the connection guide on %s", async (portalOrigin, host) => {
+    const hosted = { ...bindings, AGENT_MCP_HOST: host, BETTER_AUTH_URL: portalOrigin };
+    for (const path of ["/", "/aomi/hoodit"])
+      for (const method of ["GET", "HEAD"]) {
+        const response = await handleRequest(
+          new Request(`https://${host}${path}`, { method, headers: { accept: BROWSER } }), hosted, world);
+        expect(response.status).toBe(302);
+        expect(response.headers.get("location")).toBe(`${portalOrigin}/?connect=open`);
+        expect(response.headers.get("cache-control")).toBe("no-store");
+      }
+    expect(seen).toHaveLength(0);
+  });
+
+  it("answers everything but a browser's page load as before", async () => {
+    for (const path of ["", "aomi/hoodit"]) {
+      for (const accept of ["text/event-stream", "application/json, text/event-stream", "text/html, text/event-stream", "*/*"]) {
+        const stream = await call(resource + path, { headers: { accept } });
+        expect(stream.status).toBe(404);
+        expect(await stream.json()).toEqual({ error: { code: "not_found", message: "Not found" } });
+      }
+      const post = await call(resource + path, {
+        method: "POST", headers: { accept: BROWSER }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" }),
+      });
+      expect(post.status).toBe(401);
+      const metadata = await call(`${origin}/.well-known/oauth-protected-resource${path && `/${path}`}`, { headers: { accept: BROWSER } });
+      expect(metadata.status).toBe(200);
+      expect(await metadata.json()).toMatchObject({ resource: resource + path });
+    }
+    for (const path of ["/.well-known/oauth-authorization-server", "/authorize", "/pipeline"])
+      expect((await call(origin + path, { headers: { accept: BROWSER } })).status).toBe(404);
+  });
+
   it("forwards public tools anonymously and refuses legacy scopes on the root", async () => {
     const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "aomi_search", arguments: {} } });
     expect((await call(resource, { method: "POST", body })).status).toBe(200);

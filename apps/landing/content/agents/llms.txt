@@ -2,14 +2,14 @@
 
 > Aomi turns an onchain intent into simulated, priced transactions on EVM chains and Solana. Run a program for free and get Build previews. Then hand the review link to a person, buy the unsigned transactions with x402 and sign them yourself, or let Aomi sign within an account's wallet rules.
 
-Read `/skill.md` first: it covers the three steps (search → run → finish) and the exact HTTP calls. Read `/agents.md` for MCP wallet access, the CLI, embedding the widget or building a package. The full corpus is `/llms-full.txt`, every doc plus the skill files concatenated for one-fetch ingestion.
+Read `/skill.md` first: it covers the three steps (search → run → finish), the exact HTTP calls and the MCP server. Read `/agents.md` for MCP wallet access, the CLI, embedding the widget or building a package. The full corpus is `/llms-full.txt`, every doc plus the skill files concatenated for one-fetch ingestion.
 
 Safety mantra: Read by default. Simulate before sign. Credentials never round-trip.
 
 ## Start here
 
-- [Aomi skill](https://aomi.dev/skill.md) explains how to search, run and finish a Build with the HTTP API at api.aomi.dev. Read this first.
-- [Agent onboarding](https://aomi.dev/agents.md) covers MCP wallet access at mcp.aomi.dev, CLI transactions, embedding the widget and building a package.
+- [Aomi skill](https://aomi.dev/skill.md) explains how to search, run and finish a Build with the HTTP API at https://api.aomi.dev, and how to connect over MCP. Read this first.
+- [Agent onboarding](https://aomi.dev/agents.md) covers MCP wallet access at https://mcp.aomi.dev/, CLI transactions, embedding the widget and building a package.
 - [FAQ](https://aomi.dev/faq.md): Four canonical questions and answers — how Aomi compares to personal agents (OpenClaw, Claude Code, Cursor), how to build on Aomi vs. raw SDKs, how simulation prevents bad transactions, how signing and wallet security work.
 - [Build an Aomi package](https://aomi.dev/agents/build): HTML agent landing page for agent-building prompts.
 - [Transact with Aomi](https://aomi.dev/agents/transact): HTML agent landing page for transaction prompts.

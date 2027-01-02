@@ -93,10 +93,6 @@ export function useChatScroll(loading: boolean, paused = false, paged = false) {
     restoring,
     viewportProps: {
       ref: viewport,
-      autoScroll: false,
-      scrollToBottomOnRunStart: false,
-      scrollToBottomOnInitialize: false,
-      scrollToBottomOnThreadSwitch: false,
       onWheel: () => setRestoring(false),
       onPointerDown: () => setRestoring(false),
       onKeyDown: () => setRestoring(false),
