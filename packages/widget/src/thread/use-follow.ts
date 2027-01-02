@@ -69,27 +69,20 @@ export function useFollow(
     let lastTop = el.scrollTop;
     let lastHeight = el.scrollHeight;
     let touchY = 0;
-    let reportedTop = 0;
-    let goingDown: ScrollBehavior | undefined;
+    let reportedTop = el.scrollTop;
 
     // Call this only once layout is done: in a scroll, a resize or a frame.
     const report = () => {
       const top = el.scrollTop;
       const isAtBottom = Math.abs(gap(el)) <= 1;
-      if (isAtBottom || top < reportedTop) goingDown = undefined;
       // On its way down it is not away from the bottom yet.
-      const settled = isAtBottom || (!goingDown && top <= reportedTop);
+      const settled = isAtBottom || top <= reportedTop;
       reportedTop = top;
       if (settled && store && store.getState().isAtBottom !== isAtBottom)
         (store as unknown as StoreApi<{ isAtBottom: boolean }>).setState({
           isAtBottom,
         });
     };
-    const goDown = ({ behavior }: { behavior: ScrollBehavior }) => {
-      goingDown = behavior;
-      el.scrollTo({ top: el.scrollHeight, behavior });
-    };
-    const stopListening = store?.getState().onScrollToBottom(goDown);
 
     const target = () => {
       const bottom = el.scrollHeight - el.clientHeight;
@@ -152,9 +145,11 @@ export function useFollow(
       lastHeight = height;
       report();
     };
-    const onPointerDown = () => {
-      goingDown = undefined;
-    };
+    const stopListening = store?.getState().onScrollToBottom(() => {
+      el.scrollTop = el.scrollHeight;
+      // Now, not in the scroll event: new text may arrive before it.
+      onScroll();
+    });
     const onWheel = (event: WheelEvent) => {
       if (event.deltaY < 0 && !innerCanScrollUp(event.target)) letGo();
     };
@@ -204,7 +199,6 @@ export function useFollow(
     };
 
     const sizes = new ResizeObserver(() => {
-      if (goingDown) goDown({ behavior: goingDown });
       chase();
       report();
     });
@@ -219,7 +213,6 @@ export function useFollow(
     });
     rows.observe(el, { childList: true });
     el.addEventListener("scroll", onScroll, { passive: true });
-    el.addEventListener("pointerdown", onPointerDown);
     el.addEventListener("wheel", onWheel, { passive: true });
     el.addEventListener("touchstart", onTouchStart, { passive: true });
     el.addEventListener("touchmove", onTouchMove, { passive: true });
@@ -232,7 +225,6 @@ export function useFollow(
       cancelAnimationFrame(frame);
       cancelAnimationFrame(holding);
       el.removeEventListener("scroll", onScroll);
-      el.removeEventListener("pointerdown", onPointerDown);
       el.removeEventListener("wheel", onWheel);
       el.removeEventListener("touchstart", onTouchStart);
       el.removeEventListener("touchmove", onTouchMove);

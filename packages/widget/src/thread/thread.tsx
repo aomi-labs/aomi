@@ -654,7 +654,7 @@ const DockedComposer = memo(function DockedComposer({
 
 const ThreadScrollToBottom: FC = () => {
   return (
-    <ThreadPrimitive.ScrollToBottom asChild behavior="smooth">
+    <ThreadPrimitive.ScrollToBottom asChild>
       <TooltipIconButton
         tooltip="Scroll to bottom"
         /* z-10: local stacking, the button above the messages. */

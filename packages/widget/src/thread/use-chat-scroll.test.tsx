@@ -188,9 +188,19 @@ describe("saved scroll with the native assistant viewport", () => {
     node.scrollTop = 100;
     fireEvent.scroll(node);
     expect(down).toBeEnabled();
+    // It jumps: no scroll event or frame is needed to be there.
     fireEvent.click(down);
     expect(node.scrollTop).toBe(1700);
     expect(down).toBeDisabled();
+  });
+
+  it("offers the way down in an idle chat reopened at a saved place", async () => {
+    const store = createChatViewStore();
+    store.patch("a", { scroll: { top: 100, atBottom: false } });
+    const view = render(<Fixture store={store} />);
+    // The browser's first size report; the restore's scroll event was missed.
+    resize();
+    expect(view.getByRole("button", { name: "Down" })).toBeEnabled();
   });
 
   it("opens a page of its own at its question", async () => {
