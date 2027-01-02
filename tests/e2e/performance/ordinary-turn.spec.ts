@@ -10,7 +10,8 @@ import {
 } from "./observer";
 
 // The fake sends a whole tool turn in one page, which renders in one 40-90 ms
-// task at 4x CPU, so the throttled turn only guards against regressions.
+// task at 4x CPU, so the throttled turns only guard against regressions.
+// The median of them ignores a stall of the runner.
 const THROTTLED_TASK_BUDGET_MS = 100;
 
 async function measureTurn(
@@ -55,14 +56,18 @@ test("an ordinary tool turn has no long tasks, sidebar writes or remounts", asyn
   await widget.page.evaluate(perfObserverScript);
   const cdp = await widget.page.context().newCDPSession(widget.page);
   const profile = process.env.AOMI_PERF_PROFILE === "1";
-  let turns: Record<"fullSpeed" | "throttled", PerfSummary>;
+  let turns: { fullSpeed: PerfSummary; throttled: PerfSummary[] };
   try {
     const fullSpeed = await measureTurn(widget, cdp, "[tool] balance", 1);
     if (profile) {
       await cdp.send("Profiler.enable");
       await cdp.send("Profiler.start");
     }
-    const throttled = await measureTurn(widget, cdp, "[tool] prices", 4);
+    const throttled: PerfSummary[] = [];
+    for (let turn = 1; turn <= 5; turn++)
+      throttled.push(
+        await measureTurn(widget, cdp, `[tool] prices ${turn}`, 4),
+      );
     turns = { fullSpeed, throttled };
     if (profile) {
       const path = info.outputPath("ordinary-turn.cpuprofile");
@@ -84,12 +89,14 @@ test("an ordinary tool turn has no long tasks, sidebar writes or remounts", asyn
     contentType: "application/json",
   });
   expect(turns.fullSpeed.longTasks).toEqual([]);
-  expect(Math.max(0, ...turns.throttled.longTasks)).toBeLessThan(
-    THROTTLED_TASK_BUDGET_MS,
-  );
-  for (const metrics of Object.values(turns)) {
+  for (const metrics of [turns.fullSpeed, ...turns.throttled]) {
     expect(metrics.sidebarMutations).toBe(0);
     expect(metrics.rootReplacements).toBe(0);
     expect(metrics.chatReplacements).toBe(0);
+    expect(metrics.historyRewrites).toBe(0);
   }
+  const longest = turns.throttled
+    .map((turn) => Math.max(0, ...turn.longTasks))
+    .sort((a, b) => a - b);
+  expect(longest[2], longest.join(", ")).toBeLessThan(THROTTLED_TASK_BUDGET_MS);
 });

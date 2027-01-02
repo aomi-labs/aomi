@@ -733,6 +733,20 @@
   display: none;
 }
 
+/* Messages out of view skip layout. Their height is remembered from the first
+   one, during restore; without flex-shrink the column would squash them. A row
+   in use may draw past its edge. */
+.aui-thread-viewport > [data-role] {
+  flex-shrink: 0;
+  contain-intrinsic-block-size: auto 120px;
+}
+
+.aui-thread-root:not([data-restoring])
+  .aui-thread-viewport
+  > [data-role]:not(:nth-last-child(-n + 4), :hover, :focus-within) {
+  content-visibility: auto;
+}
+
 /* Thin, visible scrollbar for command list dropdowns. Keep Firefox's standard
    properties out of Chromium so they do not replace the inset WebKit track. */
 @supports (-moz-appearance: none) {

@@ -21,10 +21,9 @@ import { traceSucceeded } from "./trace-outcome";
 import {
   useChatViewFlag,
   useChatView,
-  useOptionalAomiRuntime,
   type TaskRunState,
 } from "@aomi-labs/react";
-import type { Event } from "@aomi-labs/client";
+import type { CommitView, Event } from "@aomi-labs/client";
 import {
   activeWorkDurationMs,
   phaseTimeMs,
@@ -133,6 +132,7 @@ export const WorkingTrace: FC<{
    */
   startedAtMs?: number;
   phaseEvents?: readonly Event[];
+  commits?: readonly CommitView[];
   phaseTurnIds?: readonly string[];
   phaseBounds?: { start?: number; end?: number };
   /** The turn stopped at its work limit and can be continued. */
@@ -160,6 +160,7 @@ export const WorkingTrace: FC<{
   collapseReady = true,
   startedAtMs,
   phaseEvents,
+  commits,
   phaseTurnIds,
   phaseBounds,
   paused = false,
@@ -234,10 +235,12 @@ export const WorkingTrace: FC<{
   // The open interval is server-stamped but measured against this clock. Read
   // the offset off the newest event as it lands (delivery lag is seconds); a
   // skewed server clock would otherwise inflate the live count by the skew.
-  const latestEventMs = (phaseEvents ?? []).reduce(
+  // It never steps back when a finished row stops hearing of other turns.
+  const newestEventMs = useRef(0);
+  const latestEventMs = (newestEventMs.current = (phaseEvents ?? []).reduce(
     (latest, event) => Math.max(latest, phaseTimeMs(event.occurred_at) || 0),
-    0,
-  );
+    newestEventMs.current,
+  ));
   const clockSkewMs = useMemo(() => {
     const skew = Date.now() - latestEventMs;
     return latestEventMs > 0 && Math.abs(skew) > 60_000 ? skew : 0;
@@ -406,7 +409,6 @@ export const WorkingTrace: FC<{
     live: running,
   });
 
-  const commits = useOptionalAomiRuntime()?.commits;
   const mark = ((): MarkState => {
     if (sending) return "hello";
     if (waiting && !leaving) return asking ? "ask" : "wait";

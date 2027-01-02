@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { type FC, useContext, useEffect, useRef } from "react";
+import { type FC, memo, useContext, useEffect, useRef } from "react";
 import {
   useMessage,
   type TextMessagePart,
@@ -12,6 +12,7 @@ import {
   useOptionalAomiRuntime,
   useThreadTaskRuns,
   walletContinuationPending,
+  type AomiRuntimeApi,
   type TaskRunState,
 } from "@aomi-labs/react";
 import type { Event, MessageEvent, TurnState } from "@aomi-labs/client";
@@ -89,6 +90,10 @@ export type TurnInput = {
   activeTurnId?: string;
   wallet?: Parameters<typeof walletContinuationPending>[2];
 };
+
+const turnIdOf = (messageId: string, metadata?: TurnMetadata) =>
+  metadata?.aomiTurnId ??
+  (messageId.startsWith("turn:") ? messageId.slice("turn:".length) : undefined);
 
 type TracePart = TextMessagePart | DisplayToolPart;
 
@@ -260,11 +265,7 @@ export function turnParts({
   const finalAnswerStartIndex = metadata?.aomiFinalAnswerStartIndex;
   const continuationTurnIds = metadata?.aomiContinuationTurnIds ?? [];
   const projectedContinuationStates = metadata?.aomiContinuationTurnStates;
-  const turnId =
-    metadata?.aomiTurnId ??
-    (messageId.startsWith("turn:")
-      ? messageId.slice("turn:".length)
-      : undefined);
+  const turnId = turnIdOf(messageId, metadata);
   const ownState = turnId
     ? events.findLast(
         (event) =>
@@ -466,10 +467,45 @@ function finishedSteps(
   });
 }
 
-/** Keep working notes with their tools; only the final answer sits outside. */
+/** Every row hears every runtime update. One that is not the last, and that no
+ * wallet callback can continue, gets its own turn's events alone, so finished
+ * turns do not render again with a live one. */
 export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
   sending = false,
 }) => {
+  const runtime = useOptionalAomiRuntime();
+  const taskRuns = useThreadTaskRuns("turn");
+  const turnId = useMessage((s) => {
+    const metadata = s.metadata?.custom as TurnMetadata | undefined;
+    return s.isLast || metadata?.aomiContinuationTurnIds?.length
+      ? undefined
+      : turnIdOf(s.id, metadata);
+  });
+  const own = useRef<readonly Event[]>([]);
+  if (!turnId) return <TurnParts {...{ sending, runtime, taskRuns }} />;
+  const next = (runtime?.events ?? []).filter(
+    (event) => (event.turn_id ?? turnId) === turnId,
+  );
+  if (
+    next.length !== own.current.length ||
+    next.some((event, index) => event !== own.current[index])
+  )
+    own.current = next;
+  return <TurnParts sending={sending} settledEvents={own.current} />;
+};
+
+/** Keep working notes with their tools; only the final answer sits outside. */
+const TurnParts = memo(function TurnParts({
+  sending,
+  runtime,
+  taskRuns = {},
+  settledEvents,
+}: {
+  sending: boolean;
+  runtime?: AomiRuntimeApi | null;
+  taskRuns?: TurnInput["taskRuns"];
+  settledEvents?: readonly Event[];
+}) {
   const guided = useOnboarding();
   const messageId = useMessage((s) => s.id);
   const metadata = useMessage(
@@ -478,9 +514,7 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
   const content = useMessage((s) => s.content);
   const running = useMessage((s) => s.status?.type === "running");
   const isLast = useMessage((s) => s.isLast);
-  const runtime = useOptionalAomiRuntime();
-  const taskRuns = useThreadTaskRuns("turn");
-  const events = runtime?.events ?? [];
+  const events = settledEvents ?? runtime?.events ?? [];
   const {
     turnId,
     traceTurnId,
@@ -599,6 +633,7 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
       reply={reply}
       startedAtMs={startedAtMs}
       phaseEvents={events}
+      commits={runtime?.commits}
       phaseTurnIds={traceTurnId ? [traceTurnId, ...continuationTurnIds] : []}
       phaseBounds={{
         start: metadata?.aomiTraceStartedAt,
@@ -682,7 +717,7 @@ export const AssistantTurnParts: FC<{ sending?: boolean }> = ({
       {!(guided && trace) && failure}
     </>
   );
-};
+});
 
 const TurnFailureFallback: FC = () => (
   <p className="text-aomi-danger type-row mt-2 font-normal" role="status">

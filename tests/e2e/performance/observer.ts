@@ -9,6 +9,8 @@ export type PerfSummary = {
   sidebarMutations: number;
   rootReplacements: number;
   chatReplacements: number;
+  /** Nodes replaced in messages above the last reply. */
+  historyRewrites: number;
   layoutShift: number;
   layoutShifts: unknown[];
   composerVisibleAt: number | null;
@@ -35,7 +37,7 @@ export const perfObserverScript = `(() => {
   let since = 0;
   let tasks = [];
   let frames = [];
-  let counts = { sidebarMutations: 0, rootReplacements: 0, chatReplacements: 0 };
+  let counts = { sidebarMutations: 0, rootReplacements: 0, chatReplacements: 0, historyRewrites: 0 };
   const shifts = { total: 0, entries: [] };
   const ready = { composerVisibleAt: null, draftInputAt: null, sendReadyAt: null };
   const collectTasks = (entries) => {
@@ -63,6 +65,7 @@ export const perfObserverScript = `(() => {
         (event.target.value ?? event.target.textContent))
       ready.draftInputAt = performance.now();
   }, true);
+  let history = [];
   let root = null;
   let chat = null;
   const collectMutations = (records) => {
@@ -78,8 +81,11 @@ export const perfObserverScript = `(() => {
     if (chat && nextChat && chat !== nextChat) counts.chatReplacements++;
     root = nextRoot ?? root;
     chat = nextChat ?? chat;
-    for (const record of records)
+    for (const record of records) {
       if (record.target.closest?.(ids.sidebar)) counts.sidebarMutations++;
+      if (record.type === "childList" && history.includes(record.target.closest?.("[data-role]")))
+        counts.historyRewrites++;
+    }
   };
   const mutations = new MutationObserver(collectMutations);
   mutations.observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
@@ -95,7 +101,8 @@ export const perfObserverScript = `(() => {
       since = performance.now();
       frames = [];
       last = since;
-      counts = { sidebarMutations: 0, rootReplacements: 0, chatReplacements: 0 };
+      history = [...document.querySelectorAll(ids.chat + ' [data-role]')].slice(0, -1);
+      counts = { sidebarMutations: 0, rootReplacements: 0, chatReplacements: 0, historyRewrites: 0 };
     },
     summary() {
       collectTasks(taskObserver.takeRecords());
