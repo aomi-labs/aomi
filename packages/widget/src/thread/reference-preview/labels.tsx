@@ -94,7 +94,7 @@ function tokenLabel(
             rel="noopener noreferrer"
             target="_blank"
           >
-            {kept?.figure}
+            {kept?.rate && <span className="font-[450]">{kept.rate} </span>}
             {marked(name, Icon)}
           </a>
         ) : (
@@ -127,23 +127,30 @@ const NUMBER = String.raw`\d+(?:,\d{3})*(?:\.\d+)?`;
 const AMOUNT = `[~≈<>≤≥+−-]?(?:[$€£]${NUMBER}[KMBT]?|(?!0+x)${NUMBER}(?: ?%| ?bps|x)?)`;
 const RANGE = `${AMOUNT}(?: ?[–-] ?${AMOUNT})?`;
 const FIGURE = new RegExp(
-  `^(${RANGE}|\\(${RANGE}\\))(?:(?<=%|bps) AP[YR]|\\s([^]*))?$`,
+  `^(?:${RANGE}|\\(${RANGE}\\))(?:(?<=%|bps) AP[YR]| (\\S+))?$`,
+);
+/** A rate before words without another digit, which could belong to it. */
+const RATE = new RegExp(
+  `^(${RANGE}(?<=%|bps)|\\(${RANGE}(?<=%|bps)\\))\\s[^\\p{N}]*$`,
+  "u",
 );
 
-/** What stays of the written text: the whole link, or a figure before the
+/** What stays of the written text: the whole link, or a rate before the
  * verified name. */
-type Kept = { link?: ReactNode; figure?: string };
+type Kept = { link?: ReactNode; rate?: string };
 
-/** A figure alone stays as written, and a rate may say APY or APR. Words
- * after a figure could claim a name, so the verified name replaces them, as
- * it does any other text. `5T` and `0x` could be names too: a scale needs a
- * currency sign. */
-function keep(written?: Written): Kept | undefined {
-  const match = written?.text !== undefined && FIGURE.exec(written.text);
-  if (!match) return undefined;
-  return match[2] === undefined
-    ? { link: written!.link }
-    : { figure: `${match[1]} ` };
+/** A figure stays as written when it is alone, a rate that says APY or APR,
+ * or an amount of the `vouched` symbol. Other words could claim a name, so
+ * the verified name replaces them. A rate before them stays true without
+ * them. An amount may not (`$1.2 million`), so it goes too, and so does
+ * `5T` or `0x`, which could be a name. */
+function keep(written?: Written, vouched?: string): Kept | undefined {
+  if (written?.text === undefined) return undefined;
+  const figure = FIGURE.exec(written.text);
+  if (figure && (figure[1] === undefined || figure[1] === vouched))
+    return { link: written.link };
+  const rate = RATE.exec(written.text)?.[1];
+  return rate ? { rate } : undefined;
 }
 
 export function FactLabel({
@@ -248,7 +255,7 @@ export function FactLabel({
       />
     ),
     href,
-    keep(written),
+    keep(written, chip.vouched && !chip.lookalike ? label : undefined),
   );
 }
 
@@ -270,7 +277,7 @@ export function RegistryLabel({
   const deployment = chain && address ? { chain, address } : undefined;
   const { match: row, loading } = useRegistryLookup(symbol, deployment);
   if (!row && fallback) return <>{fallback}</>;
-  const kept = keep(written);
+  const kept = keep(written, row?.symbol);
   const name =
     row?.symbol ||
     symbol ||
@@ -283,7 +290,7 @@ export function RegistryLabel({
     return (
       kept?.link ?? (
         <span data-mark-loading>
-          {kept?.figure}
+          {kept?.rate && `${kept.rate} `}
           {name}
         </span>
       )
