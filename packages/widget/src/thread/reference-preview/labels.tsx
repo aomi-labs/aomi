@@ -122,16 +122,20 @@ function plainText(node: ReactNode): string | undefined {
   return text;
 }
 
-const AMOUNT = String.raw`[~≈<>≤≥+−-]?[$€£]?\d+(?:,\d{3})*(?:\.\d+)?(?: ?%| ?bps|[xKMBT])?`;
+const NUMBER = String.raw`\d+(?:,\d{3})*(?:\.\d+)?`;
+const AMOUNT = `[~≈<>≤≥+−-]?(?:[$€£]${NUMBER}[KMBT]?|(?!0+x)${NUMBER}(?: ?%| ?bps|x)?)`;
 const RANGE = `${AMOUNT}(?: ?[–-] ?${AMOUNT})?`;
-const FIGURE = new RegExp(`^(?:${RANGE}|\\(${RANGE}\\))(?: (\\S+))?$`);
+const FIGURE = new RegExp(
+  `^(?:${RANGE}|\\(${RANGE}\\))(?:(?<=%|bps) AP[YR]| (\\S+))?$`,
+);
 
-/** The written link when its text is only a figure, with at most the rate's
- * name or the symbol of a token the registry vouches for. Any other text
- * claims a name, so the verified name replaces it. */
+/** The written link when its text is only a figure. A rate may say APY or
+ * APR, and any figure the symbol of a token the registry vouches for. Other
+ * text could claim a name, so the verified name replaces it. `5T` and `0x`
+ * could too: a scale needs a currency sign. */
 function figureOf(written: Written | undefined, vouched?: string) {
   const match = written?.text !== undefined && FIGURE.exec(written.text);
-  return match && [undefined, "APY", "APR", vouched].includes(match[1])
+  return match && (match[1] === undefined || match[1] === vouched)
     ? written!.link
     : undefined;
 }
