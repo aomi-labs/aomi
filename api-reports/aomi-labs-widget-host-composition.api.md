@@ -767,6 +767,7 @@ export function sessionScopedFetch<T>(path: string, options?: RequestInit & {
 
 // @public
 export function SettingsModal(input: {
+    buildChannelsUrl?: string;
     onClose: () => void;
     initialTab?: SettingsTab;
     tab?: SettingsTab;
@@ -777,7 +778,7 @@ export function SettingsModal(input: {
 }): JSX.Element;
 
 // @public
-export type SettingsTab = "general" | "account" | "connections" | "policies" | "policy" | "usage";
+export type SettingsTab = "general" | "account" | "connections" | "notifications" | "policies" | "policy" | "usage";
 
 // @public
 export const sheetBody = "flex min-h-0 flex-col gap-5 overflow-y-auto overscroll-contain px-5 pt-2 pb-5";

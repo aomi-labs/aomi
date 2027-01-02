@@ -6,7 +6,7 @@ import { Fact } from "@/ui/aomi/fact";
 import { ListGroup, ListRow } from "@/ui/aomi/list-group";
 import { Menu } from "@/ui/aomi/menu";
 import { Notice } from "@/ui/aomi/notice";
-import { useAlerts } from "./use-alerts";
+import { useAlerts, useNotificationChannels } from "./use-alerts";
 
 const LEVELS: { id: AomiAlertLevel; label: string; detail: string }[] = [
   { id: "all", label: "All", detail: "Warnings, approvals and results" },
@@ -15,10 +15,10 @@ const LEVELS: { id: AomiAlertLevel; label: string; detail: string }[] = [
     label: "Approvals only",
     detail: "Also when watching breaks",
   },
-  { id: "off", label: "Off", detail: "Alerts stay in Aomi" },
+  { id: "off", label: "Off", detail: "Stop default bot alerts" },
 ];
 
-/** Telegram › Alerts: what the Aomi bot sends, for every workflow. */
+/** Telegram › Alerts: the official default and its approval effect. */
 export function AlertsRow({
   alerts,
   busy,
@@ -34,10 +34,12 @@ export function AlertsRow({
       {error && <Notice>{error}</Notice>}
       <ListGroup>
         <ListRow
-          title="Alerts"
+          title="Official bot default"
           description={
             <span className="whitespace-normal">
-              From all your workflows, sent by the Aomi bot
+              Applies unless a workflow has its own setting. Turning this on can
+              move wallet approvals to Telegram. Off keeps explicit wallet
+              choices.
             </span>
           }
           trailing={
@@ -76,16 +78,27 @@ export function AlertsRow({
 }
 
 /** Review schedule's line for where its alerts go. */
-export function TellsYou() {
+export function TellsYou({ workflowId }: { workflowId: string }) {
   const { alerts, link, active, preview } = useAlerts();
-  if (!alerts) return null;
+  const { query, enabled, legacy, level } = useNotificationChannels();
+  if (!enabled || (query.isPending && !link) || (legacy && !alerts))
+    return null;
+  const destinations = legacy
+    ? active
+      ? "Telegram"
+      : "In Aomi"
+    : query.isError
+      ? "In Aomi · Telegram status unavailable"
+      : query.data?.channels
+          .filter((c) => c.reachable && level(c, workflowId) !== "off")
+          .map((c) => "@" + c.bot_username)
+          .join(", ") || "In Aomi";
   return (
     <Fact label="Tells you">
-      {active ? (
-        "Telegram"
-      ) : link ? (
+      {destinations}
+      {link && alerts && (
         <span>
-          In Aomi ·{" "}
+          {" · "}
           <a
             {...link}
             className="focus-visible:ring-aomi-ring rounded-control font-medium underline underline-offset-4 outline-none focus-visible:ring-2"
@@ -96,8 +109,6 @@ export function TellsYou() {
             <span className="type-meta text-aomi-muted block">{preview}</span>
           )}
         </span>
-      ) : (
-        "In Aomi"
       )}
     </Fact>
   );

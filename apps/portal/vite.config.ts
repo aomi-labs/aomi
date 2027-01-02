@@ -1,3 +1,4 @@
+import { buildChannelsUrl } from "./src/lib/build-channels";
 import { defineConfig, mergeConfig } from "vite";
 import { appConfig, loadAppEnv } from "@aomi-labs/app-kit/vite";
 import { fileURLToPath } from "node:url";
@@ -23,6 +24,10 @@ export default defineConfig(({ mode }) => {
     },
   });
   return mergeConfig(base, {
+    define: {
+      "import.meta.env.BUILD_CHANNELS_URL":
+        JSON.stringify(buildChannelsUrl(env)) ?? "undefined",
+    },
     resolve: {
       dedupe: ["@assistant-ui/react", "viem", "wagmi", "zustand"],
     },

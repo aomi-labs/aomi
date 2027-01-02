@@ -11,6 +11,7 @@ import {
   type ComponentType,
 } from "react";
 import {
+  BellIcon,
   CreditCardIcon,
   PlugsIcon,
   ScrollIcon,
@@ -54,6 +55,11 @@ const ConnectionsSettings = lazy(() =>
     default: module.ConnectionsSettings,
   })),
 );
+const Notifications = lazy(() =>
+  import("./notifications").then(({ Notifications }) => ({
+    default: Notifications,
+  })),
+);
 const PoliciesSettings = lazy(() =>
   import("@/account/policies/policies-settings").then((module) => ({
     default: module.PoliciesSettings,
@@ -82,6 +88,7 @@ const NAV: {
     label: "Connections",
     Icon: PlugsIcon,
   },
+  { id: "notifications", label: "Notifications", Icon: BellIcon },
   {
     id: "policies",
     label: "Policies",
@@ -172,7 +179,9 @@ export function SettingsModal({
   accountOnly = false,
   initialTopUp = false,
   policyFocus,
+  buildChannelsUrl,
 }: {
+  buildChannelsUrl?: string;
   onClose: () => void;
   initialTab?: SettingsTab;
   /** The open tab, for a host that keeps it in its URL. */
@@ -198,7 +207,9 @@ export function SettingsModal({
   const adapter = useAomiWalletKit();
   const [visited, setVisited] = useState<SettingsTab[]>([tab]);
   if (!visited.includes(tab)) setVisited([...visited, tab]);
-  const selectTab = (next: SettingsTab) => {
+  const [channel, setChannel] = useState<string>();
+  const selectTab = (next: SettingsTab, focus?: string) => {
+    setChannel(focus);
     setOwn(next);
     onTabChange?.(next);
   };
@@ -285,7 +296,19 @@ export function SettingsModal({
               <Suspense
                 fallback={<LoadingRows label="Loading connections" rows={4} />}
               >
-                <ConnectionsSettings active={tab === "connections"} />
+                <ConnectionsSettings
+                  buildChannelsUrl={buildChannelsUrl}
+                  active={tab === "connections"}
+                  onNotifications={(key) => selectTab("notifications", key)}
+                />
+              </Suspense>
+            ) : id === "notifications" ? (
+              <Suspense
+                fallback={
+                  <LoadingRows label="Loading notifications" rows={3} />
+                }
+              >
+                {tab === "notifications" && <Notifications focus={channel} />}
               </Suspense>
             ) : id === "policies" ? (
               <Suspense

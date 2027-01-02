@@ -57,11 +57,12 @@ The durable walkthrough for this workspace lives in [../docs/topics/frontend-e2e
 - Assistant UI reads canonical messages, lifecycle, tools, tasks, and Actions
   from that session snapshot; it does not maintain a parallel reducer.
 - Settings and account surfaces use the canonical `/v1/account/*` BFF.
-- Set `AOMI_BUILD_URL` to the Build origin so legacy `/deployments*` routes
-  redirect to the same environment.
+- Set `AOMI_BUILD_URL` to the Build origin for the Telegram setup link
+  to Builder’s `/channels` page.
   Use `https://build-staging.aomi.dev` for the staging Vercel environment and
   your local Build origin (for example, `http://localhost:3001`) for local work.
-  It defaults to `https://build.aomi.dev` in production when unset.
+  Only production defaults to `https://build.aomi.dev`. Local builds accept
+  loopback origins. Unconfigured previews omit the link.
 
 ## Local E2E
 

@@ -10,6 +10,7 @@ export type SettingsTab =
   | "general"
   | "account"
   | "connections"
+  | "notifications"
   | "policies"
   | "policy"
   | "usage";

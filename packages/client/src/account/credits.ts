@@ -1,5 +1,8 @@
 import type { components } from "../generated/agent-v1/types";
-import { AccountAlertsTransport } from "./alerts";
+import {
+  AccountAlertsTransport,
+  AccountNotificationsTransport,
+} from "./alerts";
 import { AomiApiError } from "../api-error";
 import { AccountGraphTransport } from "./graph";
 import { AccountWalletsTransport } from "./wallets";
@@ -184,6 +187,8 @@ export class AccountTransport extends AccountGraphTransport {
   readonly connections: AccountConnectionsTransport;
   /** Telegram alerts for every workflow (portal sessions only). */
   readonly alerts: AccountAlertsTransport;
+  /** Per-workflow delivery to verified channels (portal sessions only). */
+  readonly notifications: AccountNotificationsTransport;
   /** Link a platform account with a one-time code (portal sessions only). */
   readonly link: AccountLinkTransport;
   /** The secrets vault: BYOK provider keys and values tools use by handle. */
@@ -197,6 +202,7 @@ export class AccountTransport extends AccountGraphTransport {
     this.wallets = new AccountWalletsTransport(requestResponse);
     this.policy = new AccountPolicyTransport(requestResponse);
     this.connections = new AccountConnectionsTransport(requestResponse);
+    this.notifications = new AccountNotificationsTransport(requestResponse);
     this.alerts = new AccountAlertsTransport(requestResponse);
     this.link = new AccountLinkTransport(requestResponse);
   }

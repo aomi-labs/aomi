@@ -154,6 +154,11 @@ export interface components {
       /** Format: int32 */
       schedule_version?: number | null;
     };
+    Subscription: {
+      workflow_id: string;
+      connection_key: string;
+      level: components["schemas"]["AlertLevel"];
+    };
     AlertChange: {
       level: "off" | "all" | "approvals";
     };
@@ -580,6 +585,18 @@ export interface components {
     };
     DeleteScheduledThreadResponse: {
       deleted: boolean;
+    };
+    Notifications: {
+      channels: components["schemas"]["NotificationChannel"][];
+      subscriptions: components["schemas"]["Subscription"][];
+    };
+    NotificationChannel: {
+      connection_key: string;
+      bot_username: string;
+      label: string | null;
+      official: boolean;
+      reachable: boolean;
+      default_level: components["schemas"]["AlertLevel"];
     };
     Alerts: {
       /** @description False when this deployment has no official bot. */

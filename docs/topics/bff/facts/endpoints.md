@@ -80,13 +80,22 @@ accepts either the exact resource OAuth grant or a first-party Better Auth
 session; anonymous/Bearer sessions are bounded to the guest ceiling and are
 never tokenless requests.
 
-`/v1/account/alerts` sets where the account's workflow alerts go: Telegram,
+`GET /v1/account/notifications` lists verified private Telegram destinations and
+per-workflow overrides for the Portal session. `PATCH` takes one
+`workflow_id`, `connection_key` and `level` and returns the updated list.
+Settings → Notifications shows the same preferences by workflow or channel.
+Missing pairs inherit the official bot's default and are off for other bots.
+Explicit Off preserves in-app history and wallet approvals. Third-party bots
+receive generic reminders to open Aomi. A stale target returns 409 and the UI
+refreshes the list.
+
+`/v1/account/alerts` sets the legacy default for Telegram,
 through the environment's official Aomi bot. It needs a Portal session, never an
 OAuth token. Settings → Connections → Telegram, Review schedule and the
 `/link/telegram` page show it only when the server reports an official bot, and
 never in a white-label widget. The widget uses a validated `bot_username` from GET
 for the public `https://t.me/<username>?start=alerts` link. The link grants no access.
-The nullable `connection_key` identifies the official Telegram bot in Connections even before Start. Its Manage sheet holds workflow alerts alongside wallet permissions. The official Connect row is available even before the first bot connects. The Telegram group keeps the alerts control when the server omits the key or the connected bot is absent from the list.
+The nullable `connection_key` identifies the official Telegram bot in Connections even before Start. Its Manage sheet links to the channel in Notifications alongside wallet permissions. Manage keeps the official default and recovery action. Changing the default can affect wallet approvals. Workflow notification settings never change approval rights. The official Connect row is available even before the first bot connects. The Telegram group keeps the alerts control when the server omits the key or the connected bot is absent from the list.
 Turning alerts off preserves explicit wallet choices.
 Only a link preview with `identity.enable_alerts: true` offers the official
 bot's alert defaults. The preview shows effective wallet modes after linking.
