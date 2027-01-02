@@ -444,6 +444,58 @@ describe("OAuthConsentClient", () => {
       expect(screen.queryByText("You approve each one.")).toBeNull();
     });
 
+    it("leaves paused and archived linked keys out of the Instant warning", async () => {
+      const key = (id: string, state: object) => ({
+        ...trading,
+        id,
+        name: id,
+        delegation: {
+          package: "aomi/exchange",
+          name: "exchange",
+          network: "mainnet",
+          status: "active",
+          expires_at_ms: 4_102_444_800_000,
+          owner: "0x1111111111111111111111111111111111111111",
+          key_address: "0x2222222222222222222222222222222222222222",
+        },
+        ...state,
+      });
+      const saved = ["live", "paused", "archived"].map((id) => ({
+        id,
+        name: id,
+        ask_mode: "instant",
+      }));
+      walletServer(
+        [
+          key("live", {}),
+          key("paused", { paused: true }),
+          key("archived", { archived_at: 1 }),
+        ],
+        undefined,
+        [{ ...stored[0], wallets: saved }],
+      );
+      render(<ConsentSheet {...verified} name="Codex" />);
+      expect(
+        await screen.findByText(
+          "Codex can trade from live without asking you.",
+        ),
+      ).toBeVisible();
+    });
+
+    it("drops a pick on a wallet that gets paused and shows its saved mode", async () => {
+      const wallets: object[] = [trading];
+      const { writes, consent } = walletServer(wallets, undefined, stored);
+      render(<ConsentSheet {...verified} name="Codex" />);
+      await pick("Trading", /^Ask\s*You/);
+      wallets[0] = { ...trading, paused: true };
+      fireEvent(window, new Event("visibilitychange"));
+      const paused = await screen.findByText("Paused");
+      expect(paused.parentElement).toHaveTextContent("InstantPaused");
+      fireEvent.click(screen.getByRole("button", { name: "Allow" }));
+      await waitFor(() => expect(consent).toHaveBeenCalledOnce());
+      expect(writes).toEqual([]);
+    });
+
     it("files Instant for an admin wallet to sign and says so before returning", async () => {
       const { writes, filed, assign } = walletServer(
         [trading, { ...savings, id: "g-mm", name: "MetaMask" }],

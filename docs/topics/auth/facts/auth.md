@@ -72,10 +72,12 @@ The consent page says who asks, where the browser returns, which account is in
 use and what the grant allows; longer wording sits under Details, and scopes
 outside the `aomi:*` ladder are always listed in full. For execution access it
 reads the account's agent wallets and shows each one's approval mode. Allow
-waits up to ten seconds for that read, or for its failure. Allow saves only the
-modes the user changed, before the grant; the backend replaces the whole list,
-so the save reads the stored modes again and sends the rest back unchanged. A
-failed save grants nothing, and Deny writes nothing.
+waits up to ten seconds for that read, or for its failure. On an ordinary
+request Allow saves only the modes the user changed, before the grant; the
+backend replaces the whole list, so the save reads the stored modes again and
+sends the rest back unchanged. An agent-specific or Ask-only request saves the
+full list the page shows, even without an edit. A failed save grants nothing,
+and Deny writes nothing.
 
 Portal’s OAuth login and consent routes resolve the cookie through `GET /v1/account`
 before starting any wallet SDK. The sign-in sheet offers methods enabled by
