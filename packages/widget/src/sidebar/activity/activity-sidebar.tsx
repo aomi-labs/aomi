@@ -42,12 +42,16 @@ import { SectionHeader } from "@/ui/aomi/section-header";
 import { ScrollRows } from "@/ui/aomi/scroll-rows";
 import {
   selectActivity,
-  selectRuleChangeIds,
+  selectRuleChanges,
   selectReviewQueue,
   selectSigning,
   type ActivityTransaction,
 } from "./model";
-import { WaitingRuleChange, useRuleChanges } from "./rule-changes";
+import {
+  RuleHistoryRow,
+  WaitingRuleChange,
+  useRuleChanges,
+} from "./rule-changes";
 import { focusRing, SaidNetwork } from "./presentation";
 import { SubagentRow } from "./subagent-row";
 import {
@@ -161,8 +165,16 @@ function ActivitySidebarContent() {
       ),
     [events],
   );
-  const ruleChangeIds = useMemo(() => selectRuleChangeIds(events), [events]);
-  const ruleChanges = useRuleChanges(ruleChangeIds);
+  const rules = useMemo(() => selectRuleChanges(events), [events]);
+  const ruleChanges = useRuleChanges(rules.asked.map(({ id }) => id));
+  const settledRules = [
+    ...rules.applied,
+    ...ruleChanges.settled.map(({ id, ...change }) => ({
+      ...change,
+      key: id,
+      sequence: rules.asked.find((asked) => asked.id === id)?.sequence ?? 0,
+    })),
+  ];
   const walletPendingActions = useMemo(
     () =>
       pendingActions.filter((action) => action.request.type !== "user_input"),
@@ -295,7 +307,8 @@ function ActivitySidebarContent() {
     walletPendingActions.length ||
     commits.length ||
     scheduled.length ||
-    ruleChanges.changes.length,
+    ruleChanges.changes.length ||
+    settledRules.length,
   );
   const waiting = Boolean(
     pending || pendingCommit || scheduled.length || ruleChanges.changes.length,
@@ -353,6 +366,18 @@ function ActivitySidebarContent() {
       .sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0)),
   ];
   const history = transactions.filter((tx) => !toSign.includes(tx));
+  const historyRows = [
+    ...history.map((tx) => ({
+      key: tx.id,
+      at: order(tx),
+      row: <HistoryRow transaction={tx} />,
+    })),
+    ...settledRules.map((change) => ({
+      key: `rules:${change.key}`,
+      at: change.sequence,
+      row: <RuleHistoryRow wallet={change.wallet} state={change.state} />,
+    })),
+  ].sort((a, b) => b.at - a.at);
   const maxRows = usePanelFit(railRef, showRail && !sheet, toSign.length);
   const hasToSign = Boolean(toSign.length || waiting || queue.length);
   const transactionTitle = (
@@ -428,7 +453,7 @@ function ActivitySidebarContent() {
         <WaitingRuleChange
           key={change.id}
           change={change}
-          onDecided={ruleChanges.drop}
+          onDecided={ruleChanges.settle}
           onStale={ruleChanges.reload}
         />
       ))}
@@ -470,17 +495,17 @@ function ActivitySidebarContent() {
       </SectionPresence>
       <RunGroup title="Workflows" runs={activity.workflows} />
       <RunGroup title="Subagents" runs={activity.agents} />
-      <SectionPresence show={history.length > 0} id="history">
+      <SectionPresence show={historyRows.length > 0} id="history">
         <Group
           title="History"
-          count={history.length}
+          count={historyRows.length}
           summary={failedHistory ? `${failedHistory} failed` : undefined}
         >
           <ScrollRows rows={4} label="History">
             <AnimatePresence initial={false}>
-              {history.map((tx) => (
+              {historyRows.map(({ key, row }) => (
                 <m.div
-                  key={tx.id}
+                  key={key}
                   initial={reduceMotion ? false : { opacity: 0, height: 0 }}
                   animate={{ opacity: 1, height: "auto" }}
                   exit={reduceMotion ? undefined : { opacity: 0, height: 0 }}
@@ -492,7 +517,7 @@ function ActivitySidebarContent() {
                   }}
                   className="overflow-hidden"
                 >
-                  <HistoryRow transaction={tx} />
+                  {row}
                 </m.div>
               ))}
             </AnimatePresence>

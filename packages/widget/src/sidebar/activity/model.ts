@@ -313,17 +313,46 @@ function requestCard(
   };
 }
 
-/** Changes this chat's agent filed with `rules_propose`, oldest first; the server says which still wait. */
-export function selectRuleChangeIds(events: readonly Event[]): string[] {
-  const ids: string[] = [];
+/** A rule change that is over, for History. */
+export type SettledRules = {
+  key: string;
+  sequence: number;
+  wallet: { id: string; name: string };
+  state: "applied" | "declined" | "expired";
+};
+
+/**
+ * The rule changes this chat's agent made: `asked` for with `rules_propose`,
+ * oldest first (the server says which still wait), and `applied` at once.
+ */
+export function selectRuleChanges(events: readonly Event[]) {
+  const asked = new Map<string, number>();
+  const applied: SettledRules[] = [];
   for (const event of events) {
     const tool = toolRecord(event);
-    if (tool?.name !== "rules_propose") continue;
-    if (tool.result.status !== "waiting") continue;
-    const id = string(record(record(tool.result.rules)?.waiting)?.id);
-    if (id && !ids.includes(id)) ids.push(id);
+    if (tool?.name !== "rules_propose" && tool?.name !== "rules_tighten")
+      continue;
+    const rules = record(tool.result.rules);
+    if (tool.result.status === "waiting") {
+      const id = string(record(rules?.waiting)?.id);
+      if (id && !asked.has(id)) asked.set(id, event.sequence);
+    } else if (tool.result.status === "applied") {
+      const wallet = record(rules?.wallet);
+      const [id, name] = [string(wallet?.id), string(wallet?.name)];
+      const key = `${id}:${rules?.revision}`;
+      if (id && name && !applied.some((entry) => entry.key === key))
+        applied.push({
+          key,
+          sequence: event.sequence,
+          wallet: { id, name },
+          state: "applied",
+        });
+    }
   }
-  return ids;
+  return {
+    asked: [...asked].map(([id, sequence]) => ({ id, sequence })),
+    applied,
+  };
 }
 
 function sameInstruction(raw: RecordValue, ix: RecordValue): boolean {
@@ -523,6 +552,8 @@ export function selectActivity(
           });
       }
     if (name === "activate_package") addActivated(result);
+    // The rules skill also comes on with the wallets package.
+    if (name.startsWith("rules_")) packages.add("rules");
     // The family comes from the payload: prepared records name it, Solana
     // records carry a cluster, EVM ones a chain id. A tool's name says
     // nothing (a "jupiter" agent may stage on EVM).

@@ -9,7 +9,7 @@ import {
   aomiSignedState,
   selectActivity,
   selectLegacyReviewAction,
-  selectRuleChangeIds,
+  selectRuleChanges,
   selectReviewQueue,
   selectSigning,
 } from "./model";
@@ -1344,7 +1344,10 @@ describe("aomiSignedState", () => {
   });
 });
 
-describe("selectRuleChangeIds", () => {
+describe("selectRuleChanges", () => {
+  const wallet = { id: "g-1", name: "Trading" };
+  const asked = (events: Event[]) =>
+    selectRuleChanges(events).asked.map(({ id }) => id);
   const propose = (
     sequence: number,
     waiting: object | null,
@@ -1352,7 +1355,7 @@ describe("selectRuleChangeIds", () => {
   ) =>
     tool(sequence, name, {
       status: waiting ? "waiting" : "applied",
-      rules: { revision: 3, waiting },
+      rules: { revision: 3, wallet, waiting },
       next: "…",
     });
 
@@ -1363,20 +1366,26 @@ describe("selectRuleChangeIds", () => {
       propose(3, { id: "c2" }),
       propose(4, { id: "c1" }),
     ];
-    expect(selectRuleChangeIds(events)).toEqual(["c1", "c2"]);
+    expect(asked(events)).toEqual(["c1", "c2"]);
   });
 
   it("ignores a request that was there before a stricter change held at once", () => {
     const applied = tool(1, "rules_propose", {
       status: "applied",
-      rules: { revision: 4, waiting: { id: "c0" } },
+      rules: { revision: 4, wallet, waiting: { id: "c0" } },
     });
-    expect(selectRuleChangeIds([applied])).toEqual([]);
+    expect(asked([applied])).toEqual([]);
+  });
+
+  it("lists what held at once, and counts the rules as a package in use", () => {
+    const events = [propose(1, null, "rules_tighten")];
+    expect(selectRuleChanges(events).applied).toEqual([
+      { key: "g-1:3", sequence: 1, wallet, state: "applied" },
+    ]);
+    expect(selectActivity(events).packages).toEqual(["rules"]);
   });
 
   it("ignores other tools, even when they carry a waiting change", () => {
-    expect(
-      selectRuleChangeIds([propose(1, { id: "c1" }, "rules_get")]),
-    ).toEqual([]);
+    expect(asked([propose(1, { id: "c1" }, "rules_get")])).toEqual([]);
   });
 });
