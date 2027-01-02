@@ -630,6 +630,49 @@ describe("useAomiBackendAccountRuntime", () => {
     expect(logout).not.toHaveBeenCalled();
   });
 
+  it("adds the wallets Privy makes after a first login, once", async () => {
+    const provider = "privy" as const;
+    const client = mockState.accountClient!;
+    const account = {
+      user: { id: "new-user" },
+      linkedAccounts: [{ id: "identity", provider, subject: "new-subject" }],
+      wallets: [] as { address: string }[],
+      session: null,
+    };
+    client.getAccount.mockImplementation(async () => ({ ...account }));
+    client.exchangeProviderCredential.mockImplementation(async () => {
+      account.wallets = [{ address: "0xabc" }, { address: "So1" }];
+      return { status: "linked", account };
+    });
+    const getCredential = vi
+      .fn()
+      .mockResolvedValue({ provider, providerToken: "token" });
+    let walletAddresses: string[] = [];
+    const { result, rerender } = renderHook(() =>
+      useAomiBackendAccountRuntime({
+        enabled: true,
+        auth: {
+          status: "authenticated",
+          provider,
+          subject: "new-subject",
+          getCredential,
+          walletAddresses,
+        } as never,
+        evm: { accounts: () => [] } as never,
+      }),
+    );
+    await waitFor(() => expect(result.current.user?.id).toBe("new-user"));
+    expect(client.exchangeProviderCredential).not.toHaveBeenCalled();
+    walletAddresses = ["0xABC", "So1"];
+    rerender();
+    await waitFor(() => expect(result.current.wallets).toHaveLength(2));
+    rerender();
+    expect(client.exchangeProviderCredential).toHaveBeenCalledExactlyOnceWith(
+      { provider, providerToken: "token", expectedSubject: "new-subject" },
+      { newSession: false },
+    );
+  });
+
   it("logs out an unsolicited foreign Privy SDK subject without changing the Aomi account", async () => {
     const provider = "privy" as const;
     mockState.accountClient!.getAccount.mockResolvedValue({

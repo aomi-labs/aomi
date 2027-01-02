@@ -127,6 +127,16 @@ describe("Wallets & access", () => {
     ).not.toBeNull();
   });
 
+  it("spins on a first login's row until its wallets are made", () => {
+    const spinners = () => screen.queryAllByRole("status");
+    const { unmount } = renderSettings([], { loginSubject: "privy-user" });
+    expect(spinners()).toHaveLength(2);
+    unmount();
+    // Signed in somewhere else: nothing is on its way here.
+    renderSettings([], { loginSubject: undefined });
+    expect(spinners()).toHaveLength(0);
+  });
+
   it("marks no address in use when the chosen one cannot sign here", () => {
     const signedOut = row("0x13af000000000000000000000000000000005cf7", {
       kind: "embedded",

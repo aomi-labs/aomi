@@ -255,6 +255,14 @@ function PrivySession({
 
   const authMethod = inferPrivyAuthMethod(privy.user);
   const primaryLabel = inferPrivyPrimaryLabel(privy.user);
+  const walletAddresses = useMemo(
+    () =>
+      [
+        embeddedEvmAddress,
+        ...linkedSolanaWallets.map((wallet) => wallet.address),
+      ].filter((address): address is string => Boolean(address)),
+    [embeddedEvmAddress, linkedSolanaWallets],
+  );
   const authRuntime = useMemo<AuthRuntime>(
     () => ({
       provider: "privy",
@@ -272,6 +280,7 @@ function PrivySession({
       authMethod,
       authValue: primaryLabel,
       methods: privyLoginMethodsToOptions(loginMethods),
+      walletAddresses,
       canOpenModal: Boolean(privy.ready && privy.login),
       modalOpen: privyModalOpen,
       startFlow: startPrivyAuthFlow,
@@ -327,6 +336,7 @@ function PrivySession({
       privy.ready,
       privy.user?.id,
       privyModalOpen,
+      walletAddresses,
       evmRuntime.registryStore,
       startPrivyAuthFlow,
     ],

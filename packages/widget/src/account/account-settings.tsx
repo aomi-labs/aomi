@@ -113,6 +113,7 @@ export function AccountSettings({ onClose }: { onClose?: () => void } = {}) {
         rows={adapter.wallets}
         unlinked={adapter.unlinkedWallet}
         signInMethods={signInMethods}
+        loginSubject={adapter.identity.walletProviderSubject}
         pending={pending}
         error={actionError}
         onRenameAccount={

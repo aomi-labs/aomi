@@ -41,6 +41,8 @@ type AccountManagementProps = SignInWalletActions & {
   /** A connected address that is not in the account yet. */
   unlinked?: WalletRow;
   signInMethods: readonly LinkedAuthAccount[];
+  /** The wallet provider's login in this browser. */
+  loginSubject?: string;
   pending: string | null;
   error?: string | null;
   onRenameAccount?: (displayName: string) => Promise<void>;
@@ -60,6 +62,7 @@ export function AccountManagement({
   rows,
   unlinked,
   signInMethods,
+  loginSubject,
   pending,
   error,
   onRenameAccount,
@@ -157,6 +160,12 @@ export function AccountManagement({
                   <SignInWalletRow
                     key={wallet.key}
                     wallet={wallet}
+                    // A first login has its wallets made after it signed in.
+                    making={
+                      !wallet.rows.length &&
+                      !!loginSubject &&
+                      wallet.login?.identity?.subject === loginSubject
+                    }
                     pending={pending}
                     onManage={({ key }) => setManaging(key)}
                     onVerify={onVerify}

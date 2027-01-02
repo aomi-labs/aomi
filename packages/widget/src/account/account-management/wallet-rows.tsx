@@ -97,7 +97,7 @@ export function WalletLine({
   /** In place of the addresses. */
   detail?: ReactNode;
   /** In place of an address the wallet doesn't have yet. */
-  making?: Partial<Record<WalletFamily, string>>;
+  making?: Partial<Record<WalletFamily, "making" | "stopped">>;
   /** Greys the mark, e.g. a paused wallet. */
   dim?: boolean;
   busy?: boolean;
@@ -169,7 +169,11 @@ export function WalletLine({
                 ) : making?.[family] ? (
                   // Over the address, past its dot.
                   <span className="type-meta text-aomi-muted pl-3 whitespace-nowrap">
-                    {making[family]}
+                    {making[family] === "making" ? (
+                      <PendingMark label="Being made" />
+                    ) : (
+                      "Stopped"
+                    )}
                   </span>
                 ) : null}
               </span>
@@ -190,11 +194,14 @@ const isStatus = (value: unknown): value is WalletStatus =>
 /** A wallet you sign with: an app, e.g. MetaMask, or a Privy login. */
 export function SignInWalletRow({
   wallet,
+  making = false,
   pending,
   onManage,
   onVerify,
 }: {
   wallet: SignInWallet;
+  /** Signed in here, and the login's wallets are on their way. */
+  making?: boolean;
   pending: string | null;
   onManage: (wallet: SignInWallet) => void;
   onVerify?: () => void;
@@ -207,6 +214,7 @@ export function SignInWalletRow({
       brand={wallet.brand}
       note={wallet.note}
       status={signInStatus(wallet)}
+      making={making ? { evm: "making", svm: "making" } : undefined}
       busy={
         login !== undefined &&
         (pending === `provider:${login.key}` ||

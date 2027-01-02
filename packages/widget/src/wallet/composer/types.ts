@@ -45,6 +45,9 @@ export type AuthRuntime = {
   embeddedProvider?: AomiSessionIdentity["embeddedProvider"];
   providerLabel?: string;
   methods: readonly AomiWalletOption[];
+  /** The wallets the provider made for this login; a first login gets them
+   * only after it has signed in. */
+  walletAddresses?: readonly string[];
   canOpenModal: boolean;
   /** The provider's own sign-in modal is showing. */
   modalOpen?: boolean;

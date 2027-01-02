@@ -56,12 +56,25 @@ const attemptFor = (
 ) =>
   `${account?.user && !account.guest ? "link" : "session"}:${account?.user?.id ?? "new"}:${signedInAs(auth)}`;
 
+/** The login's own wallets the account doesn't list yet. */
+const unlistedWallets = (
+  account: AomiBackendAccountResponse,
+  auth: AuthRuntime,
+) =>
+  (auth.walletAddresses ?? []).filter(
+    (address) =>
+      !account.wallets.some(
+        (wallet) => wallet.address.toLowerCase() === address.toLowerCase(),
+      ),
+  );
+
 /**
  * Turn a host sign-in (Privy) into an Aomi account session: link the
  * provider to the current account after an explicit login, or create one.
  * Restored SDK sessions never add a login to an existing account. Each
  * login is tried once; a failure waits 30 seconds before it is tried again,
- * and a credential the user signed out of is not used again.
+ * and a credential the user signed out of is not used again. Wallets the
+ * provider makes only after a first login are added to the account once more.
  */
 export function useProviderCredentialExchange(input: {
   enabled: boolean;
@@ -238,7 +251,17 @@ export function useProviderCredentialExchange(input: {
       // One attempt per login, not per token: Privy hands over an access
       // token and then an identity token for the same login, and a second
       // exchange would mint a second merge offer for the same account.
-      const attempt = attemptFor(account, auth);
+      const linked = (value: AomiBackendAccountResponse) =>
+        value.linkedAccounts.some(
+          (link) =>
+            link.provider.toLowerCase() === auth.provider.toLowerCase() &&
+            link.subject === auth.subject,
+        );
+      const late =
+        hasAccount && account && linked(account)
+          ? unlistedWallets(account, auth)
+          : [];
+      const attempt = [attemptFor(account, auth), ...late].join(":");
 
       if (
         inFlight.current === attempt ||
@@ -259,13 +282,7 @@ export function useProviderCredentialExchange(input: {
         intent.expiresAt > Date.now(),
       );
       if (!explicitLink) setPendingLink(null);
-      const linked = (value: AomiBackendAccountResponse) =>
-        value.linkedAccounts.some(
-          (link) =>
-            link.provider.toLowerCase() === auth.provider.toLowerCase() &&
-            link.subject === auth.subject,
-        );
-      if (hasAccount && account) {
+      if (hasAccount && account && !late.length) {
         if (linked(account)) {
           exchanged.current = attempt;
           return;
@@ -323,6 +340,11 @@ export function useProviderCredentialExchange(input: {
         latest.current.onAccount(verified);
       } catch (cause) {
         if (!current()) return;
+        // The login itself stands; its wallets come with the next one.
+        if (late.length) {
+          exchanged.current = attempt;
+          return;
+        }
         afterLogin.current = undefined;
         const mergeOffer = mergeOfferFrom(cause);
         if (mergeOffer) {
@@ -390,6 +412,7 @@ export function useProviderCredentialExchange(input: {
     account?.guest,
     account?.user,
     account?.linkedAccounts,
+    account?.wallets,
     accountClient,
     auth,
     enabled,

@@ -780,7 +780,10 @@ describe("Agent wallets band", () => {
       });
       list.wallets = [trading, making];
       await renderSection([...rows, agentRow(SOLO, "14", false, "Fresh")]);
-      expect(parent("g-new")).toHaveTextContent("Being made…");
+      const spinner = () =>
+        within(parent("g-new")).queryByRole("status", { name: "Being made" });
+      expect(spinner()).toBeInTheDocument();
+      expect(parent("g-new")).not.toHaveTextContent("Being made");
       const sheet = await manage("Fresh");
       fireEvent.click(within(sheet).getByRole("button", { name: /Receive/ }));
       fireEvent.click(await screen.findByRole("radio", { name: "SVM" }));
@@ -803,7 +806,7 @@ describe("Agent wallets band", () => {
       expect(
         await screen.findByRole("img", { name: `QR code for ${SVM}` }),
       ).toBeVisible();
-      expect(parent("g-new")).not.toHaveTextContent("Being made…");
+      expect(spinner()).toBeNull();
     } finally {
       vi.useRealTimers();
     }
