@@ -50,7 +50,7 @@ per-visitor cache behavior remain unchanged.
 ## Agent transaction guide
 
 Landing serves the HTTP transaction guide at `/skill.md` and `/skill`.
-The guide names the API at `NEXT_PUBLIC_BACKEND_URL`, the environment's public API that the release sets in Landing's page Worker config. A hosted build without it fails. The guide is HTTP first: it mentions MCP and the CLI but gives no endpoint or install detail for them.
+`/skill.md`, `/agents.md` and `/llms.txt` (`server/agent-file.ts`) name the API at `NEXT_PUBLIC_BACKEND_URL` and the MCP host beside it (`api-staging` gives `mcp-staging`). That variable is the environment's public API that the release sets in Landing's page Worker config. A hosted build without it fails. Links to `aomi.dev` pages stay on production, and `/llms-full.txt` keeps production hosts. The guide is HTTP first: it ends with the MCP address, its sign-in and `aomi_chat`, and gives no per-app or CLI install steps.
 
 ## Build review page
 

@@ -340,8 +340,9 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       } else {
         const held = walletGroup(selection);
         if (held) tags.push(heldTokenItem(held));
-        // What an exchange holds is asked for through its package.
-        for (const { chain } of selection.chains) {
+        // Only an exchange holds it: there is no token to tag, so its package
+        // is asked. One that holds a share of a wallet's token stays out.
+        for (const { chain } of held ? [] : selection.chains) {
           const place = chainService(chain);
           if (!place || tags.some((tag) => tag.id === place.package)) continue;
           tags.push({

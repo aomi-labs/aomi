@@ -33,7 +33,11 @@ requires its own exact OAuth resource grant.
 Each environment also has an MCP host (`AGENT_MCP_HOST`: `mcp.aomi.dev`,
 `mcp-staging.aomi.dev`, `mcp-rc.aomi.dev`). It serves the one Aomi MCP at `/`
 and each agent's MCP at `/<publisher>/<name>`, each with its protected-resource
-document, and answers 404 on every other path, `/pipeline` included. While the
+document, and answers 404 on every other path, `/pipeline` included. On those
+MCP paths a GET or HEAD that accepts `text/html`, and not `text/event-stream`,
+is a person in a browser: it gets a 302 to the same environment's Portal at
+`/?connect=open`, the guide to adding Aomi. A per-agent path opens the same
+guide, which gives the general MCP address. Any other GET stays 404. While the
 host is set, the portal's `/v1/mcp` paths answer 404. Each resource is its own
 audience. The Edge forwards an accepted request to api-server's `/v1/mcp` or
 `/v1/mcp/<publisher>/<name>` with the matching portal resource, so the backend

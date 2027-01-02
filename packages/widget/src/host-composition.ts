@@ -99,6 +99,7 @@ export {
   type SettingsTab,
 } from "./account/settings-modal";
 export type { AomiPage, WorkflowsTab } from "./frame/navigation";
+export { AgentGuide } from "./frame/agent-guide";
 export { HeaderControls } from "./frame/header-controls";
 export { useAccountSnapshot } from "./account/account-snapshot";
 export { useRuntimeAccount } from "./frame/runtime-account";

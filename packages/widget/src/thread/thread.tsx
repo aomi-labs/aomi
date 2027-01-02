@@ -237,13 +237,15 @@ const ThreadBody = memo(function ThreadBody({
                       </GuestQuestionProvider>
                     ) : (
                       <>
-                        <ThreadPrimitive.Viewport
+                        {/* Not ThreadPrimitive.Viewport: it forces a layout
+                            inside every commit, and useFollow does the scrolling. */}
+                        <div
                           {...viewportProps}
                           data-testid={testIds.messageList}
                           className="aui-thread-viewport relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-4 pt-2 md:px-6"
                         >
                           <Transcript />
-                        </ThreadPrimitive.Viewport>
+                        </div>
                         {footer}
                       </>
                     )}
@@ -460,14 +462,12 @@ function PagedTranscript({
           )}
         </nav>
       )}
-      <ThreadPrimitive.Viewport
+      <div
         {...viewportProps}
         data-testid={testIds.messageList}
         data-page={index}
         data-pages={pages.length}
         onScroll={(e) => scroll.current.set(index, e.currentTarget.scrollTop)}
-        scrollToBottomOnInitialize={false}
-        scrollToBottomOnThreadSwitch={false}
         className="aui-thread-viewport relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-4 pt-2 md:px-6"
         onTouchStart={(e) => {
           const touch = e.touches[0];
@@ -560,7 +560,7 @@ function PagedTranscript({
             <div className="aui-paged-spacer" />
           </div>
         )}
-      </ThreadPrimitive.Viewport>
+      </div>
       <div ref={setSignInSlot} className="aui-sign-in-slot" />
       <ShownQuestion.Provider
         value={index === 0 && top ? questionOf(top) : undefined}
@@ -654,7 +654,7 @@ const DockedComposer = memo(function DockedComposer({
 
 const ThreadScrollToBottom: FC = () => {
   return (
-    <ThreadPrimitive.ScrollToBottom asChild behavior="smooth">
+    <ThreadPrimitive.ScrollToBottom asChild>
       <TooltipIconButton
         tooltip="Scroll to bottom"
         /* z-10: local stacking, the button above the messages. */
