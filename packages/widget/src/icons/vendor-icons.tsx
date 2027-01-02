@@ -1,4 +1,5 @@
-import { useId, type SVGProps } from "react";
+import type { SVGProps } from "react";
+import { useId } from "react";
 
 // The colored marks are from Lobe Icons (MIT), except Meta's.
 
@@ -125,7 +126,7 @@ const MetaIconMarkup =
 export function MetaIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="-2 -2 28 28"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
