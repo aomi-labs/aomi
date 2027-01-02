@@ -24,6 +24,7 @@ const LOGIN_OPEN_TIMEOUT_MS = 15_000;
 
 type WaitingLogin = {
   provider: string;
+  method?: string;
   timer: number;
   scope: string;
   instance?: string;
@@ -102,8 +103,8 @@ export function useSocialSignIn(
   );
 
   const open = useCallback(
-    (kit: AomiWalletKit, provider: string) => {
-      void kit.connectSocial!(provider).catch((error: unknown) => {
+    (kit: AomiWalletKit, provider: string, method?: string) => {
+      void kit.connectSocial!(provider, method).catch((error: unknown) => {
         if (
           activeRef.current !== provider ||
           isExpectedWalletCancellation(error)
@@ -125,7 +126,7 @@ export function useSocialSignIn(
       if (!canOpenLogin(kit, pending.provider)) return;
       waiting.current = null;
       window.clearTimeout(pending.timer);
-      open(kit, pending.provider);
+      open(kit, pending.provider, pending.method);
     },
     [open],
   );
@@ -146,7 +147,7 @@ export function useSocialSignIn(
   );
 
   const start = useCallback(
-    (provider: string): void => {
+    (provider: string, method?: string): void => {
       warm(provider);
       const superseded = waiting.current;
       if (superseded) {
@@ -165,7 +166,7 @@ export function useSocialSignIn(
         activeRef.current === provider &&
         canOpenLogin(kit, provider)
       ) {
-        open(kit, provider);
+        open(kit, provider, method);
         return;
       }
       // Not active or still starting: the sheet steps aside now, and the
@@ -180,6 +181,7 @@ export function useSocialSignIn(
       );
       waiting.current = {
         provider,
+        method,
         timer,
         scope,
         instance: getWalletProvider(provider)?.instanceId?.(providers),
@@ -236,18 +238,18 @@ export function SocialSignInOptions({
   const { start, warm } = signIn;
   const options = useMemo(
     () =>
-      hostOptions.map((option) =>
-        getWalletProvider(option.id)
-          ? {
-              ...option,
-              preload: () => warm(option.id),
-              connect: async () => {
-                start(option.id);
-                await option.connect();
-              },
-            }
-          : option,
-      ),
+      hostOptions.map((option) => {
+        const provider = option.provider ?? option.id;
+        if (!getWalletProvider(provider)) return option;
+        return {
+          ...option,
+          preload: () => warm(provider),
+          connect: async () => {
+            start(provider, option.method);
+            await option.connect();
+          },
+        };
+      }),
     [hostOptions, start, warm],
   );
   return (

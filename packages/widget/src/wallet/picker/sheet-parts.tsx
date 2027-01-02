@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import {
   ArrowLeftIcon,
   CaretRightIcon,
+  DotsThreeIcon,
   EnvelopeIcon,
   WalletIcon,
 } from "@/icons/ui-icons";
@@ -35,9 +36,11 @@ export function BrandMark({
         ? GoogleMark
         : brand === "wallet"
           ? WalletIcon
-          : brand === "back"
-            ? ArrowLeftIcon
-            : null;
+          : brand === "more"
+            ? DotsThreeIcon
+            : brand === "back"
+              ? ArrowLeftIcon
+              : null;
   return (
     <span
       className="flex shrink-0 items-center justify-center"

@@ -48,6 +48,11 @@ export type AuthRuntime = {
   canOpenModal: boolean;
   /** The provider's own sign-in modal is showing. */
   modalOpen?: boolean;
+  /** Why the last provider login didn't finish. */
+  error?: string;
+  clearError?: () => void;
+  /** This login got a provider wallet after it was exchanged. */
+  lateWallets?: boolean;
   login?: (reason: string, step?: string) => Promise<void>;
   logout?: () => Promise<void>;
   openAccountUI?: (reason: string, step?: string) => Promise<void>;

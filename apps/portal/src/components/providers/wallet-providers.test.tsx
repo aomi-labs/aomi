@@ -10,6 +10,7 @@ const walletKit = vi.hoisted(() => ({
   wallets: undefined as WalletsConfig | undefined,
   providers: undefined as Record<string, unknown> | undefined,
   account: undefined as unknown,
+  choices: undefined as unknown,
   providerMounts: 0,
   throwOnProviderMount: "",
   replace: vi.fn(),
@@ -60,6 +61,7 @@ vi.mock("@aomi-labs/widget/host-composition", async () => {
     walletKit.providers = providers;
     walletKit.account = account;
     const choices = React.useContext(WalletSignInOptionsContext);
+    walletKit.choices = choices;
     React.useEffect(() => {
       walletKit.providerMounts += 1;
     }, []);
@@ -140,7 +142,7 @@ describe("WalletProviders Privy configuration", () => {
     navigation.pathname = "/";
     const { WalletProviders } = await import("./wallet-providers");
     const view = render(<WalletProviders>chat</WalletProviders>);
-    await screen.findByRole("button", { name: "privy" });
+    await screen.findByRole("button", { name: "more" });
     const original = {
       wallets: walletKit.wallets,
       auth: walletKit.auth,
@@ -156,7 +158,7 @@ describe("WalletProviders Privy configuration", () => {
       expect(walletKit.providers).toBe(original.providers);
       expect(walletKit.account).toBe(original.account);
     }
-    fireEvent.click(screen.getByRole("button", { name: "privy" }));
+    fireEvent.click(screen.getByRole("button", { name: "more" }));
     await waitFor(() => expect(walletKit.auth).toEqual({ provider: "privy" }));
     expect(walletKit.auth).toEqual({ provider: "privy" });
     expect(walletKit.wallets?.evm).toBe(original.wallets?.evm);
@@ -167,6 +169,18 @@ describe("WalletProviders Privy configuration", () => {
     expect(walletKit.wallets?.evm && walletKit.wallets.evm.chains).toBe(
       navigation.chains,
     );
+  });
+
+  it("offers the connect page's rows, each opening Privy on its own method", async () => {
+    vi.stubEnv("NEXT_PUBLIC_PRIVY_APP_ID", "privy-app");
+    const { WalletProviders } = await import("./wallet-providers");
+    render(<WalletProviders>chat</WalletProviders>);
+    await screen.findByRole("button", { name: "more" });
+    expect(walletKit.choices).toMatchObject([
+      { label: "Continue with Google", provider: "privy", method: "google" },
+      { label: "Continue with email", provider: "privy", method: "email" },
+      { label: "More ways to sign in", provider: "privy", method: undefined },
+    ]);
   });
 
   it("serves children on the server without mounting an auth SDK", async () => {
@@ -209,7 +223,7 @@ describe("WalletProviders Privy configuration", () => {
     vi.stubEnv("NEXT_PUBLIC_PRIVY_APP_ID", "privy-app");
     const { WalletProviders } = await import("./wallet-providers");
     const view = render(<WalletProviders>chat</WalletProviders>);
-    fireEvent.click(screen.getByRole("button", { name: "privy" }));
+    fireEvent.click(screen.getByRole("button", { name: "more" }));
     await waitFor(() =>
       expect(walletKit.auth).toMatchObject({ provider: "privy" }),
     );
@@ -234,7 +248,7 @@ describe("WalletProviders Privy configuration", () => {
     vi.stubEnv("NEXT_PUBLIC_PRIVY_APP_ID", "privy-app");
     const { WalletProviders } = await import("./wallet-providers");
     const view = render(<WalletProviders>chat</WalletProviders>);
-    fireEvent.click(screen.getByRole("button", { name: "privy" }));
+    fireEvent.click(screen.getByRole("button", { name: "more" }));
     await waitFor(() => expect(walletKit.auth).toEqual({ provider: "privy" }));
     navigation.search = "agent=other";
     view.rerender(<WalletProviders>chat</WalletProviders>);
@@ -255,7 +269,7 @@ describe("WalletProviders Privy configuration", () => {
     );
 
     expect(walletKit.auth).toBe(false);
-    fireEvent.click(screen.getByRole("button", { name: "privy" }));
+    fireEvent.click(screen.getByRole("button", { name: "more" }));
     await waitFor(() => expect(walletKit.auth).toEqual({ provider: "privy" }));
     expect(view.getAllByTestId("wallet-provider-root")).toHaveLength(1);
   });
@@ -269,7 +283,7 @@ describe("WalletProviders Privy configuration", () => {
     }).set("walletProvider", "privy");
     const { WalletProviders } = await import("./wallet-providers");
     render(<WalletProviders>chat</WalletProviders>);
-    await screen.findByRole("button", { name: "privy" });
+    await screen.findByRole("button", { name: "more" });
     expect(walletKit.auth).toBe(false);
   });
 
@@ -282,7 +296,7 @@ describe("WalletProviders Privy configuration", () => {
     }).set("walletProvider", "retired");
     const { WalletProviders } = await import("./wallet-providers");
     render(<WalletProviders>chat</WalletProviders>);
-    await screen.findByRole("button", { name: "privy" });
+    await screen.findByRole("button", { name: "more" });
     expect(walletKit.auth).toBe(false);
   });
 });

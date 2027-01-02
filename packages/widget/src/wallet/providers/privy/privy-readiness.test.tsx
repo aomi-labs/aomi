@@ -29,6 +29,8 @@ const fixture = vi.hoisted(() => ({
     | null,
   embeddedSvm: [] as Array<{ signTransaction?: unknown }>,
   identityToken: "signed-identity-token" as string | null,
+  login: vi.fn(),
+  initOAuth: vi.fn(async () => {}),
   logout: vi.fn(),
   smartChain: 1,
   accessToken: vi.fn(async () => "signed-access-token"),
@@ -71,10 +73,16 @@ vi.mock("./privy-sdk", () => ({
           id: fixture.subject,
           smartWallet: fixture.smart ? { address: SMART } : undefined,
         },
+        login: fixture.login,
         logout: fixture.logout,
         getAccessToken: fixture.accessToken,
       }),
       useIdentityToken: () => ({ identityToken: fixture.identityToken }),
+      useLogin: () => ({ login: fixture.login }),
+      useLoginWithOAuth: () => ({
+        initOAuth: fixture.initOAuth,
+        state: { status: "initial" },
+      }),
       useModalStatus: () => ({ isOpen: false }),
       useWallets: () => ({ wallets: [], ready: fixture.hydrated }),
       useSignTransaction: () => ({ signTransaction: vi.fn() }),
@@ -182,6 +190,8 @@ beforeEach(() => {
   fixture.providerRequest.mockClear();
   fixture.accessToken.mockClear();
   fixture.logout.mockClear();
+  fixture.login.mockClear();
+  sessionStorage.clear();
   fixture.smartChain = 1;
 });
 afterEach(() => {
@@ -256,6 +266,15 @@ const APPROVE_AGENT = {
 };
 
 describe("Privy signer readiness", () => {
+  it("passes a cancelled Google login's error to the account, and its clearing", () => {
+    fixture.authenticated = false;
+    sessionStorage.setItem("aomi.privy.google", String(Date.now() + 60_000));
+    mount();
+    expect(fixture.props!.auth.error).toMatch(/didn’t finish/);
+    act(() => fixture.props!.auth.clearError!());
+    expect(fixture.props!.auth.error).toBeUndefined();
+  });
+
   it("exchanges the signed identity token when the SDK provides it", async () => {
     mount();
     await expect(fixture.props!.auth.getCredential?.()).resolves.toEqual({
@@ -390,6 +409,18 @@ describe("Privy signer readiness", () => {
     expect(fixture.props!.execution.canSignFor?.("svm", "OtherWallet")).toBe(
       false,
     );
+  });
+
+  it("sends Google to its own page and opens the dialog for the rest", async () => {
+    fixture.authenticated = false;
+    mount();
+    await act(async () =>
+      fixture.props!.auth.login?.("social-login:privy", "google"),
+    );
+    expect(fixture.initOAuth).toHaveBeenCalledWith({ provider: "google" });
+    expect(fixture.login).not.toHaveBeenCalled();
+    await fixture.props!.auth.login?.("social-login:privy");
+    expect(fixture.login.mock.calls).toEqual([[]]);
   });
 
   it("retires login, credentials and signer readiness with the old subject", async () => {

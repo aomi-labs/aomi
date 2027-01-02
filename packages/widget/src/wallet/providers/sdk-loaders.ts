@@ -1,3 +1,5 @@
+import { createElement } from "react";
+import type { PrivyLoginProps } from "./privy/privy-login";
 import type { WalletProviderAdapter } from "./provider-registry";
 import { setPrivySdk } from "./privy/privy-sdk";
 
@@ -27,4 +29,18 @@ export async function loadPrivyAdapter(): Promise<WalletProviderAdapter> {
     throw new MissingWalletSdkError("Privy", ["@privy-io/react-auth"], cause);
   }
   return (await import("./privy/privy-adapter")).privyAdapter;
+}
+
+/** Privy's sign-in alone: no wallet runtime, smart wallets or Solana entry. */
+export async function loadPrivyLogin() {
+  const { PrivyAccountLogin } = await import("./privy/privy-login");
+  try {
+    const auth = await import("@privy-io/react-auth");
+    return {
+      default: (props: PrivyLoginProps & { appId: string }) =>
+        createElement(PrivyAccountLogin, { auth, ...props }),
+    };
+  } catch (cause) {
+    throw new MissingWalletSdkError("Privy", ["@privy-io/react-auth"], cause);
+  }
 }

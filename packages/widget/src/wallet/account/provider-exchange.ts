@@ -15,6 +15,7 @@ import {
   type AccountRuntime,
   type AomiBackendAccountResponse,
 } from "./types";
+import { exchangeProviderSession, hasLogin } from "./exchange-session";
 
 const FAILED_EXCHANGE_RETRY_MS = 30_000;
 const LINK_INTENT_MS = 5 * 60_000;
@@ -78,7 +79,7 @@ export function useProviderCredentialExchange(input: {
   const channel = useSheetChannel();
   const afterLogin = useRef<((id: string) => void) | undefined>(undefined);
   const signedOutSubject = useRef<string | null>(null);
-  const previousUser = useRef(false);
+  const previousUser = useRef<boolean | undefined>(undefined);
   const [resume, setResume] = useState(0);
   const inFlight = useRef<string | null>(null);
   const [sessionBusy, setSessionBusy] = useState(false);
@@ -152,6 +153,7 @@ export function useProviderCredentialExchange(input: {
           failed.current?.attempt === attemptFor(target, current.auth));
       signedOutSubject.current = null;
       setPendingLink(intent);
+      current.auth.clearError?.();
       exchanged.current = null;
       failed.current = null;
       // Privy is already signed in after another tab dropped only the cookie.
@@ -206,6 +208,9 @@ export function useProviderCredentialExchange(input: {
         signedOutSubject.current = signedInAs(auth);
         reset();
       }
+      // A signed-out page got an account, by any login. One restored on load
+      // keeps the error of a login that just came back to it.
+      if (previousUser.current === false && signedIn) auth.clearError?.();
       previousUser.current = signedIn;
     }
     // Wait for the account: while it loads, a signed-in browser looks signed
@@ -213,7 +218,8 @@ export function useProviderCredentialExchange(input: {
     if (!enabled || status !== "ready" || auth.status !== "authenticated")
       return;
     if (!auth.getCredential || sessionBusy) return;
-    if (!auth.subject) return;
+    const { subject } = auth;
+    if (!subject) return;
     let cancelled = false;
     void (async () => {
       // Privy can report a subject before its token is readable, without
@@ -259,14 +265,8 @@ export function useProviderCredentialExchange(input: {
         intent.expiresAt > Date.now(),
       );
       if (!explicitLink) setPendingLink(null);
-      const linked = (value: AomiBackendAccountResponse) =>
-        value.linkedAccounts.some(
-          (link) =>
-            link.provider.toLowerCase() === auth.provider.toLowerCase() &&
-            link.subject === auth.subject,
-        );
       if (hasAccount && account) {
-        if (linked(account)) {
+        if (hasLogin(account, auth.provider, subject)) {
           exchanged.current = attempt;
           return;
         }
@@ -294,26 +294,16 @@ export function useProviderCredentialExchange(input: {
         setError(undefined);
         setConflict(undefined);
         const exchange = () =>
-          accountClient.exchangeProviderCredential(
-            { ...credential, expectedSubject: auth.subject },
-            { newSession: !hasAccount },
-          );
-        const result = hasAccount
+          exchangeProviderSession(accountClient, credential, {
+            subject,
+            linkAccountId: hasAccount ? account?.user?.id : undefined,
+            current,
+          });
+        const verified = hasAccount
           ? await exchange()
-          : await withBrowserSessionTransition(() =>
-              current() ? exchange() : Promise.resolve(undefined),
-            );
-        if (!current() || !result) return;
-        if (result.status !== "linked" || !result.account?.user)
-          throw new Error("Invalid provider session");
-        const verified = await accountClient.getAccount();
-        if (!current()) return;
-        if (
-          verified.guest ||
-          !linked(verified) ||
-          verified.user?.id !== result.account.user.id ||
-          (hasAccount && verified.user.id !== account?.user?.id)
-        )
+          : await withBrowserSessionTransition(exchange);
+        if (!verified || !current()) return;
+        if (typeof verified === "string" || !verified.user)
           throw new Error("Invalid provider session");
         exchanged.current = attempt;
         if (!hasAccount && confirm && afterLogin.current === confirm) {
@@ -399,6 +389,47 @@ export function useProviderCredentialExchange(input: {
     status,
   ]);
 
+  // The account already has this login, so no exchange would run again. Linking
+  // it once more to the same account lets the server add the late wallets.
+  const syncedWallets = useRef(false);
+  useEffect(() => {
+    const accountId = account?.guest ? undefined : account?.user?.id;
+    const { subject } = auth;
+    if (!auth.lateWallets) syncedWallets.current = false;
+    if (
+      !auth.lateWallets ||
+      syncedWallets.current ||
+      !enabled ||
+      status !== "ready" ||
+      auth.status !== "authenticated" ||
+      !account ||
+      !accountId ||
+      !subject ||
+      !hasLogin(account, auth.provider, subject)
+    )
+      return;
+    syncedWallets.current = true;
+    const current = () =>
+      latest.current.enabled &&
+      latest.current.accountClient === accountClient &&
+      latest.current.auth.status === "authenticated" &&
+      signedInAs(latest.current.auth) === signedInAs(auth) &&
+      latest.current.account?.user?.id === accountId;
+    void (async () => {
+      const credential = await auth.getCredential?.();
+      if (!credential || credential.provider !== auth.provider) return;
+      const verified = await exchangeProviderSession(
+        accountClient,
+        credential,
+        { subject, linkAccountId: accountId, current },
+      );
+      if (verified && typeof verified !== "string" && current())
+        latest.current.onAccount(verified);
+    })().catch(() =>
+      console.warn("[aomi] A new wallet was not added to the account yet."),
+    );
+  }, [account, accountClient, auth, enabled, status]);
+
   /** Forget exchange state; the current host credential is not used again. */
   const forgetCredential = useCallback(async () => {
     setPendingLink(null);
@@ -408,7 +439,7 @@ export function useProviderCredentialExchange(input: {
   }, [auth, reset]);
 
   return {
-    error,
+    error: error ?? auth.error,
     conflict,
     forgetCredential,
     resumeAfterMerge: reset,

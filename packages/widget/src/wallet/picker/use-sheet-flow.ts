@@ -451,7 +451,9 @@ export function useSheetFlow(
       if (row.kind === "embedded" && row.provider) {
         const provider = row.provider;
         const option = hostOptionsRef.current.find(
-          (candidate) => candidate.id === provider,
+          (candidate) =>
+            (candidate.provider ?? candidate.id) === provider &&
+            !candidate.method,
         );
         void (option ? option.connect() : current.connectSocial?.(provider));
         return;

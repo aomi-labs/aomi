@@ -6,10 +6,12 @@
 
 import { AccountCreditsTransport } from '@aomi-labs/client';
 import { AccountGraphLinkedAccount } from '@aomi-labs/client';
+import { AccountGraphResponse } from '@aomi-labs/client';
 import { AccountGraphUser } from '@aomi-labs/client';
 import { AccountGraphWallet } from '@aomi-labs/client';
 import { AccountMergeOffer } from '@aomi-labs/client';
 import { AccountTransport } from '@aomi-labs/client';
+import { AomiAccount as AomiAccount_2 } from '@aomi-labs/client';
 import { AomiAccountProfile } from '@aomi-labs/client';
 import { AomiAskMode } from '@aomi-labs/client';
 import type { AomiConnectionKind } from '@aomi-labs/client';
@@ -32,12 +34,14 @@ import { createPaymentClient } from '@aomi-labs/client';
 import { Dispatch } from 'react';
 import { EvmWallet } from '@aomi-labs/client';
 import { FC } from 'react';
+import { FunctionComponentElement } from 'react';
 import { GetAccountBearer } from '@aomi-labs/client';
 import { JSX } from 'react/jsx-runtime';
 import { JSXElementConstructor } from 'react';
 import { PaymentTerms } from '@aomi-labs/client';
 import * as PopoverPrimitive from '@radix-ui/react-popover';
 import { PortfolioPosition } from '@aomi-labs/client';
+import { privyIoReactAuth } from '@privy-io/react-auth';
 import { ProviderCredential } from '@aomi-labs/client';
 import * as React_2 from 'react';
 import { ReactElement } from 'react';
@@ -263,7 +267,7 @@ export type AomiWalletKit = {
     evmWallets?: readonly AomiWalletOption[];
     connectEvmWallet?: (id: string) => Promise<void>;
     socialLoginOptions?: readonly AomiWalletOption[];
-    connectSocial?: (id: string) => Promise<void>;
+    connectSocial?: (id: string, method?: string) => Promise<void>;
     connectSolanaWallet?: (name: string) => Promise<void>;
     connect: (options?: {
         family?: PublicWalletFamily;
@@ -513,6 +517,13 @@ export function EmptyState(input: {
 export function EthereumIcon(props: SVGProps<SVGSVGElement>): JSX.Element;
 
 // @public
+export function exchangeProviderSession(client: SessionClient, credential: AomiAccountCredential, input: {
+    subject: string;
+    linkAccountId?: string;
+    current: () => boolean;
+}): Promise<AomiBackendAccountResponse | "missing" | "changed" | undefined>;
+
+// @public
 export const fieldClass = "bg-aomi-surface-2 type-row max-md:text-base font-normal rounded-control text-aomi-fg placeholder:text-aomi-muted focus-visible:ring-aomi-ring aria-invalid:ring-aomi-danger w-full min-w-0 px-3 py-2.5 outline-none focus-visible:ring-2 aria-invalid:ring-1 disabled:opacity-50";
 
 // @public
@@ -583,6 +594,17 @@ export function LoadingPane(input: {
     label: string;
     className?: string;
 }): JSX.Element;
+
+// @public
+export function loadPrivyLogin(): Promise<{
+    default: (props: PrivyLoginProps & {
+        appId: string;
+    }) => FunctionComponentElement<PrivyLoginProps & {
+    auth: privyIoReactAuth;
+    } & {
+    appId: string;
+    }>;
+}>;
 
 // @public
 export function mainNetworks<T>(networks: readonly T[], name: (network: T) => string): T[];
@@ -1126,6 +1148,8 @@ export function WalletPickerProvider(input: {
 
 // @public
 export const WalletSignInOptionsContext: Context<readonly (AomiWalletOption & {
+provider?: string;
+method?: string;
 connect: () => Promise<void>;
 })[]>;
 

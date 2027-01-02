@@ -379,6 +379,7 @@ export function useAomiBackendAccountRuntime(input: {
       await refresh();
     },
     linkWallet: async (wallet) => {
+      input.auth.clearError?.();
       const linked = await linkAccountWallet(
         {
           accountClient,

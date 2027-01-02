@@ -2,10 +2,9 @@ import { useLocation } from "@tanstack/react-router";
 import { GithubLogoIcon } from "@aomi-labs/widget/icons";
 
 import { AomiMark } from "@aomi-labs/widget/host-composition";
-import { aomiButton } from "@aomi-labs/widget/controls";
 import { BuildLogo } from "@/components/brand/build-logo";
 import { DevSignIn } from "@/components/dev-sign-in";
-import { launch } from "@/lib/launch-client";
+import { GitHubSignInLink } from "@/components/control-plane/github-sign-in-link";
 
 /** The Edge's `github_error` codes, as a builder should read them. */
 const GITHUB_ERRORS: Record<string, string> = {
@@ -54,13 +53,7 @@ export function SignInScreen() {
                 {error}
               </p>
             )}
-            <a
-              href={launch.githubSigninUrl}
-              className={`${aomiButton({ variant: "primary", size: "lg" })} gap-2`}
-            >
-              <GithubLogoIcon className="size-4" aria-hidden />
-              Continue with GitHub
-            </a>
+            <GitHubSignInLink />
             <DevSignIn />
             <p className="type-meta text-aomi-muted text-center">
               Aomi only reads the repositories you choose. You can change that
@@ -96,13 +89,7 @@ export function GitHubSignInPanel() {
           Publish packages and agents from your GitHub repositories.
         </div>
       </div>
-      <a
-        href={launch.githubSigninUrl}
-        className={`${aomiButton({ variant: "primary", size: "lg" })} gap-2 px-4`}
-      >
-        <GithubLogoIcon className="size-4" aria-hidden />
-        Continue with GitHub
-      </a>
+      <GitHubSignInLink />
     </div>
   );
 }

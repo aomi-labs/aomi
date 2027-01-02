@@ -202,7 +202,7 @@ function AccountCard({
         <Avatar account={account} />
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="type-meta font-medium leading-none">
-            Sign in with GitHub
+            Continue with GitHub
           </span>
           <span className="text-aomi-muted type-label leading-none">
             To see your packages and agents

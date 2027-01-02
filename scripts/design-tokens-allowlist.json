@@ -6,6 +6,7 @@
     { "path": "apps/portal/src/components/shell/standalone-page.tsx", "rules": ["text-px"], "reason": "Brand mark: the Aomi wordmark scales with its font size (17 px)." },
     { "path": "apps/build/src/components/brand/build-logo.tsx", "rules": ["text-px"], "reason": "Brand mark: the Aomi wordmark scales with its font size (17 px)." },
     { "path": "packages/widget/src/wallet/wallet-brands.tsx", "rules": ["hex", "rgb"], "reason": "Brand marks: wallet logos and Google's published gradient G keep their own colours." },
+    { "path": "packages/widget/src/icons/vendor-icons.tsx", "rules": ["hex"], "reason": "Brand marks: AI company logos keep their own colours." },
     { "path": "packages/widget/src/wallet/wallet-icon-slot.tsx", "rules": ["hex"], "reason": "Brand marks: wallet brand colours behind their logos." },
     { "path": "packages/widget/src/account/usage/credits/credit-checkout-dialog.tsx", "rules": ["hex"], "reason": "Brand marks: the Stripe and USDC logos." },
     { "path": "apps/build/src/features/integrations/how-it-works.tsx", "rules": ["hex"], "reason": "Brand mark: a picture of a Telegram chat, drawn in Telegram's own dark colours." },

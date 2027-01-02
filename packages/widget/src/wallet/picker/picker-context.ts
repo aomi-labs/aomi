@@ -51,5 +51,11 @@ export const useSheetChannel = () => useContext(SheetChannelContext);
 
 /** Host-owned provider choices; selecting one does not grant wallet authority. */
 export const WalletSignInOptionsContext = createContext<
-  readonly (AomiWalletOption & { connect: () => Promise<void> })[]
+  readonly (AomiWalletOption & {
+    /** The registered provider that runs this sign-in; `id` when unset. */
+    provider?: string;
+    /** Opens that provider on one method, e.g. "google". Unset offers them all. */
+    method?: string;
+    connect: () => Promise<void>;
+  })[]
 >([]);

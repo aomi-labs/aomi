@@ -50,13 +50,16 @@ export function ChooseStep({
       : (kit.socialLoginOptions ?? []).map((option) => ({
           ...option,
           brand: kit.identity.sessionProvider,
+          provider: undefined,
           connect: () => kit.connectSocial?.(option.id) ?? Promise.resolve(),
           preload: undefined,
         }))
   ).filter(
     (option) =>
       mode !== "add" ||
-      !linkedProviders.has((option.brand ?? option.id).toLowerCase()),
+      !linkedProviders.has(
+        (option.provider ?? option.brand ?? option.id).toLowerCase(),
+      ),
   );
   // Adding to a signed-in account can also create a wallet Aomi hosts, from
   // the portal only: an embed on a partner site can't create one.

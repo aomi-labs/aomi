@@ -28,7 +28,7 @@ import {
   useSvmWalletRuntime,
   type SafeSvmWalletState,
 } from "@/wallet/runtime/svm/wallet-runtime";
-import type { AomiAccount, AomiAccountCredential } from "@/wallet/types";
+import type { AomiAccount } from "@/wallet/types";
 import type { AccountConfig, ExecutionConfig } from "@/wallet/config/types";
 import {
   inferPrivyAuthMethod,
@@ -38,6 +38,8 @@ import {
   privyLoginMethodsToOptions,
   type PrivyAccessTokenHook,
 } from "./privy-auth";
+import { privyCredential } from "./privy-login";
+import { usePrivyMethodLogin } from "./privy-method-login";
 import { privySdk } from "./privy-sdk";
 import type { PrivyClientConfig } from "@privy-io/react-auth";
 import { buildPrivySvmWalletState } from "./privy-svm";
@@ -84,13 +86,26 @@ export function AomiPrivyAdapterProvider(props: AomiPrivyAdapterProviderProps) {
     props.appId,
     privy.authenticated ? privy.user?.id : null,
   ]);
-  return <PrivySession key={scope} {...props} scope={scope} privy={privy} />;
+  const methodLogin = usePrivyMethodLogin(privy);
+  return (
+    <>
+      <PrivySession
+        key={scope}
+        {...props}
+        scope={scope}
+        privy={privy}
+        methodLogin={methodLogin}
+      />
+      {methodLogin.element}
+    </>
+  );
 }
 
 function PrivySession({
   scope,
   appId,
   privy,
+  methodLogin,
   children,
   supportedChains,
   loginMethods,
@@ -101,6 +116,7 @@ function PrivySession({
 }: AomiPrivyAdapterProviderProps & {
   scope: string;
   privy: PrivyAccessTokenHook;
+  methodLogin: ReturnType<typeof usePrivyMethodLogin>;
 }) {
   const storage = useWidgetStorage();
   const live = useRef(true);
@@ -262,11 +278,12 @@ function PrivySession({
       sessionProvider: "privy",
       embeddedProvider: "privy",
       providerLabel: "Privy",
-      status: !privy.ready
-        ? "booting"
-        : privy.authenticated
-          ? "authenticated"
-          : "unauthenticated",
+      status:
+        !privy.ready || methodLogin.finishing
+          ? "booting"
+          : privy.authenticated
+            ? "authenticated"
+            : "unauthenticated",
       subject: privy.user?.id,
       primaryLabel,
       authMethod,
@@ -274,17 +291,28 @@ function PrivySession({
       methods: privyLoginMethodsToOptions(loginMethods),
       canOpenModal: Boolean(privy.ready && privy.login),
       modalOpen: privyModalOpen,
+      error: methodLogin.error,
+      clearError: methodLogin.clearError,
+      lateWallets: Boolean(
+        privy.user && methodLogin.lateWallets === privy.user.id,
+      ),
       startFlow: startPrivyAuthFlow,
       // Privy ignores login() until it is ready; the caller gets an error instead.
       login: privy.ready
-        ? async (reason = "provider-auth-modal") => {
+        ? async (reason = "provider-auth-modal", method) => {
             if (!live.current) throw new Error("Provider session changed");
             evmRuntime.registryStore.dispatch({
               type: "user/provider-reconnect-requested",
               now: Date.now(),
             });
             startPrivyAuthFlow(reason);
-            await privy.login();
+            // Privy ignores a second login; the account exchange resumes it.
+            if (
+              !privy.authenticated &&
+              (method === "google" || method === "email")
+            )
+              methodLogin.start(method);
+            else await privy.login();
           }
         : undefined,
       logout: async () => {
@@ -292,24 +320,13 @@ function PrivySession({
       },
       getCredential:
         identityToken || privy.getAccessToken
-          ? async (): Promise<AomiAccountCredential | null> => {
+          ? async () => {
               if (!live.current || !authenticated) return null;
-              const signedIdentityToken = identityToken?.trim();
-              if (signedIdentityToken) {
-                return {
-                  provider: "privy",
-                  tokenKind: "identity_token",
-                  providerToken: signedIdentityToken,
-                };
-              }
-              const accessToken = (await privy.getAccessToken?.())?.trim();
-              return live.current && accessToken
-                ? {
-                    provider: "privy",
-                    tokenKind: "access_token",
-                    providerToken: accessToken,
-                  }
-                : null;
+              const credential = await privyCredential(
+                identityToken,
+                privy.getAccessToken,
+              );
+              return live.current ? credential : null;
             }
           : undefined,
     }),
@@ -319,6 +336,11 @@ function PrivySession({
       authMethod,
       identityToken,
       loginMethods,
+      methodLogin.clearError,
+      methodLogin.error,
+      methodLogin.finishing,
+      methodLogin.lateWallets,
+      methodLogin.start,
       primaryLabel,
       privy.authenticated,
       privy.getAccessToken,
@@ -629,6 +651,13 @@ function PrivySession({
     evm: evmRuntime,
     svm: svmRuntime,
   });
+
+  const settled = Boolean(
+    accountRuntime?.user || accountRuntime?.error || accountRuntime?.conflict,
+  );
+  useEffect(() => {
+    if (authenticated && settled) methodLogin.settle();
+  }, [authenticated, settled, methodLogin.finishing, methodLogin.settle]);
 
   return (
     <AomiWalletKitComposer

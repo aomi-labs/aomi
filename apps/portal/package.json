@@ -21,7 +21,6 @@
     "@aomi-labs/react": "workspace:*",
     "@aomi-labs/widget": "workspace:*",
     "@assistant-ui/react": "^0.14.0",
-    "@privy-io/react-auth": "^3.27.1",
     "@solana-program/memo": "0.8.0",
     "@solana-program/system": "0.8.0",
     "@solana-program/token": "0.6.0",
