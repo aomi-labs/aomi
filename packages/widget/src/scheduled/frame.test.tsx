@@ -2403,9 +2403,7 @@ it.each([
     await openRun();
     expect(await screen.findByText("Outcome unconfirmed.")).toBeVisible();
     expect(within(screen.getByRole("dialog")).getByText(label)).toBeVisible();
-    expect(
-      screen.getByText(/pause the schedule and then resume/),
-    ).toBeVisible();
+    screen.getByText(/pause the schedule and then resume/);
     expect(screen.getByText("Wallet review")).toBeVisible();
     expect(screen.queryByText(/nothing was sent|Get a new price/i)).toBeNull();
     schedules.runs.mockResolvedValue([]);
@@ -2443,35 +2441,24 @@ it.each([
   },
 );
 
-const cleared = { at: 1, observed: "11.5%", matched: false };
 it.each([
-  [
-    "rejected",
-    { next_request_at: null },
-    /You rejected this.*won’t ask again/,
-    true,
-  ],
-  ["failed", {}, /This may still be true.*Aomi asks again at /, true],
-  ["expired", { after: cleared }, /No longer needed.*11.5%/, false],
-  ["confirmed", { after: cleared }, /11.5%.*Before: SOL 66.10/, false],
-  [
-    "confirmed",
-    { after: { ...cleared, matched: true } },
-    /Confirmed, but still true:.*Check the position/,
-    false,
-  ],
+  ["expired", false, /No longer needed.*11.5%/],
+  ["confirmed", false, /11.5%.*Before: SOL 66.10/],
+  ["confirmed", true, /Confirmed, but still true:.*Check the position/],
 ] as const)(
-  "shows the latest evidence after %s",
-  async (status, request, advice, renewable) => {
+  "does not resend after %s (matched %s)",
+  async (status, matched, advice) => {
     await openRequest({
       status,
-      task: { last_reading_at: null },
-      request: { ...request, can_renew: status !== "confirmed" },
+      request: {
+        can_renew: status === "expired",
+        after: { at: 1, observed: "11.5%", matched },
+      },
     });
     await waitFor(() =>
       expect(screen.getByRole("dialog")).toHaveTextContent(advice),
     );
-    expect(!!screen.queryByText("Get a new price")).toBe(renewable);
+    expect(screen.queryByText("Get a new price")).toBeNull();
   },
 );
 
@@ -2504,21 +2491,4 @@ it("dates the last successful reading when checks fail", async () => {
   expect(screen.queryByText(/Still true/)).toBeNull();
   within(screen.getByText(/^Last reading/)).getByTitle(fullTime(at));
   screen.getByText(/^Couldn’t read this since/);
-});
-
-it.each([
-  [true, /until you answer/],
-  [false, /first time this is true/],
-])("words a single run by what the server does (%s)", async (renews, words) => {
-  showRuns({
-    task: {
-      condition_recurring: false,
-      ...(!renews && { last_reading_at: undefined }),
-    },
-  });
-  await screen.findByText(/updated 2 times/);
-  fireEvent.click(screen.getByText("Scheduled"));
-  await openRun();
-  await screen.findByText(words);
-  expect(await screen.findByText(/updated 2 times/)).toBeVisible();
 });

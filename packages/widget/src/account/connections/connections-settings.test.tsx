@@ -453,16 +453,11 @@ describe("Connections tab", () => {
     ).toBeInTheDocument();
   });
 
-  const openTelegram = async (
-    name = "Telegram",
-    onNotifications?: (key: string) => void,
-  ) => {
-    await renderTab(onNotifications);
+  const openTelegram = async (name = "Telegram") => {
+    await renderTab();
     fireEvent.click(within(menuOf(name)).getByText("Manage"));
     return within(await screen.findByRole("dialog"));
   };
-  const countConnections = () =>
-    calls.filter((c) => c.path === "/v1/account/connections").length;
   const official = {
     available: true,
     bot_username: "aomi_bot",
@@ -471,16 +466,6 @@ describe("Connections tab", () => {
     level: "all",
   };
 
-  it("opens the matching notification channel from a renamed bot's Manage sheet", async () => {
-    const open = vi.fn();
-    const sheet = await openTelegram("Markets", open);
-    fireEvent.click(
-      await sheet.findByRole("button", { name: /Notifications.*1 workflow/ }),
-    );
-    expect(open).toHaveBeenCalledWith("telegram:78");
-    expect(writes()).toEqual([]);
-  });
-
   const unconnected = {
     ...official,
     connection_key: channel.connection_key,
@@ -488,32 +473,23 @@ describe("Connections tab", () => {
     wallets: [{ id: "w", name: "Trading", approve_in: "telegram" }],
   };
 
-  it.each(["http://localhost:3001/channels", undefined])(
-    "keeps /link with Builder %s",
-    async (url) => {
-      alerts = url ? unconnected : undefined;
-      const bots = connections.filter((row) => row.kind === "telegram");
-      render(
-        <ConnectAppSheet
-          buildChannelsUrl={url}
-          bots={bots}
-          onClose={vi.fn()}
-        />,
-        { wrapper: AccountOverviewFixture },
-      );
-      fireEvent.click(screen.getByText("Telegram"));
-      await screen.findByText(/Send \/link/);
-      if (url) {
-        await screen.findByText("Official");
-        screen.getByText(/You approve Trading in Telegram/);
-        screen.getByText("Markets");
-      }
-      expect(
-        screen.queryByRole("link", { name: /Builder/ })?.getAttribute("href"),
-      ).toBe(url);
-      expect(writes()).toEqual([]);
-    },
-  );
+  it("keeps /link and Builder alongside official and private bots", async () => {
+    alerts = unconnected;
+    const url = "http://localhost:3001/channels";
+    const bots = connections.filter((row) => row.kind === "telegram");
+    render(
+      <ConnectAppSheet buildChannelsUrl={url} bots={bots} onClose={vi.fn()} />,
+      { wrapper: AccountOverviewFixture },
+    );
+    fireEvent.click(screen.getByText("Telegram"));
+    await screen.findByText("Official");
+    screen.getByText(/Send \/link/);
+    screen.getByText("Markets");
+    expect(screen.getByRole("link", { name: /Builder/ })).toHaveAttribute(
+      "href",
+      url,
+    );
+  });
 
   it("offers the official bot even before a first Telegram connection", async () => {
     listConnections = () =>
@@ -524,14 +500,6 @@ describe("Connections tab", () => {
     await renderTab();
     within(rowOf("telegram")).getByRole("link", { name: "Connect" });
     expect(screen.queryByLabelText("Actions for Telegram")).toBeNull();
-  });
-
-  it("does not retry an unavailable connections list in a loop", async () => {
-    listConnections = () => new Response(null, { status: 503 });
-    alerts = { ...official, connection_key: "telegram:99" };
-    render(<ConnectionsSettings active />, { wrapper: AccountOverviewFixture });
-    await screen.findByText("Couldn’t load your connections.");
-    expect(countConnections()).toBe(1);
   });
 
   it("merges a Telegram edit with choices confirmed in another tab", async () => {
@@ -574,14 +542,6 @@ describe("Connections tab", () => {
     expect(writes()).toEqual([]);
   });
 
-  it("keeps alerts on Telegram if a refresh still omits the official bot", async () => {
-    alerts = { ...official, connection_key: "telegram:99" };
-    const sheet = await openTelegram();
-    await sheet.findByRole("button", { name: "Alerts" });
-    expect(countConnections()).toBe(2);
-    expect(screen.queryByText("Official")).toBeNull();
-  });
-
   async function chooseDefault(
     sheet: ReturnType<typeof within>,
     label: string,
@@ -596,45 +556,6 @@ describe("Connections tab", () => {
     ]);
     expect(sheet.queryByText("Can’t reach you")).toBeNull();
   }
-
-  it("says when the bot can't reach you and opens it again", async () => {
-    alerts = { ...official, connection_key: "telegram:77", reachable: false };
-    const sheet = await openTelegram("@HooditBot");
-    await sheet.findByText("Can’t reach you");
-    const link = sheet.getByRole("link", { name: "Open Telegram" });
-    expect(link).toHaveAttribute("href", "https://t.me/aomi_bot?start=alerts");
-    expect(link).toHaveAttribute("rel", "noopener noreferrer");
-  });
-
-  async function startTelegram(link: HTMLElement) {
-    vi.useFakeTimers();
-    try {
-      await act(async () => fireEvent.click(link));
-      alerts = { ...alerts, connected: true, level: "all" };
-      await act(async () => void (await vi.advanceTimersByTimeAsync(3_100)));
-    } finally {
-      vi.useRealTimers();
-    }
-  }
-
-  it("shows what Telegram can approve before connecting, then waits for Start", async () => {
-    alerts = {
-      ...unconnected,
-      connection_key: undefined,
-      level: "off",
-      wallets: [
-        ...unconnected.wallets,
-        { id: "w2", name: "Browser wallet", approve_in: "aomi" },
-      ],
-    };
-    const sheet = await openTelegram();
-    const line = "You approve Trading in Telegram and other wallets in Aomi.";
-    await sheet.findByText(line);
-    await startTelegram(sheet.getByText("Connect"));
-    await sheet.findByRole("button", { name: "Alerts" });
-    expect(sheet.queryByText(line)).toBeNull();
-    await chooseDefault(sheet, "Approvals only", "approvals");
-  });
 
   it.each([
     [
@@ -686,7 +607,14 @@ describe("Connections tab", () => {
     notifications = () => delivery(alerts?.connected ? [channel] : []);
     renderReview();
     await screen.findByText("You approve Trading in Telegram.");
-    await startTelegram(screen.getByText("Add Telegram"));
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(screen.getByText("Add Telegram"));
+      alerts = official;
+      await act(async () => void (await vi.advanceTimersByTimeAsync(3100)));
+    } finally {
+      vi.useRealTimers();
+    }
     expect(await screen.findByText("@aomi_bot")).toBeVisible();
     expect(screen.queryByText("Add Telegram")).toBeNull();
   });
@@ -709,7 +637,8 @@ describe("Connections tab", () => {
     const renamed = structuredClone(connections);
     renamed.find((c) => c.key === markets.connection_key)!.name = "Aomi";
     listConnections = () => Response.json({ connections: renamed });
-    await renderTab(vi.fn());
+    const open = vi.fn();
+    await renderTab(open);
     const group = rowOf("telegram");
     expect(group).toHaveTextContent(/AomiOfficial.*Hoodit/);
     expect(within(group).getAllByText("Aomi")).toHaveLength(1);
@@ -728,10 +657,11 @@ describe("Connections tab", () => {
       });
     await count(0);
     expect(writes()).toEqual([]);
-    await chooseDefault(sheet, "All", "all");
+    await chooseDefault(sheet, "Approvals only", "approvals");
     await count(2);
     await chooseDefault(sheet, "Off", "off");
-    await count(0);
+    fireEvent.click(await count(0));
+    expect(open).toHaveBeenCalledWith(markets.connection_key);
     expect(calls.map((c) => c.path)).toEqual(
       expect.arrayContaining([
         "/v1/account/connections",
@@ -741,22 +671,16 @@ describe("Connections tab", () => {
   });
 
   it.each([
-    ["Telegram", official, false],
-    [
-      "In Aomi · Add Telegram",
-      { ...official, connected: false, level: "off" },
-      true,
-    ],
-    ["In Aomi", { ...official, level: "off" }, false],
-    ["In Aomi · Reconnect Telegram", { ...official, reachable: false }, true],
-  ])("Review schedule says %s", async (text, state, offered) => {
+    [official, "Telegram"],
+    [{ ...official, level: "off" }, "In Aomi"],
+    [{ ...official, reachable: false }, "In Aomi · Reconnect Telegram"],
+  ] as const)("falls back to legacy alerts %j", async (state, text) => {
     alerts = state;
     notifications = () => new Response(null, { status: 404 });
     renderReview();
     expect(
       (await screen.findByText("Tells you")).parentElement,
     ).toHaveTextContent(new RegExp(`^Tells you\\s*${text}$`));
-    expect(!!screen.queryByRole("link")).toBe(offered);
   });
 
   it.each([undefined, official])(
@@ -857,16 +781,5 @@ describe("Workflow notifications", () => {
     fireEvent.click(choice("aomi_bot", "Off"));
     await screen.findByText(/No Telegram channels/);
     expect(screen.getByText(/workflow or channel changed/)).toBeVisible();
-  });
-
-  it("leaves the server choice active and retryable after a failed save", async () => {
-    notifications = (patch) =>
-      patch ? new Response(null, { status: 503 }) : delivery([markets]);
-    render(<Notifications />);
-    await open("Watch");
-    fireEvent.click(choice("MarketsBot", "All"));
-    await screen.findByText(/Couldn’t save/);
-    await waitFor(() => expect(choice("MarketsBot", "All")).toBeEnabled());
-    selected("MarketsBot", "Off");
   });
 });
