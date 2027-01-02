@@ -10,6 +10,7 @@ import {
 import * as Dialog from "@radix-ui/react-dialog";
 import { useChatViewFlag, useUser } from "@aomi-labs/react";
 import { useWalletPicker } from "@/wallet/picker/wallet-picker-context";
+import { useAomiWalletKit } from "@/wallet/context";
 import { AomiButton } from "@/ui/aomi/button";
 import {
   ClaudeMark,
@@ -124,6 +125,47 @@ export function OnboardingHint() {
 export const CONTINUE_REQUEST =
   "Continue from my last question. Read only: check relevant balances or fresh quotes if needed. Ask if anything is unclear. Don’t prepare, stage, sign or submit anything.";
 
+/** The Solana wallet button stands in for the answer's own primary button. */
+export const SolanaWalletAsked = createContext(false);
+
+/** An answer with a Solana quote. A signed-in person without a Solana wallet
+ * connects one, then refreshes the quote. Connecting sends nothing. */
+export function SolanaQuoteAnswer({ children }: { children: ReactNode }) {
+  const guest = useOnboarding();
+  const account = useRuntimeAccount();
+  const { accountStatus, wallets } = useAomiWalletKit();
+  const { openPicker } = useWalletPicker();
+  const enabled = useContext(ReplyPromptsEnabled);
+  const send = useReplySend();
+  const [asked, setAsked] = useState(false);
+  const ready =
+    enabled && !guest && account?.kind === "user" && accountStatus === "ready";
+  // Agent and Privy wallets count, here or not. One whose signature was turned
+  // down is connected but not the account's.
+  const missing = !wallets.some(
+    ({ family, state }) => family === "svm" && state !== "unlinked",
+  );
+  if (ready && missing && !asked) setAsked(true);
+  return (
+    <SolanaWalletAsked.Provider value={asked}>
+      {children}
+      {asked && ready && (missing || send) && (
+        <AomiButton
+          variant="primary"
+          className="mt-4 h-10 px-5"
+          onClick={() =>
+            missing
+              ? openPicker()
+              : send?.(CONTINUE_REQUEST, "onboardingContinue")
+          }
+        >
+          {missing ? "Connect a Solana wallet" : "Continue"}
+        </AomiButton>
+      )}
+    </SolanaWalletAsked.Provider>
+  );
+}
+
 type Check = { key: string; label: string; request: string; ready: boolean };
 
 // Only a guest who asks for it loads the drawer.
@@ -183,6 +225,7 @@ export function SignInOffer({
   const account = useRuntimeAccount();
   const enabled = useContext(ReplyPromptsEnabled);
   const blocked = useContext(ReplySendBlocked);
+  const walletAsked = useContext(SolanaWalletAsked);
   const send = useReplySend();
   const [dismissed, dismiss] = useChatViewFlag("guest-invite-dismissed", false);
   const { takeLogin } = useWalletPicker();
@@ -199,6 +242,7 @@ export function SignInOffer({
   }, [account, check, dismissed, mode, send, takeLogin]);
   if (!enabled || blocked || (!mode && account?.kind !== "user")) return null;
   const quiet = send && others ? <ReplyPrompts source={others} /> : null;
+  if (walletAsked) return quiet;
   if (dismissed) return mode ? quiet : null;
   if (!mode) {
     if (!send || (check && !check.ready)) return null;
