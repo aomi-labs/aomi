@@ -64,7 +64,6 @@ import {
   useGitHubSession,
   type GitHubAccountState,
 } from "@/components/control-plane/github-session-context";
-import { GitHubSignInLink } from "@/components/control-plane/github-sign-in-link";
 import { SignInScreen } from "@/components/control-plane/sign-in-screen";
 import { launch, signOutGitHub } from "@/lib/launch-client";
 
@@ -199,12 +198,17 @@ function AccountCard({
 
   if (!account.loading && !account.signedIn) {
     return (
-      <div className="flex flex-col gap-2">
-        <p className="text-aomi-muted type-label px-1">
-          Sign in to see your packages and agents
-        </p>
-        <GitHubSignInLink />
-      </div>
+      <a href={launch.githubSigninUrl} className={card}>
+        <Avatar account={account} />
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="type-meta font-medium leading-none">
+            Continue with GitHub
+          </span>
+          <span className="text-aomi-muted type-label leading-none">
+            To see your packages and agents
+          </span>
+        </span>
+      </a>
     );
   }
 

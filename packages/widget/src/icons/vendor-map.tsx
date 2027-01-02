@@ -1,6 +1,6 @@
 import type { FC, SVGProps } from "react";
 import {
-  AnthropicIcon,
+  ClaudeIcon,
   CohereIcon,
   DeepSeekIcon,
   GLMIcon,
@@ -13,7 +13,7 @@ import {
 } from "./vendor-icons";
 
 const VENDOR_ICONS: Record<string, FC<SVGProps<SVGSVGElement>>> = {
-  anthropic: AnthropicIcon,
+  anthropic: ClaudeIcon,
   openai: OpenAIIcon,
   google: GoogleIcon,
   meta: MetaIcon,
