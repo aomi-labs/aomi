@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { LinkBreakIcon, LockIcon, PencilSimpleIcon } from "@/icons/ui-icons";
 import type { AomiAccountConnection } from "@aomi-labs/client";
 import { AomiSheet, SheetHeader, sheetBody } from "@/ui/aomi/aomi-sheet";
@@ -21,12 +22,14 @@ import { connectionTitle } from "./connections-settings";
  */
 export function ConnectionManage({
   connection,
+  alerts,
   description,
   onClose,
   onRename,
   onRemove,
 }: {
   connection: AomiAccountConnection;
+  alerts?: ReactNode;
   description: string;
   onClose: () => void;
   onRename?: () => void;
@@ -53,6 +56,7 @@ export function ConnectionManage({
         onClose={onClose}
       />
       <div className={sheetBody}>
+        {alerts}
         <div className="flex flex-col gap-2">
           {error ? <Notice>{error}</Notice> : null}
           {isPending || !rows ? (
@@ -60,6 +64,7 @@ export function ConnectionManage({
           ) : (
             <WalletView
               rows={rows}
+              telegram={connection.kind === "telegram"}
               client={portal ? "Aomi" : title}
               portal={portal}
               askModes={askModes}

@@ -150,7 +150,7 @@ export function ConnectAppSheet({ onClose }: { onClose: () => void }) {
           ? {
               title: "Connect Telegram",
               description: start
-                ? "Get workflow alerts in Telegram."
+                ? "Chat with Aomi, manage workflows, approve requests and get alerts in Telegram."
                 : "Send /link to any Aomi bot.",
               body: start ? (
                 <>

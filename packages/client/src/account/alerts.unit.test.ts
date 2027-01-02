@@ -20,6 +20,7 @@ it("sets the level", async () => {
   const state = {
     available: true,
     bot_username: "@aomi_bot",
+    connection_key: "telegram:42",
     connected: true,
     reachable: false,
     level: "approvals",

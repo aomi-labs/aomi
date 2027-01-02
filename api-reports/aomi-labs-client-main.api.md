@@ -961,6 +961,7 @@ export type AomiAlertLevel = "all" | "approvals" | "off";
 export type AomiAlerts = {
     available: boolean;
     bot_username: string | null;
+    connection_key?: string | null;
     connected: boolean;
     reachable: boolean;
     level: AomiAlertLevel;

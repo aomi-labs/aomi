@@ -7103,6 +7103,13 @@
               "null"
             ]
           },
+          "connection_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Stable official bot key, including before the owner connects."
+          },
           "connected": {
             "type": "boolean",
             "description": "The owner turned alerts on in Telegram."
@@ -7126,6 +7133,7 @@
         "required": [
           "available",
           "bot_username",
+          "connection_key",
           "connected",
           "reachable",
           "level",

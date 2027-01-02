@@ -86,6 +86,7 @@ OAuth token. Settings → Connections → Telegram, Review schedule and the
 `/link/telegram` page show it only when the server reports an official bot, and
 never in a white-label widget. The widget uses a validated `bot_username` from GET
 for the public `https://t.me/<username>?start=alerts` link. The link grants no access.
+The nullable `connection_key` identifies the official Telegram bot in Connections even before Start. Its Manage sheet holds workflow alerts alongside wallet permissions. The official Connect row is available even before the first bot connects. The Telegram group keeps the alerts control when the server omits the key or the connected bot is absent from the list.
 Turning alerts off preserves explicit wallet choices.
 Only a link preview with `identity.enable_alerts: true` offers the official
 bot's alert defaults. The preview shows effective wallet modes after linking.

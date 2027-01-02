@@ -53,7 +53,7 @@ type AskModeOption = {
 function askModeOptions(
   client: string,
   portal = false,
-  telegramLink = false,
+  telegram = false,
 ): [AskModeOption, ...AskModeOption[]] {
   const instant: AskModeOption = {
     id: "instant",
@@ -74,14 +74,14 @@ function askModeOptions(
   return [
     {
       id: "ask_aomi",
-      label: telegramLink ? "Ask in Aomi" : "Ask",
+      label: telegram ? "Ask in Aomi" : "Ask",
       description: "You approve each action in Aomi",
       Icon: UserCheckIcon,
     },
     {
       id: "ask_client",
       label: `Ask in ${client}`,
-      description: telegramLink
+      description: telegram
         ? "You approve each action in Telegram"
         : `${client} can approve its own actions`,
       Icon: SealCheckIcon,
@@ -98,6 +98,7 @@ export function AskModeSelect({
   portal = false,
   askOnly = false,
   telegramLink = false,
+  telegram = telegramLink,
   disabled = false,
   onChange,
 }: {
@@ -109,10 +110,15 @@ export function AskModeSelect({
   /** Every action waits for the owner: the ask mode is fixed at Ask. */
   askOnly?: boolean;
   telegramLink?: boolean;
+  telegram?: boolean;
   disabled?: boolean;
   onChange: (askMode: AomiAskMode) => void;
 }) {
-  const options = askModeOptions(client, portal, telegramLink);
+  const options = askModeOptions(
+    telegram && !telegramLink ? "Telegram" : client,
+    portal,
+    telegram,
+  );
   // The first option is the strictest: the picker's default and resting look.
   const [first] = options;
   const current = options.find((option) => option.id === askMode) ?? first;
@@ -255,6 +261,7 @@ export function WalletView({
   portal = false,
   askOnly = false,
   telegramLink = false,
+  telegram = telegramLink,
   disabled = false,
   title = "Your wallets",
   detail,
@@ -268,6 +275,7 @@ export function WalletView({
   portal?: boolean;
   askOnly?: boolean;
   telegramLink?: boolean;
+  telegram?: boolean;
   disabled?: boolean;
   title?: string;
   detail?: ReactNode;
@@ -371,6 +379,7 @@ export function WalletView({
                   askMode={askModes[row.id] ?? "ask_aomi"}
                   portal={portal}
                   askOnly={askOnly}
+                  telegram={telegram}
                   telegramLink={telegramLink}
                   disabled={disabled}
                   onChange={(askMode) => onAskMode(row, askMode)}
