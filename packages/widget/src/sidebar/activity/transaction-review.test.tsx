@@ -614,10 +614,22 @@ describe("TransactionReview labels", () => {
           reasons: [],
           access: [],
           checks: [],
-          loans: [{ text: "Borrowed for a moment: 450 USDC from Morpho" }],
+          loans: [{ text: "Flash loan: 450 USDC from Morpho" }],
           moves: [
-            { text: "Borrow 450 USDC from Aave", symbol: "USDC", token: "u" },
             {
+              deed: "spend",
+              text: "445 USDC into Aave",
+              symbol: "USDC",
+              token: "u",
+            },
+            {
+              deed: "borrow",
+              text: "Borrow 450 USDC from Aave",
+              symbol: "USDC",
+              token: "u",
+            },
+            {
+              deed: "send",
               text: "5 USDC to Rent",
               symbol: "USDC",
               token: "u",
@@ -625,6 +637,7 @@ describe("TransactionReview labels", () => {
               name: "Rent",
             },
             {
+              deed: "send",
               text: "2 USDC to 0x9999…9999",
               symbol: "USDC",
               token: "u",
@@ -655,6 +668,91 @@ describe("TransactionReview labels", () => {
       ).toBe("2");
       fireEvent.click(screen.getByRole("button", { name: "Result" }));
       expect(screen.getAllByTestId("result-line")).toHaveLength(3);
+    });
+
+    it("shows what is left of the amounts, and fixed permissions as one line", () => {
+      const weth = `0x${"4".repeat(40)}`;
+      const usdc = {
+        asset: SPENDER,
+        symbol: "USDC",
+        decimals: 6,
+        account: SIGNER,
+      };
+      const allow = (spender: string, more: object = {}) => ({
+        ...usdc,
+        standard: "erc20",
+        kind: "allowance",
+        amount: "100000000",
+        chainId: 8453,
+        spender,
+        ...more,
+      });
+      const moved = (direction: string, amount: string, more: object = {}) => ({
+        ...usdc,
+        direction,
+        amount,
+        ...more,
+      });
+      const request = transactions(1);
+      Object.assign(request.simulation!, {
+        balanceChanges: [
+          moved("in", "50000000"),
+          moved("out", "100000000"),
+          moved("in", "61764788648224854", {
+            asset: weth,
+            symbol: "WETH",
+            decimals: 18,
+          }),
+          moved("in", "50000001", { asset: stranger, debt: true }),
+          moved("in", "50000001"),
+          moved("out", "50000000"),
+        ],
+        approvals: [
+          allow(SPENDER),
+          allow(stranger, { amount: "61764788648224854", decimals: 18 }),
+          allow(weth, { amount: undefined, unlimited: true }),
+        ],
+      });
+      const named = (address: string, label: string) => ({
+        label: "Spender",
+        chip: { kind: "contract", chain: "eip155:8453", address, label },
+      });
+      show(request, {
+        review: {
+          id: "review",
+          revision: 1,
+          request,
+          details: [
+            named(SPENDER, "Uniswap SwapRouter02"),
+            named(stranger, "Aave V3 pool"),
+          ] as never,
+        },
+        rules: judged({
+          access: [
+            { app: "uniswap", name: "Uniswap", allowed: true },
+            { app: "aave", name: "Aave", allowed: true },
+          ],
+          loans: [{ text: "Flash loan: 50 USDC from Morpho", from: "Morpho" }],
+          moves: [
+            { deed: "spend", text: "50 USDC into Aave or Uniswap" },
+            { deed: "borrow", text: "Borrow 50.000001 USDC from Aave" },
+          ],
+        }),
+      });
+      expect(
+        screen.getAllByTestId("asset-effect").map((row) => row.textContent),
+      ).toEqual([
+        expect.stringContaining("−50 USDC"),
+        expect.stringContaining("+0.06176 WETH"),
+        expect.stringContaining("50"),
+      ]);
+      expect(screen.queryByTestId("result-line")).toBeNull();
+      // A permission without a limit is never folded away.
+      expect(screen.getAllByTestId("approval-effect")).toHaveLength(1);
+      const fixed = screen.getByTestId("exact-permissions");
+      expect(fixed).toHaveTextContent("2 permissionsUniswap, Aave");
+      fireEvent.click(fixed);
+      expect(screen.getAllByTestId("approval-effect")).toHaveLength(3);
     });
 
     it.each([

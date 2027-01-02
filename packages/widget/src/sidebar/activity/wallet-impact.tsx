@@ -49,6 +49,7 @@ import {
 } from "./presentation";
 import {
   loanResult,
+  netChanges,
   normalizeSolanaCluster,
   positionDelta,
   shortAddress,
@@ -154,6 +155,13 @@ export function ImpactPanel({
   // token's mark and the app's in its corner, already shows it.
   const moved = new Set(balanceChanges.map(({ asset }) => asset));
   const result = action || message || failed ? [] : loanResult(rules);
+  // A loan goes in and out again: what is left is what the trade comes to.
+  const net = result.length ? netChanges(balanceChanges) : undefined;
+  // The rules say who gets a send, and a debt the simulation didn't show.
+  const owed = net?.some(({ debt }) => debt);
+  const said = result.filter(
+    ({ address, deed }) => !net || address || (deed === "borrow" && !owed),
+  );
   const brief = result.length > 0 && !everyStep;
   const entries: Array<
     | { type: "balance"; value: BalanceChange }
@@ -226,6 +234,20 @@ export function ImpactPanel({
       {brief ? "Every step" : "Result"}
     </button>
   ) : null;
+  const apps = [
+    ...(rules?.access ?? []).map(({ name }) => name),
+    ...(rules?.loans ?? []).map(({ from }) => from),
+  ];
+  // What may still be spent after it. A fixed amount is one line for all of
+  // them; no limit, or one nobody could read, always has its own.
+  const last = brief ? lasting(approvals) : [];
+  const fixed = (approval: ApprovalChange) => {
+    const { limit, warning } = approvalValue(approval);
+    return approval.kind === "allowance" && !!limit && !warning;
+  };
+  const grouped = last.filter(fixed).length > 1;
+  const limited = grouped ? last.filter(fixed) : [];
+  const open = grouped ? last.filter((approval) => !fixed(approval)) : last;
   const move = (direction: -1 | 1) =>
     setPage((current) => (current + direction + pages) % pages);
 
@@ -246,25 +268,56 @@ export function ImpactPanel({
             {`To ${chipName(recipient)}`}
           </p>
         ) : null}
-        {result.map((value, index) => (
+        {net?.map((change) => (
+          <AssetChange
+            key={`${change.asset}-${change.tokenId}-${change.chainId}`}
+            change={change}
+            request={request}
+            supportedChains={supportedChains}
+            position={positions.find(({ tokens }) =>
+              tokens?.includes(change.asset),
+            )}
+          />
+        ))}
+        {net
+          ? positions
+              .filter(
+                ({ tokens }) => !tokens?.some((token) => moved.has(token)),
+              )
+              .map((value, index) => (
+                <PositionEffect key={`${value.id}-${index}`} change={value} />
+              ))
+          : null}
+        {said.map((value, index) => (
           <ResultLine
             key={`${value.chain}:${value.token}:${index}`}
             move={value}
             icon={
-              balanceChanges.find(({ asset }) =>
-                sameAccount(asset, value.token),
+              balanceChanges.find(
+                ({ symbol, icon }) => icon && symbol === value.symbol,
               )?.icon
             }
           />
         ))}
-        {lasting(approvals).map((approval, index) => (
+        {open.map((approval, index) => (
           <ApprovalEffect
             key={`${approval.asset}-${approval.spender}-${index}`}
             approval={approval}
             request={request}
             spender={spenderChip(details, approval)}
+            apps={apps}
           />
         ))}
+        {limited.length ? (
+          <ExactPermissions
+            spenders={limited.map(
+              (approval) =>
+                spenderName(spenderChip(details, approval), apps) ??
+                shortAddress(approval.spender),
+            )}
+            onOpen={() => setEveryStep(true)}
+          />
+        ) : null}
       </section>
     );
 
@@ -346,6 +399,7 @@ export function ImpactPanel({
               approval={entry.value}
               request={request}
               spender={spenderChip(details, entry.value)}
+              apps={apps}
             />
           ) : entry.type === "effect" ? (
             <ActionEffect
@@ -424,6 +478,41 @@ function ResultLine({ move, icon }: { move: AomiRuleMove; icon?: string }) {
         ) : null}
       </div>
     </div>
+  );
+}
+
+/** Permissions that each stop at an amount, as one line; the steps have them. */
+function ExactPermissions({
+  spenders,
+  onOpen,
+}: {
+  spenders: readonly string[];
+  onOpen: () => void;
+}) {
+  const names = [...new Set(spenders)];
+  return (
+    <button
+      type="button"
+      data-testid="exact-permissions"
+      onClick={onOpen}
+      className={cn(focusRing, rowClass, "w-full rounded-sm text-left")}
+    >
+      <span className="text-aomi-muted flex size-6 shrink-0 items-center justify-center">
+        <KeyIcon aria-hidden className="size-4" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="type-control block font-medium">
+          {spenders.length} permissions
+        </span>
+        <span
+          className="type-meta text-aomi-muted block truncate"
+          title={names.join(", ")}
+        >
+          {names.join(", ")}
+        </span>
+      </span>
+      <span className="type-meta text-aomi-muted shrink-0">Exact amounts</span>
+    </button>
   );
 }
 
@@ -644,7 +733,7 @@ function AssetChange({
             <ExactAmount
               shown={`${sign}${amount.shown}`}
               exact={amount.raw && `${sign}${amount.raw}`}
-              className="max-w-full text-right wrap-anywhere whitespace-normal"
+              className="max-w-full text-right whitespace-nowrap"
             />
             <span className="sr-only"> {symbol}</span>
           </span>
@@ -847,21 +936,38 @@ function spenderChip(
   return new Set(found.map(chipName)).size === 1 ? found[0] : undefined;
 }
 
+/** A contract by the app of this trade it belongs to, "Uniswap" for its
+ * router, as the row has no room for both. Its tooltip has the whole name. */
+const spenderName = (
+  spender: DisplayChip | undefined,
+  apps: readonly string[],
+): string | undefined =>
+  apps.find((app) => spender?.label.startsWith(`${app} `)) ?? spender?.label;
+
 /** The network's name, unless the request's transactions have said it. */
 const useUnsaid = (network: string | undefined) =>
   useContext(SaidNetwork) === network ? undefined : network;
 
+/** A spending limit cut like every other amount; the exact one is behind it. */
+function shownLimit({ kind, amount, decimals }: ApprovalChange, limit: string) {
+  if (kind !== "allowance" || decimals == null || !amount) return limit;
+  if (!/^\d/.test(limit)) return limit;
+  return shownAmount(formatAssetAmount(amount, decimals));
+}
+
 /** A permission, as a Wallet changes row: the token, what its spender can do,
- * and the exact limit in neutral ink (nothing moves yet), or amber for broad
+ * and the limit in neutral ink (nothing moves yet), or amber for broad
  * authority and for a limit nobody could read. */
 function ApprovalEffect({
   approval,
   request,
   spender,
+  apps,
 }: {
   approval: ApprovalChange;
   request: ActionRequest;
   spender?: DisplayChip;
+  apps: readonly string[];
 }) {
   const symbol =
     approval.symbol?.trim() ||
@@ -906,7 +1012,8 @@ function ApprovalEffect({
       line={approvalScope(
         approval,
         value,
-        spender?.label ?? (address ? shortAddress(address) : undefined),
+        spenderName(spender, apps) ??
+          (address ? shortAddress(address) : undefined),
       )}
       network={network}
       lineTitle={
@@ -918,7 +1025,14 @@ function ApprovalEffect({
       }
       tone={warning ? "warning" : "neutral"}
     >
-      {limit ?? (
+      {limit ? (
+        <ExactAmount
+          shown={shownLimit(approval, limit)}
+          exact={limit}
+          // A permission is not money that moves, so it is smaller than one.
+          className="type-control whitespace-nowrap"
+        />
+      ) : (
         <span role="alert" className="text-aomi-warning-ink">
           {approval.kind === "allowance"
             ? "Limit unknown"

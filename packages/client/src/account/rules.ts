@@ -280,6 +280,48 @@ export const loanResult = (
 ): AomiRuleMove[] =>
   // An older server leaves `moves` out.
   rules?.loans?.length && rules.coverage === "full" ? (rules.moves ?? []) : [];
+
+type Moved = {
+  asset: string;
+  amount: string;
+  direction?: "in" | "out" | null;
+  account?: string | null;
+  chainId?: number | null;
+  cluster?: string | null;
+  tokenId?: string | null;
+};
+
+/**
+ * What is left of `changes` when what goes out and comes back is taken off,
+ * one per asset, in the order they first move. Undefined when an amount or a
+ * direction can't be read: then the steps have to say it.
+ */
+export function netChanges<T extends Moved>(
+  changes: readonly T[],
+): T[] | undefined {
+  const net = new Map<string, { first: T; sum: bigint }>();
+  for (const change of changes) {
+    const { asset, amount, direction, account, chainId, cluster, tokenId } =
+      change;
+    if (!direction || !/^\d+$/.test(amount)) return undefined;
+    const key = JSON.stringify([asset, account, chainId, cluster, tokenId]);
+    const held = net.get(key) ?? { first: change, sum: BigInt(0) };
+    held.sum += direction === "in" ? BigInt(amount) : -BigInt(amount);
+    net.set(key, held);
+  }
+  return [...net.values()].flatMap(({ first, sum }) =>
+    sum === BigInt(0)
+      ? []
+      : [
+          {
+            ...first,
+            direction: sum > BigInt(0) ? ("in" as const) : ("out" as const),
+            amount: String(sum > BigInt(0) ? sum : -sum),
+          },
+        ],
+  );
+}
+
 /** One reason a trade does not run by itself, and who can settle it. */
 export type AomiRuleReason = AomiCommitRules["reasons"][number];
 /** A limit a trade counts toward, amounts in token units. */

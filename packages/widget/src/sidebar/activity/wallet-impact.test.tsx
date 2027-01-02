@@ -377,7 +377,7 @@ describe("sidebar wallet disclosures", () => {
     expect(rowText(screen.getByTestId("approval-effect"))).toEqual([
       "USDT",
       "LI.FI can spend · Base",
-      "54.790992",
+      "54.79",
     ]);
   });
 
@@ -755,11 +755,10 @@ describe("sidebar wallet disclosures", () => {
       }),
     );
     const permission = screen.getByTestId("approval-effect");
-    expect(rowText(permission)[2]).toBe("123.456789");
+    expect(rowText(permission)[2]).toBe("123.5");
     const label = screen.getByText(symbol);
     expect(label).toHaveClass("truncate");
     expect(label).toHaveAttribute("title", symbol);
-    expect(permission.querySelector("button")).toBeNull();
   });
 
   it("shows a protocol's receipt as the token it stands for", () => {
@@ -951,7 +950,7 @@ describe("sidebar wallet disclosures", () => {
     expect(screen.getByText(/4 permissions on other pages/)).toBeVisible();
   });
 
-  it("rounds 18-decimal movements and keeps the cap exact", () => {
+  it("rounds 18-decimal movements and limits, with the exact amount behind them", () => {
     const weth = "0x4200000000000000000000000000000000000006";
     review({
       type: "execute_evm",
@@ -1014,9 +1013,9 @@ describe("sidebar wallet disclosures", () => {
     );
 
     const limit = screen.getByTestId("approval-effect");
+    expect(rowText(limit)[2]).toBe("0.008629");
+    fireEvent.click(limit.querySelector("button")!);
     expect(rowText(limit)[2]).toBe("0.008628513992210969");
-    expect(limit.querySelector("button")).toBeNull();
-    expect(limit.querySelectorAll("p")[2]).not.toHaveClass("truncate");
   });
 
   it("warns when full control of a Solana token account changes hands", () => {
@@ -1053,7 +1052,7 @@ describe("sidebar wallet disclosures", () => {
     expect(row).toHaveTextContent("will own this token account");
     expect(row).toHaveTextContent("Solana Devnet");
     expect(row).not.toHaveTextContent("collection");
-    expect(screen.getByText("Full control")).toHaveClass(
+    expect(screen.getByText("Full control").closest("p")).toHaveClass(
       "text-aomi-warning-ink",
     );
   });

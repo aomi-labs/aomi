@@ -300,16 +300,27 @@ function NetworkMark({ network }: { network: Network }) {
   );
 }
 
+/** From here a title no longer fits beside the name of its network. */
+const LONG_TITLE = 20;
+
 /** Where it runs. An exchange's mark already names it, so a test network says
  * only which, and a title that names the exchange is not repeated. */
 function NetworkPill({ network, title }: { network: Network; title: string }) {
   const { name, location } = network;
   const rest = location && name.slice(location.name.length).trim();
-  const text = rest || (location && title.includes(location.name) ? "" : name);
+  // The mark still says which network.
+  const text =
+    title.length > LONG_TITLE && !location
+      ? ""
+      : rest || (location && title.includes(location.name) ? "" : name);
   return (
     <StatusPill className="max-w-[128px] rounded-full font-normal" title={name}>
       <NetworkMark network={network} />
-      {text && <span className="truncate">{text}</span>}
+      {text ? (
+        <span className="truncate">{text}</span>
+      ) : (
+        <span className="sr-only">{name}</span>
+      )}
     </StatusPill>
   );
 }

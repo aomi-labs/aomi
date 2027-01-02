@@ -5,6 +5,7 @@ import {
   AccountRulesTransport,
   limitPlace,
   limitUse,
+  netChanges,
   parseRuleCatalog,
   parseRuleChange,
   parseRules,
@@ -292,6 +293,40 @@ describe("a draft", () => {
     expect(limitUse({ amount: "200" }, { used: "85" })).toBe(0.425);
     expect(limitUse({ amount: "100" }, { used: "120" })).toBe(1);
     expect(limitUse({ amount: "50" }, {})).toBeNull();
+  });
+});
+
+describe("what is left of a trade with a loan", () => {
+  const change = (asset: string, direction: "in" | "out", amount: string) => ({
+    asset,
+    direction,
+    amount,
+  });
+
+  it("is one amount per asset, without what went out and came back", () => {
+    expect(
+      netChanges([
+        change("usdc", "in", "50"),
+        change("usdc", "out", "100"),
+        change("weth", "in", "7"),
+        change("aweth", "in", "7"),
+        change("weth", "out", "7"),
+      ]),
+    ).toEqual([change("usdc", "out", "50"), change("aweth", "in", "7")]);
+  });
+
+  it("keeps one token on two chains apart", () => {
+    const on = (chainId: number, direction: "in" | "out") => ({
+      ...change("native", direction, "1"),
+      chainId,
+    });
+    expect(netChanges([on(1, "in"), on(8453, "out")])).toHaveLength(2);
+  });
+
+  it("is nothing it can say when an amount can't be read", () => {
+    expect(
+      netChanges([change("usdc", "in", "1"), change("usdc", "out", "0.5")]),
+    ).toBeUndefined();
   });
 });
 
