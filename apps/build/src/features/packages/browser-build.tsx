@@ -23,6 +23,11 @@ pub struct LookupArgs {
     query: String,
 }
 
+#[derive(serde::Serialize, schemars::JsonSchema)]
+pub struct LookupReply {
+    query: String,
+}
+
 pub struct Lookup;
 
 impl aomi_sdk::Tool for Lookup {
@@ -30,8 +35,12 @@ impl aomi_sdk::Tool for Lookup {
     const DESCRIPTION: &'static str = "Return the query for review.";
     type Args = LookupArgs;
 
+    fn output_schema() -> serde_json::Value {
+        aomi_sdk::output_schema::<LookupReply>()
+    }
+
     async fn run(args: LookupArgs, _ctx: &aomi_sdk::Ctx) -> aomi_sdk::Result<aomi_sdk::Outcome> {
-        Ok(aomi_sdk::Outcome::data(serde_json::json!({ "query": args.query })))
+        Ok(aomi_sdk::Outcome::data(LookupReply { query: args.query }))
     }
 }
 

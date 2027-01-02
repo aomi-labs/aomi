@@ -161,6 +161,11 @@ Keep the `aomi-sdk` line the command writes into `Cargo.toml`. `gen` makes typed
 calls for the functions named in `calls` and the ABI's reads; a function you
 want typed has to be listed. Return raw integer amounts as strings.
 
+Say what each tool returns: serialize a struct and return
+`aomi_sdk::output_schema::<ThatStruct>()` from `output_schema`. Describe the
+data, or the summary of a stage or signature. Publish refuses a tool whose whole
+reply is untyped. `aomi build test` checks each reply against it.
+
 A tool that calls an API lists the host under `permissions.http`. A key is a
 slot under `permissions.secrets`, never text in the code.
 
