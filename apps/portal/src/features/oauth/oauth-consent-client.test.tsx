@@ -176,6 +176,9 @@ describe("OAuthConsentClient", () => {
     );
     expect(screen.getByRole("heading", { name: "Allow Codex?" })).toBeTruthy();
     expect(screen.getByText("host.test")).toBeVisible();
+    expect(
+      screen.getByText("Stays connected until you disconnect it"),
+    ).toBeVisible();
     expect(screen.getByText("me@example.com")).toBeVisible();
     expect(screen.getByText("Switch account")).toBeVisible();
     await allowButton();
@@ -192,7 +195,7 @@ describe("OAuthConsentClient", () => {
     expect(screen.queryByText("Who approves trades")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Details" }));
     expect(screen.getByText(/midnight UTC/)).toBeVisible();
-    expect(screen.getByText(/Stays connected/)).toBeVisible();
+    expect(screen.getByText(/Disconnect it any time/)).toBeVisible();
     expect(screen.queryByText(/Build|MCP|API/)).toBeNull();
   });
 

@@ -172,9 +172,7 @@ function consentDetails(scopes: readonly string[], noWallet: boolean) {
     ...(noWallet && rung >= 0
       ? ["No wallet needed. Add one later in Settings\u00a0→\u00a0Wallets."]
       : []),
-    scopes.includes("offline_access")
-      ? "Stays connected until you disconnect it in Settings\u00a0→\u00a0Connections."
-      : "Disconnect it any time in Settings\u00a0→\u00a0Connections.",
+    "Disconnect it any time in Settings\u00a0→\u00a0Connections.",
   ];
 }
 
@@ -335,6 +333,7 @@ export function ConsentSheet({
   }
 
   const signs = scopes.includes("aomi:execute");
+  const staysConnected = scopes.includes("offline_access");
   const { modes } = askModes;
   const approvals =
     askOnly ||
@@ -361,12 +360,21 @@ export function ConsentSheet({
           <span className="break-words">{`Allow ${name === "Your app" ? "this app" : name}?`}</span>
         }
         description={
-          destination ? (
+          destination || staysConnected ? (
             <>
-              Returns to{" "}
-              <bdi className="break-all">
-                {destination.replace(/^https:\/\//, "")}
-              </bdi>
+              {destination ? (
+                <span className="block">
+                  Returns to{" "}
+                  <bdi className="break-all">
+                    {destination.replace(/^https:\/\//, "")}
+                  </bdi>
+                </span>
+              ) : null}
+              {staysConnected ? (
+                <span className="block">
+                  Stays connected until you disconnect it
+                </span>
+              ) : null}
             </>
           ) : undefined
         }
