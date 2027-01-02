@@ -13,12 +13,15 @@ import {
   AccountGraphApiError,
   withBrowserSessionTransition,
   type AccountGraphResponse,
+  type ProviderCredential,
 } from "@aomi-labs/client";
 import {
   AomiButton,
   AomiSheet,
   AomiWalletKitContextProvider,
+  exchangeProviderSession,
   LoadingPane,
+  loadPrivyLogin,
   Notice,
   SheetHeader,
   sheetBody,
@@ -29,7 +32,7 @@ import { createPortalAomi } from "@/lib/portal-client";
 
 const GOOGLE_KEY = "aomi.oauth.google";
 const cancelled = "Sign-in didn’t finish. Try again or choose another method.";
-const PrivyLogin = lazy(() => import("./privy-login"));
+const PrivyLogin = lazy(() => loadPrivyLogin());
 type Methods = { google_oauth?: boolean; email_auth?: boolean };
 type PendingGoogle = {
   id: string;
@@ -239,8 +242,7 @@ export function OAuthAccount({
   async function exchange(
     attempt: Login,
     subject: string,
-    providerToken: string,
-    tokenKind: string,
+    credential: ProviderCredential,
   ) {
     if (active.current !== attempt) return;
     const failRestart = () => {
@@ -259,31 +261,17 @@ export function OAuthAccount({
           (pending.current && pending.current.expires <= Date.now())
         )
           return failRestart();
-        const result = await session.exchangeProviderCredential(
-          {
-            provider: "privy",
-            providerToken,
-            tokenKind,
-            expectedSubject: subject,
-          },
-          { newSession: true },
-        );
-        if (result.status !== "linked" || !result.account?.user)
-          throw new Error();
-        const verified = await session.getAccount();
-        if (active.current !== attempt) return;
-        if (verified.guest || !verified.user)
+        const verified = await exchangeProviderSession(session, credential, {
+          subject,
+          current: () => active.current === attempt,
+        });
+        if (!verified) return;
+        if (verified === "changed") return failRestart();
+        if (verified === "missing")
           return stop(
             attempt,
             "Couldn’t verify this account. Check your cookies and try again.",
           );
-        if (
-          verified.user.id !== result.account.user.id ||
-          !verified.linkedAccounts.some(
-            (link) => link.provider === "privy" && link.subject === subject,
-          )
-        )
-          return failRestart();
         finish(attempt, "verified");
         if (pending.current) {
           window.location.replace(
@@ -347,8 +335,8 @@ export function OAuthAccount({
             appId={appId}
             method={login.method}
             onError={cancel}
-            onCredential={(subject, token, kind) =>
-              void exchange(login, subject, token, kind)
+            onLogin={(subject, credential) =>
+              void exchange(login, subject, credential)
             }
           />
         </Suspense>

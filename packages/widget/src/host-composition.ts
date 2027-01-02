@@ -40,6 +40,8 @@ export {
   parseRpcOverrides,
   useFullTestnet,
 } from "./wallet/full-testnet-config";
+export { exchangeProviderSession } from "./wallet/account/exchange-session";
+export { loadPrivyLogin } from "./wallet/providers/sdk-loaders";
 export { signOutAndDisconnect } from "./wallet/account/sign-out";
 export {
   requestWalletPickerOpen,

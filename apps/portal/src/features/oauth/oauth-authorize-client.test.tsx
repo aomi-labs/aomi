@@ -36,7 +36,8 @@ const mocks = vi.hoisted(() => {
     exchangeProviderCredential: vi.fn(),
     initOAuth: vi.fn(),
     login: vi.fn(),
-    credential: vi.fn(),
+    token: "verified-token",
+    state: "initial",
     onComplete: vi.fn(),
     onError: vi.fn(),
     ready: true,
@@ -58,33 +59,37 @@ vi.mock("@/lib/portal-client", () => ({
     return { account: mocks };
   },
 }));
-vi.mock("@privy-io/react-auth", () => ({
-  PrivyProvider: ({
-    children,
-    config,
-  }: {
-    children: ReactNode;
-    config: unknown;
-  }) => {
-    expect(config).toMatchObject({
-      embeddedWallets: {
-        ethereum: { createOnLogin: "off" },
-        solana: { createOnLogin: "off" },
-      },
-    });
-    return children;
-  },
-  usePrivy: () => ({ ready: mocks.ready, authenticated: false }),
-  useLogin: (callbacks: typeof mocks) => {
-    if (callbacks) Object.assign(mocks, callbacks);
-    return { login: mocks.login };
-  },
-  useLoginWithOAuth: (callbacks: typeof mocks) => {
-    if (callbacks) Object.assign(mocks, callbacks);
-    return { initOAuth: mocks.initOAuth };
-  },
-  getIdentityToken: mocks.credential,
-}));
+// The widget owns the one Privy SDK, so this is the copy its login loads.
+vi.mock(
+  "../../../../../packages/widget/node_modules/@privy-io/react-auth",
+  () => ({
+    PrivyProvider: ({
+      children,
+      config,
+    }: {
+      children: ReactNode;
+      config: unknown;
+    }) => {
+      expect(config).toMatchObject({
+        embeddedWallets: {
+          ethereum: { createOnLogin: "off" },
+          solana: { createOnLogin: "off" },
+        },
+      });
+      return children;
+    },
+    usePrivy: () => ({ ready: mocks.ready, authenticated: false }),
+    useLogin: (callbacks: typeof mocks) => {
+      if (callbacks) Object.assign(mocks, callbacks);
+      return { login: mocks.login };
+    },
+    useLoginWithOAuth: (callbacks: typeof mocks) => {
+      if (callbacks) Object.assign(mocks, callbacks);
+      return { initOAuth: mocks.initOAuth, state: { status: mocks.state } };
+    },
+    useIdentityToken: () => ({ identityToken: mocks.token }),
+  }),
+);
 
 const signedOut = {
   user: null,
@@ -136,12 +141,12 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.query = query;
   mocks.ready = true;
+  mocks.state = "initial";
   mocks.getAccount.mockResolvedValue(signedOut);
   mocks.exchangeProviderCredential.mockResolvedValue({
     status: "linked",
     account,
   });
-  mocks.credential.mockResolvedValue("verified-token");
   mocks.initOAuth.mockResolvedValue(undefined);
   history.replaceState(null, "", path + "?" + query);
   vi.stubGlobal("location", { ...window.location, replace });
@@ -388,6 +393,15 @@ describe("OAuth account gate and wallet sheet", () => {
       ),
     );
     expect(takeGoogle(path, id)).toBeNull();
+  });
+
+  it("returns to the request when Privy refuses the callback’s state", async () => {
+    mocks.state = "error";
+    googleReturn();
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledWith(`${path}?${query}#login-cancelled`),
+    );
+    expect(mocks.exchangeProviderCredential).not.toHaveBeenCalled();
   });
 
   it("does not replace another tab’s new account with a pending Google login", async () => {

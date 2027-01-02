@@ -84,8 +84,17 @@ Portal’s normal sign-in and its OAuth sign-in take their rows from one list
 email. Normal sign-in adds “More ways to sign in”, which opens Privy with every
 method its app enables, then lists each network’s wallets, installed first. The
 OAuth page has one wallet row instead, because it starts no wallet SDK. On
-normal sign-in the Google and email rows open Privy’s dialog on that method
-alone; both are always shown.
+normal sign-in both are always shown.
+
+Both pages run Google and email through one component, `PrivyLogin`
+(`packages/widget/src/wallet/providers/privy/privy-login.tsx`): Google leaves
+for Google’s own page, email opens Privy’s dialog. Both confirm the account
+with `exchangeProviderSession` (`wallet/account/exchange-session.ts`). They
+keep separate session rules. The OAuth page accepts only the login it just
+started; normal sign-in also resumes a restored Privy session and links a
+login after “Add a wallet”. On normal sign-in a Google return must belong to
+this tab, once and within ten minutes. The widget creates missing embedded
+wallets before the exchange, because Privy creates them only in its dialog.
 
 Portal’s OAuth login and consent routes resolve the cookie through `GET /v1/account`
 before starting any wallet SDK. The sign-in sheet offers methods enabled by

@@ -15,6 +15,7 @@ import {
   type AccountRuntime,
   type AomiBackendAccountResponse,
 } from "./types";
+import { exchangeProviderSession, hasLogin } from "./exchange-session";
 
 const FAILED_EXCHANGE_RETRY_MS = 30_000;
 const LINK_INTENT_MS = 5 * 60_000;
@@ -213,7 +214,8 @@ export function useProviderCredentialExchange(input: {
     if (!enabled || status !== "ready" || auth.status !== "authenticated")
       return;
     if (!auth.getCredential || sessionBusy) return;
-    if (!auth.subject) return;
+    const { subject } = auth;
+    if (!subject) return;
     let cancelled = false;
     void (async () => {
       // Privy can report a subject before its token is readable, without
@@ -259,14 +261,8 @@ export function useProviderCredentialExchange(input: {
         intent.expiresAt > Date.now(),
       );
       if (!explicitLink) setPendingLink(null);
-      const linked = (value: AomiBackendAccountResponse) =>
-        value.linkedAccounts.some(
-          (link) =>
-            link.provider.toLowerCase() === auth.provider.toLowerCase() &&
-            link.subject === auth.subject,
-        );
       if (hasAccount && account) {
-        if (linked(account)) {
+        if (hasLogin(account, auth.provider, subject)) {
           exchanged.current = attempt;
           return;
         }
@@ -294,26 +290,16 @@ export function useProviderCredentialExchange(input: {
         setError(undefined);
         setConflict(undefined);
         const exchange = () =>
-          accountClient.exchangeProviderCredential(
-            { ...credential, expectedSubject: auth.subject },
-            { newSession: !hasAccount },
-          );
-        const result = hasAccount
+          exchangeProviderSession(accountClient, credential, {
+            subject,
+            linkAccountId: hasAccount ? account?.user?.id : undefined,
+            current,
+          });
+        const verified = hasAccount
           ? await exchange()
-          : await withBrowserSessionTransition(() =>
-              current() ? exchange() : Promise.resolve(undefined),
-            );
-        if (!current() || !result) return;
-        if (result.status !== "linked" || !result.account?.user)
-          throw new Error("Invalid provider session");
-        const verified = await accountClient.getAccount();
-        if (!current()) return;
-        if (
-          verified.guest ||
-          !linked(verified) ||
-          verified.user?.id !== result.account.user.id ||
-          (hasAccount && verified.user.id !== account?.user?.id)
-        )
+          : await withBrowserSessionTransition(exchange);
+        if (!verified || !current()) return;
+        if (typeof verified === "string" || !verified.user)
           throw new Error("Invalid provider session");
         exchanged.current = attempt;
         if (!hasAccount && confirm && afterLogin.current === confirm) {
@@ -408,7 +394,7 @@ export function useProviderCredentialExchange(input: {
   }, [auth, reset]);
 
   return {
-    error,
+    error: error ?? auth.error,
     conflict,
     forgetCredential,
     resumeAfterMerge: reset,

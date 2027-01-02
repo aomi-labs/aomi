@@ -30,6 +30,7 @@ const fixture = vi.hoisted(() => ({
   embeddedSvm: [] as Array<{ signTransaction?: unknown }>,
   identityToken: "signed-identity-token" as string | null,
   login: vi.fn(),
+  initOAuth: vi.fn(async () => {}),
   logout: vi.fn(),
   smartChain: 1,
   accessToken: vi.fn(async () => "signed-access-token"),
@@ -77,6 +78,11 @@ vi.mock("./privy-sdk", () => ({
         getAccessToken: fixture.accessToken,
       }),
       useIdentityToken: () => ({ identityToken: fixture.identityToken }),
+      useLogin: () => ({ login: fixture.login }),
+      useLoginWithOAuth: () => ({
+        initOAuth: fixture.initOAuth,
+        state: { status: "initial" },
+      }),
       useModalStatus: () => ({ isOpen: false }),
       useWallets: () => ({ wallets: [], ready: fixture.hydrated }),
       useSignTransaction: () => ({ signTransaction: vi.fn() }),
@@ -131,7 +137,6 @@ vi.mock("./privy-auth", () => ({
   inferPrivyAuthMethod: () => "email",
   inferPrivyPrimaryLabel: () => "test@example.com",
   privyLoginMethodsToOptions: () => [],
-  toPrivyLoginMethods: (methods?: string[]) => methods,
 }));
 vi.mock("@/wallet/runtime/evm/wallet-runtime", () => ({
   useEvmWalletRuntime: () => ({
@@ -185,6 +190,8 @@ beforeEach(() => {
   fixture.providerRequest.mockClear();
   fixture.accessToken.mockClear();
   fixture.logout.mockClear();
+  fixture.login.mockClear();
+  sessionStorage.clear();
   fixture.smartChain = 1;
 });
 afterEach(() => {
@@ -395,15 +402,16 @@ describe("Privy signer readiness", () => {
     );
   });
 
-  it("opens login on the chosen method, or on all of them", async () => {
+  it("sends Google to its own page and opens the dialog for the rest", async () => {
+    fixture.authenticated = false;
     mount();
-    const { login } = fixture.props!.auth;
-    await login?.("social-login:privy", "google");
-    await login?.("social-login:privy");
-    expect(fixture.login.mock.calls).toEqual([
-      [{ loginMethods: ["google"] }],
-      [],
-    ]);
+    await act(async () =>
+      fixture.props!.auth.login?.("social-login:privy", "google"),
+    );
+    expect(fixture.initOAuth).toHaveBeenCalledWith({ provider: "google" });
+    expect(fixture.login).not.toHaveBeenCalled();
+    await fixture.props!.auth.login?.("social-login:privy");
+    expect(fixture.login.mock.calls).toEqual([[]]);
   });
 
   it("retires login, credentials and signer readiness with the old subject", async () => {
