@@ -6,6 +6,7 @@ import { useNotification } from "@aomi-labs/react";
 import { XIcon } from "@/icons/ui-icons";
 import { useAccountCredits } from "@/account/use-account-credits";
 import { CreditCheckoutDialog } from "@/account/usage/credits/credit-checkout-dialog";
+import { cn } from "@/lib/cn";
 import { testIds } from "@/test-ids";
 
 export function PaymentRequiredGate() {
@@ -18,7 +19,7 @@ export function PaymentRequiredGate() {
 
   return (
     <div
-      className="mx-auto flex w-full max-w-[var(--thread-max-width)] items-center gap-2 px-4 py-2"
+      className="aui-credit-gate mx-auto flex w-full max-w-[var(--thread-max-width)] items-center gap-2 px-4 py-2"
       data-testid={testIds.paygate}
     >
       <CreditNotice
@@ -55,9 +56,19 @@ export function CreditNotice({
     return (
       <div
         role="status"
-        className="type-control text-aomi-muted flex flex-wrap items-center gap-2"
+        className={cn(
+          "text-aomi-muted flex flex-wrap items-center",
+          onboarding
+            ? "type-body gap-x-4 gap-y-3 [&>.aui-guest-invite]:mt-0"
+            : "type-control gap-2",
+        )}
       >
-        Sign in to check your credits and continue.
+        <span>
+          {onboarding &&
+            guestAllowanceExhausted &&
+            "Your free allowance can’t cover the next step. "}
+          Sign in to check your credits and continue.
+        </span>
         {active && (
           <Invite exhausted onInvite={onboarding?.onInvite ?? ignoreInvite} />
         )}
