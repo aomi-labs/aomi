@@ -135,7 +135,9 @@ const defaultComponents = memoizeMarkdownComponents({
   span: ({ children, ...props }) => {
     const id = (props as Record<string, unknown>)["data-reply-id"];
     return typeof id === "string" ? (
-      <ReplyLabel id={id} />
+      <span className="contents" data-reply-label={id}>
+        <ReplyLabel id={id} />
+      </span>
     ) : (
       <span {...props}>{children}</span>
     );

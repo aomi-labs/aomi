@@ -7,9 +7,7 @@ import {
   ArrowsClockwiseIcon,
   ArrowsLeftRightIcon,
   BankIcon,
-  CheckIcon,
   CoinsIcon,
-  CopyIcon,
   CubeIcon,
   ImageIcon,
   MagnifyingGlassIcon,
@@ -94,6 +92,7 @@ import {
   useComposer,
   useComposerRuntime,
   useMessage,
+  useMessageRuntime,
   useThreadRuntime,
   type ThreadMessage,
 } from "@assistant-ui/react";
@@ -142,7 +141,8 @@ import { move } from "./trace-motion";
 import { useIsomorphicLayoutEffect } from "@/ui/aomi/motion";
 import { questionReceipt } from "@aomi-labs/client/viem";
 import { formatTime } from "@/lib/format";
-import { CopiedIcon } from "@/ui/aomi/copy-button";
+import { CopiedIcon, useCopied } from "@/ui/aomi/copy-button";
+import { readableReply } from "./reply-copy";
 
 export const Thread: FC = () => {
   const onboarding = useOnboarding();
@@ -1277,6 +1277,8 @@ function useTouchActions() {
 
 const AssistantActionBar: FC = () => {
   const touchActions = useTouchActions();
+  const message = useMessageRuntime();
+  const [copied, run] = useCopied();
   return (
     <ActionBarPrimitive.Root
       hideWhenRunning
@@ -1284,21 +1286,29 @@ const AssistantActionBar: FC = () => {
       autohideFloat="single-branch"
       className="aui-assistant-action-bar-root animate-in fade-in text-aomi-muted data-floating:rounded-control data-floating:bg-aomi-raised duration-slow -ml-1 flex items-center gap-3.5 pt-0.5 data-floating:absolute data-floating:border data-floating:p-1 motion-reduce:animate-none"
     >
-      <ActionBarPrimitive.Copy asChild copiedDuration={1500}>
-        <AomiButton
-          variant="ghost"
-          size="icon"
-          className="aui-button-icon hover:text-aomi-fg size-5 p-0 transition-colors hover:bg-transparent"
-          aria-label="Copy"
-        >
-          <MessagePrimitive.If copied>
-            <CheckIcon className="size-4" />
-          </MessagePrimitive.If>
-          <MessagePrimitive.If copied={false}>
-            <CopyIcon className="size-4" />
-          </MessagePrimitive.If>
-        </AomiButton>
-      </ActionBarPrimitive.Copy>
+      <AomiButton
+        variant="ghost"
+        size="icon"
+        className="aui-button-icon hover:text-aomi-fg size-5 p-0 transition-colors hover:bg-transparent"
+        aria-label={copied ? "Copied" : "Copy"}
+        onClick={({ currentTarget }) =>
+          run(
+            navigator.clipboard.writeText(
+              readableReply(
+                message
+                  .getState()
+                  .content.flatMap((part) =>
+                    part.type === "text" ? [part.text] : [],
+                  )
+                  .join("\n\n"),
+                currentTarget.closest('[data-role="assistant"]'),
+              ),
+            ),
+          )
+        }
+      >
+        <CopiedIcon copied={copied} />
+      </AomiButton>
       <ActionBarPrimitive.Reload asChild>
         <AomiButton
           variant="ghost"
@@ -1401,12 +1411,7 @@ const UserActionBar: FC<{
   /** On the page for the keyboard too, not only under the pointer. */
   present: boolean;
 }> = ({ copy, editable, present }) => {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const timeout = setTimeout(() => setCopied(false), 1500);
-    return () => clearTimeout(timeout);
-  }, [copied]);
+  const [copied, run] = useCopied();
   const touchActions = useTouchActions();
   return (
     <ActionBarPrimitive.Root
@@ -1419,12 +1424,7 @@ const UserActionBar: FC<{
         size="icon"
         className="aui-button-icon text-aomi-muted hover:text-aomi-fg rounded-control size-7 p-0 transition-colors hover:bg-transparent"
         aria-label={copied ? "Copied" : "Copy message"}
-        onClick={() =>
-          void copy().then(
-            () => setCopied(true),
-            () => setCopied(false),
-          )
-        }
+        onClick={() => run(copy())}
       >
         <CopiedIcon copied={copied} />
       </AomiButton>

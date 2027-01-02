@@ -18,6 +18,22 @@ export const CopiedIcon = ({ copied }: { copied: boolean }) => (
   </span>
 );
 
+/** Runs `copy`, and says so for 1.5 s. */
+export function useCopied() {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 1500);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+  const run = (copy: Promise<void>) =>
+    void copy.then(
+      () => setCopied(true),
+      () => setCopied(false),
+    );
+  return [copied, run] as const;
+}
+
 /** Copies `value`, and shows a check for 1.5 s. */
 export function CopyButton({
   value,
@@ -28,12 +44,7 @@ export function CopyButton({
   label: string;
   className?: string;
 }) {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = window.setTimeout(() => setCopied(false), 1500);
-    return () => window.clearTimeout(timer);
-  }, [copied]);
+  const [copied, run] = useCopied();
   return (
     <AomiButton
       variant="ghost"
@@ -43,10 +54,7 @@ export function CopyButton({
       className={className}
       onClick={(event) => {
         event.stopPropagation();
-        void navigator.clipboard.writeText(value).then(
-          () => setCopied(true),
-          () => undefined,
-        );
+        run(navigator.clipboard.writeText(value));
       }}
     >
       <CopiedIcon copied={copied} />
