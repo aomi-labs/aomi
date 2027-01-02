@@ -182,7 +182,7 @@ describe("OAuth account gate and wallet sheet", () => {
               })),
             }}
           >
-            <SignInOptions privy={vi.fn()}>
+            <SignInOptions more={vi.fn()}>
               <StandalonePage purpose={{ text: "Connect Host" }}>
                 Review Host
               </StandalonePage>
@@ -192,10 +192,10 @@ describe("OAuth account gate and wallet sheet", () => {
       );
     }
     const view = render(<LateAccount signedIn={false} />);
-    await screen.findByText("Email or social");
+    await screen.findByText("More ways to sign in");
     view.rerender(<LateAccount signedIn />);
     await screen.findByText("Review Host");
-    expect(screen.queryByText("Email or social")).toBeNull();
+    expect(screen.queryByText("More ways to sign in")).toBeNull();
   });
 
   it("keeps the host visible and lets users recover when provider discovery fails", async () => {

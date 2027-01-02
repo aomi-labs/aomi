@@ -342,7 +342,8 @@ export type AomiWalletKit = {
    * the underlying provider name.
    */
   socialLoginOptions?: readonly AomiWalletOption[];
-  connectSocial?: (id: string) => Promise<void>;
+  /** `method` opens the provider on one sign-in method, e.g. "google". */
+  connectSocial?: (id: string, method?: string) => Promise<void>;
   /**
    * Attach a specific Solana wallet by name (matches
    * `solanaWallets[].name`). The promise resolves once the wallet adapter

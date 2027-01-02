@@ -322,7 +322,7 @@ it("resolves auth provider Privy without importing its provider entry", () => {
 
 it("keeps a warmed provider SDK mounted and opens login through the active runtime", async () => {
   const sdkMounts: Record<string, number> = {};
-  const login = vi.fn(async (_id: string) => undefined);
+  const login = vi.fn(async (_id: string, _method?: string) => undefined);
   function Sdk({ id, children }: { id: string; children: ReactNode }) {
     useEffect(() => {
       sdkMounts[id] = (sdkMounts[id] ?? 0) + 1;
@@ -337,11 +337,14 @@ it("keeps a warmed provider SDK mounted and opens login through the active runti
     });
   }
   const chosen: string[] = [];
+  const method: Record<string, string> = { "warm-b": "google" };
   function Host() {
     const [provider, setProvider] = useState<string | undefined>();
     const options = ["warm-a", "warm-b"].map((id) => ({
       id,
       label: id,
+      provider: id,
+      method: method[id],
       family: "multichain" as const,
       kind: "social" as const,
       status: "available" as const,
@@ -385,7 +388,9 @@ it("keeps a warmed provider SDK mounted and opens login through the active runti
   // Opens once the host has made it active and its runtime is up.
   fireEvent.click(screen.getByText("warm-a"));
   await waitFor(() => expect(screen.getByText("active:warm-a")).toBeTruthy());
-  await waitFor(() => expect(login).toHaveBeenLastCalledWith("warm-a"));
+  await waitFor(() =>
+    expect(login).toHaveBeenLastCalledWith("warm-a", undefined),
+  );
 
   // The active provider opens inside the click.
   fireEvent.click(screen.getByText("warm-a"));
@@ -393,7 +398,9 @@ it("keeps a warmed provider SDK mounted and opens login through the active runti
 
   fireEvent.click(screen.getByText("warm-b"));
   await waitFor(() => expect(screen.getByText("active:warm-b")).toBeTruthy());
-  await waitFor(() => expect(login).toHaveBeenLastCalledWith("warm-b"));
+  await waitFor(() =>
+    expect(login).toHaveBeenLastCalledWith("warm-b", "google"),
+  );
   expect(sdkMounts).toEqual({ "warm-a": 1, "warm-b": 1 });
   expect(chosen).toEqual(["warm-a", "warm-a", "warm-b"]);
 });

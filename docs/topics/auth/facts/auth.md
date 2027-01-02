@@ -77,6 +77,14 @@ modes the user changed, before the grant; the backend replaces the whole list,
 so the save reads the stored modes again and sends the rest back unchanged. A
 failed save grants nothing, and Deny writes nothing.
 
+Portal’s normal sign-in and its OAuth sign-in take their rows from one list
+(`apps/portal/src/components/providers/sign-in-options.tsx`): Google, then
+email. Normal sign-in adds “More ways to sign in”, which opens Privy with every
+method its app enables, then lists each network’s wallets, installed first. The
+OAuth page has one wallet row instead, because it starts no wallet SDK. On
+normal sign-in the Google and email rows open Privy’s dialog on that method
+alone; both are always shown.
+
 Portal’s OAuth login and consent routes resolve the cookie through `GET /v1/account`
 before starting any wallet SDK. The sign-in sheet offers methods enabled by
 the Privy app as equal rows, Google first, and loads Privy only on selection. This login disables automatic

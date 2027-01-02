@@ -29,6 +29,7 @@ const fixture = vi.hoisted(() => ({
     | null,
   embeddedSvm: [] as Array<{ signTransaction?: unknown }>,
   identityToken: "signed-identity-token" as string | null,
+  login: vi.fn(),
   logout: vi.fn(),
   smartChain: 1,
   accessToken: vi.fn(async () => "signed-access-token"),
@@ -71,6 +72,7 @@ vi.mock("./privy-sdk", () => ({
           id: fixture.subject,
           smartWallet: fixture.smart ? { address: SMART } : undefined,
         },
+        login: fixture.login,
         logout: fixture.logout,
         getAccessToken: fixture.accessToken,
       }),
@@ -129,6 +131,7 @@ vi.mock("./privy-auth", () => ({
   inferPrivyAuthMethod: () => "email",
   inferPrivyPrimaryLabel: () => "test@example.com",
   privyLoginMethodsToOptions: () => [],
+  toPrivyLoginMethods: (methods?: string[]) => methods,
 }));
 vi.mock("@/wallet/runtime/evm/wallet-runtime", () => ({
   useEvmWalletRuntime: () => ({
@@ -390,6 +393,17 @@ describe("Privy signer readiness", () => {
     expect(fixture.props!.execution.canSignFor?.("svm", "OtherWallet")).toBe(
       false,
     );
+  });
+
+  it("opens login on the chosen method, or on all of them", async () => {
+    mount();
+    const { login } = fixture.props!.auth;
+    await login?.("social-login:privy", "google");
+    await login?.("social-login:privy");
+    expect(fixture.login.mock.calls).toEqual([
+      [{ loginMethods: ["google"] }],
+      [],
+    ]);
   });
 
   it("retires login, credentials and signer readiness with the old subject", async () => {

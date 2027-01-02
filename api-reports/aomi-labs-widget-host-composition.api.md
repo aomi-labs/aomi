@@ -257,7 +257,7 @@ export type AomiWalletKit = {
     evmWallets?: readonly AomiWalletOption[];
     connectEvmWallet?: (id: string) => Promise<void>;
     socialLoginOptions?: readonly AomiWalletOption[];
-    connectSocial?: (id: string) => Promise<void>;
+    connectSocial?: (id: string, method?: string) => Promise<void>;
     connectSolanaWallet?: (name: string) => Promise<void>;
     connect: (options?: {
         family?: PublicWalletFamily;
@@ -1119,6 +1119,8 @@ export function WalletPickerProvider(input: {
 
 // @public
 export const WalletSignInOptionsContext: Context<readonly (AomiWalletOption & {
+provider?: string;
+method?: string;
 connect: () => Promise<void>;
 })[]>;
 

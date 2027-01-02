@@ -29,13 +29,18 @@ import {
   type SafeSvmWalletState,
 } from "@/wallet/runtime/svm/wallet-runtime";
 import type { AomiAccount, AomiAccountCredential } from "@/wallet/types";
-import type { AccountConfig, ExecutionConfig } from "@/wallet/config/types";
+import type {
+  AccountConfig,
+  AuthMethodId,
+  ExecutionConfig,
+} from "@/wallet/config/types";
 import {
   inferPrivyAuthMethod,
   inferPrivyPrimaryLabel,
   pickPrivyEmbeddedEvmWallet,
   pickPrivyEmbeddedEvmUserWallet,
   privyLoginMethodsToOptions,
+  toPrivyLoginMethods,
   type PrivyAccessTokenHook,
 } from "./privy-auth";
 import { privySdk } from "./privy-sdk";
@@ -277,14 +282,19 @@ function PrivySession({
       startFlow: startPrivyAuthFlow,
       // Privy ignores login() until it is ready; the caller gets an error instead.
       login: privy.ready
-        ? async (reason = "provider-auth-modal") => {
+        ? async (reason = "provider-auth-modal", method) => {
             if (!live.current) throw new Error("Provider session changed");
             evmRuntime.registryStore.dispatch({
               type: "user/provider-reconnect-requested",
               now: Date.now(),
             });
             startPrivyAuthFlow(reason);
-            await privy.login();
+            const loginMethods = toPrivyLoginMethods(
+              method ? [method as AuthMethodId] : undefined,
+            );
+            await (loginMethods
+              ? privy.login({ loginMethods })
+              : privy.login());
           }
         : undefined,
       logout: async () => {

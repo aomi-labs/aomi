@@ -89,10 +89,11 @@ export function buildWalletKitActions({
       await svm?.selectAccount(id);
     },
     connectEvmWallet: evm.connect,
-    connectSocial: async (id: string) => {
+    connectSocial: async (id: string, method?: string) => {
       if (!auth.login || id !== auth.provider)
         throw new Error("Wallet provider sign-in is not ready.");
-      await auth.login(`social-login:${id}`);
+      if (method) await auth.login(`social-login:${id}`, method);
+      else await auth.login(`social-login:${id}`);
     },
     connectSolanaWallet: svm
       ? async (walletName: string) => {

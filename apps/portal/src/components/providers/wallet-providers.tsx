@@ -226,11 +226,14 @@ function SigningProviders({
     );
   }
 
+  const privy =
+    providerRestored && privyAppId && !onBack ? choosePrivy : undefined;
   const providerTree = (
     <SignInOptions
-      privy={
-        providerRestored && privyAppId && !onBack ? choosePrivy : undefined
-      }
+      provider={privy && "privy"}
+      google={privy}
+      email={privy}
+      more={privy}
       back={providerRestored ? onBack : undefined}
     >
       <AomiWalletKitProvider

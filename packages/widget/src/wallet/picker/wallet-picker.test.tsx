@@ -93,6 +93,7 @@ function baseKit(overrides: Partial<AomiWalletKit> = {}): AomiWalletKit {
 
 let setKit: (update: (kit: AomiWalletKit) => AomiWalletKit) => void;
 const connectPrivy = vi.fn(async () => undefined);
+const connectGoogle = vi.fn(async () => undefined);
 const channel = createSheetChannel();
 
 function Open() {
@@ -121,6 +122,16 @@ function Harness({
       <AomiWalletKitContextProvider value={kit}>
         <WalletSignInOptionsContext.Provider
           value={[
+            {
+              id: "google",
+              provider: "privy",
+              method: "google",
+              label: "Continue with Google",
+              family: "multichain",
+              kind: "social",
+              status: "available",
+              connect: connectGoogle,
+            },
             {
               id: "privy",
               label: "Privy",
@@ -602,6 +613,7 @@ describe("wallet sheet", () => {
     );
     act(() => channel.request({ kind: "connect", key }));
     expect(connectPrivy).toHaveBeenCalledOnce();
+    expect(connectGoogle).not.toHaveBeenCalled();
     expect(connectSocial).not.toHaveBeenCalled();
   });
 
