@@ -86,7 +86,7 @@ const MAX_TIME = 1e14;
 const DECIMAL = /^-?(?:0|[1-9]\d{0,14})(?:\.\d{1,18})?$/;
 const PRINCIPAL = /^[1-9]\d{0,11}(?:\.\d{1,2})?$/;
 const isReference = (id: string) => parseAomiReference(id) !== undefined;
-const PLAIN_LABEL = /^[\p{L}\d ()_.%+&'/-]{1,32}$/u;
+const PLAIN_LABEL = /^[\p{L}\d ()_.%+&'/·–—-]{1,32}$/u;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 const METRICS: readonly string[] = ["usd", "pct", "apy"];

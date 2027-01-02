@@ -59,6 +59,25 @@ const kind = <K extends Chart["kind"]>(chart: Chart | null, k: K) => {
 };
 
 describe("bar charts", () => {
+  it.each(["·", "–", "—"])("takes a label with %s", (mark) => {
+    const ids = [`Aave v3 ${mark} Ethereum`, `Compound v3 ${mark} Base`];
+    const chart = kind(
+      parse("chart bar apy", `${ids[0]} | 6.4016`, `${ids[1]} | 3.0288`),
+      "bar",
+    );
+    expect(chart.rows.map((row) => [row.id, row.text])).toEqual([
+      [ids[0], "6.4016"],
+      [ids[1], "3.0288"],
+    ]);
+    // Only `|` separates a label from its value.
+    expect(
+      parse("chart bar apy", `Aave ${mark} 6.4016`, `${ids[1]} | 3.0288`),
+    ).toBeNull();
+    expect(
+      parse("chart bar apy", `${ids[0]} | Base | 6.4016`, `${ids[1]} | 3.0288`),
+    ).toBeNull();
+  });
+
   const RATES = [
     "package:aomi/morpho | out:r1/morpho",
     "My target | 4",

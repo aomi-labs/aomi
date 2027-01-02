@@ -1,5 +1,7 @@
 import { useTraceAttribution } from "@/thread/trace-attribution";
 import {
+  Children,
+  isValidElement,
   type ReactNode,
   useEffect,
   useMemo,
@@ -75,33 +77,97 @@ export function linkFor(
   );
 }
 
-function tokenLabel(name: string, Icon: Mark, card: ReactNode, href?: string) {
+function tokenLabel(
+  name: string,
+  Icon: Mark,
+  card: ReactNode,
+  href?: string,
+  kept?: Kept,
+) {
   return (
     <Preview card={card} link={!!href}>
-      {href ? (
-        <a
-          className="no-underline"
-          href={href}
-          rel="noopener noreferrer"
-          target="_blank"
-        >
-          {marked(name, Icon)}
-        </a>
-      ) : (
-        marked(name, Icon)
-      )}
+      {kept?.link ??
+        (href ? (
+          <a
+            className="no-underline"
+            href={href}
+            rel="noopener noreferrer"
+            target="_blank"
+          >
+            {kept?.rate && <span className="font-[450]">{kept.rate} </span>}
+            {marked(name, Icon)}
+          </a>
+        ) : (
+          marked(name, Icon)
+        ))}
     </Preview>
   );
+}
+
+/** The link as the reply wrote it, its text and the element to show. */
+type Written = { text: string | undefined; link: ReactNode };
+
+/** A link's text, or nothing when it holds more than text and emphasis. An
+ * image or a control could show a name this text leaves out. */
+function plainText(node: ReactNode): string | undefined {
+  let text = "";
+  for (const child of Children.toArray(node)) {
+    const part = !isValidElement<{ children?: ReactNode }>(child)
+      ? String(child)
+      : child.type === "strong" || child.type === "em"
+        ? plainText(child.props.children)
+        : undefined;
+    if (part === undefined) return undefined;
+    text += part;
+  }
+  return text;
+}
+
+const NUMBER = String.raw`\d+(?:,\d{3})*(?:\.\d+)?`;
+const AMOUNT = `[~≈<>≤≥+−-]?(?:[$€£]${NUMBER}[KMBT]?|(?!0+x)${NUMBER}(?: ?%| ?bps|x)?)`;
+const RANGE = `${AMOUNT}(?: ?[–-] ?${AMOUNT})?`;
+const FIGURE = new RegExp(
+  `^(?:${RANGE}|\\(${RANGE}\\))(?:(?<=%|bps) AP[YR]| (\\S+))?$`,
+);
+/** The rate a text starts with. */
+const RATE = new RegExp(
+  `^(?:${RANGE}(?<=%|bps)|\\(${RANGE}(?<=%|bps)\\))(?=\\s)`,
+);
+/** One word after a rate. A digit may only follow a letter (`v3`), so no
+ * second number, which could belong to the rate, is dropped. */
+const WORD =
+  /^(?![~≈<>≤≥+−\-\p{Sc}])(?:[^\p{N}]+|\(?\p{L}[\p{L}0-9.]*[,;:)]?)$/u;
+
+/** What stays of the written text: the whole link, or a rate before the
+ * verified name. */
+type Kept = { link?: ReactNode; rate?: string };
+
+/** A figure stays as written when it is alone, a rate that says APY or APR,
+ * or an amount of the `vouched` symbol. Other words could claim a name, so
+ * the verified name replaces them. A rate before them stays true without
+ * them. An amount may not (`$1.2 million`), so it goes too, and so does
+ * `5T` or `0x`, which could be a name. */
+function keep(written?: Written, vouched?: string): Kept | undefined {
+  if (written?.text === undefined) return undefined;
+  const figure = FIGURE.exec(written.text);
+  if (figure && (figure[1] === undefined || figure[1] === vouched))
+    return { link: written.link };
+  const rate = RATE.exec(written.text)?.[0];
+  if (!rate) return undefined;
+  const words = written.text.slice(rate.length).trim().split(/\s+/);
+  return words.every((word) => !word || WORD.test(word)) ? { rate } : undefined;
 }
 
 export function FactLabel({
   fact,
   id,
   href,
+  written,
 }: {
   fact: ReplyFact;
   id?: string;
   href?: string;
+  written?: Written;
 }) {
   const context = useContext(Reply);
   const { packages } = useTraceAttribution();
@@ -194,6 +260,7 @@ export function FactLabel({
       />
     ),
     href,
+    keep(written, chip.vouched && !chip.lookalike ? label : undefined),
   );
 }
 
@@ -203,16 +270,19 @@ export function RegistryLabel({
   symbol = "",
   href,
   fallback,
+  written,
 }: {
   chain?: string;
   address?: string;
   symbol?: string;
   href?: string;
   fallback?: ReactNode;
+  written?: Written;
 }) {
   const deployment = chain && address ? { chain, address } : undefined;
   const { match: row, loading } = useRegistryLookup(symbol, deployment);
   if (!row && fallback) return <>{fallback}</>;
+  const kept = keep(written, row?.symbol);
   const name =
     row?.symbol ||
     symbol ||
@@ -221,7 +291,15 @@ export function RegistryLabel({
   const explorer =
     href ??
     (deployment && linkFor(deployment.chain, deployment.address, "token"));
-  if (loading) return <span data-mark-loading>{name}</span>;
+  if (loading)
+    return (
+      kept?.link ?? (
+        <span data-mark-loading>
+          {kept?.rate && `${kept.rate} `}
+          {name}
+        </span>
+      )
+    );
   return tokenLabel(
     name,
     Icon,
@@ -235,6 +313,7 @@ export function RegistryLabel({
       unverified={!row ? "No verified token match" : undefined}
     />,
     href,
+    kept,
   );
 }
 
@@ -385,13 +464,19 @@ export function ReplyLink(props: ComponentPropsWithoutRef<"a">) {
       f?.entity === "token:" + chain + "/" + address &&
       f.chip?.kind === "token",
   );
-  if (fact) return <FactLabel fact={fact} href={href} />;
+  const written = {
+    text: plainText(props.children),
+    // Without the reply's own title, which could name another token.
+    link: <OnchainLink href={href}>{props.children}</OnchainLink>,
+  };
+  if (fact) return <FactLabel fact={fact} href={href} written={written} />;
   return (
     <RegistryLabel
       chain={chain}
       address={address}
       href={href}
       fallback={kind === "token" ? undefined : link}
+      written={written}
     />
   );
 }

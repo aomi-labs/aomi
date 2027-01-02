@@ -29,6 +29,13 @@ vi.mock("remark-gfm", async (importOriginal) => {
     },
   };
 });
+const registry = vi.hoisted(() => ({ value: [] as unknown[] }));
+vi.mock("@/account/transport", async (original) => ({
+  ...(await original<typeof import("@/account/transport")>()),
+  useAomi: () => ({
+    raw: { searchTokens: async () => ({ results: registry.value }) },
+  }),
+}));
 import { wallet } from "@/test/trace-fixtures";
 import { MarkdownText } from "./markdown-text";
 
@@ -564,6 +571,180 @@ describe("reference previews", () => {
     expect(card).toBeInTheDocument();
     fireEvent.pointerLeave(card);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+  describe("a link to a token's contract", () => {
+    /** What the link shows, and the card behind it. */
+    const shown = async (
+      text: string,
+      {
+        chip,
+        kind = "token",
+        title = "",
+        to = address,
+      }: {
+        chip?: object;
+        kind?: "token" | "address";
+        title?: string;
+        to?: string;
+      } = {},
+    ) => {
+      const href = `https://basescan.org/${kind}/${to}`;
+      const fact = token("USDC", base, "1");
+      const { container, unmount } = render(
+        <Fixture
+          result={result}
+          display={{
+            references: chip
+              ? { "out:t1/out": { ...fact, chip: { ...fact.chip, ...chip } } }
+              : {},
+          }}
+          text={`[${text}](${href}${title})`}
+        />,
+      );
+      // Let the registry answer, so its name could replace the text.
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+      await waitFor(() =>
+        expect(container.querySelector("a")).toHaveAttribute("href", href),
+      );
+      const link = container.querySelector("a")!;
+      const label = link.textContent!.replace(" on Base explorer", "");
+      const images = link.querySelectorAll("img").length;
+      fireEvent.pointerEnter(link.parentElement!);
+      const card = (await screen.findByRole("dialog")).textContent;
+      unmount();
+      return { label, images, card, title: link.title };
+    };
+    const vouched = { vouched: true };
+    const figures = [
+      "2.9829%",
+      "**3.03%** APY",
+      "12 bps APR",
+      "$1.2M",
+      "$5M",
+      "1,250.5",
+      "1,250.5 USDC",
+      "$1.2M USDC",
+      "12 bps",
+      "1.5x",
+      "(2.98%)",
+      "2.1% – 3.4%",
+    ];
+    /** The rate stays and the verified name replaces the words. */
+    const rates = {
+      "2.98% Compound market": "2.98% USDC",
+      "2.98% Compound v3": "2.98% USDC",
+      "3.01% Aave v3 pool": "3.01% USDC",
+      "2.98% cUSDCv3 (v3)": "2.98% USDC",
+      "2.98% USDC.e2": "2.98% USDC",
+      "**2.98%** supply APY": "2.98% USDC",
+      "(2.98%) FAKE": "(2.98%) USDC",
+      "12 bps FAKE": "12 bps USDC",
+      "2.1% – 3.4% FAKE": "2.1% – 3.4% USDC",
+    };
+    const names = [
+      "FAKE",
+      "FAKE 250",
+      "250 FAKE",
+      "250 usdc",
+      "250 APR",
+      "250 APY",
+      "$250 APR",
+      "$1.2 million USDC",
+      "5 billion",
+      "30 day yield",
+      "2.98% to 3.4%",
+      "2.98% of 5 FAKE",
+      "2.98% / 3.1%",
+      "2.98% /3.1%",
+      "2.98% (3.1%)",
+      "2.98% to3.1%",
+      "2.98% of $5",
+      "2.98% + FAKE",
+      "2.98% less -3.1%",
+      "2.98% v٣",
+      "2.98% ![FAKE](https://example.com/x.png)",
+      "1FAKE",
+      "1inch",
+      "**1**inch",
+      "0x",
+      "0x protocol",
+      "5T",
+      "10M",
+      "5B",
+      "5K",
+      "5T tokens",
+      "250\u200bFAKE",
+      "250\u202e FAKE",
+      "(2.98%",
+      "`2.98%`",
+      "![FAKE](https://example.com/x.png) 2.98%",
+      address,
+    ];
+
+    it("keeps a figure, with the verified name in its card", async () => {
+      for (const text of figures) {
+        const { label, card } = await shown(text, { chip: vouched });
+        expect(label).toBe(text.replaceAll("*", ""));
+        expect(card).toContain("USDC");
+      }
+    });
+    it("puts the verified name after a rate that words follow", async () => {
+      for (const [text, want] of Object.entries(rates)) {
+        const { label, images } = await shown(text, { chip: vouched });
+        expect([text, label, images]).toEqual([text, want, 0]);
+      }
+    });
+    it.each(names)("replaces %j with the verified name", async (text) => {
+      const { label, images } = await shown(text, { chip: vouched });
+      expect([label, images]).toEqual(["USDC", 0]);
+    });
+    // A pattern that backtracks would never finish one of these.
+    it.each([
+      ["words before a number", `2.98% ${"a ".repeat(3000)}3`, "USDC"],
+      ["words", `2.98% ${"a ".repeat(3000)}v3`, "2.98% USDC"],
+      ["digits", `${"1".repeat(9000)}!`, "USDC"],
+      ["groups", `1${",111".repeat(3000)} – 1${",111".repeat(3000)}!`, "USDC"],
+    ])("reads a very long link of %s", async (_, text, want) => {
+      expect((await shown(text, { chip: vouched })).label).toBe(want);
+    });
+    it("says so in the card of an unverified token, and drops a title", async () => {
+      for (const [text, want] of [
+        ["2.98%", "2.98%"],
+        ["2.98% FAKE", "2.98% USDC"],
+        ["250 USDC", "USDC"],
+      ] as const) {
+        const { label, card } = await shown(text, { chip: { vouched: false } });
+        expect(label).toBe(want);
+        expect(card).toContain("Unverified token");
+        const lookalike = { vouched: true, lookalike: true };
+        expect((await shown(text, { chip: lookalike })).label).toBe(want);
+      }
+      const titled = await shown("2.98%", { chip: vouched, title: ' "FAKE"' });
+      expect(titled.title).toBe("");
+    });
+    it("does the same when only the registry knows the contract", async () => {
+      // The reported case: Compound's rate became `cUSDCv3`.
+      const comet = "0x2222222222222222222222222222222222222222";
+      registry.value = [
+        {
+          symbol: "cUSDCv3",
+          name: "Compound USDC",
+          icon: null,
+          deployments: [{ chain: base, address: comet }],
+        },
+      ];
+      const seen = (text: string) =>
+        shown(text, { kind: "address", to: comet });
+      const { label, card } = await seen("2.9829%");
+      expect(label).toBe("2.9829%");
+      expect(card).toContain("Compound USDC");
+      const market = await seen("2.98% Compound market");
+      expect(market.label).toBe("2.98% cUSDCv3");
+      expect(market.card).toContain("Compound USDC");
+      expect((await seen("10 cUSDCv3")).label).toBe("10 cUSDCv3");
+      for (const text of ["FAKE", "10 USDC"])
+        expect((await seen(text)).label).toBe("cUSDCv3");
+    });
   });
   it("never combines endpoints from separate quotes", async () => {
     render(
