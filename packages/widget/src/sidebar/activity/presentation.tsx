@@ -345,12 +345,14 @@ export function reviewErrorTitle(error: unknown): string {
 }
 
 /** An amount for a review row: every whole digit, then four decimals (below
- * one, four significant digits). One that would read as zero stays exact. */
+ * one, four significant digits). Dust reads "<0.00000001", as everywhere. */
 function reviewAmount(exact: string): string {
   const match = /^(\d+)\.(\d+)$/.exec(exact);
   if (!match) return groupedExact(exact);
   const [, whole, fraction] = match;
   const zeros = /^0*$/.test(whole) ? /^0*/.exec(fraction)![0].length : 0;
+  // More than these are dust, which the shared rule names.
+  if (zeros >= 8 && zeros < fraction.length) return shownAmount(exact);
   const places = zeros + 4;
   if (fraction.length <= places || zeros === fraction.length)
     return groupedExact(exact);

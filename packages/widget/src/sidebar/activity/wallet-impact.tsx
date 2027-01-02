@@ -732,7 +732,7 @@ function AssetChange({
             <ExactAmount
               shown={`${sign}${amount.shown}`}
               exact={amount.raw && `${sign}${amount.raw}`}
-              className="max-w-full text-right whitespace-nowrap"
+              className="max-w-full text-right wrap-anywhere whitespace-normal"
             />
             <span className="sr-only"> {symbol}</span>
           </span>

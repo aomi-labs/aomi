@@ -188,3 +188,14 @@ it("scales a decimal quantity without losing low digits to a float", () => {
     shown: "9,007,199,254,740,993 unscaled",
   });
 });
+
+it.each([
+  ["1", "<0.00000001", "0.000000000000000001"],
+  ["9999999999", "<0.00000001", "0.000000009999999999"],
+  ["12345678901", "0.00000001235", "0.000000012345678901"],
+  ["1000000000000", "0.000001", undefined],
+])("shows %s wei as %s", (amount, shown, raw) => {
+  expect(shownAssetAmount({ amount }, 18)).toEqual(
+    raw ? { shown, raw } : { shown },
+  );
+});

@@ -798,9 +798,11 @@ describe("WalletReview", () => {
     expect(screen.getByTestId(testIds.txReview)).toHaveTextContent(
       "Gas21,000 units",
     );
-    expect(screen.getByTestId(testIds.txReview)).toHaveTextContent(
-      "−0.000000000000000001 ETH",
-    );
+    // Dust keeps its exact amount behind a tap, which may take two lines.
+    const dust = screen.getByRole("button", { name: "−<0.00000001" });
+    expect(dust).not.toHaveClass("whitespace-nowrap");
+    fireEvent.click(dust);
+    expect(dust).toHaveTextContent("−0.000000000000000001");
     expect(
       screen
         .getByTestId("asset-effect")
