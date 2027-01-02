@@ -378,7 +378,7 @@ it("says what a tap was refused for when the network fee went up", async () => {
 });
 
 it("says what it borrows for a moment, away from the limits", async () => {
-  const text = "Borrowed for a moment: 450 USDC from Morpho";
+  const text = "Flash loan: 450 USDC from Morpho";
   held = commit({
     rules: {
       ...commit().rules!,

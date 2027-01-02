@@ -2118,7 +2118,6 @@ describe("aomi rules", () => {
     wallet: { id: WALLET, name: "Trading" },
     state: "waiting",
     by: { kind: "agent", name: "Claude" },
-    note: null,
     base: 3,
     made_at: Date.UTC(2026, 11, 22, 9, 30) / 1000,
     expires_at: Math.floor(Date.now() / 1000) + 23 * 3600 + 600,

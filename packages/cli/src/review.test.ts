@@ -381,7 +381,7 @@ it("shows what the rules ask, and what a debt grows by", () => {
             symbol: "USDC",
             amount: "450",
             from: "Morpho",
-            text: "Borrowed for a moment: 450 USDC from Morpho",
+            text: "Flash loan: 450 USDC from Morpho",
           },
         ],
         moves: [
@@ -423,7 +423,7 @@ it("shows what the rules ask, and what a debt grows by", () => {
   expect(text).toContain("! Over the limit: 80 USDC left");
   expect(text).toContain("! Aave asks you first on Base");
   // No limit counts it, and nothing asks because of it.
-  expect(card.lines).toContain("Borrowed for a moment: 450 USDC from Morpho");
+  expect(card.lines).toContain("Flash loan: 450 USDC from Morpho");
   expect(card.lines).toContain(
     "5 USDC to Rent · 0x9999999999999999999999999999999999999999",
   );
