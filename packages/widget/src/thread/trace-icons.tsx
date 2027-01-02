@@ -229,13 +229,18 @@ export function traceIcon(
     case "chain":
       return chainIcon(id);
     case "wallet":
-      return id === AGENT_WALLET
-        ? walletPickerIcon(id)
+      // The server's key for an agent wallet, and the name its picker uses.
+      return id === "agent" || id === AGENT_WALLET
+        ? walletPickerIcon(AGENT_WALLET)
         : (getWalletIcon(id) ?? WalletIcon);
     case "token":
       return tokenIcon(id, mark);
     case "package":
-      return packages?.find((item) => item.id === id)?.Icon ?? packageIcon(id);
+      return (
+        packages?.find((item) => item.id === id)?.Icon ??
+        getSkillIcon(id) ??
+        packageIcon(id)
+      );
     case "agent":
       return agentIcon(id);
     case "skill":

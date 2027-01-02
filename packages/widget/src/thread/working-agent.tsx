@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { type FC, useEffect, useMemo, useRef, useState } from "react";
+import { type FC, useEffect, useMemo, useRef } from "react";
 import type { ToolCallMessagePart } from "@assistant-ui/react";
 import type { DisplayChip } from "@aomi-labs/client";
 import { activityRows, RowView, type DisplayToolPart } from "./trace-burst";
@@ -50,13 +50,6 @@ const STATUS_TEXT: Record<TaskRunStatus, string> = {
   stalled: "Stalled",
   cancelled: "Cancelled",
 };
-
-/**
- * Quiet time after the newest step before the row says the child is still
- * working. Steps land only when complete, so a long model reply shows no new
- * step until it finishes.
- */
-const IDLE_HINT_SECONDS = 10;
 
 const asRecord = (value: unknown): Record<string, unknown> | undefined =>
   typeof value === "object" && value !== null && !Array.isArray(value)
@@ -361,25 +354,6 @@ export const agentStepCount = (run?: AgentRun): number => {
   );
 };
 
-/**
- * Wall-clock, re-read once a second while the run is live. The tick is
- * information rather than decoration, so it runs under
- * `prefers-reduced-motion` too — only the pulsing marker stands still there.
- */
-const useNow = (live: boolean): number => {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!live) return;
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [live]);
-  return now;
-};
-
-const secondsSince = (now: number, at: number): number =>
-  Math.max(0, Math.round((now - at) / 1000));
-
 /** What the child's newest step says beside its name, or how it ended. */
 function agentChips(
   latest: StepView | undefined,
@@ -527,17 +501,6 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
     animatedCount.current = Math.max(animatedCount.current, rows.length);
   }, [animate, rows.length]);
 
-  const showIdle = !workflow && live && open;
-  const now = useNow(showIdle);
-  // Between steps the child is waiting on its model or a tool; say so once the
-  // quiet outlasts a normal step, so a long reply never reads as a hang.
-  const idleSeconds =
-    showIdle && run?.lastActivityAt ? secondsSince(now, run.lastActivityAt) : 0;
-  const idleHint =
-    idleSeconds >= IDLE_HINT_SECONDS
-      ? `working · last step ${idleSeconds}s ago`
-      : undefined;
-
   return (
     <div
       className={cn(
@@ -581,8 +544,7 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
             stepCount={steps.length}
           >
             {rows.map((entry, i) => {
-              const newest =
-                current.rows.length > 0 && i === rows.length - 1 && !idleHint;
+              const newest = current.rows.length > 0 && i === rows.length - 1;
               const childActive = active && live && open && newest;
               const childAnimate = i >= animatedCount.current;
               if ("text" in entry) {
@@ -622,16 +584,6 @@ export const WorkingAgent: FC<WorkingAgentProps> = ({
                 active={false}
                 animate={false}
               />
-            )}
-            {idleHint && (
-              <div
-                className={cn(
-                  "aui-working-agent-idle type-meta py-1 pl-6 leading-5",
-                  active ? "aui-working-shimmer" : "text-aomi-muted",
-                )}
-              >
-                {idleHint}
-              </div>
             )}
           </StepWindow>
         </div>

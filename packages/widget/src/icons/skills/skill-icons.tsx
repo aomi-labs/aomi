@@ -1,5 +1,5 @@
 import { useId, type FC, type SVGProps } from "react";
-import { CoinsIcon } from "@/icons/ui-icons";
+import { CoinsIcon, ScrollIcon } from "@/icons/ui-icons";
 
 type SkillIconProps = SVGProps<SVGSVGElement>;
 
@@ -53,6 +53,8 @@ const SKILL_ICONS: Record<string, FC<SVGProps<SVGSVGElement>>> = {
   // same coin mark shown for unknown assets in transaction and trace UI.
   common_erc20: CoinsIcon,
   spl_token: CoinsIcon,
+  // The sidebar's own mark for the Rules page.
+  rules: ScrollIcon,
 };
 
 /** Normalize a capability catalog ID before looking up its visual identity. */

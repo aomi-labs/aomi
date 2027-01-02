@@ -2,8 +2,9 @@ import { render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Display } from "@aomi-labs/client";
-import { KeyIcon, StackIcon, WrenchIcon } from "@/icons/ui-icons";
+import { KeyIcon, ScrollIcon, StackIcon, WrenchIcon } from "@/icons/ui-icons";
 import { RabbyIcon } from "@/icons/wallet-icons";
+import { AGENT_WALLET } from "@/account/account-management/wallet-model";
 import { glyph } from "@/test/icon-glyph";
 import { traceIcon } from "./trace-icons";
 
@@ -86,6 +87,11 @@ describe("token icon keys", () => {
 describe("kind-of-action glyphs", () => {
   it("draws a wallet key as its provider's logo", () => {
     expect(glyph(traceIcon("wallet:rabby"))).toBe(glyph(RabbyIcon));
+    // The server's key for an agent wallet: the Aomi mark, as in the picker.
+    expect(glyph(traceIcon("wallet:agent"))).toBe(
+      glyph(traceIcon(`wallet:${AGENT_WALLET}`)),
+    );
+    expect(glyph(traceIcon("skill:rules"))).toBe(glyph(ScrollIcon));
   });
 
   it("uses the contract read icon for raw address chips", () => {

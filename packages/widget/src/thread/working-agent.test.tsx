@@ -854,42 +854,6 @@ describe("WorkingAgent", () => {
     ).not.toHaveTextContent("3s");
   });
 
-  it("says the child is still working once its newest step goes quiet", () => {
-    const run = makeRun({
-      startedAt: Date.now() - 40_000,
-      lastActivityAt: Date.now(),
-      steps: [
-        {
-          kind: "tool_call",
-          toolName: "get_chain_context",
-          args: { chain_id: 1 },
-          resultPreview: "{}",
-          childSeq: 1,
-        },
-      ],
-    });
-    const { container } = render(
-      <WorkingAgent
-        viewKey="call-1"
-        agentId="a"
-        run={run}
-        active
-        animate={false}
-      />,
-    );
-    fireEvent.click(
-      container.querySelector<HTMLElement>(".aui-working-agent-header")!,
-    );
-    expect(container.querySelector(".aui-working-agent-idle")).toBeNull();
-
-    act(() => {
-      vi.advanceTimersByTime(12_000);
-    });
-    expect(
-      container.querySelector(".aui-working-agent-idle")?.textContent,
-    ).toBe("working · last step 12s ago");
-  });
-
   it("excludes lookup-only steps from the reported child count while preserving search errors", () => {
     const search = {
       kind: "tool_call" as const,
