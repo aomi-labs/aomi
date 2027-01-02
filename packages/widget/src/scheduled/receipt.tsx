@@ -34,7 +34,7 @@ import {
   type AnyRun,
 } from "./model";
 import type { Ask } from "./ask";
-import { RequestCard, requestOf, useRenewal } from "./request";
+import { requestOf, useRenewal } from "./request";
 import {
   Dialog,
   Disclosure,
@@ -324,7 +324,13 @@ export function Receipt({
   const review =
     !run?.test && !!run?.transactions?.length && run.permission !== "read";
   const pending = review && runNeedsDecision(run);
-  const request = requestOf(run, tasks, pending ? expiry : undefined);
+  const request = requestOf(
+    run,
+    tasks,
+    pending ? expiry : undefined,
+    fresh,
+    (id) => open("runs", id),
+  );
   const waiting = pending && !request?.lapsed;
   const recovery = request?.recovery;
   const stopped = run?.status === "failed" || run?.status === "interrupted";
@@ -354,13 +360,6 @@ export function Receipt({
       <RunTime run={run} unsent={request?.unsent} />
     </>
   );
-  const card = request && (
-    <RequestCard
-      request={request}
-      fresh={fresh}
-      open={(id) => open("runs", id)}
-    />
-  );
   const canBrowse = main && !run.test && !waiting && related.length > 1;
   return (
     <Dialog
@@ -369,13 +368,8 @@ export function Receipt({
       description={
         run && (
           <span className="flex flex-wrap items-center gap-x-2">
-            <State
-              {...runState({
-                status: request?.status ?? run.status,
-                request,
-              })}
-            />
-            {waiting && !request?.check_wallet ? (
+            <State {...(request?.state ?? runState(run))} />
+            {waiting && !request?.checkWallet ? (
               <ReviewCaption run={run} />
             ) : canBrowse ? (
               <button
@@ -410,7 +404,7 @@ export function Receipt({
             <AomiButton
               variant={run?.status === "rejected" ? "secondary" : "primary"}
               busy={renewal.busy === "renew"}
-              disabled={!!renewal.busy || !request.can_renew}
+              disabled={!!renewal.busy || !request.canRenew}
               onClick={() => void renewal.act("renew")}
             >
               Get a new price
@@ -491,7 +485,7 @@ export function Receipt({
           {run.test_result?.outcome === "completed_without_staging" && (
             <p>No transactions were prepared for these inputs.</p>
           )}
-          {run.status !== "failed" && card}
+          {run.status !== "failed" && request?.card}
           {request?.unsent && !pending ? null : review ? (
             <Suspense fallback={<ReviewLoading />}>
               <RunReview
@@ -506,7 +500,7 @@ export function Receipt({
           ) : (
             !stopped && <Report run={run} />
           )}
-          {run.status === "failed" && card}
+          {run.status === "failed" && request?.card}
           {retry && (
             <OpenCard select={() => open("schedules", retry.id)}>
               <span className="block font-medium">Runs again by itself</span>

@@ -149,16 +149,15 @@ const subscription = (bot: typeof channel | typeof markets, level: string) => ({
   workflow_id: "w",
   level,
 });
+const delivery = (channels: unknown[], subscriptions: unknown[] = []) =>
+  Response.json({ channels, subscriptions });
 let notifications: (patch?: unknown) => Response | Promise<Response>;
 let listConnections: () => Response;
 let alerts: Record<string, unknown> | undefined;
 let calls: { method: string; path: string; body: unknown }[] = [];
 beforeEach(() => {
   notifications = () =>
-    Response.json({
-      channels: [markets],
-      subscriptions: [subscription(markets, "approvals")],
-    });
+    delivery([markets], [subscription(markets, "approvals")]);
   calls = [];
   listConnections = () => Response.json({ connections });
   alerts = undefined;
@@ -692,31 +691,25 @@ describe("Connections tab", () => {
   const renderReview = () =>
     render(<TellsYou workflowId="w" />, { wrapper: AccountOverviewFixture });
   it.each([
-    ["off", true, "In Aomi"],
-    ["all", true, "@aomi_bot"],
-    ["all", false, "In Aomi"],
+    [channel, "off", "In Aomi"],
+    [channel, "all", "@aomi_bot"],
+    [{ ...channel, reachable: false }, "all", "In Aomi"],
+    [markets, "approvals", "@MarketsBot"],
   ] as const)(
-    "reviews %s with reachability %s",
-    async (level, reachable, expected) => {
-      alerts = official;
-      notifications = () =>
-        Response.json({
-          channels: [{ ...channel, reachable }],
-          subscriptions: [subscription(channel, level)],
-        });
+    "reviews %j at %s without loading workflows",
+    async (bot, level, expected) => {
+      alerts = bot.official ? official : { ...official, level: "off" };
+      notifications = () => delivery([bot], [subscription(bot, level)]);
       renderReview();
       await screen.findByText(expected);
       expect(calls.some((c) => c.path === "/v1/account/workflows")).toBe(false);
+      expect(writes()).toEqual([]);
     },
   );
 
   it("refreshes review destinations after the first Telegram Start", async () => {
     alerts = { ...unconnected, level: "off" };
-    notifications = () =>
-      Response.json({
-        channels: alerts?.connected ? [channel] : [],
-        subscriptions: [],
-      });
+    notifications = () => delivery(alerts?.connected ? [channel] : []);
     renderReview();
     expect(
       await screen.findByText("You approve Trading in Telegram."),
@@ -724,13 +717,6 @@ describe("Connections tab", () => {
     await startTelegram(screen.getByText("Add Telegram"));
     expect(await screen.findByText("@aomi_bot")).toBeVisible();
     expect(screen.queryByText("Add Telegram")).toBeNull();
-  });
-
-  it("shows the selected private bot when the official default is off", async () => {
-    alerts = { ...official, level: "off" };
-    renderReview();
-    expect(await screen.findByText("@MarketsBot")).toBeVisible();
-    expect(writes()).toEqual([]);
   });
 
   it("does not promise Telegram delivery on a failed preferences read", async () => {
@@ -749,16 +735,7 @@ describe("Connections tab", () => {
       level: "off",
     };
     notifications = () =>
-      Response.json({
-        channels: [
-          {
-            ...channel,
-            connection_key: markets.connection_key,
-            default_level: alerts?.level,
-          },
-        ],
-        subscriptions: [],
-      });
+      delivery([{ ...markets, official: true, default_level: alerts?.level }]);
     const sheet = await openTelegram("Markets", vi.fn());
     expect(rowOf("telegram")).toHaveTextContent(/MarketsOfficial.*Hoodit/);
     expect(within(rowOf("telegram")).getAllByText("Markets")).toHaveLength(1);
@@ -841,10 +818,10 @@ describe("Workflow notifications", () => {
     const subscriptions: unknown[] = [];
     notifications = async (patch) => {
       if (patch) subscriptions.push(patch);
-      const snapshot = Response.json({
-        channels: [markets, { ...channel, label: markets.label }],
+      const snapshot = delivery(
+        [markets, { ...channel, label: markets.label }],
         subscriptions,
-      });
+      );
       if (patch && subscriptions.length === 1) await first.promise;
       return snapshot;
     };
@@ -877,7 +854,7 @@ describe("Workflow notifications", () => {
   it("allows only Off for a blocked channel and refreshes after conflict", async () => {
     const channels = [{ ...channel, reachable: false }];
     notifications = (patch) => {
-      if (!patch) return Response.json({ channels, subscriptions: [] });
+      if (!patch) return delivery(channels);
       channels.length = 0;
       return Response.json(
         { error: "notification_target_unavailable" },
@@ -898,9 +875,7 @@ describe("Workflow notifications", () => {
 
   it("leaves the server choice active and retryable after a failed save", async () => {
     notifications = (patch) =>
-      patch
-        ? new Response(null, { status: 503 })
-        : Response.json({ channels: [markets], subscriptions: [] });
+      patch ? new Response(null, { status: 503 }) : delivery([markets]);
     render(<Notifications />);
     await open("Watch");
     fireEvent.click(choice("MarketsBot", "All"));
