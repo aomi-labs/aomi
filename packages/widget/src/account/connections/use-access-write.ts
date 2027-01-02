@@ -16,7 +16,7 @@ import { useRefreshWallets } from "@/account/agent-wallets/use-refresh-wallets";
 
 /**
  * Sets a connection's ask mode on an agent wallet; Instant asks first. While a
- * connection saves, `saving[key]` is the list it will hold, so the picker
+ * connection saves, `saving[key]` is the pending change, so the picker
  * moves at once and the server catches up behind it. Render `dialog`.
  *
  * Instant on a wallet whose policy admin is a wallet is refused with 403
@@ -59,17 +59,26 @@ export function useAccessWrite(
       }))
     )
       return;
-    // Archived wallets stay listed too, so a Restore brings their ask modes back.
-    const wallets: AomiConnectionWalletsUpdate["wallets"] = [
-      ...connection.wallets
-        .filter((entry) => entry.id !== wallet.id)
-        .map((entry) => ({ id: entry.id, ask_mode: entry.ask_mode })),
-      { id: wallet.id, ask_mode: connection.ask_only ? "ask_aomi" : askMode },
-    ];
-    setSaving((current) => ({ ...current, [key]: wallets }));
+    const change = { id: wallet.id, ask_mode: askMode };
+    setSaving((current) => ({ ...current, [key]: [change] }));
     setError(null);
     try {
-      await aomi.account.connections.setConnectionWallets(key, { wallets });
+      const settings = aomi.account.connections;
+      // Telegram consent can change other wallets in another tab. PUT replaces
+      // the entire list, including archived wallets.
+      const latest =
+        connection.kind === "telegram"
+          ? (await settings.list()).connections.find((row) => row.key === key)
+          : connection;
+      if (!latest) return setError("This connection is no longer available.");
+      await settings.setConnectionWallets(key, {
+        wallets: [
+          ...latest.wallets
+            .filter((entry) => entry.id !== wallet.id)
+            .map(({ id, ask_mode }) => ({ id, ask_mode })),
+          latest.ask_only ? { id: wallet.id, ask_mode: "ask_aomi" } : change,
+        ],
+      });
       await refresh();
     } catch (caught) {
       if (

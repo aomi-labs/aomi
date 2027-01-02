@@ -64,6 +64,7 @@ export function ConnectionManage({
           ) : (
             <WalletView
               rows={rows}
+              telegram={connection.kind === "telegram"}
               client={portal ? "Aomi" : title}
               portal={portal}
               askModes={askModes}

@@ -2,7 +2,14 @@
 
 import { Notice } from "@/ui/aomi/notice";
 import { cn } from "@/lib/cn";
-import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   LinkBreakIcon,
   PencilSimpleIcon,
@@ -10,7 +17,7 @@ import {
   RobotIcon,
   SlidersHorizontalIcon,
 } from "@/icons/ui-icons";
-import { useDisplayQuery } from "@aomi-labs/react";
+import { useAomiDisplayCache, useDisplayQuery } from "@aomi-labs/react";
 import type {
   AomiAccountConnection,
   AomiConnectionKind,
@@ -181,11 +188,24 @@ export function ConnectionsSettings({ active }: { active: boolean }) {
   if (official)
     bots.sort((a, b) => Number(b === official) - Number(a === official));
   const { refetch } = query;
-  // Start is confirmed in another tab. Refresh the list once alerts catch up.
+  const cache = useAomiDisplayCache();
+  const previous = useRef(alerts);
   const missing = !!alerts?.connected && !!alerts.connection_key && !official;
+  const loaded = !!query.data;
   useEffect(() => {
-    if (missing && !query.isPending) void refetch();
-  }, [missing, query.isPending, refetch]);
+    const before = previous.current;
+    previous.current = alerts;
+    // Both Start in another tab and Off can change effective wallet modes.
+    const changed =
+      before &&
+      alerts &&
+      (before.connected !== alerts.connected || before.level !== alerts.level);
+    if (changed && cache)
+      void cache.client.invalidateQueries({
+        queryKey: cache.key("account-wallets"),
+      });
+    if (loaded && (missing || changed)) void refetch();
+  }, [alerts, cache, loaded, missing, refetch]);
 
   if (query.isPending)
     return <LoadingRows label="Loading connections" rows={4} />;
@@ -357,7 +377,8 @@ export function ConnectionsSettings({ active }: { active: boolean }) {
         {connect}
       </div>,
     );
-  const telegramGroup = bots.length ? (
+  const showTelegram = botRows.length || alerts?.connected;
+  const telegramGroup = showTelegram ? (
     <div key="telegram" data-connection="telegram">
       <ExpandableRow
         label="Telegram bots"
@@ -366,7 +387,7 @@ export function ConnectionsSettings({ active }: { active: boolean }) {
         title="Telegram"
         description={[
           telegramUser,
-          plural(bots.length, "bot"),
+          bots.length ? plural(bots.length, "bot") : null,
           telegramInstant
             ? `Instant on ${plural(telegramInstant, "wallet")}`
             : null,
@@ -375,28 +396,30 @@ export function ConnectionsSettings({ active }: { active: boolean }) {
           .filter(Boolean)
           .join(" · ")}
         trailing={
-          <ActionsMenu
-            label="Actions for Telegram"
-            disabled={pending !== null}
-            busy={pending === "telegram"}
-            items={[
-              {
-                label: "Manage",
-                icon: SlidersHorizontalIcon,
-                onSelect: () => setTelegramSheet(true),
-              },
-              ...(bots.some((row) => row.removable)
-                ? [
-                    {
-                      label: "Disconnect Telegram",
-                      icon: LinkBreakIcon,
-                      danger: true,
-                      onSelect: () => void disconnectTelegram(),
-                    },
-                  ]
-                : []),
-            ]}
-          />
+          (bots.length > 0 || alerts?.connected) && (
+            <ActionsMenu
+              label="Actions for Telegram"
+              disabled={pending !== null}
+              busy={pending === "telegram"}
+              items={[
+                {
+                  label: "Manage",
+                  icon: SlidersHorizontalIcon,
+                  onSelect: () => setTelegramSheet(true),
+                },
+                ...(bots.some((row) => row.removable)
+                  ? [
+                      {
+                        label: "Disconnect Telegram",
+                        icon: LinkBreakIcon,
+                        danger: true,
+                        onSelect: () => void disconnectTelegram(),
+                      },
+                    ]
+                  : []),
+              ]}
+            />
+          )
         }
       >
         {botRows}
@@ -509,20 +532,22 @@ function TelegramSheet({
       />
       <div className={sheetBody}>
         {alerts}
-        <section className="aomi-section-body">
-          <SectionHeader title="Bots" />
-          <ListGroup>
-            {bots.map((row) => (
-              <ChoiceRow
-                key={row.key}
-                leading={botMark}
-                title={connectionTitle(row)}
-                description={description(row)}
-                onClick={() => onBot(row)}
-              />
-            ))}
-          </ListGroup>
-        </section>
+        {bots.length > 0 && (
+          <section className="aomi-section-body">
+            <SectionHeader title="Bots" />
+            <ListGroup>
+              {bots.map((row) => (
+                <ChoiceRow
+                  key={row.key}
+                  leading={botMark}
+                  title={connectionTitle(row)}
+                  description={description(row)}
+                  onClick={() => onBot(row)}
+                />
+              ))}
+            </ListGroup>
+          </section>
+        )}
         {onDisconnect ? (
           <ListGroup>
             <ActionRow

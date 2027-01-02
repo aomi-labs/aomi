@@ -119,6 +119,7 @@ export function ConnectionAskModes({
                   agentWallet ? (
                     <AskModeSelect
                       wallet={agentWallet.name}
+                      telegram={kind === "telegram"}
                       client={title}
                       askMode={askModeOf(key)}
                       portal={kind === "portal"}

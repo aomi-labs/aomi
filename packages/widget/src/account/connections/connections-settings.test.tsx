@@ -126,10 +126,12 @@ const agentWallets = [
   ]),
 ];
 
+let listConnections: () => Response;
 let alerts: Record<string, unknown> | undefined;
 let calls: { method: string; path: string; body: unknown }[] = [];
 beforeEach(() => {
   calls = [];
+  listConnections = () => Response.json({ connections });
   alerts = undefined;
   vi.stubGlobal(
     "fetch",
@@ -146,14 +148,13 @@ beforeEach(() => {
           alerts = { ...alerts, ...JSON.parse(String(init.body)) };
         return Response.json(alerts);
       }
+      if (path === "/v1/account/connections") return listConnections();
       return Response.json(
-        path === "/v1/account/connections"
-          ? { connections }
-          : path === "/v1/account/agent-wallets"
-            ? { pause_all: false, wallets: agentWallets }
-            : path === "/v1/account/wallets"
-              ? { wallets: [] }
-              : {},
+        path === "/v1/account/agent-wallets"
+          ? { pause_all: false, wallets: agentWallets }
+          : path === "/v1/account/wallets"
+            ? { wallets: [] }
+            : {},
       );
     }),
   );
@@ -301,14 +302,14 @@ describe("Connections tab", () => {
     ).toBeInTheDocument();
     // A wallet the bot has no row on: the server says Ask in the bot.
     const trading = within(sheet).getByRole("button", {
-      name: "Trading: Ask in Hoodit",
+      name: "Trading: Ask in Telegram",
     });
     fireEvent.click(trading);
     expect(
-      screen.getByRole("button", { name: /^Ask in Hoodit/ }),
+      screen.getByRole("button", { name: /^Ask in Telegram/ }),
     ).toHaveAttribute("aria-pressed", "true");
     await act(async () =>
-      fireEvent.click(screen.getByRole("button", { name: /^Ask(?! in)/ })),
+      fireEvent.click(screen.getByRole("button", { name: /^Ask in Aomi/ })),
     );
     expect(writes().at(-1)).toEqual({
       method: "PUT",
@@ -421,6 +422,65 @@ describe("Connections tab", () => {
     reachable: true,
     level: "all",
   };
+
+  it("offers the official bot even before a first Telegram connection", async () => {
+    listConnections = () =>
+      Response.json({
+        connections: connections.filter((row) => row.kind !== "telegram"),
+      });
+    alerts = { ...official, connected: false, connection_key: "telegram:99" };
+    await renderTab();
+    expect(
+      within(rowOf("telegram")).getByRole("link", { name: "Connect" }),
+    ).toBeVisible();
+    expect(screen.queryByLabelText("Actions for Telegram")).toBeNull();
+  });
+
+  it("does not retry an unavailable connections list in a loop", async () => {
+    listConnections = () => new Response(null, { status: 503 });
+    alerts = { ...official, connection_key: "telegram:99" };
+    render(<ConnectionsSettings active />, { wrapper: AccountOverviewFixture });
+    await screen.findByText("Couldn’t load your connections.");
+    expect(
+      calls.filter((c) => c.path === "/v1/account/connections"),
+    ).toHaveLength(1);
+  });
+
+  it("merges a Telegram edit with choices confirmed in another tab", async () => {
+    const sheet = await openTelegram("Markets");
+    const trading = await sheet.findByRole("button", {
+      name: "Trading: Ask in Telegram",
+    });
+    listConnections = () =>
+      Response.json({
+        connections: connections.map((row) =>
+          row.key === "telegram:78"
+            ? {
+                ...row,
+                wallets: [
+                  ...row.wallets,
+                  {
+                    id: "g-hoodit",
+                    name: "Hoodit",
+                    ask_mode: "ask_aomi",
+                    archived: false,
+                  },
+                ],
+              }
+            : row,
+        ),
+      });
+    fireEvent.click(trading);
+    await act(async () =>
+      fireEvent.click(screen.getByRole("button", { name: /^Ask in Aomi/ })),
+    );
+    expect(writes().at(-1)?.body).toEqual({
+      wallets: [
+        { id: "g-hoodit", ask_mode: "ask_aomi" },
+        { id: "g-trading", ask_mode: "ask_aomi" },
+      ],
+    });
+  });
 
   it("offers Aomi first without counting it or identifying a bot by handle", async () => {
     alerts = {
