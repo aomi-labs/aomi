@@ -42,13 +42,11 @@
     "GET /v1/pipeline",
     "GET /v1/pipeline/core",
     "GET /v1/pipeline/evm",
-    "GET /v1/pipeline/evm/account",
     "GET /v1/pipeline/evm/build",
     "GET /v1/pipeline/evm/commit",
     "GET /v1/pipeline/evm/commits/{commitId}",
     "GET /v1/pipeline/evm/context",
     "GET /v1/pipeline/evm/contract",
-    "GET /v1/pipeline/evm/encode-call",
     "GET /v1/pipeline/evm/simulate",
     "GET /v1/pipeline/evm/stage",
     "GET /v1/pipeline/evm/token-holdings",
@@ -91,7 +89,6 @@
     "POST /v1/mcp",
     "POST /v1/mcp/{publisher}/{name}",
     "POST /v1/payment/webhooks/stripe",
-    "POST /v1/pipeline/evm/account",
     "POST /v1/pipeline/evm/build",
     "POST /v1/pipeline/evm/commit",
     "POST /v1/pipeline/evm/commits/{commitId}/manual",
@@ -99,7 +96,6 @@
     "POST /v1/pipeline/evm/commits/{commitId}/wallet-attempts/{attemptId}/report",
     "POST /v1/pipeline/evm/context",
     "POST /v1/pipeline/evm/contract",
-    "POST /v1/pipeline/evm/encode-call",
     "POST /v1/pipeline/evm/simulate",
     "POST /v1/pipeline/evm/stage",
     "POST /v1/pipeline/evm/token-holdings",
@@ -2674,65 +2670,6 @@
         ]
       }
     },
-    "/v1/pipeline/evm/account": {
-      "get": {
-        "operationId": "describeEvmAccount",
-        "responses": {
-          "200": {
-            "$ref": "#/components/responses/PipelineOperation"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      },
-      "post": {
-        "operationId": "readEvmAccount",
-        "description": "Read an EVM account's native balance and nonce, optionally with recent transaction history.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PipelineEvmAccountRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Operation result envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": ["result"],
-                  "properties": {
-                    "result": {
-                      "$ref": "#/components/schemas/PipelineEvmAccountResult"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["aomi:execute"]
-          }
-        ]
-      }
-    },
     "/v1/pipeline/evm/contract": {
       "get": {
         "operationId": "describeEvmContract",
@@ -2887,65 +2824,6 @@
                   "properties": {
                     "result": {
                       "$ref": "#/components/schemas/PipelineEvmContextResult"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "security": [
-          {
-            "aomiOAuth": ["aomi:execute"]
-          }
-        ]
-      }
-    },
-    "/v1/pipeline/evm/encode-call": {
-      "get": {
-        "operationId": "describeEvmEncodeCall",
-        "responses": {
-          "200": {
-            "$ref": "#/components/responses/PipelineOperation"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      },
-      "post": {
-        "operationId": "simulateEvmCall",
-        "description": "Encode calldata from a function signature and simulate the contract call in one step. Simulation only — nothing is signed or broadcast.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PipelineEvmEncodeCallRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Operation result envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": ["result"],
-                  "properties": {
-                    "result": {
-                      "$ref": "#/components/schemas/PipelineEvmEncodeCallResult"
                     }
                   }
                 }
@@ -3208,7 +3086,6 @@
     "/v1/run": {
       "post": {
         "operationId": "run",
-        "summary": "Run TypeScript",
         "description": "Public. A tool that writes when it is called needs a signed-in caller with aomi:execute; reading, staging and simulating do not. A server-side project bearer needs a sender and Idempotency-Key. It can only read and retrieve its own Builds. A signed-in run needs Idempotency-Key and its Builds belong to the account; an anonymous run is rate-limited per caller and its Builds open only with the returned cap. An anonymous retry with the same Idempotency-Key replays the run only with its cap (Authorization: Bearer cap_…, or `cap` in the body); a key reused for a different request is 409 idempotency_conflict.",
         "parameters": [
           {
@@ -3281,6 +3158,12 @@
                     "type": "string",
                     "description": "An EVM address or Solana public key for simulation only. Omit for the account wallet or an anonymous simulation account."
                   },
+                  "cluster": {
+                    "type": "string",
+                    "enum": ["solana:mainnet", "solana:devnet"],
+                    "default": "solana:mainnet",
+                    "description": "The Solana cluster the run's Solana wallet is on. Use solana:devnet to simulate against devnet."
+                  },
                   "intent": {
                     "type": "string",
                     "maxLength": 500,
@@ -3290,12 +3173,6 @@
                     "type": "string",
                     "maxLength": 128,
                     "description": "Signed-in runs only: optional session id (ses_… or thread id) from a prior aomi_chat or aomi_commit so related runs and chats share one thread."
-                  },
-                  "cluster": {
-                    "type": "string",
-                    "enum": ["solana:mainnet", "solana:devnet"],
-                    "default": "solana:mainnet",
-                    "description": "The Solana cluster the run's Solana wallet is on. Use solana:devnet to simulate against devnet."
                   }
                 }
               }
@@ -3316,7 +3193,8 @@
           "default": {
             "$ref": "#/components/responses/ToolError"
           }
-        }
+        },
+        "summary": "Run TypeScript"
       }
     },
     "/v1/builds/{id}": {
@@ -4854,6 +4732,7 @@
     },
     "/v1/account/wallets": {
       "get": {
+        "summary": "List account wallets",
         "operationId": "listAccountWallets",
         "description": "The account's wallets in a fixed order: agent wallets (most recently used first, archived ones left out), browser wallets, embedded wallets.",
         "responses": {
@@ -4887,7 +4766,6 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "List account wallets",
         "security": [
           {
             "aomiOAuth": ["aomi:read"]
@@ -5949,13 +5827,13 @@
         }
       },
       "IdempotencyKey": {
-        "name": "Idempotency-Key",
         "in": "header",
+        "name": "Idempotency-Key",
         "required": true,
         "schema": {
-          "type": "string",
+          "maxLength": 160,
           "minLength": 1,
-          "maxLength": 160
+          "type": "string"
         }
       },
       "PipelineOperation": {
@@ -6033,14 +5911,14 @@
     },
     "responses": {
       "Error": {
-        "description": "Stable public error",
         "content": {
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/ErrorEnvelope"
             }
           }
-        }
+        },
+        "description": "Stable public error"
       },
       "PipelineDirectory": {
         "description": "Filesystem-like capability directory",
@@ -8797,79 +8675,11 @@
         }
       },
       "ErrorEnvelope": {
-        "type": "object",
-        "required": ["error"],
         "properties": {
           "error": {}
-        }
-      },
-      "PipelineEvmAccountRequest": {
-        "type": "object",
-        "required": ["address", "chain_id"],
-        "properties": {
-          "address": {
-            "type": "string",
-            "description": "0x-prefixed EVM address to query."
-          },
-          "chain_id": {
-            "type": "integer",
-            "minimum": 1,
-            "description": "EVM chain ID (e.g. 1, 137, 42161)."
-          },
-          "include_tx_history": {
-            "type": "boolean",
-            "default": false,
-            "description": "Also return recent transactions; the heaviest part of the call."
-          },
-          "history_limit": {
-            "type": ["integer", "null"],
-            "description": "Max transactions when include_tx_history is true (default 100)."
-          },
-          "history_offset": {
-            "type": ["integer", "null"],
-            "description": "Transaction-history pagination offset."
-          }
-        }
-      },
-      "PipelineEvmAccountResult": {
-        "type": "object",
-        "required": [
-          "address",
-          "balance_wei",
-          "balance_native",
-          "native_currency",
-          "nonce"
-        ],
-        "properties": {
-          "address": {
-            "type": "string"
-          },
-          "balance_wei": {
-            "type": "string"
-          },
-          "balance_native": {
-            "type": "string"
-          },
-          "native_currency": {
-            "type": "string"
-          },
-          "nonce": {
-            "type": "integer"
-          },
-          "history_count": {
-            "type": "integer"
-          },
-          "transactions": {
-            "type": "array",
-            "items": {
-              "type": "object"
-            }
-          },
-          "execution": {
-            "type": "object",
-            "description": "Present when policy routes the connected owner through an ERC-4337 executor account."
-          }
-        }
+        },
+        "required": ["error"],
+        "type": "object"
       },
       "PipelineEvmContractRequest": {
         "type": "object",
@@ -9166,44 +8976,6 @@
             }
           }
         }
-      },
-      "PipelineEvmEncodeCallRequest": {
-        "type": "object",
-        "required": ["function_signature", "arguments", "to"],
-        "properties": {
-          "function_signature": {
-            "type": "string",
-            "description": "Solidity function signature, e.g. `balanceOf(address)`."
-          },
-          "arguments": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "ABI arguments as strings; encode nested tuples/arrays as JSON strings."
-          },
-          "to": {
-            "type": "string",
-            "description": "Target contract address or ENS name."
-          },
-          "value": {
-            "type": ["string", "null"],
-            "description": "Native value in wei for payable simulations. Defaults to 0."
-          },
-          "from": {
-            "type": ["string", "null"],
-            "description": "Sender for the simulation. Defaults to the connected wallet's execution account; pass explicitly to dry-run as an arbitrary address."
-          },
-          "chain_id": {
-            "type": ["integer", "null"],
-            "minimum": 1,
-            "description": "Chain override; defaults to the connected wallet's chain."
-          }
-        }
-      },
-      "PipelineEvmEncodeCallResult": {
-        "type": "string",
-        "description": "Human-readable simulation report: the decoded return value or a state-change preview."
       },
       "PipelineSvmAccountRequest": {
         "type": "object",
@@ -11336,6 +11108,9 @@
               "owner": {
                 "type": "string"
               },
+              "account": {
+                "type": "string"
+              },
               "usage": {
                 "type": "string"
               },
@@ -11348,9 +11123,6 @@
               "label": {
                 "type": "string",
                 "description": "The text the chip shows (never wraps; clients cut it with an ellipsis)."
-              },
-              "account": {
-                "type": "string"
               }
             }
           },

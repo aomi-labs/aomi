@@ -25,6 +25,8 @@ const READS = new Set([
   "portfolio_read",
   "search_tokens",
   "price_history",
+  "evm.read",
+  "evm.account",
   "evm_call",
   "evm_get_contract",
   "evm_get_account_info",
