@@ -9,6 +9,7 @@ import {
   CONTINUE_REQUEST,
   SignInOffer,
   SignInSlot,
+  SolanaWalletAsked,
   useOnboarding,
 } from "./onboarding";
 import { useRuntimeAccount } from "./runtime-account";
@@ -120,6 +121,7 @@ export function GuidedNext({ block }: { block: GuidedBlock }) {
   const reply = useMessage((s) => s.metadata?.custom?.aomiResponseMessageKey);
   const thread = runtime?.currentThreadId;
   const send = useReplySend();
+  const walletAsked = useContext(SolanaWalletAsked);
   if (!send || !block.result) return null;
   const { action } = block.result;
   const { label, request } = readFor(action, block);
@@ -156,7 +158,7 @@ export function GuidedNext({ block }: { block: GuidedBlock }) {
       </InSignInSlot>
     );
   }
-  if (!guest && account?.kind !== "user") return null;
+  if (walletAsked || (!guest && account?.kind !== "user")) return null;
   return (
     <AomiButton
       variant="primary"
