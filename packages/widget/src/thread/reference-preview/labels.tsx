@@ -1,5 +1,7 @@
 import { useTraceAttribution } from "@/thread/trace-attribution";
 import {
+  Children,
+  isValidElement,
   type ReactNode,
   useEffect,
   useMemo,
@@ -197,22 +199,48 @@ export function FactLabel({
   );
 }
 
+const textOf = (node: ReactNode): string =>
+  Children.toArray(node)
+    .map((child) =>
+      isValidElement<{ children?: ReactNode }>(child)
+        ? textOf(child.props.children)
+        : String(child),
+    )
+    .join("");
+
+/** Whether a link's text is a figure, alone or with the token's own symbol.
+ * Any other text only claims a name, so the verified name replaces it. */
+function isFigure(text: string, symbol = "") {
+  const rest = text
+    .trim()
+    .replace(/^[~≈<>≤≥+−-]*\s*[$€£]?\d[\d,.]*\s*(?:%|[KMBT]\b)?\s*/i, "");
+  return (
+    rest !== text.trim() &&
+    ["", "apy", "apr", symbol.toLowerCase()].includes(rest.toLowerCase())
+  );
+}
+
 export function RegistryLabel({
   chain,
   address,
   symbol = "",
   href,
   fallback,
+  written,
 }: {
   chain?: string;
   address?: string;
   symbol?: string;
   href?: string;
   fallback?: ReactNode;
+  /** The link as the reply wrote it, kept when its text is a figure. */
+  written?: { text: string; link: ReactNode };
 }) {
   const deployment = chain && address ? { chain, address } : undefined;
   const { match: row, loading } = useRegistryLookup(symbol, deployment);
   if (!row && fallback) return <>{fallback}</>;
+  if (written && isFigure(written.text, row?.symbol))
+    return <>{written.link}</>;
   const name =
     row?.symbol ||
     symbol ||
@@ -385,13 +413,20 @@ export function ReplyLink(props: ComponentPropsWithoutRef<"a">) {
       f?.entity === "token:" + chain + "/" + address &&
       f.chip?.kind === "token",
   );
-  if (fact) return <FactLabel fact={fact} href={href} />;
+  const text = textOf(props.children);
+  if (fact)
+    return isFigure(text, fact.chip?.label) ? (
+      link
+    ) : (
+      <FactLabel fact={fact} href={href} />
+    );
   return (
     <RegistryLabel
       chain={chain}
       address={address}
       href={href}
       fallback={kind === "token" ? undefined : link}
+      written={{ text, link }}
     />
   );
 }

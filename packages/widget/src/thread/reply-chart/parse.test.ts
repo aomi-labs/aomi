@@ -59,6 +59,17 @@ const kind = <K extends Chart["kind"]>(chart: Chart | null, k: K) => {
 };
 
 describe("bar charts", () => {
+  it("takes a label with a middle dot", () => {
+    const chart = kind(
+      parse("chart bar apy", "Aave · Base | 3.71", "Compound · Base | 3.03"),
+      "bar",
+    );
+    expect(chart.rows.map((row) => row.id)).toEqual([
+      "Aave · Base",
+      "Compound · Base",
+    ]);
+  });
+
   const RATES = [
     "package:aomi/morpho | out:r1/morpho",
     "My target | 4",

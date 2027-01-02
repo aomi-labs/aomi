@@ -565,6 +565,28 @@ describe("reference previews", () => {
     fireEvent.pointerLeave(card);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
+  it("keeps a figure written as a token's link, never a name beside it", async () => {
+    const href = "https://basescan.org/token/" + address;
+    const shown = async (text: string) => {
+      const { container, unmount } = render(
+        <Fixture
+          result={result}
+          display={{ references: { "out:t1/out": token("USDC", base, "1") } }}
+          text={`[${text}](${href})`}
+        />,
+      );
+      await waitFor(() =>
+        expect(container.querySelector("a")).toHaveAttribute("href", href),
+      );
+      const label = container.querySelector("a")!.textContent;
+      unmount();
+      return label;
+    };
+    for (const figure of ["2.9829%", "**3.03%** APY", "$1.2M", "250 USDC"])
+      expect(await shown(figure)).toContain(figure.replaceAll("*", ""));
+    for (const name of ["FAKE", "250 FAKE", "1FAKE", address])
+      expect(await shown(name)).toBe("USDC");
+  });
   it("never combines endpoints from separate quotes", async () => {
     render(
       <Fixture
