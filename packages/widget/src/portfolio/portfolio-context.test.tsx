@@ -305,10 +305,9 @@ describe("portfolio reads across wallet changes", () => {
       ]);
       const shared = tokenGroups([held!, exchange.rows[0]!])[0]!;
       await act(() => ctx.ask(shared));
-      expect(requests[5]!.tags).toMatchObject([
-        { kind: "token" },
-        { kind: "package", id: "aomi/hyperliquid" },
-      ]);
+      // The exchange's share adds no tag the person did not pick.
+      expect(requests[5]!.text).toBeUndefined();
+      expect(requests[5]!.tags).toMatchObject([{ kind: "token" }]);
     } finally {
       stop();
     }
