@@ -547,6 +547,9 @@ A guest's `select` question gets
 A later choice replaces the dock’s Help request. A typed answer replaces
 the agent’s Help option and preserves any ordinary choice as context.
 The marker grants no permissions. The service owns the guest allowance. There is no page-count gate.
+When the allowance can’t cover the next step, before a turn or during one, the page
+says so and offers “Sign in”, which sends nothing. It promises no credits, because an
+account the guest already has may have none left.
 
 The guest composer (`composer/guest-questions.tsx`) is one pill with an arrow and
 no placeholder, except where a pending question has its own. A click or Tab into
