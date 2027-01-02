@@ -14,6 +14,7 @@ import { CookieConsent, CookieLine } from "@/components/analytics/analytics";
 import { TopNotice } from "@/components/shell/top-notice";
 import { usePortalOnboarding } from "./use-onboarding";
 import {
+  AgentGuide,
   DEFAULT_SIDEBAR_PRODUCTS,
   getBackendUrl,
   HeaderControls,
@@ -360,6 +361,10 @@ export function PortalAomiFrame() {
     () => setSearch({ library: undefined }),
     [setSearch],
   );
+  const closeGuide = useCallback(
+    () => setSearch({ connect: undefined }),
+    [setSearch],
+  );
   // In-chat controls (the composer's safety menu) deep-link into Settings.
   useSettingsOpenRequest(openSettings);
   if (
@@ -525,6 +530,9 @@ export function PortalAomiFrame() {
             Onboarding has its own line. */}
           {!guided && <CookieConsent />}
           <SvmWalletBindingGate />
+          {/* `?connect=open`: where the Edge sends a browser that opens the
+            MCP address. The same guide for everyone, signed in or not. */}
+          <AgentGuide open={params.has("connect")} onClose={closeGuide} />
           {/* Inside the frame so they see the Aomi runtime (the settings
             account tab needs the live thread id); portalled to <body> so one
             backdrop still covers the sidebar and chat as one surface. */}

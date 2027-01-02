@@ -146,7 +146,10 @@ React chat widget and for first-party host composition.
   chat), `/chat/<thread>`, `/portfolio` and `/workflows/<tab>/<id>`, where the
   tab is `saved`, `schedules` or `runs` and the id opens that item's sheet. An
   unknown tab is a 404. `?settings=<tab>` and `?library=open` lay Settings and
-  the Library over any page. `/?thread=<id>` and `/?page=portfolio` redirect.
+  the Library over any page. `?connect=open` opens “Use Aomi in your agent”
+  there for everyone, signed in or not; closing it drops the key. It is where
+  the Edge sends a browser that opens the MCP address, and it sends no
+  `onAgentSetup` events. `/?thread=<id>` and `/?page=portfolio` redirect.
   Going somewhere adds a history entry. A change the app makes itself, such as
   the first message naming its chat, replaces the current one. Unsaved forms
   are not in the URL.

@@ -34,7 +34,7 @@ import { projects } from "./projects";
 import { opening } from "./opening";
 import { portalError } from "./errors";
 import { answerHome, answerStart, markPage, markSession } from "./start";
-import { callScopes, describeToolAuth, isRunCall, mcpBadRequest, passesWithoutToken, readMcpCall, spends, type McpCall } from "./mcp";
+import { callScopes, describeToolAuth, guideForBrowser, isRunCall, mcpBadRequest, passesWithoutToken, readMcpCall, spends, type McpCall } from "./mcp";
 import { admitRun, runRateLimited } from "../kernel/run-limit";
 import {
   AGENT_API_HEADERS,
@@ -503,11 +503,12 @@ export async function handlePortalRequest(request: Request, ctx: PortalContext):
       pathname.startsWith("/.well-known/oauth-protected-resource/")
     )
       return oauthDiscovery(request, ctx);
+    const guide = guideForBrowser(request, ctx.resources.portalOrigin);
     if (pathname === "/")
-      return served(ROUTES.filter((row) => row.on === "mcp"), request, ctx, ctx.resources.mcp);
+      return guide ?? served(ROUTES.filter((row) => row.on === "mcp"), request, ctx, ctx.resources.mcp);
     const agentResource = `https://${ctx.env.AGENT_MCP_HOST}${pathname}`;
     if (agentMcpName(ctx.resources, agentResource))
-      return served(ROUTES.filter((row) => row.on === "agentMcp"), request, ctx, agentResource);
+      return guide ?? served(ROUTES.filter((row) => row.on === "agentMcp"), request, ctx, agentResource);
     return new Response(null, { status: 404 });
   }
   if (ctx.env.AGENT_MCP_HOST && (pathname === "/v1/mcp" || pathname.startsWith("/v1/mcp/")))
