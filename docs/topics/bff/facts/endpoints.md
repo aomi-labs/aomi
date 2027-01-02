@@ -22,7 +22,9 @@ internal bearer; the Edge strips public credentials before proxying.
 `GET /api/thread/catalog` requires an account and thread and returns
 account-specific package cards. `GET /api/agents/resolve` uses the explicit
 `Aomi-Agent-Key` header and returns one canonical agent card. Public discovery
-uses `/api/public/catalog/{models,packages}`.
+uses `/api/public/catalog/{models,packages}`. That read is anonymous and tries
+the next backend when one is unreachable, answers a tunnel failure status or
+takes longer than 10 seconds.
 
 The public MCP resources are the one Aomi MCP at `/v1/mcp` and a hosted
 agent's MCP at `/<publisher>/<name>` on the MCP host (`/v1/mcp/<publisher>/<name>`
