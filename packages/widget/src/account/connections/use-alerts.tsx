@@ -1,18 +1,25 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   AomiApiError,
   type AomiNotificationChannel,
+  type AomiAccountConnection,
   type AomiAlertLevel,
   type AomiAlerts,
 } from "@aomi-labs/client";
 import { useAomiDisplayCache, useDisplayQuery } from "@aomi-labs/react";
-import { alertsQuery } from "@/account/account-queries";
+import { aomiButton } from "@/ui/aomi/button";
 import { useShellTransport } from "@/account/transport";
 import { useApprovalAuthority } from "@/commit/approval-authority";
 
 const parameters = ["notifications"] as const;
+
+function refreshChannels(cache: ReturnType<typeof useAomiDisplayCache>) {
+  return cache?.client.invalidateQueries({
+    queryKey: cache.key("connections", parameters),
+  });
+}
 
 function useNotificationAccess() {
   const { aomi, embedded } = useShellTransport();
@@ -54,34 +61,29 @@ export function useNotificationChannels() {
  * where there is nothing to offer: no official bot, a server without alerts,
  * or a widget on someone else's site.
  */
-export function useAlerts() {
+export function useAlerts(bots?: AomiAccountConnection[]) {
   const { aomi, enabled: own } = useNotificationAccess();
   const cache = useAomiDisplayCache();
-  const refreshChannels = useCallback(
-    () =>
-      cache?.client.invalidateQueries({
-        queryKey: cache.key("connections", parameters),
-      }),
-    [cache],
-  );
   // Telegram is in another tab, so what happened there has to be asked for.
   const [away, setAway] = useState(false);
   const { data, refetch } = useDisplayQuery({
-    ...alertsQuery(aomi),
+    resource: "connections",
+    parameters: ["alerts"],
+    fetcher: (signal) => aomi.account.alerts.get({ signal }),
     enabled: own,
   });
   const connected = data?.connected && data.reachable;
   useEffect(() => {
     if (!own || !away) return;
     if (connected) {
-      void refreshChannels();
+      void refreshChannels(cache);
       return;
     }
     const timer = setInterval(() => {
       if (!document.hidden) void refetch();
     }, 3_000);
     return () => clearInterval(timer);
-  }, [connected, refetch, own, away, refreshChannels]);
+  }, [connected, refetch, own, away, cache]);
   const [save, setSave] = useState<"idle" | "saving" | "failed">("idle");
   const url = telegramUrl(data?.bot_username);
   const alerts = own && data?.available ? data : undefined;
@@ -97,11 +99,18 @@ export function useAlerts() {
           onClick: () => setAway(true),
         }
       : undefined;
+  const start = alerts && !alerts.connected && link;
+  const connect = bots && start && (
+    <a {...start} className={aomiButton({ size: "sm" })}>
+      Connect
+    </a>
+  );
   return {
     alerts,
+    official: bots?.find((bot) => bot.key === alerts?.connection_key),
     link,
-    preview:
-      alerts && link && !alerts.connected ? approvesWhere(alerts) : undefined,
+    connect,
+    preview: start && alerts ? approvesWhere(alerts) : undefined,
     lost,
     active: enabled && alerts.reachable,
     busy: save === "saving",
@@ -111,7 +120,7 @@ export function useAlerts() {
       setSave("saving");
       try {
         await aomi.account.alerts.setLevel(level);
-        await Promise.all([refetch(), refreshChannels()]);
+        await Promise.all([refetch(), refreshChannels(cache)]);
         setSave("idle");
       } catch {
         setSave("failed");

@@ -524,16 +524,7 @@ const schedules = renamed(
   "/v1/account/schedules",
   "/api/account/scheduled-intents",
 );
-const notifications = renamed(
-  "agentRest",
-  "/v1/account/notifications",
-  "/api/account/notifications",
-);
-const alerts = renamed(
-  "agentRest",
-  "/v1/account/alerts",
-  "/api/account/alerts",
-);
+const preferences = renamed("agentRest", "/v1/account/", "/api/account/");
 // The backend sees no OAuth scope on these, so the edge's check is the only one.
 const workflowRead = { ...settings, oauthScope: "aomi:read" } as const;
 const workflowAct = { ...settings, oauthScope: "aomi:act" } as const;
@@ -700,11 +691,7 @@ export const ROUTES: readonly Route[] = [
   schedules(/^\/v1\/account\/schedules\/[^/]+\/pause$/, {
     POST: workflowAct,
   }),
-  notifications(/^\/v1\/account\/notifications$/, {
-    GET: PORTAL_SESSION,
-    PATCH: PORTAL_SESSION,
-  }),
-  alerts(/^\/v1\/account\/alerts$/, {
+  preferences(/^\/v1\/account\/(?:notifications|alerts)$/, {
     GET: PORTAL_SESSION,
     PATCH: PORTAL_SESSION,
   }),

@@ -43,7 +43,8 @@ import { connectionsQuery } from "@/account/account-queries";
 import { ExpandableRow } from "@/account/account-management/expandable-row";
 import { withAgent } from "@/account/account-management/labels";
 import { NotificationLink } from "../notifications";
-import { useOfficialBot } from "./alerts-row";
+import { AlertsRow } from "./alerts-row";
+import { useAlerts } from "./use-alerts";
 import { ConnectAppSheet } from "./connect-app-sheet";
 import { ConnectionMark } from "./connection-mark";
 import { ago, formatDate, plural } from "@/lib/format";
@@ -190,8 +191,8 @@ export function ConnectionsSettings({
   const rows = query.data?.connections ?? [];
   const bots = rows.filter((row) => row.kind === "telegram");
 
-  const { alerts, official, connect, lost, preview, defaults } =
-    useOfficialBot(bots);
+  const bot = useAlerts(bots);
+  const { alerts, official, connect, lost, preview } = bot;
   if (official)
     bots.sort((a, b) => Number(b === official) - Number(a === official));
   const { refetch } = query;
@@ -319,7 +320,7 @@ export function ConnectionsSettings({
           }}
         />
       )}
-      {key === alerts?.connection_key && defaults}
+      {key === alerts?.connection_key && <AlertsRow {...bot} />}
     </>
   );
   const badge = <StatusPill tone="accent">Official</StatusPill>;

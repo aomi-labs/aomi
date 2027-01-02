@@ -20,7 +20,7 @@ import { ReviewLoading } from "./run-details";
 import { usePassed } from "@/commit/use-expiry";
 import { noTokensMoved, Settlement, walletAsked } from "@/commit/settlement";
 import { Statement } from "./dialog";
-import { runResult, sentence } from "./model";
+import { awaitsDecision, runResult, sentence } from "./model";
 
 export type ReviewExpiry = "expired" | "check_wallet" | undefined;
 type Requests = NonNullable<WorkflowRun["transactions"]>;
@@ -73,9 +73,6 @@ export function reviewState(
     ? "ready"
     : "syncing";
 }
-
-const awaitsDecision = ({ state }: { state: string }) =>
-  state === "needs_signature" || state === "awaiting_approval";
 
 // Older runs have no schedule dismissal endpoint. Reject only the displayed
 // commit version, without mounting a panel that can prompt for a signature.

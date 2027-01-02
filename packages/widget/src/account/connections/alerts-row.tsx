@@ -1,6 +1,6 @@
 "use client";
 
-import type { AomiAccountConnection, AomiAlertLevel } from "@aomi-labs/client";
+import type { AomiAlertLevel } from "@aomi-labs/client";
 import { aomiButton } from "@/ui/aomi/button";
 import { Fact } from "@/ui/aomi/fact";
 import { ListGroup, ListRow } from "@/ui/aomi/list-group";
@@ -18,15 +18,10 @@ const LEVELS: { id: AomiAlertLevel; label: string; detail: string }[] = [
   { id: "off", label: "Off", detail: "Stop default bot alerts" },
 ];
 
-export function useOfficialBot(bots: AomiAccountConnection[]) {
-  const { alerts, link, preview, lost, busy, error, setLevel } = useAlerts();
-  const official = bots.find((bot) => bot.key === alerts?.connection_key);
-  const connect = !alerts?.connected && link && (
-    <a {...link} className={aomiButton({ size: "sm" })}>
-      Connect
-    </a>
-  );
-  const defaults = alerts && (alerts.connected || connect) && (
+export function AlertsRow(bot: ReturnType<typeof useAlerts>) {
+  const { alerts, link, connect, preview, lost, busy, error, setLevel } = bot;
+  if (!alerts || (!alerts.connected && !connect)) return null;
+  return (
     <div className="flex flex-col gap-2">
       {error && <Notice>{error}</Notice>}
       <ListGroup>
@@ -70,7 +65,6 @@ export function useOfficialBot(bots: AomiAccountConnection[]) {
       {preview && <p className="type-meta text-aomi-muted">{preview}</p>}
     </div>
   );
-  return { alerts, official, connect, lost, preview, defaults };
 }
 
 /** Review schedule's line for where its alerts go. */

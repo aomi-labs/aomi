@@ -18,7 +18,7 @@ import {
   SheetFootnote,
 } from "@/wallet/picker/sheet-parts";
 import { aiApp, mcpAddress } from "./ai-apps";
-import { useOfficialBot } from "./alerts-row";
+import { useAlerts } from "./use-alerts";
 import { StatusPill } from "@/ui/aomi/status-pill";
 import { ConnectionMark } from "./connection-mark";
 import { CopyButton } from "@/ui/aomi/copy-button";
@@ -91,7 +91,7 @@ export function ConnectAppSheet({
   bots?: AomiAccountConnection[];
 }) {
   const [app, setAgent] = useState<Agent | null>(null);
-  const { alerts, official, connect, preview } = useOfficialBot(bots);
+  const { alerts, official, connect, preview } = useAlerts(bots);
   const showOfficial = connect || alerts?.connected;
   const others = showOfficial ? bots.filter((bot) => bot !== official) : bots;
   const back = (

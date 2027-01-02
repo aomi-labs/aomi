@@ -2233,6 +2233,7 @@ it("puts the run to sign above the workflow's schedule and recent runs", async (
   ).toBeTruthy();
 });
 
+const { schedules, runs: workflowRuns } = aomi.workflows;
 const unix = (minutes: number) => Math.floor(Date.now() / 1000) + minutes * 60;
 const guard = {
   ...job,
@@ -2278,10 +2279,10 @@ function showRuns({
       ...request,
     },
   };
-  aomi.workflows.runs.get.mockImplementation(async (id: string) =>
+  workflowRuns.get.mockImplementation(async (id: string) =>
     id === receipt.thread_id ? receipt : null,
   );
-  aomi.workflows.schedules.runs.mockResolvedValue([receipt]);
+  schedules.runs.mockResolvedValue([receipt]);
   const schedule = {
     ...guard,
     last_checked_at: unix(-1),
@@ -2328,14 +2329,11 @@ it("says an expired request still holds and swaps it for one at a new price", as
       previous: { ...old.request.reading, summary: old.summary },
     },
   };
-  aomi.workflows.schedules.renew.mockResolvedValue({ id: next.thread_id });
-  aomi.workflows.runs.get.mockResolvedValue(next);
+  schedules.renew.mockResolvedValue({ id: next.thread_id });
+  workflowRuns.get.mockResolvedValue(next);
   fireEvent.click(screen.getByText("Get a new price"));
   expect(await screen.findByText(/^New price/)).toBeVisible();
-  expect(aomi.workflows.schedules.renew).toHaveBeenCalledWith(
-    "job",
-    old.thread_id,
-  );
+  expect(schedules.renew).toHaveBeenCalledWith("job", old.thread_id);
   const cells = (name: RegExp) =>
     within(screen.getByRole("row", { name }))
       .getAllByRole("cell")
@@ -2366,38 +2364,25 @@ it("puts Get a new price in Approve's place once the price expires on screen", a
 it("refreshes without reopening a receipt closed during renewal", async () => {
   await openRequest();
   const result = Promise.withResolvers<{ id: string }>();
-  aomi.workflows.schedules.renew.mockReturnValueOnce(result.promise);
+  schedules.renew.mockReturnValueOnce(result.promise);
   fireEvent.click(await screen.findByText("Get a new price"));
   fireEvent.click(screen.getByText(/^Tasks/));
-  aomi.workflows.schedules.list.mockClear();
+  schedules.list.mockClear();
   await act(async () => result.resolve({ id: "replacement" }));
-  expect(aomi.workflows.schedules.list).toHaveBeenCalled();
+  expect(schedules.list).toHaveBeenCalled();
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-it.each([
-  ["failed", /may still be true/],
-  ["rejected", /You rejected/],
-] as const)(
-  "does not claim a condition still holds without a reading after %s",
-  async (status, fallback) => {
-    await openRequest({
-      status,
-      task: { last_reading_at: null },
-      request: { next_request_at: null },
-    });
-    expect(await screen.findByText(fallback)).toBeVisible();
-    expect(screen.queryByText(/^Still true:/)).toBeNull();
-  },
-);
-
-it("explains a renewal refused by the server", async () => {
-  await openRequest();
-  aomi.workflows.schedules.renew.mockRejectedValue(
+it("explains a refused renewal and still lets the owner reject", async () => {
+  const old = await openRequest();
+  schedules.renew.mockRejectedValueOnce(
     new AomiApiError(409, "request_live", ""),
   );
   fireEvent.click(await screen.findByText("Get a new price"));
   expect(await screen.findByRole("alert")).toHaveTextContent(/Try again/);
+  schedules.dismiss.mockResolvedValue({ id: old.thread_id });
+  fireEvent.click(screen.getByText("Reject"));
+  expect(schedules.dismiss).toHaveBeenCalledWith(old.job_id, old.thread_id);
 });
 
 it.each([
@@ -2422,12 +2407,11 @@ it.each([
       screen.getByText(/pause the schedule and then resume/),
     ).toBeVisible();
     expect(screen.getByText("Wallet review")).toBeVisible();
-    expect(screen.queryByText(/nothing was sent/i)).toBeNull();
-    expect(screen.queryByText("Get a new price")).toBeNull();
-    aomi.workflows.schedules.runs.mockResolvedValue([]);
+    expect(screen.queryByText(/nothing was sent|Get a new price/i)).toBeNull();
+    schedules.runs.mockResolvedValue([]);
     fireEvent.click(screen.getByText("View schedule"));
     expect(await screen.findByText("Pause")).toBeVisible();
-    expect(aomi.workflows.schedules.renew).not.toHaveBeenCalled();
+    expect(schedules.renew).not.toHaveBeenCalled();
   },
 );
 
@@ -2440,71 +2424,47 @@ it.each([
     const old = await openRequest();
     const button = await screen.findByText(label);
     const next = { ...old, thread_id: "child-2", started_at: unix(-1) };
-    aomi.workflows.schedules.list.mockResolvedValue([
-      { ...guard, last_run: next },
-    ]);
-    const send = aomi.workflows.schedules[action];
+    schedules.list.mockResolvedValue([{ ...guard, last_run: next }]);
+    const send = schedules[action];
     send.mockRejectedValueOnce(new AomiApiError(409, "nothing_to_renew", ""));
     fireEvent.click(button);
-    expect(
-      await screen.findByText("A newer request replaced this"),
-    ).toBeVisible();
+    const replacement = await screen.findByText(
+      "A newer request replaced this",
+    );
     expect(send.mock.calls).toEqual([["job", old.thread_id]]);
-    expect(screen.queryByText("Reject")).toBeNull();
-    expect(screen.queryByText("Get a new price")).toBeNull();
-  },
-);
-
-it("rejects an expired request", async () => {
-  await openRequest();
-  aomi.workflows.schedules.dismiss.mockResolvedValue({ id: "child" });
-  fireEvent.click(await screen.findByText("Reject"));
-  await waitFor(() =>
-    expect(aomi.workflows.schedules.dismiss).toHaveBeenCalledWith(
-      "job",
-      "child",
-    ),
-  );
-});
-
-it.each([
-  [false, "34% from liquidation", /Before: SOL 66.10/],
-  [true, "4.2%", /Check the position/],
-] as const)(
-  "only uses the post-confirmation reading (matched %s)",
-  async (matched, observed, advice) => {
-    await openRequest({
-      status: "confirmed",
-      request: {
-        can_renew: false,
-        next_request_at: null,
-        after: { at: 1, observed, matched },
-      },
-    });
-    expect(await screen.findByText(advice)).toBeVisible();
-    expect(
-      screen.getByText(
-        matched ? /^Confirmed, but still true:/ : observed + ".",
+    expect(screen.queryByText(/^(Reject|Get a new price)$/)).toBeNull();
+    fireEvent.click(replacement);
+    await waitFor(() =>
+      expect(workflowRuns.get).toHaveBeenCalledWith(
+        next.thread_id,
+        expect.anything(),
       ),
-    ).toBeVisible();
-    expect(screen.queryByText("Get a new price")).toBeNull();
+    );
   },
 );
 
+const cleared = { at: 1, observed: "11.5%", matched: false };
 it.each([
   ["rejected", { next_request_at: null }, /won’t ask again/, true],
-  ["failed", {}, /^Aomi asks again at /, true],
+  ["failed", {}, /Aomi asks again at /, true],
+  ["expired", { after: cleared }, /No longer needed.*11.5%/, false],
+  ["confirmed", { after: cleared }, /11.5%.*Before: SOL 66.10/, false],
   [
-    "expired",
-    { after: { at: 1, observed: "11.5%", matched: false } },
-    /No longer needed.*11.5%/,
+    "confirmed",
+    { after: { ...cleared, matched: true } },
+    /Confirmed, but still true:.*Check the position/,
     false,
   ],
 ] as const)(
-  "offers renewal only while still needed after %s",
+  "shows the latest evidence after %s",
   async (status, request, advice, renewable) => {
-    await openRequest({ status, request });
-    expect(await screen.findByText(advice)).toBeVisible();
+    await openRequest({
+      status,
+      request: { ...request, can_renew: status !== "confirmed" },
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("dialog")).toHaveTextContent(advice),
+    );
     expect(!!screen.queryByText("Get a new price")).toBe(renewable);
   },
 );
@@ -2524,52 +2484,32 @@ it("keeps a newly reported unknown outcome out of renewal", async () => {
   expect(screen.queryByText("Get a new price")).toBeNull();
 });
 
-it("never puts a new check time on an old reading", async () => {
+it.each([
+  ["expired", "The price expired."],
+  ["rejected", "You rejected this."],
+  ["failed", "This may still be true."],
+])("never claims stale evidence after %s", async (status, title) => {
   const at = unix(-20);
+  const unreadable = status === "expired";
   await openRequest({
-    task: {
-      last_reading_at: at,
-      last_checked_at: unix(0),
-      unreadable_since: unix(-19),
-      last_error: "rpc timeout",
-    },
+    status,
+    task: unreadable
+      ? {
+          last_reading_at: at,
+          last_checked_at: unix(0),
+          unreadable_since: unix(-19),
+          last_error: "rpc timeout",
+        }
+      : { last_reading_at: null },
   });
-  expect(await screen.findByText("The price expired.")).toBeVisible();
+  await screen.findByText(title);
   expect(screen.queryByText(/Still true/)).toBeNull();
-  expect(
-    within(screen.getByText(/^Last reading/)).getByTitle(fullTime(at)),
-  ).toBeVisible();
-  expect(screen.getByText(/^Couldn’t read this since/)).toBeVisible();
-});
-
-it("sends an old request to the one that replaced it", async () => {
-  await openRequest({
-    request: { can_renew: false, next_request_at: null },
-    task: {
-      last_run: {
-        ...run,
-        thread_id: "child-2",
-        status: "needs_signature",
-        started_at: unix(0),
-        request: { updates: 3 },
-      },
-    },
-  });
-  fireEvent.click(await screen.findByText("A newer request replaced this"));
-  await waitFor(() =>
-    expect(aomi.workflows.runs.get).toHaveBeenCalledWith(
-      "child-2",
-      expect.anything(),
-    ),
-  );
-});
-
-it("counts updates in the run list and in the schedule", async () => {
-  showRuns({});
-  expect(await screen.findByText(/updated 2 times/)).toBeVisible();
-  fireEvent.click(screen.getByText("Scheduled"));
-  await openRun();
-  expect(await screen.findByText(/updated 2 times/)).toBeVisible();
+  if (unreadable) {
+    expect(
+      within(screen.getByText(/^Last reading/)).getByTitle(fullTime(at)),
+    ).toBeVisible();
+    expect(screen.getByText(/^Couldn’t read this since/)).toBeVisible();
+  }
 });
 
 it.each([
@@ -2582,7 +2522,9 @@ it.each([
       ...(!renews && { last_reading_at: undefined }),
     },
   });
-  fireEvent.click(await screen.findByText("Scheduled"));
+  await screen.findByText(/updated 2 times/);
+  fireEvent.click(screen.getByText("Scheduled"));
   await openRun();
-  expect(await screen.findByText(words)).toBeVisible();
+  await screen.findByText(words);
+  expect(await screen.findByText(/updated 2 times/)).toBeVisible();
 });

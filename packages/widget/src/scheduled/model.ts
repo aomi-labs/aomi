@@ -59,6 +59,9 @@ export function matchesWalletAddress(address: string, value: string) {
   );
 }
 
+export const awaitsDecision = ({ state }: { state: string }) =>
+  state === "needs_signature" || state === "awaiting_approval";
+
 /** The run stops here until the person acts. */
 export const needsYou = (run: AnyRun) =>
   !run.test && (runNeedsDecision(run) || run.status === "review");

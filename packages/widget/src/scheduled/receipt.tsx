@@ -19,6 +19,7 @@ import { CaretDownIcon, ChatCircleIcon, PlayIcon } from "@/icons/ui-icons";
 import { ReviewLoading, RunDetails } from "./run-details";
 import { State } from "./ledger";
 import {
+  awaitsDecision,
   cadence,
   fullTime,
   retryOf,
@@ -81,9 +82,7 @@ export function Report({
 
 /** When the first of a run's requests expires. */
 function useReviewExpiry(run: Pick<Partial<WorkflowRun>, "transactions">) {
-  const requests = (run.transactions ?? []).filter(
-    (tx) => tx.state === "needs_signature" || tx.state === "awaiting_approval",
-  );
+  const requests = (run.transactions ?? []).filter(awaitsDecision);
   const expiry = useExpiry(
     requests.length
       ? Math.min(...requests.map((tx) => tx.expires_at))
@@ -302,10 +301,7 @@ export function Receipt({
   const [expiry, setExpiry] = useState<ReviewExpiry>();
   const definition = workflow(run);
   const title = run ? runTitle(run.name, run.workflow_run, definition) : name;
-  const renewal = useRenewal(run, {
-    renewed: (id) => renewed(id, title),
-    reload,
-  });
+  const renewal = useRenewal(run, (id) => renewed(id, title), reload);
   const related = run?.workflow_id
     ? runs.filter((r) => r.workflow_id === run.workflow_id && !r.test)
     : [];
