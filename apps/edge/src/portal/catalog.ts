@@ -1,13 +1,15 @@
 import { sha256Hex } from "../kernel/crypto";
 import type { EdgeEnv } from "../env";
 import { rankedPool } from "../kernel/pool";
-import type { FetchLike } from "../kernel/proxy";
+import { proxy, target, type FetchLike } from "../kernel/proxy";
 
 export type PublicCatalogKind = "models" | "packages";
 const PATHS: Record<PublicCatalogKind, string> = {
   models: "/api/thread/models",
   packages: "/api/catalog/packages",
 };
+/** Per origin, body included: a hung one gives way to the next. */
+const ORIGIN_TIMEOUT_MS = 10_000;
 const PACKAGE_FIELDS = [
   "id",
   "display_name",
@@ -86,10 +88,9 @@ export function isPublicCatalogKind(kind: string): kind is PublicCatalogKind {
 export async function publicCatalog(
   request: Request,
   kind: PublicCatalogKind,
-  backendOrigin: string,
+  origins: readonly string[],
   fetchImpl: FetchLike,
 ): Promise<Response> {
-  const upstreamUrl = new URL(PATHS[kind], backendOrigin);
   // Never copy account, agent key, session, or auth query fields.
   const upstreamHeaders = new Headers({ accept: "application/json" });
   // The backend's thread extractors require a transport id even for reads.
@@ -98,16 +99,21 @@ export async function publicCatalog(
   if (kind === "models")
     upstreamHeaders.set("x-thread-id", `public-catalog-${crypto.randomUUID()}`);
   let upstream: Response;
+  let value: unknown;
   try {
-    upstream = await fetchImpl(
-      // workerd supports only "follow" and "manual"; a redirecting backend is unavailable.
-      new Request(upstreamUrl, {
-        method: "GET",
-        headers: upstreamHeaders,
-        redirect: "manual",
-      }),
-      { cache: "no-store" },
+    // A fresh GET, so nothing of the caller's request reaches an origin.
+    upstream = await proxy(
+      new Request(request.url, { headers: upstreamHeaders }),
+      origins.map((origin) => target(origin, PATHS[kind])),
+      {
+        fetchImpl: (attempt, init) =>
+          fetchImpl(attempt, {
+            ...init,
+            signal: AbortSignal.timeout(ORIGIN_TIMEOUT_MS),
+          }),
+      },
     );
+    if (upstream.ok) value = await upstream.json();
   } catch {
     return Response.json(
       { error: "catalog_unavailable" },
@@ -124,9 +130,7 @@ export async function publicCatalog(
       { error: "catalog_unavailable" },
       { status: upstream.status, headers: { "cache-control": "no-store" } },
     );
-  const body = JSON.stringify(
-    projectPublicCatalog(kind, await upstream.json()),
-  );
+  const body = JSON.stringify(projectPublicCatalog(kind, value));
   const etag = `"${await sha256Hex(body)}"`;
   const headers = {
     "content-type": "application/json",
@@ -154,9 +158,9 @@ export async function servePublicCatalog(
     (request.method !== "GET" && request.method !== "HEAD")
   )
     return Response.json({ error: "not_found" }, { status: 404 });
-  const [origin] = rankedPool(request, env);
-  return origin
-    ? publicCatalog(request, kind, origin, fetchImpl)
+  const origins = rankedPool(request, env);
+  return origins.length
+    ? publicCatalog(request, kind, origins, fetchImpl)
     : Response.json({ error: "catalog_unavailable" }, { status: 502 });
 }
 
