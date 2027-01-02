@@ -87,7 +87,6 @@
     "typecheck": "tsc --project tsconfig.typecheck.json"
   },
   "devDependencies": {
-    "fast-check": "^4.8.0",
     "better-auth": "1.7.1",
     "@better-auth/oauth-provider": "1.7.1",
     "@better-auth/core": "1.7.1",

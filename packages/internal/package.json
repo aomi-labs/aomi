@@ -23,7 +23,6 @@
     "@aomi-labs/deploy": "workspace:*"
   },
   "devDependencies": {
-    "@aomi-labs/client": "workspace:*",
-    "fast-check": "^4.8.0"
+    "@aomi-labs/client": "workspace:*"
   }
 }
