@@ -482,9 +482,12 @@ export function ConsentSheet({
           <Notice onRetry={retry}>Couldn’t verify the app.</Notice>
         )}
         {instant.length > 0 && (
-          <Notice tone="warning">
-            {name} can trade from {instant.join(", ")} without asking you.
-          </Notice>
+          // Many wallets must not push Allow and Deny off a short screen.
+          <div className="max-h-[25vh] overflow-y-auto">
+            <Notice tone="warning">
+              {name} can trade from {instant.join(", ")} without asking you.
+            </Notice>
+          </div>
         )}
         {error ? <Notice>{error}</Notice> : null}
       </div>

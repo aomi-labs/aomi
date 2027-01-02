@@ -79,39 +79,50 @@ export function ConsentWalletApprovals({
     () => knownAskModes(wallets ?? [], connectionKey),
     [wallets, connectionKey],
   );
+  // A wallet paused meanwhile can't be changed here, so its pick is dropped.
+  const picks = useMemo(
+    () =>
+      Object.fromEntries(
+        rows.flatMap(({ id, paused }) =>
+          picked[id] && !paused ? [[id, picked[id]]] : [],
+        ),
+      ),
+    [picked, rows],
+  );
   const changes = useMemo(
     () =>
       askOnly
         ? []
-        : rows.flatMap(({ id, name, paused }) => {
-            const ask_mode = picked[id];
-            return ask_mode && !paused && ask_mode !== (known[id] ?? "ask_aomi")
+        : rows.flatMap(({ id, name }) => {
+            const ask_mode = picks[id];
+            return ask_mode && ask_mode !== (known[id] ?? "ask_aomi")
               ? [{ id, name, ask_mode }]
               : [];
           }),
-    [askOnly, known, picked, rows],
+    [askOnly, known, picks, rows],
   );
   // A linked key has no row here, but may trade without asking its owner. An
   // app not connected yet is unlisted, so its saved modes are on the keys.
   const unlisted = useMemo(() => {
-    const agentIds = new Set(
-      wallets?.filter((wallet) => !wallet.delegation).map(({ id }) => id),
-    );
-    const keys = (wallets ?? []).flatMap((wallet) => {
-      const ask_mode = known[wallet.id];
-      return wallet.delegation && wallet.archived_at === null && ask_mode
-        ? [{ id: wallet.id, name: wallet.name, ask_mode }]
-        : [];
+    const byId = new Map(wallets?.map((wallet) => [wallet.id, wallet]));
+    const keys = (wallets ?? []).flatMap(({ id, name, delegation }) => {
+      const ask_mode = known[id];
+      return delegation && ask_mode ? [{ id, name, ask_mode }] : [];
     });
     const saved = (connection?.wallets ?? []).filter(
-      ({ id }) => !agentIds.has(id) && !keys.some((key) => key.id === id),
+      ({ id, archived }) =>
+        !archived &&
+        !keys.some((key) => key.id === id) &&
+        (byId.get(id)?.delegation || !byId.has(id)),
     );
-    return [...keys, ...saved].map(({ name, ask_mode }) => ({
-      name,
-      ask_mode,
-      paused: false,
-    }));
-  }, [connection, known, wallets]);
+    return [...keys, ...saved]
+      .filter(({ id }) => !byId.get(id)?.archived_at)
+      .map(({ id, name, ask_mode }) => ({
+        name,
+        ask_mode,
+        paused: Boolean(byId.get(id)?.paused || pauseAll),
+      }));
+  }, [connection, known, pauseAll, wallets]);
   const modes = useMemo(
     () =>
       loaded
@@ -119,14 +130,14 @@ export function ConsentWalletApprovals({
             ...rows.map(({ id, name, paused }) => ({
               name,
               paused: Boolean(paused),
-              ask_mode: picked[id] ?? known[id] ?? "ask_aomi",
+              ask_mode: picks[id] ?? known[id] ?? "ask_aomi",
             })),
             ...unlisted,
           ].map((mode) =>
             askOnly ? { ...mode, ask_mode: "ask_aomi" as const } : mode,
           )
         : undefined,
-    [askOnly, known, loaded, picked, rows, unlisted],
+    [askOnly, known, loaded, picks, rows, unlisted],
   );
   useEffect(
     () => onChange({ ready: loaded || failed, update: null, changes, modes }),
@@ -157,7 +168,7 @@ export function ConsentWalletApprovals({
         <WalletView
           rows={rows}
           client={name}
-          askModes={{ ...known, ...picked }}
+          askModes={{ ...known, ...picks }}
           askOnly={askOnly}
           title={null}
           pausedAskMode
