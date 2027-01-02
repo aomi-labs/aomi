@@ -1,17 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useDisplayQuery } from "@aomi-labs/react";
-import { CoinsIcon, UserCheckIcon, WalletIcon } from "@aomi-labs/widget/icons";
+import {
+  ArrowsLeftRightIcon,
+  ChatCircleIcon,
+  CheckIcon,
+  CoinsIcon,
+  EyeIcon,
+} from "@aomi-labs/widget/icons";
 import { useSearchParams } from "@/lib/navigation";
 import {
   AomiButton,
   AomiSheet,
+  ConsentWalletApprovals,
   ConsentWallets,
-  ConnectionMark,
   FootnoteLink,
   Notice,
   SheetFootnote,
   SheetHeader,
-  SkeletonRow,
   SheetFooter,
   sheetBody,
   signOutAndDisconnect,
@@ -109,70 +113,69 @@ export function OAuthConsentClient() {
   );
 }
 
-/** Optional inspection only. A normal grant never rewrites wallet rules. */
-function WalletApprovals({
-  client,
-  connectionKey,
-  name,
-}: {
-  client: ReturnType<typeof createPortalAomi>;
-  connectionKey: string;
-  name: string;
-}) {
-  const [open, setOpen] = useState(false);
-  const { data, isError, refetch } = useDisplayQuery({
-    resource: "account-wallets",
-    parameters: ["agent"],
-    enabled: open,
-    staleTime: 0,
-    fetcher: (signal) => client.account.wallets.agentWallets({ signal }),
-  });
-  const wallets = data?.wallets.filter((wallet) => wallet.archived_at === null);
-  return (
-    <div className="type-meta rounded-control bg-aomi-surface-2 mt-2 w-full px-3">
-      <Disclosure
-        title="Agent wallet approvals"
-        className="justify-between py-2 font-medium"
-        onOpenChange={setOpen}
-      >
-        <p className="text-aomi-muted pb-1">
-          Privy manages the keys for Aomi agent wallets.
-        </p>
-        {isError ? (
-          <Notice onRetry={() => void refetch()} className="mb-3">
-            Couldn’t load approvals.
-          </Notice>
-        ) : !wallets ? (
-          <SkeletonRow className="px-0" />
-        ) : !wallets.length ? (
-          <p>No active agent wallets.</p>
-        ) : (
-          <ul className="pb-2">
-            {wallets.map((wallet) => {
-              const mode = wallet.connections.find(
-                (entry) => entry.key === connectionKey,
-              )?.ask_mode;
-              const label =
-                mode === "instant"
-                  ? "Instant"
-                  : mode === "ask_client"
-                    ? `Ask in ${name}`
-                    : "Ask";
-              return (
-                <li key={wallet.id} className="flex justify-between gap-2 py-1">
-                  <bdi className="break-all">{wallet.name}</bdi>
-                  <span className="text-right">
-                    {label}
-                    {(data?.pause_all || wallet.paused) && " (paused)"}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Disclosure>
-    </div>
-  );
+/** Scopes the page says in its own short lines or under Details. */
+const SUMMARIZED = [...LADDER, "offline_access"];
+
+/**
+ * What the request allows, in the few lines everyone reads. Anything beyond
+ * the ladder is listed in full: only wording moves to Details, never a power.
+ */
+function consentRows(scopes: readonly string[], approvals: string) {
+  const rung = Math.max(...scopes.map((scope) => LADDER.indexOf(scope)));
+  const signs = rung === 2;
+  return [
+    ...(rung >= 0
+      ? [{ Icon: EyeIcon, text: "Read your chats and wallets" }]
+      : []),
+    ...(rung >= 1
+      ? [
+          {
+            Icon: ChatCircleIcon,
+            text: "Chat with Aomi and manage agent wallets",
+          },
+          {
+            Icon: ArrowsLeftRightIcon,
+            text: signs
+              ? `Prepare trades. ${approvals}`
+              : "Prepare trades. It can’t sign them.",
+          },
+          {
+            Icon: CoinsIcon,
+            text: "Spend up to $20 a day on fees. Trades can be larger.",
+          },
+        ]
+      : []),
+    ...scopeLines(scopes.filter((scope) => !SUMMARIZED.includes(scope))).map(
+      (text) => ({ Icon: CheckIcon, text }),
+    ),
+  ];
+}
+
+/** The same access in full, for whoever opens Details. */
+function consentDetails(scopes: readonly string[], noWallet: boolean) {
+  const rung = Math.max(...scopes.map((scope) => LADDER.indexOf(scope)));
+  return [
+    ...(rung >= 0
+      ? ["Reads your chats, transaction plans, wallets and rules."]
+      : []),
+    ...(rung >= 1
+      ? [
+          "Creates, renames and archives agent wallets. Rule changes need your approval.",
+          "Fees come from your Aomi credits. The cap resets at midnight UTC.",
+        ]
+      : []),
+    ...(rung === 2
+      ? [
+          "Aomi signs and sends trades within your wallet rules. Privy manages agent wallet keys.",
+        ]
+      : []),
+    ...(noWallet && rung >= 0
+      ? ["No wallet needed. Add one later in Settings\u00a0→\u00a0Wallets."]
+      : []),
+    scopes.includes("offline_access")
+      ? "Stays connected until you disconnect it in Settings\u00a0→\u00a0Connections."
+      : "Disconnect it any time in Settings\u00a0→\u00a0Connections.",
+  ];
 }
 
 type Outcome =
@@ -181,10 +184,13 @@ type Outcome =
 
 export function ConsentSheet({
   name,
+  marks,
   destination,
   verification,
   retry,
-}: Omit<ReturnType<typeof useOAuthClient>, "purpose">) {
+}: Omit<ReturnType<typeof useOAuthClient>, "purpose" | "marks"> & {
+  marks?: ReturnType<typeof useOAuthClient>["marks"];
+}) {
   const params = useSearchParams();
   const kit = useAomiWalletKit();
   const oauthQuery = params.toString();
@@ -240,7 +246,8 @@ export function ConsentSheet({
     setPending(true);
     performance.mark?.(accept ? "aomi:oauth-allow" : "aomi:oauth-deny");
     let note: string | undefined;
-    if (accept && constrained) {
+    // A normal grant leaves wallet rules alone unless the user changed some here.
+    if (accept && (constrained || askModes.changes.length > 0)) {
       const expires = Number(params.get("exp"));
       if (expires && expires * 1000 <= Date.now()) {
         setOutcome({ kind: "restart", title: "This link expired" });
@@ -327,45 +334,47 @@ export function ConsentSheet({
     );
   }
 
-  const lines = scopeLines(scopes);
-  const access = lines.filter((line) => line !== BUDGET && line !== SIGN);
+  const signs = scopes.includes("aomi:execute");
+  const { modes } = askModes;
+  const approvals =
+    askOnly ||
+    (!agent && modes?.every(({ ask_mode }) => ask_mode === "ask_aomi"))
+      ? "You approve each one."
+      : agent || modes
+        ? "Approvals are shown below."
+        : askModes.ready
+          ? "Your saved approvals apply."
+          : "";
+  const instant = (modes ?? [])
+    .filter(({ ask_mode, paused }) => ask_mode === "instant" && !paused)
+    .map((wallet) => wallet.name);
+  // Allow waits until the page can say who approves trades.
+  const waiting = (constrained || signs) && !askModes.ready;
   return (
     <AomiSheet
       backdrop={false}
       className="max-sm:mt-8 max-sm:max-h-[calc(100%-2rem)]"
     >
       <SheetHeader
-        mark={
-          // Only brand recognized return origins, never a caller-controlled name.
-          destination && (
-            <ConnectionMark
-              kind="ai"
-              size={36}
-              name={
-                ["https://chatgpt.com", "https://claude.ai"].includes(
-                  destination,
-                )
-                  ? destination
-                  : ""
-              }
-            />
-          )
+        marks={marks}
+        title={
+          <span className="break-words">{`Allow ${name === "Your app" ? "this app" : name}?`}</span>
         }
-        title={<span className="break-words">{`Allow ${name}?`}</span>}
         description={
           destination ? (
             <>
-              Return to <bdi className="break-all">{destination}</bdi>
+              Returns to{" "}
+              <bdi className="break-all">
+                {destination.replace(/^https:\/\//, "")}
+              </bdi>
             </>
-          ) : (
-            "Review access to your Aomi account."
-          )
+          ) : undefined
         }
         onClose={() => void decide(false)}
       />
-      <div className="type-meta min-h-0 overflow-y-auto px-5">
-        <div className="flex flex-wrap items-center justify-between gap-1 pb-3">
-          <span className="leading-5">
+      <div className="type-row flex min-h-0 flex-col overflow-y-auto overscroll-contain px-5 font-normal">
+        <div className="type-meta flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-1 pb-4">
+          <span>
             Signed in as{" "}
             <bdi className="font-medium break-all">
               {accountDisplayName(kit.accountUser)}
@@ -395,72 +404,35 @@ export function ConsentSheet({
             Switch account
           </FootnoteLink>
         </div>
-        {(access.length > 0 || agent) && (
-          <section className="border-aomi-border border-t py-3">
-            <h3 className="type-control mb-1 flex items-center gap-2 font-semibold">
-              <UserCheckIcon aria-hidden size={18} />
-              Account access
-            </h3>
-            {agent && (
-              <p>
-                {name} will use {agent} with your Aomi account.
-              </p>
-            )}
-            <ul className="space-y-1">
-              {access.map((line) => (
-                <li className="break-words" key={line}>
-                  {line}
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-        {lines.includes(BUDGET) && (
-          <section className="border-aomi-border border-t py-3">
-            <h3 className="type-control mb-1 flex items-center gap-2 font-semibold">
-              <CoinsIcon aria-hidden size={18} />
-              Aomi credits
-            </h3>
-            <p>{BUDGET}</p>
-            <p className="mt-1 font-medium">
-              The $20 cap is for fees. Trades can be larger.
-            </p>
-          </section>
-        )}
-        {lines.includes(SIGN) && (
-          <section className="border-aomi-border border-t py-3">
-            <h3 className="type-control mb-1 flex items-center gap-2 font-semibold">
-              <WalletIcon aria-hidden size={18} />
-              Trade approvals
-            </h3>
-            <p>{SIGN}</p>
-            {!constrained && (
-              <>
-                <p className="mt-1">Your wallet settings still apply.</p>
-                <ul className="mt-1">
-                  <li>
-                    <strong>Ask</strong> · You approve each trade (default).
-                  </li>
-                  <li>
-                    <strong>Ask in {name}</strong> · {name} can approve its own
-                    trades.
-                  </li>
-                  <li>
-                    <strong>Instant</strong> · Trades go through without
-                    approval.
-                  </li>
-                </ul>
-                <WalletApprovals
-                  client={client}
-                  connectionKey={connectionKey}
-                  name={name}
-                />
-              </>
-            )}
-          </section>
+        <ul
+          aria-label={`What ${name} can do`}
+          className="border-aomi-border flex flex-col gap-3 border-t py-4"
+        >
+          {consentRows(scopes, approvals).map(({ Icon, text }) => (
+            <li key={text} className="flex items-start gap-3">
+              <Icon
+                aria-hidden
+                size={18}
+                className="text-aomi-muted mt-px shrink-0"
+              />
+              <span className="min-w-0 break-words">
+                {/* A narrow screen breaks between sentences, not inside one. */}
+                {text.split(/(?<=\.) /).map((sentence) => (
+                  <span key={sentence} className="mr-1 inline-block">
+                    {sentence}
+                  </span>
+                ))}
+              </span>
+            </li>
+          ))}
+        </ul>
+        {agent && (
+          <p className="pb-4">
+            {name} will use {agent} with your Aomi account.
+          </p>
         )}
         {constrained ? (
-          <div className="w-full" inert={pending}>
+          <div className="w-full pb-4" inert={pending}>
             <ConsentWallets
               client={client}
               connectionKey={connectionKey}
@@ -470,27 +442,27 @@ export function ConsentSheet({
               onChange={askModes.onChange}
             />
           </div>
-        ) : (
-          kit.accountWallets?.length === 0 &&
-          lines.includes(READ) && (
-            <p className="pb-2">
-              <strong>No wallet needed</strong>. {name} can{" "}
-              {scopes.includes("aomi:act") || lines.includes(SIGN)
-                ? "read and plan"
-                : "read your account"}{" "}
-              now. Add a wallet later in Settings → Wallets.
-            </p>
-          )
-        )}
-        {scopes.includes("aomi:act") && !lines.includes(SIGN) && (
-          <p className="pb-2">This connection can’t sign trades.</p>
-        )}
-        <p className="text-aomi-muted pb-3">
-          {lines.includes(SIGN) && !constrained
-            ? "Change approvals or disconnect"
-            : "Disconnect"}{" "}
-          in Aomi Settings → Connections → {name} → ⋯ → Manage.
-        </p>
+        ) : signs && (verified || verification === "loading") ? (
+          <div className="w-full not-empty:pb-4" inert={pending}>
+            <ConsentWalletApprovals
+              client={client}
+              connectionKey={connectionKey}
+              name={name}
+              onChange={askModes.onChange}
+            />
+          </div>
+        ) : null}
+        <div className="border-aomi-border border-t">
+          <Disclosure title="Details" className="min-h-11 justify-between">
+            <ul className="type-meta text-aomi-muted flex flex-col gap-2 pb-4 text-pretty">
+              {consentDetails(scopes, kit.accountWallets?.length === 0).map(
+                (line) => (
+                  <li key={line}>{line}</li>
+                ),
+              )}
+            </ul>
+          </Disclosure>
+        </div>
       </div>
       <div className="flex shrink-0 flex-col gap-2 px-5 not-empty:pb-4">
         {verification === "expired" && (
@@ -500,6 +472,11 @@ export function ConsentSheet({
         )}
         {verification === "failed" && (
           <Notice onRetry={retry}>Couldn’t verify the app.</Notice>
+        )}
+        {instant.length > 0 && (
+          <Notice tone="warning">
+            {name} can trade from {instant.join(", ")} without asking you.
+          </Notice>
         )}
         {error ? <Notice>{error}</Notice> : null}
       </div>
@@ -511,6 +488,7 @@ export function ConsentSheet({
         ) : (
           <>
             <AomiButton
+              className="flex-1"
               disabled={pending || !clientId}
               onClick={() => void decide(false)}
             >
@@ -518,9 +496,7 @@ export function ConsentSheet({
             </AomiButton>
             <AomiButton
               variant="primary"
-              disabled={
-                pending || !verified || (constrained && !askModes.ready)
-              }
+              disabled={pending || !verified || waiting}
               onClick={() => void decide(true)}
             >
               Allow

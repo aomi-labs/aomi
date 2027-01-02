@@ -25,6 +25,13 @@ export type ConsentWalletsState = {
   update: AomiConnectionWalletsUpdate | null;
   /** The wallet ids `update` newly makes Instant. */
   instant?: string[];
+  /**
+   * In place of `update`: only the wallets the user moved off their saved
+   * mode. The save reads the rest again and keeps them as they are.
+   */
+  changes?: { id: string; name: string; ask_mode: AomiAskMode }[];
+  /** Who approves trades on each agent wallet now, picks included; unset when unread. */
+  modes?: { name: string; ask_mode: AomiAskMode; paused: boolean }[];
 };
 
 export type ConsentWalletsProps = {

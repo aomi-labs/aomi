@@ -124,6 +124,9 @@ export function AomiSheet({
   );
 }
 
+const markTile =
+  "bg-aomi-surface-2 rounded-control flex size-10 shrink-0 items-center justify-center";
+
 /**
  * A popup's title row: the subject's mark in one 40px tile (or a back arrow
  * on a later step), the title, a line under it, and the close button.
@@ -132,6 +135,7 @@ export function SheetHeader({
   title,
   description,
   mark,
+  marks,
   onBack,
   actions,
   onClose,
@@ -139,6 +143,8 @@ export function SheetHeader({
   title: ReactNode;
   description?: ReactNode;
   mark?: ReactNode;
+  /** Two subjects, such as Aomi and the app it connects to, above the title. */
+  marks?: readonly ReactNode[];
   onBack?: () => void;
   actions?: ReactNode;
   onClose: () => void;
@@ -156,9 +162,7 @@ export function SheetHeader({
           <CaretLeftIcon className="size-4" />
         </AomiButton>
       ) : mark ? (
-        <span className="bg-aomi-surface-2 rounded-control flex size-10 shrink-0 items-center justify-center">
-          {mark}
-        </span>
+        <span className={markTile}>{mark}</span>
       ) : null}
       <div
         className={cn(
@@ -166,6 +170,15 @@ export function SheetHeader({
           mark && !onBack && "flex min-h-10 flex-col justify-center",
         )}
       >
+        {marks?.length && !onBack ? (
+          <div aria-hidden className="mb-3 flex gap-2">
+            {marks.map((item, index) => (
+              <span key={index} className={markTile}>
+                {item}
+              </span>
+            ))}
+          </div>
+        ) : null}
         <Dialog.Title
           className="type-title line-clamp-2 leading-7 text-balance [overflow-wrap:anywhere]"
           onMouseEnter={({ currentTarget: el }) => {

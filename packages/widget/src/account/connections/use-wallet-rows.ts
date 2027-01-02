@@ -21,7 +21,7 @@ import type { WalletViewRow } from "./wallet-view";
  * server orders them), then each sign-in wallet with its EVM and SVM
  * addresses together.
  */
-function walletViewRows(
+export function walletViewRows(
   agents: readonly AomiAgentWallet[],
   entries: readonly AomiAccountWallet[],
 ): WalletViewRow[] {

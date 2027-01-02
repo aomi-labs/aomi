@@ -68,9 +68,18 @@ the credential read with bounded backoff. Logout cancels this recovery.
 
 Better Auth owns browser/device sessions. SIWE sign-in verifies an ERC-4361 message through the Better Auth SIWE package. Privy token sign-in goes through the Aomi provider package, which verifies the provider token server-side, creates or finds a Better Auth user, links the provider identity in the `aomi_*` graph, syncs attested provider wallets, and sets the Better Auth session cookie.
 
+The consent page says who asks, where the browser returns, which account is in
+use and what the grant allows; longer wording sits under Details, and scopes
+outside the `aomi:*` ladder are always listed in full. For execution access it
+reads the account's agent wallets and shows each one's approval mode. Allow
+waits up to ten seconds for that read, or for its failure. Allow saves only the
+modes the user changed, before the grant; the backend replaces the whole list,
+so the save reads the stored modes again and sends the rest back unchanged. A
+failed save grants nothing, and Deny writes nothing.
+
 Portal’s OAuth login and consent routes resolve the cookie through `GET /v1/account`
 before starting any wallet SDK. The sign-in sheet offers methods enabled by
-the Privy app, leads with Google when enabled, and loads Privy only on selection. This login disables automatic
+the Privy app as equal rows, Google first, and loads Privy only on selection. This login disables automatic
 Ethereum and Solana wallet creation. External wallets use the
 wallet picker on demand. A Google return carries a one-use nonce for a
 tab-local, expiring signed request. Privy validates its own OAuth state and the

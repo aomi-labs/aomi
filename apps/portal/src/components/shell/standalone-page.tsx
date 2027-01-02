@@ -87,6 +87,7 @@ function Gate({
   return (
     <AomiSheet backdrop={false}>
       <SheetHeader
+        marks={failed ? undefined : purpose.marks}
         title={
           failed
             ? "Couldn’t load your account"
