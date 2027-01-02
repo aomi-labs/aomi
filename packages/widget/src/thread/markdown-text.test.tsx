@@ -621,27 +621,41 @@ describe("reference previews", () => {
       "12 bps APR",
       "$1.2M",
       "$5M",
-      "1,250.5 USDC",
+      "1,250.5",
       "12 bps",
       "1.5x",
       "(2.98%)",
       "2.1% – 3.4%",
     ];
+    /** The figure stays and the verified name replaces the words. */
+    const claims = {
+      "250 USDC": "250 USDC",
+      "250 FAKE": "250 USDC",
+      "250 usdc": "250 USDC",
+      "250 APR": "250 USDC",
+      "250 APY": "250 USDC",
+      "$250 APR": "$250 USDC",
+      "2.98% FAKE market": "2.98% USDC",
+      "**2.98%** supply APY": "2.98% USDC",
+      "2.1% – 3.4% FAKE": "2.1% – 3.4% USDC",
+      "250 ![FAKE](https://example.com/x.png)": "USDC",
+    };
     const names = [
       "FAKE",
-      "250 FAKE",
+      "FAKE 250",
       "1FAKE",
-      "250 APR",
-      "250 APY",
-      "$250 APR",
+      "1inch",
+      "**1**inch",
       "0x",
+      "0x protocol",
       "5T",
       "10M",
       "5B",
       "5K",
-      "2.98% supply APY",
+      "5T tokens",
+      "250\u200bFAKE",
+      "250\u202e FAKE",
       "(2.98%",
-      "250 usdc",
       "`2.98%`",
       "![FAKE](https://example.com/x.png) 2.98%",
       address,
@@ -654,20 +668,27 @@ describe("reference previews", () => {
         expect(card).toContain("USDC");
       }
     });
+    it("puts the verified name after a figure that words follow", async () => {
+      for (const [text, want] of Object.entries(claims)) {
+        const { label, images } = await shown(text, { chip: vouched });
+        expect([text, label, images]).toEqual([text, want, 0]);
+      }
+    });
     it("replaces anything else with the verified name", async () => {
       for (const text of names) {
         const { label, images } = await shown(text, { chip: vouched });
         expect([text, label, images]).toEqual([text, "USDC", 0]);
       }
     });
-    it("keeps no symbol and no title beside an unverified token", async () => {
-      for (const chip of [{ vouched: false }, { ...vouched, lookalike: true }])
-        expect((await shown("250 USDC", { chip })).label).toBe("USDC");
-      const { label, card } = await shown("2.98%", {
-        chip: { vouched: false },
-      });
-      expect(label).toBe("2.98%");
-      expect(card).toContain("Unverified token");
+    it("says so in the card of an unverified token, and drops a title", async () => {
+      for (const [text, want] of [
+        ["2.98%", "2.98%"],
+        ["250 FAKE", "250 USDC"],
+      ] as const) {
+        const { label, card } = await shown(text, { chip: { vouched: false } });
+        expect(label).toBe(want);
+        expect(card).toContain("Unverified token");
+      }
       const titled = await shown("2.98%", { chip: vouched, title: ' "FAKE"' });
       expect(titled.title).toBe("");
     });
@@ -687,9 +708,10 @@ describe("reference previews", () => {
       const { label, card } = await seen("2.9829%");
       expect(label).toBe("2.9829%");
       expect(card).toContain("Compound USDC");
-      expect((await seen("10 cUSDCv3")).label).toBe("10 cUSDCv3");
-      for (const text of ["FAKE", "10 USDC"])
-        expect((await seen(text)).label).toBe("cUSDCv3");
+      const market = await seen("2.98% Compound market");
+      expect(market.label).toBe("2.98% cUSDCv3");
+      expect(market.card).toContain("Compound USDC");
+      expect((await seen("FAKE")).label).toBe("cUSDCv3");
     });
   });
   it("never combines endpoints from separate quotes", async () => {

@@ -82,11 +82,11 @@ function tokenLabel(
   Icon: Mark,
   card: ReactNode,
   href?: string,
-  figure?: ReactNode,
+  kept?: Kept,
 ) {
   return (
     <Preview card={card} link={!!href}>
-      {figure ??
+      {kept?.link ??
         (href ? (
           <a
             className="no-underline"
@@ -94,6 +94,7 @@ function tokenLabel(
             rel="noopener noreferrer"
             target="_blank"
           >
+            {kept?.figure}
             {marked(name, Icon)}
           </a>
         ) : (
@@ -126,18 +127,23 @@ const NUMBER = String.raw`\d+(?:,\d{3})*(?:\.\d+)?`;
 const AMOUNT = `[~≈<>≤≥+−-]?(?:[$€£]${NUMBER}[KMBT]?|(?!0+x)${NUMBER}(?: ?%| ?bps|x)?)`;
 const RANGE = `${AMOUNT}(?: ?[–-] ?${AMOUNT})?`;
 const FIGURE = new RegExp(
-  `^(?:${RANGE}|\\(${RANGE}\\))(?:(?<=%|bps) AP[YR]| (\\S+))?$`,
+  `^(${RANGE}|\\(${RANGE}\\))(?:(?<=%|bps) AP[YR]|\\s([^]*))?$`,
 );
 
-/** The written link when its text is only a figure. A rate may say APY or
- * APR, and any figure the symbol of a token the registry vouches for. Other
- * text could claim a name, so the verified name replaces it. `5T` and `0x`
- * could too: a scale needs a currency sign. */
-function figureOf(written: Written | undefined, vouched?: string) {
+/** What stays of the written text: the whole link, or a figure before the
+ * verified name. */
+type Kept = { link?: ReactNode; figure?: string };
+
+/** A figure alone stays as written, and a rate may say APY or APR. Words
+ * after a figure could claim a name, so the verified name replaces them, as
+ * it does any other text. `5T` and `0x` could be names too: a scale needs a
+ * currency sign. */
+function keep(written?: Written): Kept | undefined {
   const match = written?.text !== undefined && FIGURE.exec(written.text);
-  return match && (match[1] === undefined || match[1] === vouched)
-    ? written!.link
-    : undefined;
+  if (!match) return undefined;
+  return match[2] === undefined
+    ? { link: written!.link }
+    : { figure: `${match[1]} ` };
 }
 
 export function FactLabel({
@@ -242,7 +248,7 @@ export function FactLabel({
       />
     ),
     href,
-    figureOf(written, chip.vouched && !chip.lookalike ? label : undefined),
+    keep(written),
   );
 }
 
@@ -264,7 +270,7 @@ export function RegistryLabel({
   const deployment = chain && address ? { chain, address } : undefined;
   const { match: row, loading } = useRegistryLookup(symbol, deployment);
   if (!row && fallback) return <>{fallback}</>;
-  const figure = figureOf(written, row?.symbol);
+  const kept = keep(written);
   const name =
     row?.symbol ||
     symbol ||
@@ -274,7 +280,14 @@ export function RegistryLabel({
     href ??
     (deployment && linkFor(deployment.chain, deployment.address, "token"));
   if (loading)
-    return figure ? <>{figure}</> : <span data-mark-loading>{name}</span>;
+    return (
+      kept?.link ?? (
+        <span data-mark-loading>
+          {kept?.figure}
+          {name}
+        </span>
+      )
+    );
   return tokenLabel(
     name,
     Icon,
@@ -288,7 +301,7 @@ export function RegistryLabel({
       unverified={!row ? "No verified token match" : undefined}
     />,
     href,
-    figure,
+    kept,
   );
 }
 
