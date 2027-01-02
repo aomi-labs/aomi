@@ -110,7 +110,8 @@ export function ConsentWalletApprovals({
       return delegation && ask_mode ? [{ id, name, ask_mode }] : [];
     });
     const saved = (connection?.wallets ?? []).filter(
-      ({ id }) =>
+      ({ id, archived }) =>
+        !archived &&
         !keys.some((key) => key.id === id) &&
         (byId.get(id)?.delegation || !byId.has(id)),
     );

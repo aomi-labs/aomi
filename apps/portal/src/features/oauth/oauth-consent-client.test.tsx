@@ -472,7 +472,21 @@ describe("OAuthConsentClient", () => {
           key("archived", { archived_at: 1 }),
         ],
         undefined,
-        [{ ...stored[0], wallets: saved }],
+        [
+          {
+            ...stored[0],
+            wallets: [
+              ...saved,
+              // No longer in the wallet list at all.
+              {
+                id: "gone",
+                name: "gone",
+                ask_mode: "instant",
+                archived: true,
+              },
+            ],
+          },
+        ],
       );
       render(<ConsentSheet {...verified} name="Codex" />);
       expect(
