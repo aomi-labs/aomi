@@ -130,7 +130,7 @@
       "cap": false,
       "price": "free",
       "summary": "Search or describe the catalog",
-      "description": "Public. With `q`, search the agent's packages and tools. With `id`, describe one: a tool name for its exact input schema, a package (publisher/name) for its skills and tools, or a code helper such as `svm.decode`. Use `namespace` to list helpers.",
+      "description": "Public. With `q`, search the agent's packages and tools. With `id`, describe one: a tool name for its exact input schema, a package (publisher/name) for its skills and tools, a code helper such as `svm.decode`, or a guide like `workflow`, `workflow.save` or `wallet.create`. Use `namespace` to list helpers.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -285,18 +285,46 @@
       "scope": "aomi:read",
       "cap": true,
       "price": "free",
-      "summary": "Read a Build or a session",
-      "description": "Read one Build (`id: bld_…`, with `cap` when you have no token) or a hosted-agent session (`id: ses_…`), long-polling with `wait_ms` until it changes. After a commit it follows source confirmation. For bridge delivery, use bridge_status in run_code. Or list yours: `kind: builds` or `sessions`, paged with `cursor`.",
+      "summary": "Read Builds, sessions, wallets and automation",
+      "description": "Read one Build (`id: bld_…`, with `cap` when you have no token) or a hosted-agent session (`id: ses_…`), long-polling with `wait_ms` until it changes. After a commit it follows source confirmation. For bridge delivery, use bridge_status in run_code. List builds or sessions by kind with cursor. For workflows, runs or schedules, pass kind alone for a list or add id for details. Follow a run with its returned id and wait_ms. List wallets with kind wallets. Add an agent_wallet_id as id for its balances and for what you may do from it without asking: `rules` as aomi_wallet takes them, `coverage` with the same rows in words and what is used and left of each limit, and the request `waiting` for the owner.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
-            "description": "bld_… or ses_…"
+            "description": "bld_… or ses_…, or the id for the given kind."
           },
           "kind": {
             "type": "string",
-            "enum": ["builds", "sessions"]
+            "enum": [
+              "builds",
+              "sessions",
+              "workflows",
+              "runs",
+              "schedules",
+              "wallets"
+            ]
+          },
+          "include": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "enum": ["balances", "rules"]
+            },
+            "description": "Wallet id only. Defaults to both."
+          },
+          "catalog": {
+            "type": "boolean",
+            "description": "With a wallet id, include the apps, tokens and chains a rule can name."
+          },
+          "workflow_id": {
+            "type": "string",
+            "description": "Filter run history by workflow."
+          },
+          "schedule_id": {
+            "type": "string",
+            "description": "Filter run history by schedule."
           },
           "cap": {
             "type": "string",
@@ -315,7 +343,7 @@
           "verbose": {
             "type": "boolean",
             "default": false,
-            "description": "Full session events."
+            "description": "Full session events or run activity."
           }
         },
         "additionalProperties": false
@@ -324,63 +352,132 @@
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "workflow",
+      "tool": "aomi_workflow",
+      "http": null,
+      "scope": "aomi:act",
+      "cap": false,
+      "price": "free",
+      "summary": "Save, run or schedule a workflow",
+      "description": "Find existing definitions with aomi_read {kind:'workflows'}. Save only to create or edit. Use aomi_search {id:'workflow.<action>'} for inputs and examples. Follow with aomi_read {kind:'runs',id}. Workflows use the account's main catalog. Only the owner can enable automatic signing in Aomi.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["action"],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "save",
+              "run",
+              "schedule",
+              "pause",
+              "resume",
+              "cancel",
+              "remove",
+              "prepare"
+            ]
+          },
+          "draft": {
+            "type": "object",
+            "description": "Save the complete workflow: name, files [{path,text}], runs [{name,file,inputs?}]. Include id and version to edit."
+          },
+          "workflow_id": {
+            "type": "string",
+            "description": "Use with version for run, schedule or remove."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "run": {
+            "type": "string",
+            "default": "main"
+          },
+          "inputs": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "test": {
+            "type": "boolean",
+            "description": "Required for run. True tests a script without submitting. Use false to run live."
+          },
+          "client_request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "description": "Required to create a workflow, start a run or create a schedule. Reuse only for retries."
+          },
+          "trigger_at": {
+            "type": "integer",
+            "description": "Unix seconds. Use either a time or a condition."
+          },
+          "recurrence_seconds": {
+            "type": "integer"
+          },
+          "tz": {
+            "type": "string"
+          },
+          "condition": {
+            "type": "object",
+            "description": "Read-only TypeScript program, summary and optional recurring flag."
+          },
+          "schedule_id": {
+            "type": "string",
+            "description": "For pause, resume or cancel. To edit, use schedule with this id and schedule_version."
+          },
+          "schedule_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "run_id": {
+            "type": "string",
+            "description": "For prepare, the receipt's thread_id."
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
         "openWorldHint": true
       }
     },
     {
       "name": "wallet",
       "tool": "aomi_wallet",
-      "http": {
-        "method": "GET",
-        "path": "/v1/account/wallets"
-      },
-      "scope": "aomi:read",
-      "cap": false,
-      "price": "free",
-      "summary": "Read wallets and their rules",
-      "description": "Your wallets (custody wallets Aomi can sign with), and with `wallet_id` what you may do from one wallet without asking: `rules` as aomi_wallet_set takes them, `coverage` with the same rows in words and what is used and left of each limit, and the request `waiting` for the owner. Read-only.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "wallet_id": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The agent wallet's agent_wallet_id from aomi_wallet."
-          },
-          "catalog": {
-            "type": "boolean",
-            "description": "Also return `catalog`: the apps, tokens and chains a rule can name."
-          }
-        },
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": true
-      }
-    },
-    {
-      "name": "wallet_set",
-      "tool": "aomi_wallet_set",
       "http": null,
       "scope": "aomi:act",
       "cap": false,
       "price": "free",
-      "summary": "Make a wallet's rules stricter, or ask for more",
-      "description": "Change what you may do from a wallet without asking. Send all the rules the wallet has afterwards, made from the ones aomi_wallet gave, with their `revision`. A trade has to fit every limit it counts toward; anything else waits for the owner, who can sign it once. What is only stricter holds at once: status `applied`. Anything that gives you more room waits for the owner: status `waiting`, with the request in `rules.waiting` and its approve_url. Give the human approve_url; they answer in Aomi, and nothing changes until they do. You cannot answer it, and no tool here can. A new request replaces the last one an agent made, never one of the owner's. Three requests per wallet and hour.",
+      "summary": "Manage an agent wallet or change its rules",
+      "description": "Only create a wallet when requested. Supply name and a unique client_request_id, reused for retries. Rename with wallet_id and name, or archive with wallet_id (only the owner can restore). Action rules changes what you may do from a wallet without asking: pass wallet_id, all the rules the wallet has afterwards, made from the ones aomi_read (kind wallets) gave, and their revision. A trade has to fit every limit it counts toward; anything else waits for the owner, who can sign it once. What is only stricter holds at once: status `applied`. Anything that gives you more room waits for the owner: status `waiting`, with the request in `rules.waiting` and its approve_url. Share approve_url: only the owner can answer, in Aomi, and nothing changes until they do. A new request replaces the last one an agent made, never one of the owner's. Three requests per wallet and hour.",
       "inputSchema": {
         "type": "object",
         "properties": {
+          "action": {
+            "type": "string",
+            "enum": ["create", "rename", "archive", "rules"]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
           "wallet_id": {
             "type": "string",
             "format": "uuid",
-            "description": "The agent wallet's agent_wallet_id from aomi_wallet."
+            "description": "The agent wallet's agent_wallet_id from aomi_read (kind wallets)."
           },
           "revision": {
             "type": "integer",
-            "description": "The `revision` of the rules this changes, from aomi_wallet."
+            "description": "The `revision` of the rules this changes, from aomi_read."
           },
           "rules": {
             "type": "object",
@@ -564,18 +661,26 @@
             "type": "boolean",
             "description": "Ask that this client signs what fits the rules without the owner confirming each trade. Always waits for the owner."
           },
-          "note": {
-            "type": "string",
-            "maxLength": 500,
-            "description": "One sentence for the owner: why."
-          },
           "client_request_id": {
             "type": "string",
             "maxLength": 160,
             "description": "Caller-owned idempotency key: a retry with the same key returns the same result."
           }
         },
-        "required": ["wallet_id"],
+        "required": ["action"],
+        "if": {
+          "properties": {
+            "action": {
+              "const": "create"
+            }
+          }
+        },
+        "then": {
+          "required": ["name", "client_request_id"]
+        },
+        "else": {
+          "required": ["wallet_id"]
+        },
         "additionalProperties": false
       },
       "annotations": {
@@ -1141,7 +1246,7 @@
     "/v1/mcp": {
       "post": {
         "operationId": "mcp",
-        "description": "Unified stateless streamable-HTTP MCP endpoint exposing the 13 Aomi tools. Protocol discovery and public catalog tools are open; execution and account tools require OAuth.",
+        "description": "Stateless streamable-HTTP MCP endpoint. Call tools/list for available operations. Discovery and run_code are public. A Build capability permits reads and retrieval of that Build. Account operations require OAuth.",
         "requestBody": {
           "required": true,
           "content": {
@@ -3201,7 +3306,6 @@
     "/v1/run": {
       "post": {
         "operationId": "run",
-        "summary": "Run TypeScript",
         "description": "Public. A tool that writes when it is called needs a signed-in caller with aomi:execute; reading, staging and simulating do not. A server-side project bearer needs a sender and Idempotency-Key. It can only read and retrieve its own Builds. A signed-in run needs Idempotency-Key and its Builds belong to the account; an anonymous run is rate-limited per caller and its Builds open only with the returned cap. An anonymous retry with the same Idempotency-Key replays the run only with its cap (Authorization: Bearer cap_…, or `cap` in the body); a key reused for a different request is 409 idempotency_conflict.",
         "parameters": [
           {
@@ -3305,13 +3409,14 @@
           "default": {
             "$ref": "#/components/responses/ToolError"
           }
-        }
+        },
+        "summary": "Run TypeScript"
       }
     },
     "/v1/builds/{id}": {
       "get": {
         "operationId": "readBuild",
-        "summary": "Read a Build or a session",
+        "summary": "Read one Build; long-polls with wait_ms",
         "description": "Authorization: a project key, an account token, Bearer cap_… from the run, or Bearer rcap_… from the Build's review link. A cap may instead go in its own Aomi-Cap header.",
         "parameters": [
           {
@@ -4635,6 +4740,7 @@
     },
     "/v1/account/wallets": {
       "get": {
+        "summary": "List account wallets",
         "operationId": "listAccountWallets",
         "description": "The account's wallets in a fixed order: agent wallets (most recently used first, archived ones left out), browser wallets, embedded wallets.",
         "responses": {
@@ -4668,7 +4774,6 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "Read wallets and their rules",
         "security": [
           {
             "aomiOAuth": ["aomi:read"]
@@ -5730,13 +5835,13 @@
         }
       },
       "IdempotencyKey": {
-        "name": "Idempotency-Key",
         "in": "header",
+        "name": "Idempotency-Key",
         "required": true,
         "schema": {
-          "type": "string",
+          "maxLength": 160,
           "minLength": 1,
-          "maxLength": 160
+          "type": "string"
         }
       },
       "PipelineOperation": {
@@ -5814,14 +5919,14 @@
     },
     "responses": {
       "Error": {
-        "description": "Stable public error",
         "content": {
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/ErrorEnvelope"
             }
           }
-        }
+        },
+        "description": "Stable public error"
       },
       "PipelineDirectory": {
         "description": "Filesystem-like capability directory",
@@ -8573,11 +8678,11 @@
         }
       },
       "ErrorEnvelope": {
-        "type": "object",
-        "required": ["error"],
         "properties": {
           "error": {}
-        }
+        },
+        "required": ["error"],
+        "type": "object"
       },
       "PipelineEvmAccountRequest": {
         "type": "object",
@@ -11016,7 +11121,7 @@
           },
           "text": {
             "type": "string",
-            "description": "`Borrowed for a moment: 450 USDC from Morpho`."
+            "description": "`Flash loan: 450 USDC from Morpho`."
           }
         }
       },
@@ -12610,40 +12715,53 @@
         ],
         "type": "object"
       },
-      "FundingResult": {
+      "CreditLedger": {
         "properties": {
-          "action": {
-            "oneOf": [
-              {
-                "properties": {
-                  "client_secret": {
-                    "description": "Ephemeral confirmation secret; never log",
-                    "type": "string"
-                  },
-                  "kind": {
-                    "const": "confirm_card"
-                  }
+          "entries": {
+            "items": {
+              "properties": {
+                "agent_id": {
+                  "type": ["integer", "null"]
                 },
-                "required": ["kind", "client_secret"],
-                "type": "object"
+                "amount_microusd": {
+                  "format": "int64",
+                  "type": "integer"
+                },
+                "created_at": {
+                  "format": "int64",
+                  "type": "integer"
+                },
+                "entry_kind": {
+                  "type": "string"
+                },
+                "external_payment_reference": {
+                  "type": ["string", "null"]
+                },
+                "id": {
+                  "format": "int64",
+                  "type": "integer"
+                },
+                "metadata": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "payment_method": {
+                  "type": ["string", "null"]
+                },
+                "payment_provider": {
+                  "type": ["string", "null"]
+                }
               },
-              {
-                "properties": {
-                  "kind": {
-                    "enum": ["wait", "done"],
-                    "type": "string"
-                  }
-                },
-                "required": ["kind"],
-                "type": "object"
-              }
-            ]
+              "required": ["id", "amount_microusd", "entry_kind", "created_at"],
+              "type": "object"
+            },
+            "type": "array"
           },
-          "funding_event": {
-            "$ref": "#/components/schemas/FundingEvent"
+          "next_before_id": {
+            "type": ["integer", "null"]
           }
         },
-        "required": ["funding_event", "action"],
+        "required": ["entries", "next_before_id"],
         "type": "object"
       },
       "FundingEvent": {
@@ -12705,53 +12823,40 @@
         ],
         "type": "object"
       },
-      "CreditLedger": {
+      "FundingResult": {
         "properties": {
-          "entries": {
-            "items": {
-              "properties": {
-                "agent_id": {
-                  "type": ["integer", "null"]
+          "action": {
+            "oneOf": [
+              {
+                "properties": {
+                  "client_secret": {
+                    "description": "Ephemeral confirmation secret; never log",
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "confirm_card"
+                  }
                 },
-                "amount_microusd": {
-                  "format": "int64",
-                  "type": "integer"
-                },
-                "created_at": {
-                  "format": "int64",
-                  "type": "integer"
-                },
-                "entry_kind": {
-                  "type": "string"
-                },
-                "external_payment_reference": {
-                  "type": ["string", "null"]
-                },
-                "id": {
-                  "format": "int64",
-                  "type": "integer"
-                },
-                "metadata": {
-                  "additionalProperties": true,
-                  "type": "object"
-                },
-                "payment_method": {
-                  "type": ["string", "null"]
-                },
-                "payment_provider": {
-                  "type": ["string", "null"]
-                }
+                "required": ["kind", "client_secret"],
+                "type": "object"
               },
-              "required": ["id", "amount_microusd", "entry_kind", "created_at"],
-              "type": "object"
-            },
-            "type": "array"
+              {
+                "properties": {
+                  "kind": {
+                    "enum": ["wait", "done"],
+                    "type": "string"
+                  }
+                },
+                "required": ["kind"],
+                "type": "object"
+              }
+            ]
           },
-          "next_before_id": {
-            "type": ["integer", "null"]
+          "funding_event": {
+            "$ref": "#/components/schemas/FundingEvent"
           }
         },
-        "required": ["entries", "next_before_id"],
+        "required": ["funding_event", "action"],
         "type": "object"
       }
     },
