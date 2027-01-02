@@ -53,7 +53,8 @@ const TERMINAL_TURN_STATES = new Set<TurnState>([
   "interrupted",
   "failed",
 ]);
-const TERMINAL_EVENT_DRAIN_MS = 60_000;
+/** How long to wait for what a turn still owes before giving up. */
+export const TERMINAL_EVENT_DRAIN_MS = 60_000;
 const LIVE_PUBLISH_INTERVAL_MS = 16;
 
 function sameTurn(a: SendOptions, b: SendOptions): boolean {
@@ -524,6 +525,7 @@ export class ClientSession {
   async fetchCurrentState(options: { all?: boolean } = {}): Promise<void> {
     let page = await this.sync();
     while (options.all && page.has_more && !this.closed) {
+      this.signal?.throwIfAborted();
       const { cursor } = this;
       page = await this.sync();
       if (page.has_more && this.cursor === cursor)
@@ -940,10 +942,10 @@ export class ClientSession {
     for (let attempt = 0; ; attempt++) {
       let page: EventPage;
       try {
-        page =
-          attempt && !cursor
-            ? await this.client.agent.poll(this.sessionId)
-            : await this.client.agent.poll(this.sessionId, { cursor });
+        page = await this.client.agent.poll(this.sessionId, {
+          cursor,
+          signal: this.signal,
+        });
       } catch (error) {
         if (
           attempt ||

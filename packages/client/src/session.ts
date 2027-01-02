@@ -1,4 +1,8 @@
-export { ClientSession, aaModeFromExecutionKind } from "./session/index";
+export {
+  ClientSession,
+  TERMINAL_EVENT_DRAIN_MS,
+  aaModeFromExecutionKind,
+} from "./session/index";
 export type {
   SendOptions,
   SendResult,
